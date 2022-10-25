@@ -163,8 +163,8 @@ func (s *HTTPHandlers) rewordUnknownEnterpriseFieldError(err error) error {
 	return err
 }
 
-// auditReq takes an http request, builds an event payload, writes the event, and returns the payload for use in
-//  downstream events.
+// auditReq takes an http request, builds an event payload, writes the event,
+// and returns the payload for use in downstream events.
 func (s *HTTPHandlers) auditReq(req *http.Request) interface{} {
 	payload := event.AuditPayload{
 		Version:   event.V1,
@@ -321,8 +321,8 @@ func parseACLAuthMethodEnterpriseMeta(req *http.Request, meta *structs.ACLAuthMe
 	return nil
 }
 
-// redactToken takes a set of map of query parameters, and returns new map with every entry in the token key replaced
-//  with "{hidden}"
+// redactToken takes a set of map of query parameters, and returns new map with
+// every entry in the token key replaced with "{hidden}"
 func redactTokens(params map[string][]string) map[string][]string {
 	if tokens, ok := params["token"]; ok {
 		// note(kit): This can certainly be done faster, but it's fine for now

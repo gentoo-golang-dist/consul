@@ -24,7 +24,7 @@ references:
   images:
     # When updating the Go version, remember to also update the versions in the
     # workflows section for go-test-lib jobs.
-    go: &GOLANG_IMAGE docker.mirror.hashicorp.services/cimg/go:1.18.1
+    go: &GOLANG_IMAGE docker.mirror.hashicorp.services/cimg/go:1.19.2
     ember: &EMBER_IMAGE docker.mirror.hashicorp.services/circleci/node:14-browsers
     ubuntu: &UBUNTU_CI_IMAGE ubuntu-2004:202201-02
 
@@ -162,8 +162,6 @@ commands:
     steps:
       - attach_workspace:
           at: /home/circleci/go/bin
-      - run: sudo apt-get update --allow-releaseinfo-change-suite --allow-releaseinfo-change-version && sudo apt-get install -y rsyslog
-      - run: sudo service rsyslog start
       - run: go mod download
       - run:
           name: go test
@@ -1286,28 +1284,27 @@ workflows:
           requires: [dev-build]
           go-tags: ""
       - go-test-lib:
-          name: "go-test-api go1.17"
-          path: api
-          go-version: "1.17"
-          requires: [dev-build]
-          context: *consul_exec_contexts
-      - go-test-lib:
           name: "go-test-api go1.18"
           path: api
           go-version: "1.18"
           requires: [dev-build]
           context: *consul_exec_contexts
       - go-test-lib:
-          name: "go-test-sdk go1.17"
-          path: sdk
-          go-version: "1.17"
+          name: "go-test-api go1.19"
+          path: api
+          go-version: "1.19"
+          requires: [ dev-build ]
           context: *consul_exec_contexts
-          <<: *filter-ignore-non-go-branches
       - go-test-lib:
           name: "go-test-sdk go1.18"
           path: sdk
           go-version: "1.18"
           context: *consul_exec_contexts
+          <<: *filter-ignore-non-go-branches
+      - go-test-lib:
+          name: "go-test-sdk go1.19"
+          path: sdk
+          go-version: "1.19"
           <<: *filter-ignore-non-go-branches
       - go-test-race:
           context: *consul_exec_contexts

@@ -1986,9 +1986,9 @@ func TestEnterprise_ParseIntentionStringComponent(t *testing.T) {
 }
 
 // makeTenantedTokens returns *structs.ACLToken for (partition/namespace):
-// 	- "default/foo"
-// 	- "part1/default"
-// 	- "part1/foo"
+//   - "default/foo"
+//   - "part1/default"
+//   - "part1/foo"
 func makeTenantedTokens(t *testing.T, a *TestAgent) (*structs.ACLToken, *structs.ACLToken, *structs.ACLToken) {
 	t.Helper()
 

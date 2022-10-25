@@ -178,9 +178,9 @@ func catalogUpdateNodeIndexes(tx WriteTxn, idx uint64, nodeName string, entMeta 
 
 // catalogUpdateServicesIndexes upserts the max index for the entire services table with varying levels
 // of granularity (no-op if `idx` is lower than what exists for that index key):
-// 	- all services
-// 	- all services in a specified partition and peer (including internal)
-// 	- all services in a specified partition, peer, and namespace
+//   - all services
+//   - all services in a specified partition and peer (including internal)
+//   - all services in a specified partition, peer, and namespace
 func catalogUpdateServicesIndexes(tx WriteTxn, idx uint64, entMeta *acl.EnterpriseMeta, peerName string) error {
 	// update the overall index entry for snapshot
 	if err := indexUpdateMaxTxn(tx, idx, tableServices); err != nil {
@@ -202,8 +202,8 @@ func catalogUpdateServicesIndexes(tx WriteTxn, idx uint64, entMeta *acl.Enterpri
 
 // catalogUpdateServiceKindIndexes upserts the max index for the ServiceKind with varying levels
 // of granularity (no-op if `idx` is lower than what exists for that index key):
-// 	- all services of ServiceKind in a specified partition and peer (including internal)
-// 	- all services of ServiceKind in a specified partition, peer, and namespace
+//   - all services of ServiceKind in a specified partition and peer (including internal)
+//   - all services of ServiceKind in a specified partition, peer, and namespace
 func catalogUpdateServiceKindIndexes(tx WriteTxn, idx uint64, kind structs.ServiceKind, entMeta *acl.EnterpriseMeta, peerName string) error {
 	base := "service_kind." + kind.Normalized()
 

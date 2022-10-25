@@ -125,9 +125,9 @@ func maxIndexWithPartition(tx ReadTxn, tableName string, entMeta *acl.Enterprise
 // updateTableIndexEntries creates or updates entries in tableIndex to track the maximum
 // index for table. The following entries will be updated to the value of modifyIndex:
 //
-//     <table>
-//     <entMeta.Partition>.<table>
-//     <entMeta.Partition>.<entMeta.Namespace>.<table>
+//	<table>
+//	<entMeta.Partition>.<table>
+//	<entMeta.Partition>.<entMeta.Namespace>.<table>
 //
 // Use maxIndexWatchTxn and maxIndexTxn to retrieve the value from this table.
 func updateTableIndexEntries(tx WriteTxn, table string, modifyIndex uint64, entMeta *acl.EnterpriseMeta) error {
