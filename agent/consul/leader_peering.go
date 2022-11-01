@@ -365,7 +365,6 @@ func (s *Server) establishStream(ctx context.Context,
 
 		logger.Trace("dialing peer", "addr", addr)
 		conn, err := grpc.DialContext(streamCtx, addr, opts...)
-
 		if err != nil {
 			return fmt.Errorf("failed to dial: %w", err)
 		}
@@ -726,6 +725,7 @@ func isErrCode(err error, code codes.Code) bool {
 	if err == nil {
 		return false
 	}
+
 	// Handle wrapped errors, since status.FromError does a naive assertion.
 	var statusErr interface {
 		GRPCStatus() *grpcstatus.Status
