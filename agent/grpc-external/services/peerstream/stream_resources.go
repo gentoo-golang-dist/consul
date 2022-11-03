@@ -373,6 +373,8 @@ func (s *Server) realHandleStream(streamReq HandleStreamRequest) error {
 					return nil
 				}
 				status.TrackSendError(err.Error())
+			} else {
+				status.TrackSendSuccess()
 			}
 		}
 		return err
