@@ -14,9 +14,10 @@ import (
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 
-	libcluster "github.com/hashicorp/consul/integration/consul-container/libs/cluster"
-	"github.com/hashicorp/consul/integration/consul-container/libs/node"
-	"github.com/hashicorp/consul/integration/consul-container/libs/utils"
+	libagent "github.com/hashicorp/consul/test/integration/consul-container/libs/agent"
+	libcluster "github.com/hashicorp/consul/test/integration/consul-container/libs/cluster"
+
+	"github.com/hashicorp/consul/test/integration/consul-container/libs/utils"
 )
 
 // Test partition crud using Current Clients and Latest GA Servers
@@ -132,15 +133,15 @@ func testLatestGAServersWithCurrentClients_TenancyCRUD(
 
 	var (
 		Cluster *libcluster.Cluster
-		Clients []node.Node
+		Clients []libagent.Agent
 
 		client *api.Client
 	)
 	testutil.RunStep(t, "Create initial cluster", func(t *testing.T) {
-		Cluster = serversCluster(t, numServers, *utils.LatestImage)
-		Clients = clientsCreate(t, numClients, *utils.LatestImage, Cluster.EncryptKey)
+		Cluster = serversCluster(t, numServers, *utils.LatestVersion, *utils.LatestImage)
+		Clients = clientsCreate(t, numClients, *utils.LatestVersion, *utils.LatestImage, Cluster)
 
-		require.NoError(t, Cluster.AddNodes(Clients))
+		require.NoError(t, Cluster.Join(Clients))
 
 		client = Clients[0].GetClient()
 
@@ -166,7 +167,8 @@ func testLatestGAServersWithCurrentClients_TenancyCRUD(
 		leader, err := Cluster.Leader()
 		require.NoError(t, err)
 
-		for _, n := range Cluster.Nodes {
+		var leaderIdx int
+		for idx, n := range Cluster.Agents {
 			conf := n.GetConfig()
 
 			if conf.Version != *utils.TargetImage && n != leader {
@@ -174,7 +176,7 @@ func testLatestGAServersWithCurrentClients_TenancyCRUD(
 				require.NoError(t, err)
 
 				conf.Version = *utils.TargetImage
-				require.NoError(t, n.Upgrade(ctx, conf))
+				require.NoError(t, n.Upgrade(ctx, conf, idx))
 
 				selfAfter, err := n.GetClient().Agent().Self()
 				require.NoError(t, err)
@@ -182,6 +184,9 @@ func testLatestGAServersWithCurrentClients_TenancyCRUD(
 
 				libcluster.WaitForLeader(t, Cluster, nil)
 				libcluster.WaitForMembers(t, Clients[0].GetClient(), 5)
+			}
+			if conf.Version != *utils.TargetImage && n == leader {
+				leaderIdx = idx
 			}
 		}
 
@@ -195,7 +200,7 @@ func testLatestGAServersWithCurrentClients_TenancyCRUD(
 		require.NoError(t, err)
 
 		conf.Version = *utils.TargetImage
-		require.NoError(t, leader.Upgrade(ctx, conf))
+		require.NoError(t, leader.Upgrade(ctx, conf, leaderIdx))
 
 		selfAfter, err := leader.GetClient().Agent().Self()
 		require.NoError(t, err)
@@ -220,10 +225,10 @@ func testLatestGAServersWithCurrentClients_TenancyCRUD(
 		)
 
 		//Create a cluster from scratch
-		Cluster := serversCluster(t, numServers, *utils.TargetImage)
-		Clients := clientsCreate(t, numClients, *utils.LatestImage, Cluster.EncryptKey)
+		Cluster := serversCluster(t, numServers, *utils.TargetVersion, *utils.TargetImage)
+		Clients := clientsCreate(t, numClients, *utils.LatestVersion, *utils.LatestImage, Cluster)
 
-		require.NoError(t, Cluster.AddNodes(Clients))
+		require.NoError(t, Cluster.Join(Clients))
 
 		client := Clients[0].GetClient()
 
