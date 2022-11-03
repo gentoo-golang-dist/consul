@@ -156,9 +156,6 @@ func TestAgent_loadTokens_Ent(t *testing.T) {
 }
 
 func TestAgent_MissingLicensing(t *testing.T) {
-	if licensemanager.BuiltinLicense {
-		t.Skip("test not applicable for builds with builtin licensing")
-	}
 
 	clearEnvLicense(t)
 
@@ -166,14 +163,14 @@ func TestAgent_MissingLicensing(t *testing.T) {
 		a := TestAgent{}
 		err := a.Start(t)
 		require.Error(t, err)
-		require.Contains(t, err.Error(), "server agents require a license to be loaded via the configuration")
+		require.Contains(t, err.Error(), "license is missing")
 	})
 
 	t.Run("client-no-acls", func(t *testing.T) {
 		a := TestAgent{HCL: "server = false bootstrap = false"}
 		err := a.Start(t)
 		require.Error(t, err)
-		require.Contains(t, err.Error(), "client agents require an ACL token to be able to automatically retrieve the license")
+		require.Contains(t, err.Error(), "license is missing and cannot be automatically retrieved without an ACL token")
 	})
 
 	t.Run("no-retry-join", func(t *testing.T) {
@@ -190,14 +187,11 @@ func TestAgent_MissingLicensing(t *testing.T) {
 		`}
 		err := a.Start(t)
 		require.Error(t, err)
-		require.Contains(t, err.Error(), "client agents require start_join or retry_join configuration to be able to automatically retrieve the license from the servers")
+		require.Contains(t, err.Error(), "license is missing and cannot be automatically retrieved without specifying start_join or retry_join addresses of servers")
 	})
 }
 
 func TestAgent_LicenseTerminationBehavior(t *testing.T) {
-	if licensemanager.BuiltinLicense {
-		t.Skip("test not applicable for builds with builtin licensing")
-	}
 
 	_, licensePath := moveLicenseToTempDir(t)
 
@@ -275,361 +269,14 @@ func TestAgent_LicenseRetrieval(t *testing.T) {
 	require.NotNil(t, client)
 	testrpc.WaitForTestAgent(t, client.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
-	if licensemanager.BuiltinLicense {
-		// trigger an immediate retrieval of the license
-		client.baseDeps.LicenseUpdateCh <- ""
-	}
-
-	srvLic, _ := srv.baseDeps.LicenseManager.SignedLicense()
+	srvLic := srv.baseDeps.LicenseManager.SignedLicense()
 	retry.Run(t, func(r *retry.R) {
-		clientLic, _ := client.baseDeps.LicenseManager.SignedLicense()
+		clientLic := client.baseDeps.LicenseManager.SignedLicense()
 		require.Equal(r, srvLic, clientLic)
 	})
 }
 
-func TestLicenseReload_BuiltinBinary_Server_BuiltinLicense_NoConfig(t *testing.T) {
-	if !licensemanager.BuiltinLicense {
-		t.Skip("test is only applicable for builds with a builtin license")
-	}
-
-	clearEnvLicense(t)
-
-	a := licenseAgent(t, "")
-
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
-
-	signed, builtin := a.baseDeps.LicenseManager.SignedLicense()
-	require.True(t, builtin)
-
-	// now that the test agent is up we need to issue a reload. As we are not specifying
-	// a license and this is a server this should be a noop.
-	err := a.reloadLicense(&config.RuntimeConfig{
-		EnterpriseRuntimeConfig: config.EnterpriseRuntimeConfig{
-			LicensePath: "",
-		},
-	})
-
-	require.NoError(t, err)
-	signed2, builtin := a.baseDeps.LicenseManager.SignedLicense()
-	require.True(t, builtin)
-	require.Equal(t, signed, signed2)
-}
-
-func TestLicenseReload_BuiltinBinary_Client_BuiltinLicense_NoConfig(t *testing.T) {
-	if !licensemanager.BuiltinLicense {
-		t.Skip("test is only applicable for builds with a builtin license")
-	}
-
-	clearEnvLicense(t)
-
-	// bring up a server for the client to use
-	srv := licenseAgent(t, TestACLConfigWithParams(nil))
-	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
-
-	a := licenseAgent(t, fmt.Sprintf(`
-	server = false
-	bootstrap = false
-	retry_join = ["127.0.0.1:%d"]
-	ports {
-		server = %d
-	}
-	%s
-	`, srv.Config.SerfPortLAN, srv.Config.ServerPort, TestACLConfigWithParams(nil)))
-
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
-
-	_, builtin := a.baseDeps.LicenseManager.SignedLicense()
-	require.True(t, builtin)
-	// we should be running the license sync routine but it shouldn't be finding
-	// much due to the server also using a builtin license
-	require.True(t, a.routineManager.IsRunning(licenseSyncRoutineName))
-
-	// reloading the license without changing anything should be a noop for clients
-	err := a.reloadLicense(&config.RuntimeConfig{
-		EnterpriseRuntimeConfig: config.EnterpriseRuntimeConfig{
-			LicensePath: "",
-		},
-	})
-
-	require.NoError(t, err)
-	_, builtin = a.baseDeps.LicenseManager.SignedLicense()
-	// this just ensures that we are still using the builtin license
-	require.True(t, builtin)
-	// this ensures that the license sying routine is still active.
-	require.True(t, a.routineManager.IsRunning(licenseSyncRoutineName))
-}
-
-func TestLicenseReload_BuiltinBinary_Server_BuiltinLicense_Config(t *testing.T) {
-	if !licensemanager.BuiltinLicense {
-		t.Skip("test is only applicable for builds with a builtin license")
-	}
-
-	original, licensePath := moveLicenseToTempDir(t)
-
-	a := licenseAgent(t, "")
-
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
-
-	_, builtin := a.baseDeps.LicenseManager.SignedLicense()
-	require.True(t, builtin)
-
-	// The reload is issued with now specifying a license via config. Therefore
-	// the builtin license should be overwritten with the real license.
-	err := a.reloadLicense(&config.RuntimeConfig{
-		EnterpriseRuntimeConfig: config.EnterpriseRuntimeConfig{
-			LicensePath: licensePath,
-		},
-	})
-
-	require.NoError(t, err)
-	signed, builtin := a.baseDeps.LicenseManager.SignedLicense()
-	require.False(t, builtin)
-	require.Equal(t, original, signed)
-}
-
-func TestLicenseReload_BuiltinBinary_Client_BuiltinLicense_Config(t *testing.T) {
-	if !licensemanager.BuiltinLicense {
-		t.Skip("test is only applicable for builds with a builtin license")
-	}
-
-	original, licensePath := moveLicenseToTempDir(t)
-
-	// bring up a server for the client to use
-	srv := licenseAgent(t, "")
-	testrpc.WaitForTestAgent(t, srv.RPC, "dc1")
-
-	a := licenseAgent(t, fmt.Sprintf(`
-	server = false
-	bootstrap = false
-	retry_join = ["127.0.0.1:%d"]
-	ports {
-		server = %d
-	}
-	`, srv.Config.SerfPortLAN, srv.Config.ServerPort))
-
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
-
-	_, builtin := a.baseDeps.LicenseManager.SignedLicense()
-	require.True(t, builtin)
-	// The client/server are not utilizing ACLs so the sync routine should
-	// not be running now.
-	require.False(t, a.routineManager.IsRunning(licenseSyncRoutineName))
-
-	// reloading the license with specifying a license via config should
-	// cause the client agent to use the config based license instead
-	// of its own builtin license
-	err := a.reloadLicense(&config.RuntimeConfig{
-		EnterpriseRuntimeConfig: config.EnterpriseRuntimeConfig{
-			LicensePath: licensePath,
-		},
-	})
-
-	require.NoError(t, err)
-	signed, _ := a.baseDeps.LicenseManager.SignedLicense()
-	// this ensures we are using the real license from the config
-	require.Equal(t, original, signed)
-}
-
-func TestLicenseReload_BuiltinBinary_Server_ConfigLicense_NoConfig(t *testing.T) {
-	if !licensemanager.BuiltinLicense {
-		t.Skip("test is only applicable for builds with a builtin license")
-	}
-
-	original, licensePath := moveLicenseToTempDir(t)
-
-	a := licenseAgent(t, fmt.Sprintf(`license_path = "%s"`, licensePath))
-
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
-
-	signed, builtin := a.baseDeps.LicenseManager.SignedLicense()
-	require.False(t, builtin)
-	require.Equal(t, original, signed)
-
-	// Reload with removing the license should reset the license
-	// back to the builtin
-	err := a.reloadLicense(&config.RuntimeConfig{
-		EnterpriseRuntimeConfig: config.EnterpriseRuntimeConfig{
-			LicensePath: "",
-		},
-	})
-
-	require.NoError(t, err)
-	_, builtin = a.baseDeps.LicenseManager.SignedLicense()
-	require.True(t, builtin)
-}
-
-func TestLicenseReload_BuiltinBinary_Client_ConfigLicense_NoConfig(t *testing.T) {
-	if !licensemanager.BuiltinLicense {
-		t.Skip("test is only applicable for builds with a builtin license")
-	}
-
-	// bring up a server for the client to use
-	srv := licenseAgent(t, TestACLConfigWithParams(nil))
-	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
-
-	// now that the server should have the real license we move it to a temp dir
-	original, licensePath := moveLicenseToTempDir(t)
-
-	// overwrite the on disk license with a custom one
-	signed := genLicense(t, time.Hour, false, allModules)
-	require.NoError(t, ioutil.WriteFile(licensePath, []byte(signed), 0600))
-
-	a := licenseAgent(t, fmt.Sprintf(`
-	server = false
-	bootstrap = false
-	license_path = "%s"
-	retry_join = ["127.0.0.1:%d"]
-	ports {
-		server = %d
-	}
-	%s
-	`, licensePath, srv.Config.SerfPortLAN, srv.Config.ServerPort, TestACLConfigWithParams(nil)))
-
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
-
-	stored, builtin := a.baseDeps.LicenseManager.SignedLicense()
-	require.False(t, builtin)
-	require.Equal(t, signed, stored)
-	require.False(t, a.routineManager.IsRunning(licenseSyncRoutineName))
-
-	// reloading the license and removing the config based license should
-	// transition us back to the builtin license and also enable the license
-	// sync routine.
-	err := a.reloadLicense(&config.RuntimeConfig{
-		EnterpriseRuntimeConfig: config.EnterpriseRuntimeConfig{
-			LicensePath: "",
-		},
-	})
-
-	require.NoError(t, err)
-	stored, builtin = a.baseDeps.LicenseManager.SignedLicense()
-	// one of two conditions might hold, either we are still using
-	// the builtin license or we got "unlucky" and the sync routine
-	// polling interval we determined  was basically 0 after randomization
-	// within the range. If that happens we will have successfully pulled
-	// the original real license from the servers
-	require.True(t, builtin || stored == original)
-	// this ensures that the license sying routine is now active.
-	require.True(t, a.routineManager.IsRunning(licenseSyncRoutineName))
-}
-
-func TestLicenseReload_BuiltinBinary_Client_AutoLicense_NoConfig(t *testing.T) {
-	if !licensemanager.BuiltinLicense {
-		t.Skip("test is only applicable for builds with a builtin license")
-	}
-
-	// bring up a server for the client to use
-	srv := licenseAgent(t, TestACLConfigWithParams(nil))
-	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
-
-	// now that the server should have the real license we move it to a temp dir
-	original, _ := moveLicenseToTempDir(t)
-
-	a := licenseAgent(t, fmt.Sprintf(`
-	server = false
-	bootstrap = false
-	retry_join = ["127.0.0.1:%d"]
-	ports {
-		server = %d
-	}
-	%s
-	`, srv.Config.SerfPortLAN, srv.Config.ServerPort, TestACLConfigWithParams(nil)))
-
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
-
-	// trigger the license update to happen more quickly
-	a.baseDeps.LicenseUpdateCh <- ""
-
-	// triggering the license update chan should result
-	// in the license being polled within 1ms
-	time.Sleep(100 * time.Millisecond)
-
-	retry.Run(t, func(r *retry.R) {
-		// ensure we got the servers license applied
-		stored, builtin := a.baseDeps.LicenseManager.SignedLicense()
-		// ensure that we pulled down the real license from the server
-		require.False(r, builtin)
-		require.Equal(r, original, stored)
-		require.True(r, a.routineManager.IsRunning(licenseSyncRoutineName))
-	})
-
-	// reloading the license without any change shouldn't result in
-	// any change. It should be a noop
-	err := a.reloadLicense(&config.RuntimeConfig{
-		EnterpriseRuntimeConfig: config.EnterpriseRuntimeConfig{
-			LicensePath: "",
-		},
-	})
-
-	require.NoError(t, err)
-	stored, builtin := a.baseDeps.LicenseManager.SignedLicense()
-	require.False(t, builtin)
-	require.Equal(t, original, stored)
-	require.True(t, a.routineManager.IsRunning(licenseSyncRoutineName))
-}
-
-func TestLicenseReload_BuiltinBinary_Client_AutoLicense_Config(t *testing.T) {
-	if !licensemanager.BuiltinLicense {
-		t.Skip("test is only applicable for builds with a builtin license")
-	}
-
-	// bring up a server for the client to use
-	srv := licenseAgent(t, TestACLConfigWithParams(nil))
-	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
-
-	// now that the server should have the real license we move it to a temp dir
-	original, licensePath := moveLicenseToTempDir(t)
-
-	a := licenseAgent(t, fmt.Sprintf(`
-	server = false
-	bootstrap = false
-	retry_join = ["127.0.0.1:%d"]
-	ports {
-		server = %d
-	}
-	%s
-	`, srv.Config.SerfPortLAN, srv.Config.ServerPort, TestACLConfigWithParams(nil)))
-
-	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
-
-	// trigger the license update to happen more quickly
-	a.baseDeps.LicenseUpdateCh <- ""
-
-	// triggering the license update chan should result
-	// in the license being polled within 1ms
-	time.Sleep(100 * time.Millisecond)
-
-	retry.Run(t, func(r *retry.R) {
-		// ensure we got the servers license applied
-		stored, builtin := a.baseDeps.LicenseManager.SignedLicense()
-		require.False(r, builtin)
-		require.Equal(r, original, stored)
-		require.True(r, a.routineManager.IsRunning(licenseSyncRoutineName))
-	})
-
-	// now write a new license to disk
-	signed := genLicense(t, time.Hour, false, allModules)
-	require.NoError(t, ioutil.WriteFile(licensePath, []byte(signed), 0600))
-
-	// reloading the license with now specifying a license via config should
-	// result in the config license being applied and the sync routine stopped
-	err := a.reloadLicense(&config.RuntimeConfig{
-		EnterpriseRuntimeConfig: config.EnterpriseRuntimeConfig{
-			LicensePath: licensePath,
-		},
-	})
-
-	require.NoError(t, err)
-	stored, builtin := a.baseDeps.LicenseManager.SignedLicense()
-	require.False(t, builtin)
-	require.Equal(t, signed, stored)
-	require.False(t, a.routineManager.IsRunning(licenseSyncRoutineName))
-}
-
 func TestLicenseReload_Server_ConfigLicense_NoConfig(t *testing.T) {
-	if licensemanager.BuiltinLicense {
-		t.Skip("test is only applicable to builds that don't have builtin licenses")
-	}
 
 	original, licensePath := moveLicenseToTempDir(t)
 
@@ -640,7 +287,7 @@ func TestLicenseReload_Server_ConfigLicense_NoConfig(t *testing.T) {
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
-	signed, _ := a.baseDeps.LicenseManager.SignedLicense()
+	signed := a.baseDeps.LicenseManager.SignedLicense()
 	require.Equal(t, original, signed)
 	require.False(t, a.routineManager.IsRunning(licenseSyncRoutineName))
 
@@ -658,9 +305,6 @@ func TestLicenseReload_Server_ConfigLicense_NoConfig(t *testing.T) {
 }
 
 func TestLicenseReload_Server_ConfigLicense_Config(t *testing.T) {
-	if licensemanager.BuiltinLicense {
-		t.Skip("test is only applicable to builds that don't have builtin licenses")
-	}
 
 	_, licensePath := moveLicenseToTempDir(t)
 
@@ -686,15 +330,12 @@ func TestLicenseReload_Server_ConfigLicense_Config(t *testing.T) {
 	})
 
 	require.NoError(t, err)
-	stored, _ := a.baseDeps.LicenseManager.SignedLicense()
+	stored := a.baseDeps.LicenseManager.SignedLicense()
 	// this just ensures that the newly generated license is the one currently in use now
 	require.Equal(t, signed, stored)
 }
 
 func TestLicenseReload_Client_ConfigLicense_NoConfig(t *testing.T) {
-	if licensemanager.BuiltinLicense {
-		t.Skip("test is only applicable to builds that don't have builtin licenses")
-	}
 
 	// bring up a server for the client to use
 	srv := licenseAgent(t, TestACLConfigWithParams(nil))
@@ -722,7 +363,7 @@ func TestLicenseReload_Client_ConfigLicense_NoConfig(t *testing.T) {
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
-	initSigned, _ := a.baseDeps.LicenseManager.SignedLicense()
+	initSigned := a.baseDeps.LicenseManager.SignedLicense()
 	require.Equal(t, signed1, initSigned)
 
 	// we are removing the license path configuration during this reload. This should
@@ -735,7 +376,7 @@ func TestLicenseReload_Client_ConfigLicense_NoConfig(t *testing.T) {
 	})
 
 	require.NoError(t, err)
-	stored, _ := a.baseDeps.LicenseManager.SignedLicense()
+	stored := a.baseDeps.LicenseManager.SignedLicense()
 	// this just ensures that the servers license was retrieved and is now in use
 	require.Equal(t, original, stored)
 	// this ensures that the license sying routine is now active.
@@ -743,9 +384,6 @@ func TestLicenseReload_Client_ConfigLicense_NoConfig(t *testing.T) {
 }
 
 func TestLicenseReload_Client_ConfigLicense_NoConfig_NotJoined(t *testing.T) {
-	if licensemanager.BuiltinLicense {
-		t.Skip("test is only applicable to builds that don't have builtin licenses")
-	}
 
 	_, licensePath := moveLicenseToTempDir(t)
 
@@ -775,9 +413,6 @@ func TestLicenseReload_Client_ConfigLicense_NoConfig_NotJoined(t *testing.T) {
 }
 
 func TestLicenseReload_Client_ConfigLicense_Config(t *testing.T) {
-	if licensemanager.BuiltinLicense {
-		t.Skip("test is only applicable to builds that don't have builtin licenses")
-	}
 
 	// bring up a server for the client to use
 	srv := licenseAgent(t, TestACLConfigWithParams(nil))
@@ -807,7 +442,7 @@ func TestLicenseReload_Client_ConfigLicense_Config(t *testing.T) {
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
-	initSigned, _ := a.baseDeps.LicenseManager.SignedLicense()
+	initSigned := a.baseDeps.LicenseManager.SignedLicense()
 	require.Equal(t, signed1, initSigned)
 
 	// now overwrite the license we put on disk
@@ -823,15 +458,12 @@ func TestLicenseReload_Client_ConfigLicense_Config(t *testing.T) {
 	})
 
 	require.NoError(t, err)
-	stored, _ := a.baseDeps.LicenseManager.SignedLicense()
+	stored := a.baseDeps.LicenseManager.SignedLicense()
 	// this just ensures that the newly generated license is the one currently in use now
 	require.Equal(t, signed2, stored)
 }
 
 func TestLicenseReload_Client_AutoLicense_NoConfig(t *testing.T) {
-	if licensemanager.BuiltinLicense {
-		t.Skip("test is only applicable to builds that don't have builtin licenses")
-	}
 
 	// bring up a server for the client to use
 	srv := licenseAgent(t, TestACLConfigWithParams(nil))
@@ -851,7 +483,7 @@ func TestLicenseReload_Client_AutoLicense_NoConfig(t *testing.T) {
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
-	initSigned, _ := a.baseDeps.LicenseManager.SignedLicense()
+	initSigned := a.baseDeps.LicenseManager.SignedLicense()
 	require.Equal(t, original, initSigned)
 	require.True(t, a.routineManager.IsRunning(licenseSyncRoutineName))
 
@@ -863,7 +495,7 @@ func TestLicenseReload_Client_AutoLicense_NoConfig(t *testing.T) {
 	})
 
 	require.NoError(t, err)
-	stored, _ := a.baseDeps.LicenseManager.SignedLicense()
+	stored := a.baseDeps.LicenseManager.SignedLicense()
 	// this just ensures that the servers license was retrieved and is now in use
 	require.Equal(t, original, stored)
 	// this ensures that the license sying routine is now active.
@@ -871,9 +503,6 @@ func TestLicenseReload_Client_AutoLicense_NoConfig(t *testing.T) {
 }
 
 func TestLicenseReload_Client_AutoLicense_Config(t *testing.T) {
-	if licensemanager.BuiltinLicense {
-		t.Skip("test is only applicable to builds that don't have builtin licenses")
-	}
 
 	// bring up a server for the client to use
 	srv := licenseAgent(t, TestACLConfigWithParams(nil))
@@ -906,7 +535,7 @@ func TestLicenseReload_Client_AutoLicense_Config(t *testing.T) {
 	// up with the builtin license and it should quickly retrieve the
 	// servers license
 	retry.Run(t, func(r *retry.R) {
-		initSigned, _ := a.baseDeps.LicenseManager.SignedLicense()
+		initSigned := a.baseDeps.LicenseManager.SignedLicense()
 		require.Equal(r, original, initSigned)
 	})
 
@@ -918,7 +547,7 @@ func TestLicenseReload_Client_AutoLicense_Config(t *testing.T) {
 	})
 
 	require.NoError(t, err)
-	stored, _ := a.baseDeps.LicenseManager.SignedLicense()
+	stored := a.baseDeps.LicenseManager.SignedLicense()
 	// this ensures that the license from config took precedence over
 	// the auto-retrieved license
 	require.Equal(t, signed1, stored)
@@ -927,9 +556,6 @@ func TestLicenseReload_Client_AutoLicense_Config(t *testing.T) {
 }
 
 func TestLicenseReload_Client_AutoLicense_SerfNotifications(t *testing.T) {
-	if licensemanager.BuiltinLicense {
-		t.Skip("test is only applicable to builds that don't have builtin licenses")
-	}
 
 	original, licensePath := moveLicenseToTempDir(t)
 
@@ -941,7 +567,7 @@ func TestLicenseReload_Client_AutoLicense_SerfNotifications(t *testing.T) {
 	testrpc.WaitForTestAgent(t, srv.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	// ensure the server is using the right license
-	signed, _ := srv.baseDeps.LicenseManager.SignedLicense()
+	signed := srv.baseDeps.LicenseManager.SignedLicense()
 	require.Equal(t, original, signed)
 
 	// generate an update for the license
@@ -966,7 +592,7 @@ func TestLicenseReload_Client_AutoLicense_SerfNotifications(t *testing.T) {
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	require.True(t, a.routineManager.IsRunning(licenseSyncRoutineName))
-	initSigned, _ := a.baseDeps.LicenseManager.SignedLicense()
+	initSigned := a.baseDeps.LicenseManager.SignedLicense()
 	require.Equal(t, original, initSigned)
 
 	// reload the license on the server - this should cause a serf notification to
@@ -979,7 +605,7 @@ func TestLicenseReload_Client_AutoLicense_SerfNotifications(t *testing.T) {
 
 	require.NoError(t, err)
 	retry.Run(t, func(r *retry.R) {
-		stored, _ := a.baseDeps.LicenseManager.SignedLicense()
+		stored := a.baseDeps.LicenseManager.SignedLicense()
 		// ensure that we got the updated license
 		require.Equal(r, updateSigned, stored)
 	})

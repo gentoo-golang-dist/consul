@@ -22,9 +22,6 @@ import (
 	"github.com/hashicorp/consul/testrpc"
 )
 
-// These tests do not run with consulpro tag because the builtin license for
-// that build does not include SSO.
-
 func TestACLEndpoint_Enterprise_OIDC_Functions_Fail_jwt(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")

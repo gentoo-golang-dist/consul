@@ -198,9 +198,6 @@ func TestManager_Configure(t *testing.T) {
 }
 
 func TestManager_Temporary(t *testing.T) {
-	if BuiltinLicense {
-		t.Skip("test is irrelevant for premium or pro")
-	}
 
 	logger := hclog.New(&hclog.LoggerOptions{Output: ioutil.Discard})
 	mgr, err := New(logger, &LicensingConfig{ExpirationCheckInterval: time.Minute})
@@ -227,23 +224,4 @@ func TestManager_BadLicense(t *testing.T) {
 	lic, err := mgr.SetLicense(signed)
 	require.Error(t, err)
 	require.Nil(t, lic)
-}
-
-func TestManager_LicenseReset(t *testing.T) {
-	original := genLicenseConsulTest(t, "*", "pro", time.Now(), time.Now().Add(-time.Minute), time.Now().Add(time.Minute))
-	mgr := newManager(t, original, &LicensingConfig{ExpirationCheckInterval: time.Minute})
-
-	if BuiltinLicense {
-		lic, err := mgr.ResetLicense()
-		require.NoError(t, err)
-		require.NotNil(t, lic)
-		signed, builtin := mgr.SignedLicense()
-		require.True(t, builtin)
-		require.NotEmpty(t, signed)
-		require.Equal(t, builtinLicenseSigned, signed)
-	} else {
-		_, err := mgr.ResetLicense()
-		require.Error(t, err)
-		require.Contains(t, err.Error(), "builtin licenses are unsupported")
-	}
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/hashicorp/go-uuid"
 
 	"github.com/hashicorp/consul-licensing/license"
+
 	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/lib/retry"
@@ -281,10 +282,10 @@ func (a *Agent) Run(ctx context.Context) error {
 	}
 
 	// If there wasn't a license path given in the config or via an environment
-	// variable, and this binary doesn't contain a built-in license, then we must
+	// variable, then we must
 	// retrieve one from the server (and start the licenseUpdater routine below to
 	// keep it fresh).
-	haveLocalLicense := lic != "" || licensemanager.BuiltinLicense
+	haveLocalLicense := lic != ""
 
 	if !haveLocalLicense {
 		// retrieve license now
@@ -404,7 +405,7 @@ func (a *Agent) retrieveLicense(ctx context.Context) (string, error) {
 // DC so the overhead of doing a non-scaled poll should be low.
 func (a *Agent) licenseUpdater(ctx context.Context) {
 	licenseLogger := a.logger.Named(logging.License)
-	lastSigned, _ := a.licenseManager.SignedLicense()
+	lastSigned := a.licenseManager.SignedLicense()
 	op := a.client.Operator()
 	waitTime := a.config.licensePollInterval
 	for {

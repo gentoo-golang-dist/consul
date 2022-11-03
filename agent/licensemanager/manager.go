@@ -13,9 +13,10 @@ import (
 	"time"
 
 	"github.com/hashicorp/consul-licensing/license"
-	"github.com/hashicorp/consul/logging"
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-licensing/v3"
+
+	"github.com/hashicorp/consul/logging"
 )
 
 const (
@@ -27,8 +28,6 @@ const (
 )
 
 var (
-	// builtinLicenseSigned will be non-empty if this is a pro/prem build with an embedded license
-	builtinLicenseSigned string
 
 	// builtinPublicKeys is the list of public keys to validate a signed license
 	builtinPublicKeys = []string{
@@ -99,8 +98,7 @@ type ErrorFunc func(error)
 // The parameters are:
 // 1. the fully parsed license
 // 2. the signed license blob
-// 3. whether the license is the builtin license
-type UpdateFunc func(*license.License, string, bool)
+type UpdateFunc func(*license.License, string)
 
 type LicensingConfig struct {
 	AdditionalPublicKey     ed25519.PublicKey
@@ -156,11 +154,7 @@ func (mgr *LicenseManager) Configure(initialLicense string, errorFn ErrorFunc, u
 	}
 
 	if initialLicense == "" {
-		if BuiltinLicense {
-			initialLicense = builtinLicenseSigned
-		} else {
-			return nil, fmt.Errorf("a Consul Enterprise license must be specified when configuring the license manager")
-		}
+		return nil, fmt.Errorf("a Consul Enterprise license must be specified when configuring the license manager")
 	}
 
 	mgr.signed.Store("")
@@ -221,9 +215,9 @@ func (mgr *LicenseManager) Run(ctx context.Context) error {
 					mgr.logger.Info("Consul license updated")
 
 					if mgr.updateFn != nil {
-						signed, builtin := mgr.SignedLicense()
+						signed := mgr.SignedLicense()
 						// we don't propagate the builtin license
-						mgr.updateFn(consulLicense, signed, builtin)
+						mgr.updateFn(consulLicense, signed)
 					}
 				} else {
 					// this really shouldn't happen as we will already have validated that the license was
@@ -280,9 +274,9 @@ func (mgr *LicenseManager) License() (*license.License, error) {
 
 // SignedLicense will return the signed license blob along with whether
 // the license is a builtin license
-func (mgr *LicenseManager) SignedLicense() (string, bool) {
+func (mgr *LicenseManager) SignedLicense() string {
 	lic := mgr.signed.Load().(string)
-	return lic, lic == builtinLicenseSigned
+	return lic
 }
 
 func (mgr *LicenseManager) IsWarning(expirationTime time.Time) (bool, time.Duration) {
@@ -303,16 +297,6 @@ func (mgr *LicenseManager) SetLicense(signed string) (*license.License, error) {
 		return nil, err
 	}
 	return consulLicense, nil
-}
-
-// ResetLicense will unset any license and return the license back
-// to the license built in to the binary. This function is guaranteed
-// to fail if the build does not support builtin licenses
-func (mgr *LicenseManager) ResetLicense() (*license.License, error) {
-	if !BuiltinLicense {
-		return nil, fmt.Errorf("builtin licenses are unsupported")
-	}
-	return mgr.SetLicense(builtinLicenseSigned)
 }
 
 func (mgr *LicenseManager) Features() license.Features {

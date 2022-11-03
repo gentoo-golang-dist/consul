@@ -19,10 +19,6 @@ func (s *Server) LicenseCheck() {
 }
 
 func (s *Server) NotifyLicenseUpdate() {
-	_, builtin := s.licenseManager.SignedLicense()
-	if builtin {
-		return
-	}
 
 	// Here we are attempting to determine the license ID. This SHOULD always
 	// work without error but just in case we can ignore it. Sending the license
