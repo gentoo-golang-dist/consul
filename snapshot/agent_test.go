@@ -20,14 +20,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+	"gotest.tools/v3/env"
+
 	"github.com/hashicorp/consul/agent/consul/authmethod/kubeauth"
 	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/sdk/freeport"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
-	"github.com/stretchr/testify/require"
-	"gotest.tools/v3/env"
 )
 
 const (
@@ -528,9 +529,8 @@ func TestAgent_ConsulLicenseEnv(t *testing.T) {
 	env.Patch(t, "CONSUL_LICENSE_PATH", "")
 
 	runTestAgent(t, client, nil, func(a *Agent) {
-		signed, builtin := a.licenseManager.SignedLicense()
+		signed := a.licenseManager.SignedLicense()
 		require.Equal(t, lic, signed)
-		require.False(t, builtin)
 	})
 }
 
@@ -547,9 +547,8 @@ func TestAgent_ConsulLicensePathEnv(t *testing.T) {
 	env.Patch(t, "CONSUL_LICENSE_PATH", licensePath)
 
 	runTestAgent(t, client, nil, func(a *Agent) {
-		signed, builtin := a.licenseManager.SignedLicense()
+		signed := a.licenseManager.SignedLicense()
 		require.Equal(t, lic, signed)
-		require.False(t, builtin)
 	})
 }
 
@@ -568,16 +567,12 @@ func TestAgent_LicensePathConfig(t *testing.T) {
 	runTestAgent(t, client, func(cfg *AgentConfig) {
 		cfg.LicensePath = licensePath
 	}, func(a *Agent) {
-		signed, builtin := a.licenseManager.SignedLicense()
+		signed := a.licenseManager.SignedLicense()
 		require.Equal(t, lic, signed)
-		require.False(t, builtin)
 	})
 }
 
 func TestAgent_RetrieveLicense(t *testing.T) {
-	if licensemanager.BuiltinLicense {
-		t.Skip("test only applicable to builds without builtin licenses")
-	}
 
 	client := setupTestLicensedServer(t)
 
@@ -590,17 +585,15 @@ func TestAgent_RetrieveLicense(t *testing.T) {
 
 	// run the usual setup.
 	runTestAgent(t, client, nil, func(a *Agent) {
-		signed, builtin := a.licenseManager.SignedLicense()
+		signed := a.licenseManager.SignedLicense()
 		require.Equal(t, lic, signed)
-		require.False(t, builtin)
 	})
 }
 
 func TestAgent_RetrieveLicenseErrorWithoutAclToken(t *testing.T) {
-	if licensemanager.BuiltinLicense {
-		t.Skip("test only applicable to builds without builtin licenses")
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
 	}
-
 	s, err := testutil.NewTestServerConfigT(t, func(config *testutil.TestServerConfig) {
 		config.ACL = testutil.TestACLs{
 			Enabled: true,
@@ -653,24 +646,6 @@ func TestAgent_RetrieveLicenseErrorWithoutAclToken(t *testing.T) {
 	var statusErr api.StatusError
 	require.ErrorAs(t, err, &statusErr)
 	require.Equal(t, http.StatusForbidden, statusErr.Code)
-}
-
-func TestAgent_BuiltinLicense(t *testing.T) {
-	if !licensemanager.BuiltinLicense {
-		t.Skip("test only applicable to builds without builtin licenses")
-	}
-
-	client := setupTestLicensedServer(t)
-
-	// remove the license from the env so that
-	// the agent must retrieve it from the server
-	clearEnvLicense(t)
-
-	// run the usual setup.
-	runTestAgent(t, client, nil, func(a *Agent) {
-		_, builtin := a.licenseManager.SignedLicense()
-		require.True(t, builtin)
-	})
 }
 
 func TestAgent_AuthMethod(t *testing.T) {

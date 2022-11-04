@@ -14,9 +14,7 @@ import (
 
 	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
 	"github.com/stretchr/testify/require"
-	"gotest.tools/v3/env"
 
-	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/agent/structs"
 )
 
@@ -76,31 +74,4 @@ func TestLicenseGetSigned_ValidToken(t *testing.T) {
 	err = msgpackrpc.CallWithCodec(codec, "Operator.LicenseGetSigned", &args, &reply)
 	require.NoError(t, err)
 	require.NotEmpty(t, reply.Signed)
-}
-
-func TestLicenseGetSigned_Builtin(t *testing.T) {
-	if !licensemanager.BuiltinLicense {
-		t.Skip("test only applicable to builds with a builtin license")
-	}
-
-	// ensure that the test server comes up unlicensed
-	env.Patch(t, "CONSUL_LICENSE", "")
-	env.Patch(t, "CONSUL_LICENSE_PATH", "")
-
-	_, srv, codec := testACLServerWithConfig(t, nil, false)
-
-	waitForLeaderEstablishment(t, srv)
-
-	args := structs.LicenseGetRequest{
-		Datacenter: "dc1",
-		QueryOptions: structs.QueryOptions{
-			Token: TestDefaultInitialManagementToken,
-		},
-	}
-
-	var reply structs.StoredLicense
-	err := msgpackrpc.CallWithCodec(codec, "Operator.LicenseGetSigned", &args, &reply)
-	require.NoError(t, err)
-	require.Empty(t, reply.Signed)
-	require.False(t, reply.Valid)
 }

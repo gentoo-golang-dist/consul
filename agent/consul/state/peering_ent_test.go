@@ -861,6 +861,7 @@ func TestStore_PeeringTrustBundle_Watch_Partitioned(t *testing.T) {
 
 	var lastIdx uint64
 	lastIdx++
+	lastIdx = insertDummyPeeringsInPartitions(t, s, lastIdx)
 
 	// Set up an initial write so the radix tree can watch on "default/"
 	// otherwise the first watch will be on the root node and fire regardless
@@ -1003,7 +1004,10 @@ func TestStore_PeeringTrustBundle_Watch_Partitioned(t *testing.T) {
 
 func TestStore_PeeringTrustBundleWrite_Partitioned(t *testing.T) {
 	s := NewStateStore(nil)
+
+	_ = insertDummyPeeringsInPartitions(t, s, 1)
 	insertTestPeeringTrustBundlesPartitioned(t, s)
+
 	type testcase struct {
 		name  string
 		input *pbpeering.PeeringTrustBundle
@@ -1740,4 +1744,71 @@ func TestStateStore_PeeredServices_Enterprise(t *testing.T) {
 			require.Empty(t, got)
 		}
 	})
+}
+
+func insertDummyPeeringsInPartitions(t *testing.T, s *Store, idx uint64) uint64 {
+	err := s.PeeringWrite(idx, &pbpeering.PeeringWriteRequest{
+		Peering: &pbpeering.Peering{
+			Name: "initial",
+			ID:   "f56b378a-34d4-488c-8413-2862b5389353",
+		},
+	})
+	require.NoError(t, err)
+	idx++
+
+	err = s.PeeringWrite(idx, &pbpeering.PeeringWriteRequest{
+		Peering: &pbpeering.Peering{
+			Name: "foo",
+			ID:   testFooPeerID,
+		},
+	})
+	require.NoError(t, err)
+	idx++
+	err = s.PeeringWrite(idx, &pbpeering.PeeringWriteRequest{
+		Peering: &pbpeering.Peering{
+			Name:      "foo",
+			ID:        testPart1FooPeerID,
+			Partition: "part1",
+		},
+	})
+	require.NoError(t, err)
+	idx++
+
+	err = s.PeeringWrite(idx, &pbpeering.PeeringWriteRequest{
+		Peering: &pbpeering.Peering{
+			Name: "bar",
+			ID:   "01e17bff-241e-4bc8-b768-0b346f0daef7",
+		},
+	})
+	require.NoError(t, err)
+	idx++
+	err = s.PeeringWrite(idx, &pbpeering.PeeringWriteRequest{
+		Peering: &pbpeering.Peering{
+			Name:      "bar",
+			ID:        "314d005d-bb27-4776-92be-391b18884176",
+			Partition: "part1",
+		},
+	})
+	require.NoError(t, err)
+	idx++
+
+	err = s.PeeringWrite(idx, &pbpeering.PeeringWriteRequest{
+		Peering: &pbpeering.Peering{
+			Name: "baz",
+			ID:   "5f395387-bf4e-4104-82d3-391e5b3603bf",
+		},
+	})
+	require.NoError(t, err)
+	idx++
+	err = s.PeeringWrite(idx, &pbpeering.PeeringWriteRequest{
+		Peering: &pbpeering.Peering{
+			Name:      "baz",
+			ID:        "224dc750-2db9-4296-8adf-56f5e5642500",
+			Partition: "part1",
+		},
+	})
+	require.NoError(t, err)
+	idx++
+
+	return idx
 }

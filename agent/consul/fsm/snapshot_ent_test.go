@@ -352,8 +352,8 @@ func testFSM_SnapshotRestore_Ent(t *testing.T, partitionsInsteadOfAreas bool) {
 	require.NoError(t, fsm.state.PeeringWrite(35, &pbpeering.PeeringWriteRequest{
 		Peering: &pbpeering.Peering{
 			ID:        "1fabcd52-1d46-49b0-b1d8-71559aee47f5",
-			Name:      "baz",
-			Partition: "bar",
+			Name:      "qux",
+			Partition: "qux",
 		},
 	}))
 
@@ -433,13 +433,13 @@ func testFSM_SnapshotRestore_Ent(t *testing.T, partitionsInsteadOfAreas bool) {
 
 	// Verify peering is restored
 	idx, prngRestored, err := fsm2.state.PeeringRead(nil, state.Query{
-		Value:          "baz",
-		EnterpriseMeta: acl.EnterpriseMeta{Partition: "bar"},
+		Value:          "qux",
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: "qux"},
 	})
 	require.NoError(t, err)
-	require.Equal(t, uint64(35), idx)
+	require.Equal(t, uint64(36), idx)
 	require.NotNil(t, prngRestored)
-	require.Equal(t, "baz", prngRestored.Name)
+	require.Equal(t, "qux", prngRestored.Name)
 
 	// Verify peering trust bundle is restored
 	idx, ptbRestored, err := fsm2.state.PeeringTrustBundleRead(nil, state.Query{
