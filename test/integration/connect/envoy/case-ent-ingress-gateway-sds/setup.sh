@@ -5,9 +5,51 @@ set -euo pipefail
 docker_consul "primary" namespace write - <<< 'Name = "foo"' > /dev/null
 docker_consul "primary" namespace write - <<< 'Name = "bar"' > /dev/null
 
-# wait for bootstrap to apply config entries
-wait_for_config_entry ingress-gateway ingress-gateway
-wait_for_config_entry proxy-defaults global
+upsert_config_entry primary '
+kind = "proxy-defaults"
+name = "global"
+
+config {
+  protocol = "http"
+}
+'
+
+upsert_config_entry primary '
+kind = "ingress-gateway"
+name = "ingress-gateway"
+
+listeners = [
+  {
+    port     = 9998
+    protocol = "http"
+    services = [
+      {
+        name      = "s1"
+        namespace = "foo"
+        hosts     = ["foo.example.com"]
+        tls {
+          sds {
+            cluster_name  = "sds-cluster"
+            cert_resource = "foo.example.com"
+          }
+        }
+      },
+      {
+        # Route to s2 on a differet domain with different cert
+        name      = "s2"
+        namespace = "bar"
+        hosts     = ["www.example.com"]
+        tls {
+          sds {
+            cluster_name  = "sds-cluster"
+            cert_resource = "www.example.com"
+          }
+        }
+      }
+    ]
+  }
+]
+'
 
 register_services primary
 
