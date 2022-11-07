@@ -128,6 +128,9 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 			Err:           nil,
 		}
 	}
+	queryOpts := structs.QueryOptions{
+		Token: aclToken,
+	}
 
 	type verificationStage struct {
 		requiredWatches map[string]verifyWatchRequest
@@ -222,7 +225,6 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 		if meshGatewayProxyConfigValue != structs.MeshGatewayModeDefault {
 			ns.Proxy.MeshGateway.Mode = meshGatewayProxyConfigValue
 		}
-
 		stage0 := verificationStage{
 			requiredWatches: map[string]verifyWatchRequest{
 				intentionsWatchID: genVerifyIntentionWatch_Enterprise("web", "foo", "dc1", partition),
@@ -236,6 +238,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					OverrideMeshGateway: structs.MeshGatewayConfig{
 						Mode: meshGatewayProxyConfigValue,
 					},
+					QueryOptions: queryOpts,
 				}),
 				fmt.Sprintf("discovery-chain:%s/bar/api-failover-remote?dc=dc2", partition): genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
 					Name:                 "api-failover-remote",
@@ -246,6 +249,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					OverrideMeshGateway: structs.MeshGatewayConfig{
 						Mode: structs.MeshGatewayModeRemote,
 					},
+					QueryOptions: queryOpts,
 				}),
 				fmt.Sprintf("discovery-chain:%s/bar/api-failover-local?dc=dc2", partition): genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
 					Name:                 "api-failover-local",
@@ -256,6 +260,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					OverrideMeshGateway: structs.MeshGatewayConfig{
 						Mode: structs.MeshGatewayModeLocal,
 					},
+					QueryOptions: queryOpts,
 				}),
 				fmt.Sprintf("discovery-chain:%s/bar/api-failover-direct?dc=dc2", partition): genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
 					Name:                 "api-failover-direct",
@@ -266,6 +271,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					OverrideMeshGateway: structs.MeshGatewayConfig{
 						Mode: structs.MeshGatewayModeNone,
 					},
+					QueryOptions: queryOpts,
 				}),
 				fmt.Sprintf("discovery-chain:%s/bar/api-dc2", partition): genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
 					Name:                 "api-dc2",
@@ -276,6 +282,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					OverrideMeshGateway: structs.MeshGatewayConfig{
 						Mode: meshGatewayProxyConfigValue,
 					},
+					QueryOptions: queryOpts,
 				}),
 				"discovery-chain:west/default/api-west": genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
 					Name:                 "api-west",
@@ -286,6 +293,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					OverrideMeshGateway: structs.MeshGatewayConfig{
 						Mode: meshGatewayProxyConfigValue,
 					},
+					QueryOptions: queryOpts,
 				}),
 				"discovery-chain:east/default/api-east": genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
 					Name:                 "api-east",
@@ -296,6 +304,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					OverrideMeshGateway: structs.MeshGatewayConfig{
 						Mode: meshGatewayProxyConfigValue,
 					},
+					QueryOptions: queryOpts,
 				}),
 				"upstream:prepared_query:default/default/query": genVerifyPreparedQueryWatch("query", "dc1"),
 				rootsWatchID: genVerifyDCSpecificWatch("dc1"),
@@ -806,6 +815,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 							Datacenter:             "dc1",
 							OverrideConnectTimeout: 6 * time.Second,
 							OverrideMeshGateway:    structs.MeshGatewayConfig{Mode: structs.MeshGatewayModeRemote},
+							QueryOptions:           queryOpts,
 						}),
 					},
 					events: []UpdateEvent{
@@ -960,6 +970,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 							Datacenter:             "dc1",
 							OverrideConnectTimeout: 6 * time.Second,
 							OverrideMeshGateway:    structs.MeshGatewayConfig{Mode: structs.MeshGatewayModeRemote},
+							QueryOptions:           queryOpts,
 						}),
 					},
 					events: []UpdateEvent{
@@ -1096,6 +1107,10 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 			Result:        indexedRoots,
 			Err:           nil,
 		}
+	}
+
+	queryOpts := structs.QueryOptions{
+		Token: aclToken,
 	}
 
 	fooMeta := acl.EnterpriseMeta{Partition: "ap1", Namespace: "foo"}
@@ -1571,6 +1586,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 							EvaluateInNamespace:  "baz",
 							EvaluateInPartition:  "ap2",
 							Datacenter:           "dc1",
+							QueryOptions:         queryOpts,
 						}),
 						"discovery-chain:ap1/bar/db": genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
 							Name:                 "db",
@@ -1578,6 +1594,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 							EvaluateInNamespace:  "bar",
 							EvaluateInPartition:  "ap1",
 							Datacenter:           "dc1",
+							QueryOptions:         queryOpts,
 						}),
 						leafWatchID: genVerifyLeafWatchWithDNSSANs_Enterprise(
 							"ingress-gateway", "foo", "dc1",
