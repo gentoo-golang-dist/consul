@@ -37,6 +37,7 @@ func TestPartitionBackend_ForwardToDC(t *testing.T) {
 
 	conn, err := gogrpc.DialContext(ctx, s2.config.RPCAddr.String(),
 		gogrpc.WithContextDialer(newServerDialer(s2.config.RPCAddr.String())),
+		//nolint:staticcheck
 		gogrpc.WithInsecure(),
 		gogrpc.WithBlock())
 	require.NoError(t, err)
@@ -105,6 +106,7 @@ func TestPartitionBackend_ForwardToLeader(t *testing.T) {
 	// Dial server2 directly
 	conn, err := gogrpc.DialContext(ctx, server2.config.RPCAddr.String(),
 		gogrpc.WithContextDialer(newServerDialer(server2.config.RPCAddr.String())),
+		//nolint:staticcheck
 		gogrpc.WithInsecure(),
 		gogrpc.WithBlock())
 	require.NoError(t, err)
