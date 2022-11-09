@@ -67,6 +67,18 @@ namespace "ns1" {
 			expected: acl.Deny,
 		},
 		{
+			name: "namespace collision with imported service",
+			csn: CheckServiceNode{
+				Node: &Node{Node: "node1", PeerName: "cluster-02"},
+				Service: &NodeService{
+					Service:        "service-name",
+					EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
+					PeerName:       "cluster-02",
+				},
+			},
+			expected: acl.Deny,
+		},
+		{
 			name: "node read not authorized",
 			csn: CheckServiceNode{
 				Node: &Node{Node: "node2"},

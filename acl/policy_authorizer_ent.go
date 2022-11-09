@@ -1321,7 +1321,10 @@ func (p *partitionAuthorizer) NodeRead(name string, ctx *AuthorizerContext) Enfo
 	if !exportedFromPartition(p.config.LocalPartition, consumers) {
 		return Default
 	}
-	return p.canWriteToConsumer(consumers)
+	if p.canWriteToConsumer(consumers) == Allow || p.canReadAllNodesInConsumer(consumers) == Allow {
+		return Allow
+	}
+	return Default
 }
 
 func (p *partitionAuthorizer) NodeReadAll(ctx *AuthorizerContext) EnforcementDecision {
@@ -1439,7 +1442,11 @@ func (p *partitionAuthorizer) ServiceRead(name string, ctx *AuthorizerContext) E
 	if !exportedFromPartition(p.config.LocalPartition, consumers) {
 		return Default
 	}
-	return p.canWriteToConsumer(consumers)
+
+	if p.canWriteToConsumer(consumers) == Allow || p.canReadAllServicesInNamespaceOfConsumer(consumers) == Allow {
+		return Allow
+	}
+	return Default
 }
 
 // Returns true if there is an export to the partition of the AuthorizerContext
@@ -1452,6 +1459,105 @@ func exportedFromPartition(localPartition string, consumers []string) bool {
 		}
 	}
 	return false
+}
+
+func (p *partitionAuthorizer) canReadAllNodesInConsumer(consumers []string) EnforcementDecision {
+	// If the token's partition is non-default and a service has been exported to it,
+	// verify we have node:read to all nodes in the partition.
+	if p.config.LocalPartition != p.config.GetDefaultPartitionName() {
+		exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.config.LocalPartition)
+		if exactAuthz != nil {
+			decision := exactAuthz.allAllowed(func(authz *policyAuthorizer) EnforcementDecision {
+				return authz.NodeReadAll(nil)
+			})
+			if decision != Default {
+				return decision
+			}
+		}
+		if prefixAuthz != nil {
+			decision := prefixAuthz.allAllowed(func(authz *policyAuthorizer) EnforcementDecision {
+				return authz.NodeReadAll(nil)
+			})
+			if decision != Default {
+				return decision
+			}
+		}
+		return Default
+	}
+
+	// The token is in the default partition, so we have to check if we have permissions to read all
+	// nodes in
+	// any of the partitions the service has been exported to. Tokens in the default partition are
+	// a special case, and can have permissions for any node in any partition.
+	for _, d := range consumers {
+		exactAuthz, prefixAuthz := p.getPartitionAuthorizers(d)
+		if exactAuthz != nil {
+			decision := exactAuthz.allAllowed(func(authz *policyAuthorizer) EnforcementDecision {
+				return authz.NodeReadAll(nil)
+			})
+			if decision == Allow {
+				return decision
+			}
+		}
+		if prefixAuthz != nil {
+			decision := prefixAuthz.allAllowed(func(authz *policyAuthorizer) EnforcementDecision {
+				return authz.NodeReadAll(nil)
+			})
+			if decision == Allow {
+				return decision
+			}
+		}
+	}
+	return Default
+}
+
+func (p *partitionAuthorizer) canReadAllServicesInNamespaceOfConsumer(consumers []string) EnforcementDecision {
+	// If the token's partition is non-default and the service has been exported to it,
+	// verify we have service:read to all services in the partition.
+	if p.config.LocalPartition != p.config.GetDefaultPartitionName() {
+		exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.config.LocalPartition)
+		if exactAuthz != nil {
+			decision := exactAuthz.allAllowed(func(authz *policyAuthorizer) EnforcementDecision {
+				return authz.ServiceReadAll(nil)
+			})
+			if decision != Default {
+				return decision
+			}
+		}
+		if prefixAuthz != nil {
+			decision := prefixAuthz.allAllowed(func(authz *policyAuthorizer) EnforcementDecision {
+				return authz.ServiceReadAll(nil)
+			})
+			if decision == Allow {
+				return decision
+			}
+		}
+		return Default
+	}
+
+	// The token is in the default partition, so we have to check if we have permissions to read all
+	// services in any of the partitions the service has been exported to. Tokens in the default partition are
+	// a special case, and can have permissions for any service in any partition.
+	for _, d := range consumers {
+		exactAuthz, prefixAuthz := p.getPartitionAuthorizers(d)
+		if exactAuthz != nil {
+			decision := exactAuthz.allAllowed(func(authz *policyAuthorizer) EnforcementDecision {
+				return authz.ServiceReadAll(nil)
+			})
+			if decision == Allow {
+				return decision
+			}
+		}
+		if prefixAuthz != nil {
+			decision := prefixAuthz.allAllowed(func(authz *policyAuthorizer) EnforcementDecision {
+				return authz.ServiceReadAll(nil)
+			})
+			if decision == Allow {
+				return decision
+			}
+		}
+	}
+	return Default
 }
 
 func (p *partitionAuthorizer) canWriteToConsumer(consumers []string) EnforcementDecision {

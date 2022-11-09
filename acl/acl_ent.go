@@ -25,6 +25,9 @@ type EnterpriseConfig struct {
 	// LocalPartition is the local partition for the ACL identity of the authorizer.
 	LocalPartition string
 
+	// LocalNamespace is the local namespace for the ACL identity of the authorizer.
+	LocalNamespace string
+
 	// ExportFetcher is used for looking up information about exported services.
 	ExportFetcher ExportFetcher
 }
