@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"io/ioutil"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -208,7 +207,7 @@ func TestAgent_Enterprise_InferNamespace(t *testing.T) {
 		_, err := a.srv.AgentServiceMaintenance(resp, req)
 		require.NoError(t, err)
 		result := resp.Result()
-		body, _ := ioutil.ReadAll(result.Body)
+		body, _ := io.ReadAll(result.Body)
 		require.Equal(t, 200, result.StatusCode, string(body))
 		require.NotNil(t, a.State.Check(serviceMaintCheckID(structs.NewServiceID("my-service", &fooMeta))))
 	})

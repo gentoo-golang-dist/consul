@@ -9,7 +9,7 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
-	"io/ioutil"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -223,7 +223,7 @@ func TestLoginCommand_Enterprise_oidc(t *testing.T) {
 					}
 					defer resp.Body.Close()
 
-					data, err := ioutil.ReadAll(resp.Body)
+					data, err := io.ReadAll(resp.Body)
 					if err != nil {
 						resultCh <- result{err: err}
 						return
@@ -260,7 +260,7 @@ func TestLoginCommand_Enterprise_oidc(t *testing.T) {
 					require.Empty(t, ui.OutputWriter.String())
 					assert.Equal(t, tc.expectHTML, gotHTML)
 
-					raw, err := ioutil.ReadFile(tokenSinkFile)
+					raw, err := os.ReadFile(tokenSinkFile)
 					require.NoError(t, err)
 
 					token := strings.TrimSpace(string(raw))

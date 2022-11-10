@@ -4,7 +4,7 @@
 package licensemanager
 
 import (
-	"io/ioutil"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -18,9 +18,9 @@ func TestLoadLicense(t *testing.T) {
 	lic2 := filepath.Join(d, "two.lic")
 	licLinebreaks := filepath.Join(d, "linebreaks.lic")
 
-	require.NoError(t, ioutil.WriteFile(lic1, []byte("one"), 0600))
-	require.NoError(t, ioutil.WriteFile(lic2, []byte("two"), 0600))
-	require.NoError(t, ioutil.WriteFile(licLinebreaks, []byte("one\ntwo\r\nthree\r\n\r\n"), 0600))
+	require.NoError(t, os.WriteFile(lic1, []byte("one"), 0600))
+	require.NoError(t, os.WriteFile(lic2, []byte("two"), 0600))
+	require.NoError(t, os.WriteFile(licLinebreaks, []byte("one\ntwo\r\nthree\r\n\r\n"), 0600))
 
 	type testCase struct {
 		blobVar    string

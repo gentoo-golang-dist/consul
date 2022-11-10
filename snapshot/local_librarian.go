@@ -5,7 +5,6 @@ package snapshot
 
 import (
 	"fmt"
-	"io/ioutil"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -113,7 +112,7 @@ func (l *LocalLibrarian) Delete(id SnapshotID) error {
 
 // See Librarian.
 func (l *LocalLibrarian) List() (SnapshotIDs, error) {
-	contents, err := ioutil.ReadDir(l.config.Path)
+	contents, err := os.ReadDir(l.config.Path)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read path %q: %v", l.config.Path, err)
 	}

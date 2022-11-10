@@ -6,7 +6,7 @@ package licensemanager
 import (
 	"crypto/rand"
 	"encoding/base64"
-	"io/ioutil"
+	"io"
 	"testing"
 	"time"
 
@@ -85,7 +85,7 @@ func genLicense(t *testing.T, duration time.Duration, evaluation bool, flags map
 }
 
 func newManager(t *testing.T, initialLicense string, cfg *LicensingConfig) *LicenseManager {
-	logger := hclog.New(&hclog.LoggerOptions{Output: ioutil.Discard})
+	logger := hclog.New(&hclog.LoggerOptions{Output: io.Discard})
 	mgr, err := New(logger, cfg)
 	require.NoError(t, err)
 	_, err = mgr.Configure(initialLicense, nil, nil)
@@ -199,7 +199,7 @@ func TestManager_Configure(t *testing.T) {
 
 func TestManager_Temporary(t *testing.T) {
 
-	logger := hclog.New(&hclog.LoggerOptions{Output: ioutil.Discard})
+	logger := hclog.New(&hclog.LoggerOptions{Output: io.Discard})
 	mgr, err := New(logger, &LicensingConfig{ExpirationCheckInterval: time.Minute})
 	require.NoError(t, err)
 	_, err = mgr.Configure("", nil, nil)

@@ -6,7 +6,6 @@ package login
 import (
 	"errors"
 	"fmt"
-	"io/ioutil"
 	"net"
 	"net/http"
 	"os"
@@ -262,7 +261,7 @@ func isWSL() bool {
 	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
 		return false
 	}
-	data, err := ioutil.ReadFile("/proc/version")
+	data, err := os.ReadFile("/proc/version")
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Unable to read /proc/version.\n")
 		return false

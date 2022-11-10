@@ -6,7 +6,6 @@ package snapshot
 import (
 	"fmt"
 	"io"
-	"io/ioutil"
 	"os"
 	"reflect"
 	"sort"
@@ -25,7 +24,7 @@ func (l *testLibrarian) Create(id SnapshotID, snap *os.File) error {
 	l.Lock()
 	defer l.Unlock()
 
-	if _, err := io.Copy(ioutil.Discard, snap); err != nil {
+	if _, err := io.Copy(io.Discard, snap); err != nil {
 		return err
 	}
 	l.snaps = append(l.snaps, id)
