@@ -8,7 +8,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
-	"io/ioutil"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/http/httputil"
@@ -123,7 +123,7 @@ func TestAgent_TruncatedStream(t *testing.T) {
 		require.NoError(t, err)
 		defer rc.Close()
 
-		inputData, err = ioutil.ReadAll(rc)
+		inputData, err = io.ReadAll(rc)
 		require.NoError(t, err)
 	}
 
@@ -930,7 +930,7 @@ func moveLicenseToTempDir(t *testing.T) (string, string) {
 
 	signed := loadLicense(t)
 
-	require.NoError(t, ioutil.WriteFile(licFile, []byte(signed), 0600))
+	require.NoError(t, os.WriteFile(licFile, []byte(signed), 0600))
 
 	// clear the license from the env for the remainder of the test
 	clearEnvLicense(t)

@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/ioutil"
 	"net/http"
 	"os"
 	"sync"
@@ -693,7 +692,7 @@ func (a *Agent) snapshotAndRotate() error {
 	defer snap.Close()
 
 	// Stream this snapshot to disk in the scratch space first.
-	tmpFile, err := ioutil.TempFile(a.config.LocalScratchPath, "unverified-snapshot")
+	tmpFile, err := os.CreateTemp(a.config.LocalScratchPath, "unverified-snapshot")
 	if err != nil {
 		return fmt.Errorf("could not open local scratch file for saving the unverified snapshot: %v", err)
 	}

@@ -5,7 +5,6 @@ package licensemanager
 
 import (
 	"fmt"
-	"io/ioutil"
 	"os"
 	"regexp"
 )
@@ -38,7 +37,7 @@ func LoadLicense(path string) (string, error) {
 
 	// read the license from the path
 	if path != "" {
-		license, err := ioutil.ReadFile(path)
+		license, err := os.ReadFile(path)
 		if err != nil {
 			return "", fmt.Errorf("error reading from license file %q: %w", path, err)
 		}

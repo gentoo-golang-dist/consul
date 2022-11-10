@@ -4,7 +4,6 @@
 package agent
 
 import (
-	"io/ioutil"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,7 +22,7 @@ func TestSnapshotAgentCommand_noTabs(t *testing.T) {
 }
 
 func TestSnapshotAgentCommand_Validation(t *testing.T) {
-	dir, err := ioutil.TempDir("", "snapshot")
+	dir, err := os.MkdirTemp("", "snapshot")
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -80,7 +79,7 @@ func run(t *testing.T, args []string) {
 	ui := cli.NewMockUi()
 	c := New(ui, "", nil)
 
-	dir, err := ioutil.TempDir("", "snapshot")
+	dir, err := os.MkdirTemp("", "snapshot")
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}

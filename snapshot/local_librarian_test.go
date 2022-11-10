@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"fmt"
 	"io"
-	"io/ioutil"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -17,7 +16,7 @@ import (
 )
 
 func TestLocalLibrarian(t *testing.T) {
-	dir, err := ioutil.TempDir("", "librarian")
+	dir, err := os.MkdirTemp("", "librarian")
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -31,7 +30,7 @@ func TestLocalLibrarian(t *testing.T) {
 	// Write a random file to the snapshot path.
 	safeContents := []byte("don't touch this")
 	safeFilename := filepath.Join(dir, "safe.snap")
-	if err := ioutil.WriteFile(safeFilename, safeContents, os.ModePerm); err != nil {
+	if err := os.WriteFile(safeFilename, safeContents, os.ModePerm); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -45,7 +44,7 @@ func TestLocalLibrarian(t *testing.T) {
 		}
 
 		filename := filepath.Join(dir, l.makeFileName(id, ".snap"))
-		written, err := ioutil.ReadFile(filename)
+		written, err := os.ReadFile(filename)
 		if err != nil {
 			t.Fatalf("err: %v", err)
 		}
@@ -95,7 +94,7 @@ func TestLocalLibrarian(t *testing.T) {
 	}
 
 	// Make sure the safe file wasn't harmed.
-	written, err := ioutil.ReadFile(safeFilename)
+	written, err := os.ReadFile(safeFilename)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -105,7 +104,7 @@ func TestLocalLibrarian(t *testing.T) {
 }
 
 func TestLocalLibrarian_Path_Issues(t *testing.T) {
-	dir, err := ioutil.TempDir("", "librarian")
+	dir, err := os.MkdirTemp("", "librarian")
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -113,7 +112,7 @@ func TestLocalLibrarian_Path_Issues(t *testing.T) {
 
 	// Give a file that's not a directory.
 	badPath := filepath.Join(dir, "bad")
-	if err := ioutil.WriteFile(badPath, []byte{}, os.ModePerm); err != nil {
+	if err := os.WriteFile(badPath, []byte{}, os.ModePerm); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -138,7 +137,7 @@ func TestLocalLibrarian_Path_Issues(t *testing.T) {
 // that will dump the provided byte slice into a temp file in the provided
 // directory first.
 func createWithByteSlice(l Librarian, id SnapshotID, tempDir string, data []byte) error {
-	f, err := ioutil.TempFile(tempDir, "scratch")
+	f, err := os.CreateTemp(tempDir, "scratch")
 	if err != nil {
 		return err
 	}

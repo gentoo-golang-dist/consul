@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"fmt"
 	"io"
-	"io/ioutil"
 	"os"
 	"reflect"
 	"sort"
@@ -82,7 +81,7 @@ func (s *testS3) ListObjectsPaginated(input *s3.ListObjectsInput) ([]*s3.ListObj
 }
 
 func TestS3Librarian(t *testing.T) {
-	dir, err := ioutil.TempDir("", "s3-librarian")
+	dir, err := os.MkdirTemp("", "s3-librarian")
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -155,7 +154,7 @@ func TestS3Librarian(t *testing.T) {
 }
 
 func TestS3LibrarianWithEncryption(t *testing.T) {
-	dir, err := ioutil.TempDir("", "s3-librarian")
+	dir, err := os.MkdirTemp("", "s3-librarian")
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -250,7 +249,7 @@ func TestS3LibrarianWithEncryption(t *testing.T) {
 }
 
 func TestS3LibrarianWithStaticSnapshots(t *testing.T) {
-	dir, err := ioutil.TempDir("", "s3-librarian")
+	dir, err := os.MkdirTemp("", "s3-librarian")
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}

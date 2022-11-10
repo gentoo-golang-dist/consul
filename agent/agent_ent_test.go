@@ -12,7 +12,6 @@ import (
 	"encoding/base64"
 	"fmt"
 	"io"
-	"io/ioutil"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -197,7 +196,7 @@ func TestAgent_LicenseTerminationBehavior(t *testing.T) {
 
 	// Prod license that is post termination, with no build date, should continue to work
 	prodLic := genLicense(t, -time.Hour*25, false, allModules)
-	require.NoError(t, ioutil.WriteFile(licensePath, []byte(prodLic), 0600))
+	require.NoError(t, os.WriteFile(licensePath, []byte(prodLic), 0600))
 
 	t.Run("server", func(t *testing.T) {
 		a := TestAgent{HCL: fmt.Sprintf(`license_path = "%s"`, licensePath)}
@@ -213,7 +212,7 @@ func TestAgent_LicenseTerminationBehavior(t *testing.T) {
 
 	// Eval license that is post termination should not work
 	evalLic := genLicense(t, -time.Hour*25, true, allModules)
-	require.NoError(t, ioutil.WriteFile(licensePath, []byte(evalLic), 0600))
+	require.NoError(t, os.WriteFile(licensePath, []byte(evalLic), 0600))
 
 	t.Run("server", func(t *testing.T) {
 		a := TestAgent{HCL: fmt.Sprintf(`license_path = "%s"`, licensePath)}
@@ -229,7 +228,7 @@ func TestAgent_LicenseTerminationBehavior(t *testing.T) {
 
 	// Eval license that is post-expiration and pre-termination (0h > duration > -24h) should work
 	evalLic2 := genLicense(t, -time.Hour*12, true, allModules)
-	require.NoError(t, ioutil.WriteFile(licensePath, []byte(evalLic2), 0600))
+	require.NoError(t, os.WriteFile(licensePath, []byte(evalLic2), 0600))
 
 	t.Run("server", func(t *testing.T) {
 		a := TestAgent{HCL: fmt.Sprintf(`license_path = "%s"`, licensePath)}
@@ -318,7 +317,7 @@ func TestLicenseReload_Server_ConfigLicense_Config(t *testing.T) {
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1", testrpc.WithToken(TestDefaultInitialManagementToken))
 
 	// now overwrite the license we put on disk
-	require.NoError(t, ioutil.WriteFile(licensePath, []byte(signed), 0600))
+	require.NoError(t, os.WriteFile(licensePath, []byte(signed), 0600))
 
 	// now that the test agent is up we need to rewrite the license and reload the config
 	// specifically here we are unsetting the license to force a licensing error because
@@ -348,7 +347,7 @@ func TestLicenseReload_Client_ConfigLicense_NoConfig(t *testing.T) {
 	// license so that we can distinguish between the servers license and
 	// the clients config based license (basically ensure auto-retrieval isn't
 	// happening)
-	require.NoError(t, ioutil.WriteFile(licensePath, []byte(signed1), 0600))
+	require.NoError(t, os.WriteFile(licensePath, []byte(signed1), 0600))
 
 	a := licenseAgent(t, fmt.Sprintf(`
 	server = false
@@ -392,7 +391,7 @@ func TestLicenseReload_Client_ConfigLicense_NoConfig_NotJoined(t *testing.T) {
 	// license so that we can distinguish between the servers license and
 	// the clients config based license (basically ensure auto-retrieval isn't
 	// happening)
-	require.NoError(t, ioutil.WriteFile(licensePath, []byte(signed1), 0600))
+	require.NoError(t, os.WriteFile(licensePath, []byte(signed1), 0600))
 
 	a := licenseAgent(t, fmt.Sprintf(`
 	server = false
@@ -425,7 +424,7 @@ func TestLicenseReload_Client_ConfigLicense_Config(t *testing.T) {
 	// license so that we can distinguish between the servers license and
 	// the clients config based license (basically ensure auto-retrieval isn't
 	// happening)
-	require.NoError(t, ioutil.WriteFile(licensePath, []byte(signed1), 0600))
+	require.NoError(t, os.WriteFile(licensePath, []byte(signed1), 0600))
 
 	signed2 := genLicense(t, time.Hour, false, allModules)
 
@@ -446,7 +445,7 @@ func TestLicenseReload_Client_ConfigLicense_Config(t *testing.T) {
 	require.Equal(t, signed1, initSigned)
 
 	// now overwrite the license we put on disk
-	require.NoError(t, ioutil.WriteFile(licensePath, []byte(signed2), 0600))
+	require.NoError(t, os.WriteFile(licensePath, []byte(signed2), 0600))
 
 	// now that the test agent is up we need to reload the license. The only
 	// parts of the config that are reloadable are the license path. From there
@@ -516,7 +515,7 @@ func TestLicenseReload_Client_AutoLicense_Config(t *testing.T) {
 	// license so that we can distinguish between the servers license and
 	// the clients config based license (basically ensure auto-retrieval isn't
 	// happening)
-	require.NoError(t, ioutil.WriteFile(licensePath, []byte(signed1), 0600))
+	require.NoError(t, os.WriteFile(licensePath, []byte(signed1), 0600))
 
 	a := licenseAgent(t, fmt.Sprintf(`
 	server = false
@@ -576,7 +575,7 @@ func TestLicenseReload_Client_AutoLicense_SerfNotifications(t *testing.T) {
 	// license so that we can distinguish between the servers license and
 	// the clients config based license (basically ensure auto-retrieval isn't
 	// happening)
-	require.NoError(t, ioutil.WriteFile(licensePath, []byte(updateSigned), 0600))
+	require.NoError(t, os.WriteFile(licensePath, []byte(updateSigned), 0600))
 
 	// start the client agent, it should retrieve its license from the servers
 	a := licenseAgent(t, fmt.Sprintf(`
@@ -619,7 +618,7 @@ func moveLicenseToTempDir(t *testing.T) (string, string) {
 	signed, err := licensemanager.LoadLicense("")
 	require.NoError(t, err)
 
-	require.NoError(t, ioutil.WriteFile(licFile, []byte(signed), 0600))
+	require.NoError(t, os.WriteFile(licFile, []byte(signed), 0600))
 
 	// clear the license from the env for the remainder of the test
 	clearEnvLicense(t)
@@ -969,9 +968,9 @@ func TestAutoConfig_Integration_Partitioned(t *testing.T) {
 	caFile := filepath.Join(cfgDir, "cacert.pem")
 	keyFile := filepath.Join(cfgDir, "key.pem")
 
-	require.NoError(t, ioutil.WriteFile(certFile, []byte(cert), 0600))
-	require.NoError(t, ioutil.WriteFile(caFile, []byte(cacert), 0600))
-	require.NoError(t, ioutil.WriteFile(keyFile, []byte(key), 0600))
+	require.NoError(t, os.WriteFile(certFile, []byte(cert), 0600))
+	require.NoError(t, os.WriteFile(caFile, []byte(cacert), 0600))
+	require.NoError(t, os.WriteFile(keyFile, []byte(key), 0600))
 
 	// generate a gossip key
 	gossipKey := make([]byte, 32)
@@ -1195,7 +1194,7 @@ func TestAutoConfig_Integration_Partitioned(t *testing.T) {
 			require.NotEqual(r, cert1, client.Agent.tlsConfigurator.Cert())
 
 			// check that the on disk certs match expectations
-			data, err := ioutil.ReadFile(filepath.Join(client.DataDir, "auto-config.json"))
+			data, err := os.ReadFile(filepath.Join(client.DataDir, "auto-config.json"))
 			require.NoError(r, err)
 			rdr := strings.NewReader(string(data))
 
@@ -1233,9 +1232,9 @@ func TestAutoConfig_Integration_Segments(t *testing.T) {
 	caFile := filepath.Join(cfgDir, "cacert.pem")
 	keyFile := filepath.Join(cfgDir, "key.pem")
 
-	require.NoError(t, ioutil.WriteFile(certFile, []byte(cert), 0600))
-	require.NoError(t, ioutil.WriteFile(caFile, []byte(cacert), 0600))
-	require.NoError(t, ioutil.WriteFile(keyFile, []byte(key), 0600))
+	require.NoError(t, os.WriteFile(certFile, []byte(cert), 0600))
+	require.NoError(t, os.WriteFile(caFile, []byte(cacert), 0600))
+	require.NoError(t, os.WriteFile(keyFile, []byte(key), 0600))
 
 	// generate a gossip key
 	gossipKey := make([]byte, 32)
@@ -1451,7 +1450,7 @@ func TestAutoConfig_Integration_Segments(t *testing.T) {
 			require.NotEqual(r, cert1, client.Agent.tlsConfigurator.Cert())
 
 			// check that the on disk certs match expectations
-			data, err := ioutil.ReadFile(filepath.Join(client.DataDir, "auto-config.json"))
+			data, err := os.ReadFile(filepath.Join(client.DataDir, "auto-config.json"))
 			require.NoError(r, err)
 			rdr := strings.NewReader(string(data))
 
@@ -1487,9 +1486,9 @@ func TestAgent_AutoEncrypt_Partitioned(t *testing.T) {
 	caFile := filepath.Join(cfgDir, "cacert.pem")
 	keyFile := filepath.Join(cfgDir, "key.pem")
 
-	require.NoError(t, ioutil.WriteFile(certFile, []byte(cert), 0600))
-	require.NoError(t, ioutil.WriteFile(caFile, []byte(cacert), 0600))
-	require.NoError(t, ioutil.WriteFile(keyFile, []byte(key), 0600))
+	require.NoError(t, os.WriteFile(certFile, []byte(cert), 0600))
+	require.NoError(t, os.WriteFile(caFile, []byte(cacert), 0600))
+	require.NoError(t, os.WriteFile(keyFile, []byte(key), 0600))
 
 	hclConfig := TestACLConfigWithParams(nil) + `
 		verify_incoming = true

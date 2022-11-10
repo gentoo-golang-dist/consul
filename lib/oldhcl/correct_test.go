@@ -1,7 +1,7 @@
 package oldhcl
 
 import (
-	"io/ioutil"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -352,7 +352,7 @@ func TestMaybeCorrectMultilineStrings_via_old_TestDecode_interface(t *testing.T)
 
 	for _, tc := range cases {
 		t.Run(tc.File, func(t *testing.T) {
-			d, err := ioutil.ReadFile(filepath.Join(fixtureDir, tc.File))
+			d, err := os.ReadFile(filepath.Join(fixtureDir, tc.File))
 			require.NoError(t, err)
 
 			corrected := MaybeCorrectMultilineStrings(string(d))
