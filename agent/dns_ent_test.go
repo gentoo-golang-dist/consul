@@ -253,6 +253,7 @@ func TestDNS_Enterprise_PartitionedServices(t *testing.T) {
 			"db.service.default.ns.alpha.ap.dc1.dc.consul.",
 			"db.service.default.ns.alpha.ap.consul.",
 			"db.service.alpha.ap.consul.",
+			"db.service.alpha.ap.dc1.dc.ignore.peer.consul.", // service queries currently ignore peer
 		}
 		invalidQuestions := []string{
 			// Queries with both peer and dc are not supported.
@@ -382,6 +383,7 @@ func TestDNS_VirtualIPLookup_NondefaultPartitions(t *testing.T) {
 			question: []string{
 				"db.virtual.alpha.ap.frontend.peer.consul.",
 				"db.virtual.default.ns.alpha.ap.frontend.peer.consul.",
+				"db.virtual.alpha.ap.frontend.peer.ignore.dc.consul.", // virtual queries currently ignore the dc
 			},
 			expect: "240.0.0.1",
 			invalidQuestion: []string{

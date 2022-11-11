@@ -34,7 +34,6 @@ func (d *DNSServer) parseLocality(labels []string, cfg *dnsConfig) (queryLocalit
 		// - [.<namespace>.ns][.<partition>.ap][.<datacenter>.dc]
 		// - <namespace>.<datacenter>
 		// - [.<namespace>.ns][.<partition>.ap][.<peer>.peer]
-		// - [.<partition>.ap][.<peer>.peer]
 		for i := 0; i < n; i += 2 {
 			switch labels[i+1] {
 			case "ns":
