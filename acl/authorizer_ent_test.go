@@ -10,16 +10,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func (m *mockAuthorizer) NamespaceRead(segment string, ctx *AuthorizerContext) EnforcementDecision {
-	ret := m.Called(segment, ctx)
-	return ret.Get(0).(EnforcementDecision)
-}
-
-func (m *mockAuthorizer) NamespaceWrite(segment string, ctx *AuthorizerContext) EnforcementDecision {
-	ret := m.Called(segment, ctx)
-	return ret.Get(0).(EnforcementDecision)
-}
-
 func TestACL_enforceEnterprise(t *testing.T) {
 	type testCase struct {
 		method   string
@@ -70,7 +60,7 @@ func TestACL_enforceEnterprise(t *testing.T) {
 
 	for _, tcase := range cases {
 		t.Run(testName(tcase), func(t *testing.T) {
-			m := &mockAuthorizer{}
+			m := &MockAuthorizer{}
 
 			if tcase.err == "" {
 				var nilCtx *AuthorizerContext
