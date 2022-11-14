@@ -70,8 +70,10 @@ func (c *Client) DatacenterSupportsNamespaces() bool {
 	}
 
 	state := serversFeatureState{
-		supported: true,
-		found:     false,
+		supported:   true,
+		found:       false,
+		featureName: "namespaces",
+		featureFlag: gossipFeatureFlagNamespaces,
 	}
 
 	// check the servers in the local DC
