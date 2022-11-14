@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/hashicorp/consul/agent/consul"
+	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/miekg/dns"
 	"github.com/stretchr/testify/require"
 
@@ -252,6 +254,10 @@ func TestDNS_Enterprise_PartitionedServices(t *testing.T) {
 			"db.service.default.ns.alpha.ap.consul.",
 			"db.service.alpha.ap.consul.",
 		}
+		invalidQuestions := []string{
+			// Queries with both peer and dc are not supported.
+			"db.service.alpha.ap.dc1.dc.ignore.peer.consul.",
+		}
 		for _, question := range questions {
 			m := new(dns.Msg)
 			m.SetQuestion(question, dns.TypeSRV)
@@ -273,7 +279,153 @@ func TestDNS_Enterprise_PartitionedServices(t *testing.T) {
 			require.Equal(t, "c6120105.addr.dc1.consul.", aRec.Hdr.Name)
 			require.Equal(t, "198.18.1.5", aRec.A.String())
 		}
+		for _, question := range invalidQuestions {
+			m := new(dns.Msg)
+			m.SetQuestion(question, dns.TypeA)
+
+			c := new(dns.Client)
+			in, _, err := c.Exchange(m, a.DNSAddr())
+			require.Nil(t, err)
+			require.Len(t, in.Answer, 0)
+			require.Equal(t, dns.RcodeNameError, in.Rcode)
+		}
 	})
+}
+
+func TestDNS_VirtualIPLookup_NondefaultPartitions(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+
+	a := StartTestAgent(t, TestAgent{HCL: ``, Overrides: `peering = { test_allow_peer_registrations = true }`})
+	defer a.Shutdown()
+
+	testrpc.WaitForLeader(t, a.RPC, "dc1")
+
+	_, err := upsertTestPartition(a.RPCClientPartitions(), "", "alpha", nil)
+	require.NoError(t, err)
+
+	_, err = upsertTestNamespaceInPartition(a.RPC, "", "dc1", "foo", "alpha", nil)
+	require.NoError(t, err)
+
+	server, ok := a.delegate.(*consul.Server)
+	require.True(t, ok)
+
+	// The proxy service will not receive a virtual IP if the server is not assigning virtual IPs yet.
+	retry.Run(t, func(r *retry.R) {
+		_, entry, err := server.FSM().State().SystemMetadataGet(nil, structs.SystemMetadataVirtualIPsEnabled)
+		require.NoError(r, err)
+		require.NotNil(r, entry)
+	})
+
+	type testCase struct {
+		name            string
+		reg             *structs.RegisterRequest
+		question        []string
+		invalidQuestion []string
+		expect          string
+	}
+
+	run := func(t *testing.T, tc testCase) {
+		var out struct{}
+		require.Nil(t, a.RPC("Catalog.Register", tc.reg, &out))
+
+		// Ensure these queries are successful
+		for _, q := range tc.question {
+			m := new(dns.Msg)
+			m.SetQuestion(q, dns.TypeA)
+
+			c := new(dns.Client)
+			in, _, err := c.Exchange(m, a.DNSAddr())
+			require.Nil(t, err)
+			require.Len(t, in.Answer, 1)
+
+			aRec, ok := in.Answer[0].(*dns.A)
+			require.True(t, ok)
+			require.Equal(t, tc.expect, aRec.A.String())
+		}
+		// Ensure these queries fail.
+		for _, q := range tc.invalidQuestion {
+			m := new(dns.Msg)
+			m.SetQuestion(q, dns.TypeA)
+
+			c := new(dns.Client)
+			in, _, err := c.Exchange(m, a.DNSAddr())
+			require.Nil(t, err)
+			require.Len(t, in.Answer, 0)
+			require.Equal(t, dns.RcodeNameError, in.Rcode)
+		}
+	}
+
+	tt := []testCase{
+		{
+			name: "imported service non-default partition",
+			reg: &structs.RegisterRequest{
+				PeerName:   "frontend",
+				Datacenter: "dc1",
+				Node:       "foo",
+				Address:    "127.0.0.55",
+				Service: &structs.NodeService{
+					PeerName: "frontend",
+					Kind:     structs.ServiceKindConnectProxy,
+					Service:  "web-proxy",
+					Port:     12345,
+					Proxy: structs.ConnectProxyConfig{
+						DestinationServiceName: "db",
+					},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "alpha"},
+				},
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: "alpha"},
+			},
+			question: []string{
+				"db.virtual.alpha.ap.frontend.peer.consul.",
+				"db.virtual.default.ns.alpha.ap.frontend.peer.consul.",
+			},
+			expect: "240.0.0.1",
+			invalidQuestion: []string{
+				// Queries with both peer and dc are not supported.
+				"db.virtual.frontend.peer.dc1.dc.consul.",
+				"db.virtual.alpha.ap.frontend.peer.dc1.dc.consul.",
+			},
+		},
+		{
+			name: "imported service non-default partition, non-default ns",
+			reg: &structs.RegisterRequest{
+				PeerName:   "frontend",
+				Datacenter: "dc1",
+				Node:       "foo",
+				Address:    "127.0.0.55",
+				Service: &structs.NodeService{
+					PeerName: "frontend",
+					Kind:     structs.ServiceKindConnectProxy,
+					Service:  "web-proxy",
+					Port:     12345,
+					Proxy: structs.ConnectProxyConfig{
+						DestinationServiceName: "db",
+					},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "alpha", Namespace: "foo"},
+				},
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: "alpha", Namespace: "foo"},
+			},
+			question: []string{
+				"db.virtual.foo.ns.alpha.ap.frontend.peer.consul.",
+			},
+			expect: "240.0.0.2",
+			invalidQuestion: []string{
+				// Queries with both peer and dc are not supported.
+				"db.virtual.foo.ns.alpha.ap.frontend.peer.dc1.dc.consul.",
+				"db.virtual.foo.ns.alpha.ap.dc1.dc.frontend.peer.consul.",
+			},
+		},
+	}
+
+	for _, tc := range tt {
+		t.Run(tc.name, func(t *testing.T) {
+			run(t, tc)
+		})
+	}
 }
 
 func TestDNS_Enterprise_LookupNodeInOtherPartition(t *testing.T) {

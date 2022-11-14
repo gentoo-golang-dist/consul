@@ -33,6 +33,7 @@ func (d *DNSServer) parseLocality(labels []string, cfg *dnsConfig) (queryLocalit
 		// Support the following formats:
 		// - [.<namespace>.ns][.<partition>.ap][.<datacenter>.dc]
 		// - <namespace>.<datacenter>
+		// - [.<namespace>.ns][.<partition>.ap][.<peer>.peer]
 		for i := 0; i < n; i += 2 {
 			switch labels[i+1] {
 			case "ns":
@@ -41,6 +42,8 @@ func (d *DNSServer) parseLocality(labels []string, cfg *dnsConfig) (queryLocalit
 				locality.EnterpriseMeta.Partition = labels[i]
 			case "dc":
 				locality.datacenter = labels[i]
+			case "peer":
+				locality.peerOrDatacenter = labels[i]
 			default:
 				// The only case in which labels[i+1] is allowed to be a value
 				// other than ns, ap, or dc is if n == 2 to support the format:
@@ -53,6 +56,10 @@ func (d *DNSServer) parseLocality(labels []string, cfg *dnsConfig) (queryLocalit
 					return queryLocality{}, false
 				}
 			}
+		}
+		// Return error when both datacenter and peer are specified.
+		if locality.datacenter != "" && locality.peerOrDatacenter != "" {
+			return queryLocality{}, false
 		}
 
 		return locality, true
