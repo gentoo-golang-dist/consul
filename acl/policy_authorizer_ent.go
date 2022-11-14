@@ -179,7 +179,7 @@ func (n *namespaceAuthorizer) targetNamespace(ctx *AuthorizerContext) string {
 	return n.config.GetDefaultNamespaceName()
 }
 
-func (n *namespaceAuthorizer) getNamespaceAuthorizers(ns string) (exact *policyAuthorizer, prefix *policyAuthorizer) {
+func (n *namespaceAuthorizer) getAuthorizersForNamespace(ns string) (exact *policyAuthorizer, prefix *policyAuthorizer) {
 	n.namespaces.WalkPath(ns, func(path string, leaf interface{}) bool {
 		authorizers := leaf.(*namespaceAuthorizerRadixLeaf)
 		if authorizers.exact != nil && path == ns {
@@ -280,7 +280,7 @@ func (n *namespaceAuthorizer) ACLRead(ctx *AuthorizerContext) EnforcementDecisio
 		})
 	}
 
-	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(n.targetNamespace(ctx))
+	exactAuthz, prefixAuthz := n.getAuthorizersForNamespace(n.targetNamespace(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.ACLRead(ctx); decision != Default {
 			return decision
@@ -296,7 +296,7 @@ func (n *namespaceAuthorizer) ACLRead(ctx *AuthorizerContext) EnforcementDecisio
 
 // ACLWrite checks for permission to manipulate ACLs
 func (n *namespaceAuthorizer) ACLWrite(ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(n.targetNamespace(ctx))
+	exactAuthz, prefixAuthz := n.getAuthorizersForNamespace(n.targetNamespace(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.ACLWrite(ctx); decision != Default {
 			return decision
@@ -314,7 +314,7 @@ func (n *namespaceAuthorizer) ACLWrite(ctx *AuthorizerContext) EnforcementDecisi
 // given node.
 func (n *namespaceAuthorizer) AgentRead(node string, ctx *AuthorizerContext) EnforcementDecision {
 	// agent rules are only allowed in the default namespace
-	authz, _ := n.getNamespaceAuthorizers(n.config.GetDefaultNamespaceName())
+	authz, _ := n.getAuthorizersForNamespace(n.config.GetDefaultNamespaceName())
 	if authz != nil {
 		return authz.AgentRead(node, ctx)
 	}
@@ -325,7 +325,7 @@ func (n *namespaceAuthorizer) AgentRead(node string, ctx *AuthorizerContext) Enf
 // for a given node.
 func (n *namespaceAuthorizer) AgentWrite(node string, ctx *AuthorizerContext) EnforcementDecision {
 	// agent rules are only allowed in the default namespace
-	authz, _ := n.getNamespaceAuthorizers(n.config.GetDefaultNamespaceName())
+	authz, _ := n.getAuthorizersForNamespace(n.config.GetDefaultNamespaceName())
 	if authz != nil {
 		return authz.AgentWrite(node, ctx)
 	}
@@ -335,7 +335,7 @@ func (n *namespaceAuthorizer) AgentWrite(node string, ctx *AuthorizerContext) En
 // EventRead determines if a specific event can be queried.
 func (n *namespaceAuthorizer) EventRead(name string, ctx *AuthorizerContext) EnforcementDecision {
 	// event rules are only allowed in the default namespace
-	authz, _ := n.getNamespaceAuthorizers(n.config.GetDefaultNamespaceName())
+	authz, _ := n.getAuthorizersForNamespace(n.config.GetDefaultNamespaceName())
 	if authz != nil {
 		return authz.EventRead(name, ctx)
 	}
@@ -345,7 +345,7 @@ func (n *namespaceAuthorizer) EventRead(name string, ctx *AuthorizerContext) Enf
 // EventWrite determines if a specific event may be fired.
 func (n *namespaceAuthorizer) EventWrite(name string, ctx *AuthorizerContext) EnforcementDecision {
 	// event rules are only allowed in the default namespace
-	authz, _ := n.getNamespaceAuthorizers(n.config.GetDefaultNamespaceName())
+	authz, _ := n.getAuthorizersForNamespace(n.config.GetDefaultNamespaceName())
 	if authz != nil {
 		return authz.EventWrite(name, ctx)
 	}
@@ -369,7 +369,7 @@ func (n *namespaceAuthorizer) IntentionRead(prefix string, ctx *AuthorizerContex
 		})
 	}
 
-	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(ns)
+	exactAuthz, prefixAuthz := n.getAuthorizersForNamespace(ns)
 	if exactAuthz != nil {
 		if decision := exactAuthz.IntentionRead(prefix, ctx); decision != Default {
 			return decision
@@ -394,7 +394,7 @@ func (n *namespaceAuthorizer) IntentionWrite(prefix string, ctx *AuthorizerConte
 		})
 	}
 
-	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(ns)
+	exactAuthz, prefixAuthz := n.getAuthorizersForNamespace(ns)
 	if exactAuthz != nil {
 		if decision := exactAuthz.IntentionWrite(prefix, ctx); decision != Default {
 			return decision
@@ -410,7 +410,7 @@ func (n *namespaceAuthorizer) IntentionWrite(prefix string, ctx *AuthorizerConte
 
 // KeyList checks for permission to list keys under a prefix
 func (n *namespaceAuthorizer) KeyList(keyPrefix string, ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(n.targetNamespace(ctx))
+	exactAuthz, prefixAuthz := n.getAuthorizersForNamespace(n.targetNamespace(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.KeyList(keyPrefix, ctx); decision != Default {
 			return decision
@@ -426,7 +426,7 @@ func (n *namespaceAuthorizer) KeyList(keyPrefix string, ctx *AuthorizerContext) 
 
 // KeyRead checks for permission to read a given key
 func (n *namespaceAuthorizer) KeyRead(key string, ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(n.targetNamespace(ctx))
+	exactAuthz, prefixAuthz := n.getAuthorizersForNamespace(n.targetNamespace(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.KeyRead(key, ctx); decision != Default {
 			return decision
@@ -442,7 +442,7 @@ func (n *namespaceAuthorizer) KeyRead(key string, ctx *AuthorizerContext) Enforc
 
 // KeyWrite checks for permission to write a given key
 func (n *namespaceAuthorizer) KeyWrite(key string, ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(n.targetNamespace(ctx))
+	exactAuthz, prefixAuthz := n.getAuthorizersForNamespace(n.targetNamespace(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.KeyWrite(key, ctx); decision != Default {
 			return decision
@@ -460,7 +460,7 @@ func (n *namespaceAuthorizer) KeyWrite(key string, ctx *AuthorizerContext) Enfor
 // entire key prefix. This means there must be no sub-policies
 // that deny a write.
 func (n *namespaceAuthorizer) KeyWritePrefix(keyPrefix string, ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(n.targetNamespace(ctx))
+	exactAuthz, prefixAuthz := n.getAuthorizersForNamespace(n.targetNamespace(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.KeyWritePrefix(keyPrefix, ctx); decision != Default {
 			return decision
@@ -478,7 +478,7 @@ func (n *namespaceAuthorizer) KeyWritePrefix(keyPrefix string, ctx *AuthorizerCo
 // the gossip layer can be read.
 func (n *namespaceAuthorizer) KeyringRead(ctx *AuthorizerContext) EnforcementDecision {
 	// keyring rules are only allowed in the default namespace
-	authz, _ := n.getNamespaceAuthorizers(n.config.GetDefaultNamespaceName())
+	authz, _ := n.getAuthorizersForNamespace(n.config.GetDefaultNamespaceName())
 	if authz != nil {
 		return authz.KeyringRead(ctx)
 	}
@@ -488,7 +488,7 @@ func (n *namespaceAuthorizer) KeyringRead(ctx *AuthorizerContext) EnforcementDec
 // KeyringWrite determines if the keyring can be manipulated
 func (n *namespaceAuthorizer) KeyringWrite(ctx *AuthorizerContext) EnforcementDecision {
 	// keyring rules are only allowed in the default namespace
-	authz, _ := n.getNamespaceAuthorizers(n.config.GetDefaultNamespaceName())
+	authz, _ := n.getAuthorizersForNamespace(n.config.GetDefaultNamespaceName())
 	if authz != nil {
 		return authz.KeyringWrite(ctx)
 	}
@@ -510,7 +510,7 @@ func (n *namespaceAuthorizer) NodeRead(name string, ctx *AuthorizerContext) Enfo
 		})
 	}
 
-	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(ns)
+	exactAuthz, prefixAuthz := n.getAuthorizersForNamespace(ns)
 	if exactAuthz != nil {
 		if decision := exactAuthz.NodeRead(name, ctx); decision != Default {
 			return decision
@@ -525,6 +525,17 @@ func (n *namespaceAuthorizer) NodeRead(name string, ctx *AuthorizerContext) Enfo
 	return Default
 }
 
+// NodeReadAllInAnyNamespace will check whether all nodes can be read in any namespace of
+// this partition or partition_prefix authorizer.
+//
+// We will return Allow upon encountering a namespace or namespace_prefix rule containing
+// `node_prefix "" { policy = "<read | write>" }`.
+func (n *namespaceAuthorizer) NodeReadAllInAnyNamespace(ctx *AuthorizerContext) EnforcementDecision {
+	return n.anyAllowed(func(authz *policyAuthorizer) EnforcementDecision {
+		return authz.NodeReadAll(ctx)
+	})
+}
+
 func (n *namespaceAuthorizer) NodeReadAll(ctx *AuthorizerContext) EnforcementDecision {
 	ns := n.targetNamespace(ctx)
 
@@ -534,7 +545,7 @@ func (n *namespaceAuthorizer) NodeReadAll(ctx *AuthorizerContext) EnforcementDec
 		})
 	}
 
-	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(ns)
+	exactAuthz, prefixAuthz := n.getAuthorizersForNamespace(ns)
 	if exactAuthz != nil {
 		if decision := exactAuthz.NodeReadAll(ctx); decision != Default {
 			return decision
@@ -556,7 +567,7 @@ func (n *namespaceAuthorizer) NodeWrite(name string, ctx *AuthorizerContext) Enf
 
 	// check only the default namespace (no prefix match) for node write. node:write cannot be granted to
 	// a namespace prefix rule.
-	exactAuthz, _ := n.getNamespaceAuthorizers(n.config.GetDefaultNamespaceName())
+	exactAuthz, _ := n.getAuthorizersForNamespace(n.config.GetDefaultNamespaceName())
 	if exactAuthz != nil {
 		return exactAuthz.NodeWrite(name, ctx)
 	}
@@ -566,7 +577,7 @@ func (n *namespaceAuthorizer) NodeWrite(name string, ctx *AuthorizerContext) Enf
 // MeshRead determines if the read-only Consul mesh functions can be used.
 func (n *namespaceAuthorizer) MeshRead(ctx *AuthorizerContext) EnforcementDecision {
 	// Mesh rules are only allowed in the default namespace.
-	authz, _ := n.getNamespaceAuthorizers(n.config.GetDefaultNamespaceName())
+	authz, _ := n.getAuthorizersForNamespace(n.config.GetDefaultNamespaceName())
 	if authz != nil {
 		return authz.MeshRead(ctx)
 	}
@@ -577,7 +588,7 @@ func (n *namespaceAuthorizer) MeshRead(ctx *AuthorizerContext) EnforcementDecisi
 // MeshWrite determines if the state-changing Consul mesh functions can be used.
 func (n *namespaceAuthorizer) MeshWrite(ctx *AuthorizerContext) EnforcementDecision {
 	// Mesh rules are only allowed in the default namespace.
-	authz, _ := n.getNamespaceAuthorizers(n.config.GetDefaultNamespaceName())
+	authz, _ := n.getAuthorizersForNamespace(n.config.GetDefaultNamespaceName())
 	if authz != nil {
 		return authz.MeshWrite(ctx)
 	}
@@ -589,7 +600,7 @@ func (n *namespaceAuthorizer) MeshWrite(ctx *AuthorizerContext) EnforcementDecis
 // PeeringRead determines if the read-only Consul peering functions can be used.
 func (n *namespaceAuthorizer) PeeringRead(ctx *AuthorizerContext) EnforcementDecision {
 	// Peering rules are only allowed in the default namespace.
-	authz, _ := n.getNamespaceAuthorizers(n.config.GetDefaultNamespaceName())
+	authz, _ := n.getAuthorizersForNamespace(n.config.GetDefaultNamespaceName())
 	if authz != nil {
 		return authz.PeeringRead(ctx)
 	}
@@ -600,7 +611,7 @@ func (n *namespaceAuthorizer) PeeringRead(ctx *AuthorizerContext) EnforcementDec
 // PeeringWrite determines if the state-changing Consul peering functions can be used.
 func (n *namespaceAuthorizer) PeeringWrite(ctx *AuthorizerContext) EnforcementDecision {
 	// Peering rules are only allowed in the default namespace.
-	authz, _ := n.getNamespaceAuthorizers(n.config.GetDefaultNamespaceName())
+	authz, _ := n.getAuthorizersForNamespace(n.config.GetDefaultNamespaceName())
 	if authz != nil {
 		return authz.PeeringWrite(ctx)
 	}
@@ -612,7 +623,7 @@ func (n *namespaceAuthorizer) PeeringWrite(ctx *AuthorizerContext) EnforcementDe
 // OperatorRead determines if the read-only Consul operator functions can be used.
 func (n *namespaceAuthorizer) OperatorRead(ctx *AuthorizerContext) EnforcementDecision {
 	// operator rules are only allowed in the default namespace
-	authz, _ := n.getNamespaceAuthorizers(n.config.GetDefaultNamespaceName())
+	authz, _ := n.getAuthorizersForNamespace(n.config.GetDefaultNamespaceName())
 	if authz != nil {
 		return authz.OperatorRead(ctx)
 	}
@@ -622,7 +633,7 @@ func (n *namespaceAuthorizer) OperatorRead(ctx *AuthorizerContext) EnforcementDe
 // OperatorWrite determines if the state-changing Consul operator functions can be used.
 func (n *namespaceAuthorizer) OperatorWrite(ctx *AuthorizerContext) EnforcementDecision {
 	// operator rules are only allowed in the default namespace
-	authz, _ := n.getNamespaceAuthorizers(n.config.GetDefaultNamespaceName())
+	authz, _ := n.getAuthorizersForNamespace(n.config.GetDefaultNamespaceName())
 	if authz != nil {
 		return authz.OperatorWrite(ctx)
 	}
@@ -634,7 +645,7 @@ func (n *namespaceAuthorizer) OperatorWrite(ctx *AuthorizerContext) EnforcementD
 // to show its contents (this is not used for execution).
 func (n *namespaceAuthorizer) PreparedQueryRead(query string, ctx *AuthorizerContext) EnforcementDecision {
 	// prepared query rules are only allowed in the default namespace
-	authz, _ := n.getNamespaceAuthorizers(n.config.GetDefaultNamespaceName())
+	authz, _ := n.getAuthorizersForNamespace(n.config.GetDefaultNamespaceName())
 	if authz != nil {
 		return authz.PreparedQueryRead(query, ctx)
 	}
@@ -645,7 +656,7 @@ func (n *namespaceAuthorizer) PreparedQueryRead(query string, ctx *AuthorizerCon
 // created, modified, or deleted.
 func (n *namespaceAuthorizer) PreparedQueryWrite(query string, ctx *AuthorizerContext) EnforcementDecision {
 	// prepared query rules are only allowed in the default namespace
-	authz, _ := n.getNamespaceAuthorizers(n.config.GetDefaultNamespaceName())
+	authz, _ := n.getAuthorizersForNamespace(n.config.GetDefaultNamespaceName())
 	if authz != nil {
 		return authz.PreparedQueryWrite(query, ctx)
 	}
@@ -655,7 +666,7 @@ func (n *namespaceAuthorizer) PreparedQueryWrite(query string, ctx *AuthorizerCo
 
 // ServiceRead checks for permission to read a given service
 func (n *namespaceAuthorizer) ServiceRead(name string, ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(n.targetNamespace(ctx))
+	exactAuthz, prefixAuthz := n.getAuthorizersForNamespace(n.targetNamespace(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.ServiceRead(name, ctx); decision != Default {
 			return decision
@@ -669,6 +680,17 @@ func (n *namespaceAuthorizer) ServiceRead(name string, ctx *AuthorizerContext) E
 	return Default
 }
 
+// ServiceReadAllInAnyNamespace will check whether all services can be read in any namespace of
+// this partition or partition_prefix authorizer.
+//
+// We will return Allow upon encountering a namespace or namespace_prefix rule containing
+// `service_prefix "" { policy = "<read | write>" }`.
+func (n *namespaceAuthorizer) ServiceReadAllInAnyNamespace(ctx *AuthorizerContext) EnforcementDecision {
+	return n.anyAllowed(func(authz *policyAuthorizer) EnforcementDecision {
+		return authz.ServiceReadAll(ctx)
+	})
+}
+
 func (n *namespaceAuthorizer) ServiceReadAll(ctx *AuthorizerContext) EnforcementDecision {
 	ns := n.targetNamespace(ctx)
 
@@ -678,7 +700,7 @@ func (n *namespaceAuthorizer) ServiceReadAll(ctx *AuthorizerContext) Enforcement
 		})
 	}
 
-	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(ns)
+	exactAuthz, prefixAuthz := n.getAuthorizersForNamespace(ns)
 	if exactAuthz != nil {
 		if decision := exactAuthz.ServiceReadAll(ctx); decision != Default {
 			return decision
@@ -695,7 +717,7 @@ func (n *namespaceAuthorizer) ServiceReadAll(ctx *AuthorizerContext) Enforcement
 // ServiceWrite checks for permission to create or update a given
 // service
 func (n *namespaceAuthorizer) ServiceWrite(name string, ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(n.targetNamespace(ctx))
+	exactAuthz, prefixAuthz := n.getAuthorizersForNamespace(n.targetNamespace(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.ServiceWrite(name, ctx); decision != Default {
 			return decision
@@ -718,7 +740,7 @@ func (n *namespaceAuthorizer) ServiceWriteAny(ctx *AuthorizerContext) Enforcemen
 		})
 	}
 
-	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(ns)
+	exactAuthz, prefixAuthz := n.getAuthorizersForNamespace(ns)
 	if exactAuthz != nil {
 		if decision := exactAuthz.ServiceWriteAny(ctx); decision != Default {
 			return decision
@@ -734,7 +756,7 @@ func (n *namespaceAuthorizer) ServiceWriteAny(ctx *AuthorizerContext) Enforcemen
 
 // SessionRead checks for permission to read sessions for a given node.
 func (n *namespaceAuthorizer) SessionRead(node string, ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(n.targetNamespace(ctx))
+	exactAuthz, prefixAuthz := n.getAuthorizersForNamespace(n.targetNamespace(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.SessionRead(node, ctx); decision != Default {
 			return decision
@@ -750,7 +772,7 @@ func (n *namespaceAuthorizer) SessionRead(node string, ctx *AuthorizerContext) E
 
 // SessionWrite checks for permission to create sessions for a given node.
 func (n *namespaceAuthorizer) SessionWrite(node string, ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := n.getNamespaceAuthorizers(n.targetNamespace(ctx))
+	exactAuthz, prefixAuthz := n.getAuthorizersForNamespace(n.targetNamespace(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.SessionWrite(node, ctx); decision != Default {
 			return decision
@@ -769,7 +791,7 @@ func (n *namespaceAuthorizer) Snapshot(ctx *AuthorizerContext) EnforcementDecisi
 	// Snapshotting still requires acl:write because it will contain token secrets
 	// We cannot just call n.ACLWrite because ACLs can be namespaced where Snapshotting happens
 	// universally. Therefore we only consider ACL permissions defined within the default Namespace.
-	authz, _ := n.getNamespaceAuthorizers(n.config.GetDefaultNamespaceName())
+	authz, _ := n.getAuthorizersForNamespace(n.config.GetDefaultNamespaceName())
 	if authz != nil {
 		return authz.ACLWrite(ctx)
 	}
@@ -933,7 +955,7 @@ func (p *partitionAuthorizer) targetPartition(ctx *AuthorizerContext) string {
 	return p.config.GetDefaultPartitionName()
 }
 
-func (p *partitionAuthorizer) getPartitionAuthorizers(partition string) (exact *namespaceAuthorizer, prefix *namespaceAuthorizer) {
+func (p *partitionAuthorizer) getAuthorizersForPartition(partition string) (exact *namespaceAuthorizer, prefix *namespaceAuthorizer) {
 	p.partitions.WalkPath(partition, func(path string, leaf interface{}) bool {
 		authorizers := leaf.(*partitionAuthorizerRadixLeaf)
 		if authorizers.exact != nil && path == partition {
@@ -1009,7 +1031,7 @@ func (p *partitionAuthorizer) allAllowed(auth func(*namespaceAuthorizer) Enforce
 
 // ACLRead checks for permission to list all the ACLs
 func (p *partitionAuthorizer) ACLRead(ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.ACLRead(ctx); decision != Default {
 			return decision
@@ -1025,7 +1047,7 @@ func (p *partitionAuthorizer) ACLRead(ctx *AuthorizerContext) EnforcementDecisio
 
 // ACLWrite checks for permission to manipulate ACLs
 func (p *partitionAuthorizer) ACLWrite(ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.ACLWrite(ctx); decision != Default {
 			return decision
@@ -1042,7 +1064,7 @@ func (p *partitionAuthorizer) ACLWrite(ctx *AuthorizerContext) EnforcementDecisi
 // AgentRead checks for permission to read from agent endpoints for a
 // given node.
 func (p *partitionAuthorizer) AgentRead(node string, ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.AgentRead(node, ctx); decision != Default {
 			return decision
@@ -1059,7 +1081,7 @@ func (p *partitionAuthorizer) AgentRead(node string, ctx *AuthorizerContext) Enf
 // AgentWrite checks for permission to make changes via agent endpoints
 // for a given node.
 func (p *partitionAuthorizer) AgentWrite(node string, ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.AgentWrite(node, ctx); decision != Default {
 			return decision
@@ -1078,7 +1100,7 @@ func (p *partitionAuthorizer) EventRead(name string, ctx *AuthorizerContext) Enf
 	// TODO(partitions): decide if events should be partitioned
 
 	// event rules are only allowed in the default partition
-	exactAuthz, _ := p.getPartitionAuthorizers(p.config.GetDefaultPartitionName())
+	exactAuthz, _ := p.getAuthorizersForPartition(p.config.GetDefaultPartitionName())
 	if exactAuthz != nil {
 		return exactAuthz.EventRead(name, ctx)
 	}
@@ -1090,7 +1112,7 @@ func (p *partitionAuthorizer) EventWrite(name string, ctx *AuthorizerContext) En
 	// TODO(partitions): decide if events should be partitioned
 
 	// event rules are only allowed in the default partition
-	exactAuthz, _ := p.getPartitionAuthorizers(p.config.GetDefaultPartitionName())
+	exactAuthz, _ := p.getAuthorizersForPartition(p.config.GetDefaultPartitionName())
 	if exactAuthz != nil {
 		return exactAuthz.EventWrite(name, ctx)
 	}
@@ -1106,7 +1128,7 @@ func (p *partitionAuthorizer) IntentionDefaultAllow(ctx *AuthorizerContext) Enfo
 
 // IntentionRead determines if a specific intention can be read.
 func (p *partitionAuthorizer) IntentionRead(prefix string, ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.IntentionRead(prefix, ctx); decision != Default {
 			return decision
@@ -1123,7 +1145,7 @@ func (p *partitionAuthorizer) IntentionRead(prefix string, ctx *AuthorizerContex
 // IntentionWrite determines if a specific intention can be
 // created, modified, or deleted.
 func (p *partitionAuthorizer) IntentionWrite(prefix string, ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.IntentionWrite(prefix, ctx); decision != Default {
 			return decision
@@ -1139,7 +1161,7 @@ func (p *partitionAuthorizer) IntentionWrite(prefix string, ctx *AuthorizerConte
 
 // KeyList checks for permission to list keys under a prefix
 func (p *partitionAuthorizer) KeyList(keyPrefix string, ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.KeyList(keyPrefix, ctx); decision != Default {
 			return decision
@@ -1155,7 +1177,7 @@ func (p *partitionAuthorizer) KeyList(keyPrefix string, ctx *AuthorizerContext) 
 
 // KeyRead checks for permission to read a given key
 func (p *partitionAuthorizer) KeyRead(key string, ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.KeyRead(key, ctx); decision != Default {
 			return decision
@@ -1171,7 +1193,7 @@ func (p *partitionAuthorizer) KeyRead(key string, ctx *AuthorizerContext) Enforc
 
 // KeyWrite checks for permission to write a given key
 func (p *partitionAuthorizer) KeyWrite(key string, ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.KeyWrite(key, ctx); decision != Default {
 			return decision
@@ -1189,7 +1211,7 @@ func (p *partitionAuthorizer) KeyWrite(key string, ctx *AuthorizerContext) Enfor
 // entire key prefix. This means there must be no sub-policies
 // that deny a write.
 func (p *partitionAuthorizer) KeyWritePrefix(keyPrefix string, ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.KeyWritePrefix(keyPrefix, ctx); decision != Default {
 			return decision
@@ -1207,7 +1229,7 @@ func (p *partitionAuthorizer) KeyWritePrefix(keyPrefix string, ctx *AuthorizerCo
 // the gossip layer can be read.
 func (p *partitionAuthorizer) KeyringRead(ctx *AuthorizerContext) EnforcementDecision {
 	// Keyring rules can only be set in the default partition
-	authz, _ := p.getPartitionAuthorizers(p.config.GetDefaultPartitionName())
+	authz, _ := p.getAuthorizersForPartition(p.config.GetDefaultPartitionName())
 	if authz != nil {
 		return authz.KeyringRead(ctx)
 	}
@@ -1217,7 +1239,7 @@ func (p *partitionAuthorizer) KeyringRead(ctx *AuthorizerContext) EnforcementDec
 // KeyringWrite determines if the keyring can be manipulated
 func (p *partitionAuthorizer) KeyringWrite(ctx *AuthorizerContext) EnforcementDecision {
 	// Keyring rules can only be set in the default partition
-	authz, _ := p.getPartitionAuthorizers(p.config.GetDefaultPartitionName())
+	authz, _ := p.getAuthorizersForPartition(p.config.GetDefaultPartitionName())
 	if authz != nil {
 		return authz.KeyringWrite(ctx)
 	}
@@ -1226,7 +1248,7 @@ func (p *partitionAuthorizer) KeyringWrite(ctx *AuthorizerContext) EnforcementDe
 
 // MeshRead determines if the read-only Consul mesh functions can be used.
 func (p *partitionAuthorizer) MeshRead(ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.MeshRead(ctx); decision != Default {
 			return decision
@@ -1243,7 +1265,7 @@ func (p *partitionAuthorizer) MeshRead(ctx *AuthorizerContext) EnforcementDecisi
 
 // MeshWrite determines if the state-changing Consul mesh functions can be used.
 func (p *partitionAuthorizer) MeshWrite(ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.MeshWrite(ctx); decision != Default {
 			return decision
@@ -1261,7 +1283,7 @@ func (p *partitionAuthorizer) MeshWrite(ctx *AuthorizerContext) EnforcementDecis
 
 // PeeringRead determines if the read-only Consul peering functions can be used.
 func (p *partitionAuthorizer) PeeringRead(ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.PeeringRead(ctx); decision != Default {
 			return decision
@@ -1278,7 +1300,7 @@ func (p *partitionAuthorizer) PeeringRead(ctx *AuthorizerContext) EnforcementDec
 
 // PeeringWrite determines if the state-changing Consul peering functions can be used.
 func (p *partitionAuthorizer) PeeringWrite(ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.PeeringWrite(ctx); decision != Default {
 			return decision
@@ -1296,33 +1318,89 @@ func (p *partitionAuthorizer) PeeringWrite(ctx *AuthorizerContext) EnforcementDe
 
 // NodeRead checks for permission to read (discover) a given node.
 func (p *partitionAuthorizer) NodeRead(name string, ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
-	if exactAuthz != nil {
-		if decision := exactAuthz.NodeRead(name, ctx); decision != Default {
-			return decision
+	if ctx.PeerOrEmpty() == "" {
+		exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
+		if exactAuthz != nil {
+			if decision := exactAuthz.NodeRead(name, ctx); decision != Default {
+				return decision
+			}
 		}
-	}
-	if prefixAuthz != nil {
-		if decision := prefixAuthz.NodeRead(name, ctx); decision != Default {
-			return decision
+		if prefixAuthz != nil {
+			if decision := prefixAuthz.NodeRead(name, ctx); decision != Default {
+				return decision
+			}
 		}
 	}
 
 	if ctx == nil {
 		ctx = p.config.DefaultAuthorizerContext()
 	}
-	if p.config == nil || p.config.LocalPartition == ctx.Partition || p.config.ExportFetcher == nil {
+
+	// When reading a node imported from a peer we consider it to be allowed when:
+	//  - The request comes from a locally authenticated service, meaning that it
+	//    has service:write permissions on some name.
+	//  - The requester has permissions to read all nodes in a namespace of its local cluster,
+	//    therefore it can also read imported nodes. While nodes themselves aren't
+	//    namespaced, rules for reading nodes are.
+	//
+	// Note that these conditions may be satisfied by a token in a partition other
+	// than the one of the requested resource. For example, an admin with a global
+	// management token can read imports from ALL partitions in the datacenter.
+	if ctx.Peer != "" {
+		newCtx := AuthorizerContext{
+			Partition: ctx.Partition,
+			Namespace: WildcardName,
+			Peer:      "",
+		}
+		if p.ServiceWriteAny(&newCtx) == Allow {
+			return Allow
+		}
+		return p.NodeReadAllInAnyNamespaceOfPartition(&newCtx)
+
+		// If data from a peer is being queried we do not continue below to consider
+		// exports for partitions in the datacenter. We do not support transitive imports
+		// where a service is imported via a peering and then locally exported to a
+		// different partition.
+	}
+
+	// If the local config or exports fetcher are not present then we cannot evaluate
+	// partition exports below.
+	if p.config == nil || p.config.ExportFetcher == nil {
+		return Default
+	}
+
+	// At this point we are querying for a node that is not imported from a peer, and
+	// that we do not have direct permissions to read. Therefore we may be able to read it
+	// because a local partition exported services via the exported-services config entry.
+	// However, that only applies if the local partition of the token does not match
+	// the partition of the resource being requested. If the partition does match then
+	// the exports have no influence and we return the default decision.
+	if p.config.ACLIdentityPartition == ctx.Partition {
 		return Default
 	}
 
 	exports := p.config.ExportFetcher.ExportsForPartition(ctx.Partition)
 	consumers := exports.consumersForNode()
 
-	if !exportedFromPartition(p.config.LocalPartition, consumers) {
-		return Default
-	}
 	if p.canWriteToConsumer(consumers) == Allow || p.canReadAllNodesInConsumer(consumers) == Allow {
 		return Allow
+	}
+	return Default
+}
+
+// NodeReadAllInAnyNamespaceOfPartition will check whether all nodes can be read in any namespace
+// of the partition specified in the authorizer context.
+func (p *partitionAuthorizer) NodeReadAllInAnyNamespaceOfPartition(ctx *AuthorizerContext) EnforcementDecision {
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
+	if exactAuthz != nil {
+		if decision := exactAuthz.NodeReadAllInAnyNamespace(ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.NodeReadAllInAnyNamespace(ctx); decision != Default {
+			return decision
+		}
 	}
 	return Default
 }
@@ -1336,7 +1414,7 @@ func (p *partitionAuthorizer) NodeReadAll(ctx *AuthorizerContext) EnforcementDec
 		})
 	}
 
-	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.NodeReadAll(ctx); decision != Default {
 			return decision
@@ -1353,7 +1431,7 @@ func (p *partitionAuthorizer) NodeReadAll(ctx *AuthorizerContext) EnforcementDec
 
 // NodeWrite checks for permission to create or update (register) given node.
 func (p *partitionAuthorizer) NodeWrite(name string, ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.NodeWrite(name, ctx); decision != Default {
 			return decision
@@ -1370,7 +1448,7 @@ func (p *partitionAuthorizer) NodeWrite(name string, ctx *AuthorizerContext) Enf
 // OperatorRead determines if the read-only Consul operator functions can be used.
 func (p *partitionAuthorizer) OperatorRead(ctx *AuthorizerContext) EnforcementDecision {
 	// Operator rules can only be set in the default partition
-	authz, _ := p.getPartitionAuthorizers(p.config.GetDefaultPartitionName())
+	authz, _ := p.getAuthorizersForPartition(p.config.GetDefaultPartitionName())
 	if authz != nil {
 		return authz.OperatorRead(ctx)
 	}
@@ -1380,7 +1458,7 @@ func (p *partitionAuthorizer) OperatorRead(ctx *AuthorizerContext) EnforcementDe
 // OperatorWrite determines if the state-changing Consul operator functions can be used.
 func (p *partitionAuthorizer) OperatorWrite(ctx *AuthorizerContext) EnforcementDecision {
 	// Operator rules can only be set in the default partition
-	authz, _ := p.getPartitionAuthorizers(p.config.GetDefaultPartitionName())
+	authz, _ := p.getAuthorizersForPartition(p.config.GetDefaultPartitionName())
 	if authz != nil {
 		return authz.OperatorWrite(ctx)
 	}
@@ -1394,7 +1472,7 @@ func (p *partitionAuthorizer) PreparedQueryRead(query string, ctx *AuthorizerCon
 	// TODO(partitions): decide if prepared queries should be partitioned
 
 	// query rules are only allowed in the default partition
-	exactAuthz, _ := p.getPartitionAuthorizers(p.config.GetDefaultPartitionName())
+	exactAuthz, _ := p.getAuthorizersForPartition(p.config.GetDefaultPartitionName())
 	if exactAuthz != nil {
 		return exactAuthz.PreparedQueryRead(query, ctx)
 	}
@@ -1408,7 +1486,7 @@ func (p *partitionAuthorizer) PreparedQueryWrite(query string, ctx *AuthorizerCo
 	// TODO(partitions): decide if prepared queries should be partitioned
 
 	// query rules are only allowed in the default partition
-	exactAuthz, _ := p.getPartitionAuthorizers(p.config.GetDefaultPartitionName())
+	exactAuthz, _ := p.getAuthorizersForPartition(p.config.GetDefaultPartitionName())
 	if exactAuthz != nil {
 		return exactAuthz.PreparedQueryWrite(query, ctx)
 	}
@@ -1418,30 +1496,69 @@ func (p *partitionAuthorizer) PreparedQueryWrite(query string, ctx *AuthorizerCo
 
 // ServiceRead checks for permission to read a given service
 func (p *partitionAuthorizer) ServiceRead(name string, ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
-	if exactAuthz != nil {
-		if decision := exactAuthz.ServiceRead(name, ctx); decision != Default {
-			return decision
+	if ctx.PeerOrEmpty() == "" {
+		exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
+		if exactAuthz != nil {
+			if decision := exactAuthz.ServiceRead(name, ctx); decision != Default {
+				return decision
+			}
 		}
-	}
-	if prefixAuthz != nil {
-		if decision := prefixAuthz.ServiceRead(name, ctx); decision != Default {
-			return decision
+		if prefixAuthz != nil {
+			if decision := prefixAuthz.ServiceRead(name, ctx); decision != Default {
+				return decision
+			}
 		}
 	}
 
 	if ctx == nil {
 		ctx = p.config.DefaultAuthorizerContext()
 	}
-	if p.config == nil || p.config.LocalPartition == ctx.Partition || p.config.ExportFetcher == nil {
+
+	// When reading a service imported from a peer we consider it to be allowed when:
+	//  - The request comes from a locally authenticated service, meaning that it
+	//    has service:write permissions on some name.
+	//  - The requester has permissions to read all services in a namespace of its local cluster,
+	//    therefore it can also read imported services.
+	//
+	// Note that these conditions may be satisfied by a token in a partition other
+	// than the one of the requested resource. For example, an admin with a global
+	// management token can read imports from ALL partitions in the datacenter.
+	if ctx.Peer != "" {
+		newCtx := AuthorizerContext{
+			Partition: ctx.Partition,
+			Namespace: WildcardName,
+			Peer:      "",
+		}
+		if p.ServiceWriteAny(&newCtx) == Allow {
+			return Allow
+		}
+		return p.ServiceReadAllInAnyNamespaceOfPartition(&newCtx)
+
+		// If data from a peer is being queried we do not continue below to consider
+		// exports for partitions in the datacenter. We do not support transitive imports
+		// where a service is imported via a peering and then locally exported to a
+		// different partition.
+	}
+
+	// If the local config or exports fetcher are not present then we cannot evaluate
+	// partition exports below.
+	if p.config == nil || p.config.ExportFetcher == nil {
 		return Default
 	}
+
+	// At this point we are querying for a service that is not imported from a peer, and
+	// that we do not have direct permissions to read. Therefore, we may be able to read it
+	// because a local partition exported to our partition via the exported-services config entry.
+	// However, that only applies if the local partition of the token does NOT match
+	// the partition of the resource being requested.
+	//
+	// If the partition does match then the exports have no influence, and we return the default decision.
+	if p.config.ACLIdentityPartition == ctx.Partition {
+		return Default
+	}
+
 	exports := p.config.ExportFetcher.ExportsForPartition(ctx.Partition)
 	consumers := exports.consumersForService(name, ctx.Namespace)
-
-	if !exportedFromPartition(p.config.LocalPartition, consumers) {
-		return Default
-	}
 
 	if p.canWriteToConsumer(consumers) == Allow || p.canReadAllServicesInNamespaceOfConsumer(consumers) == Allow {
 		return Allow
@@ -1449,10 +1566,10 @@ func (p *partitionAuthorizer) ServiceRead(name string, ctx *AuthorizerContext) E
 	return Default
 }
 
-// Returns true if there is an export to the partition of the AuthorizerContext
+// Returns true if there is an export to the partition of the ACL token.
 // For services we check if the given name is exported.
 // For nodes we check if any service is exported.
-func exportedFromPartition(localPartition string, consumers []string) bool {
+func partitionIsConsumer(localPartition string, consumers []string) bool {
 	for _, d := range consumers {
 		if d == localPartition {
 			return true
@@ -1464,48 +1581,22 @@ func exportedFromPartition(localPartition string, consumers []string) bool {
 func (p *partitionAuthorizer) canReadAllNodesInConsumer(consumers []string) EnforcementDecision {
 	// If the token's partition is non-default and a service has been exported to it,
 	// verify we have node:read to all nodes in the partition.
-	if p.config.LocalPartition != p.config.GetDefaultPartitionName() {
-		exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.config.LocalPartition)
-		if exactAuthz != nil {
-			decision := exactAuthz.allAllowed(func(authz *policyAuthorizer) EnforcementDecision {
-				return authz.NodeReadAll(nil)
-			})
-			if decision != Default {
-				return decision
-			}
+	if p.config.ACLIdentityPartition != p.config.GetDefaultPartitionName() {
+		if !partitionIsConsumer(p.config.ACLIdentityPartition, consumers) {
+			// There is no export to the local partition, so there is nothing to do.
+			return Default
 		}
-		if prefixAuthz != nil {
-			decision := prefixAuthz.allAllowed(func(authz *policyAuthorizer) EnforcementDecision {
-				return authz.NodeReadAll(nil)
-			})
-			if decision != Default {
-				return decision
-			}
-		}
-		return Default
+		ctx := AuthorizerContext{Partition: p.config.ACLIdentityPartition}
+		return p.NodeReadAllInAnyNamespaceOfPartition(&ctx)
 	}
 
 	// The token is in the default partition, so we have to check if we have permissions to read all
-	// nodes in
-	// any of the partitions the service has been exported to. Tokens in the default partition are
-	// a special case, and can have permissions for any node in any partition.
-	for _, d := range consumers {
-		exactAuthz, prefixAuthz := p.getPartitionAuthorizers(d)
-		if exactAuthz != nil {
-			decision := exactAuthz.allAllowed(func(authz *policyAuthorizer) EnforcementDecision {
-				return authz.NodeReadAll(nil)
-			})
-			if decision == Allow {
-				return decision
-			}
-		}
-		if prefixAuthz != nil {
-			decision := prefixAuthz.allAllowed(func(authz *policyAuthorizer) EnforcementDecision {
-				return authz.NodeReadAll(nil)
-			})
-			if decision == Allow {
-				return decision
-			}
+	// nodes in any of the partitions the service has been exported to.
+	// Tokens in the default partition are a special case because they can have permissions in other partitions.
+	for _, consumer := range consumers {
+		ctx := AuthorizerContext{Partition: consumer}
+		if p.NodeReadAllInAnyNamespaceOfPartition(&ctx) == Allow {
+			return Allow
 		}
 	}
 	return Default
@@ -1514,47 +1605,22 @@ func (p *partitionAuthorizer) canReadAllNodesInConsumer(consumers []string) Enfo
 func (p *partitionAuthorizer) canReadAllServicesInNamespaceOfConsumer(consumers []string) EnforcementDecision {
 	// If the token's partition is non-default and the service has been exported to it,
 	// verify we have service:read to all services in the partition.
-	if p.config.LocalPartition != p.config.GetDefaultPartitionName() {
-		exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.config.LocalPartition)
-		if exactAuthz != nil {
-			decision := exactAuthz.allAllowed(func(authz *policyAuthorizer) EnforcementDecision {
-				return authz.ServiceReadAll(nil)
-			})
-			if decision != Default {
-				return decision
-			}
+	if p.config.ACLIdentityPartition != p.config.GetDefaultPartitionName() {
+		if !partitionIsConsumer(p.config.ACLIdentityPartition, consumers) {
+			// There is no export to the local partition, so there is nothing to do.
+			return Default
 		}
-		if prefixAuthz != nil {
-			decision := prefixAuthz.allAllowed(func(authz *policyAuthorizer) EnforcementDecision {
-				return authz.ServiceReadAll(nil)
-			})
-			if decision == Allow {
-				return decision
-			}
-		}
-		return Default
+		ctx := AuthorizerContext{Partition: p.config.ACLIdentityPartition}
+		return p.ServiceReadAllInAnyNamespaceOfPartition(&ctx)
 	}
 
 	// The token is in the default partition, so we have to check if we have permissions to read all
-	// services in any of the partitions the service has been exported to. Tokens in the default partition are
-	// a special case, and can have permissions for any service in any partition.
-	for _, d := range consumers {
-		exactAuthz, prefixAuthz := p.getPartitionAuthorizers(d)
-		if exactAuthz != nil {
-			decision := exactAuthz.allAllowed(func(authz *policyAuthorizer) EnforcementDecision {
-				return authz.ServiceReadAll(nil)
-			})
-			if decision == Allow {
-				return decision
-			}
-		}
-		if prefixAuthz != nil {
-			decision := prefixAuthz.allAllowed(func(authz *policyAuthorizer) EnforcementDecision {
-				return authz.ServiceReadAll(nil)
-			})
-			if decision == Allow {
-				return decision
-			}
+	// nodes in any of the partitions the service has been exported to.
+	// Tokens in the default partition are a special case because they can have permissions in other partitions.
+	for _, consumer := range consumers {
+		ctx := AuthorizerContext{Partition: consumer}
+		if p.ServiceReadAllInAnyNamespaceOfPartition(&ctx) == Allow {
+			return Allow
 		}
 	}
 	return Default
@@ -1564,8 +1630,13 @@ func (p *partitionAuthorizer) canWriteToConsumer(consumers []string) Enforcement
 	// If the token's partition is non-default and the service has been exported to it,
 	// verify we have service:write to any service in the partition.
 	wildcardNS := &AuthorizerContext{Namespace: WildcardName}
-	if p.config.LocalPartition != p.config.GetDefaultPartitionName() {
-		exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.config.LocalPartition)
+
+	if p.config.ACLIdentityPartition != p.config.GetDefaultPartitionName() {
+		if !partitionIsConsumer(p.config.ACLIdentityPartition, consumers) {
+			// There is no export to the local partition, so there is nothing to do.
+			return Default
+		}
+		exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.config.ACLIdentityPartition)
 		if exactAuthz != nil {
 			if decision := exactAuthz.ServiceWriteAny(wildcardNS); decision != Default {
 				return decision
@@ -1580,20 +1651,29 @@ func (p *partitionAuthorizer) canWriteToConsumer(consumers []string) Enforcement
 	}
 
 	// The token is in the default partition, so we have to check if we have service:write for
-	// any of the partitions the service has been exported to. Tokens in the default partition are
-	// a special case, and can have permissions for any service in any partition.
-
-	for _, d := range consumers {
-		exactAuthz, prefixAuthz := p.getPartitionAuthorizers(d)
-		if exactAuthz != nil {
-			if decision := exactAuthz.ServiceWriteAny(wildcardNS); decision == Allow {
-				return decision
-			}
+	// any of the partitions the service has been exported to.
+	// Tokens in the default partition are a special case because they can have permissions in other partitions.
+	for _, consumer := range consumers {
+		ctx := AuthorizerContext{Partition: consumer}
+		if p.ServiceWriteAny(&ctx) == Allow {
+			return Allow
 		}
-		if prefixAuthz != nil {
-			if decision := prefixAuthz.ServiceWriteAny(wildcardNS); decision == Allow {
-				return decision
-			}
+	}
+	return Default
+}
+
+// ServiceReadAllInAnyNamespaceOfPartition will check whether all services can be read in any namespace
+// of the partition specified in the authorizer context.
+func (p *partitionAuthorizer) ServiceReadAllInAnyNamespaceOfPartition(ctx *AuthorizerContext) EnforcementDecision {
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
+	if exactAuthz != nil {
+		if decision := exactAuthz.ServiceReadAllInAnyNamespace(ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.ServiceReadAllInAnyNamespace(ctx); decision != Default {
+			return decision
 		}
 	}
 	return Default
@@ -1608,7 +1688,7 @@ func (p *partitionAuthorizer) ServiceReadAll(ctx *AuthorizerContext) Enforcement
 		})
 	}
 
-	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.ServiceReadAll(ctx); decision != Default {
 			return decision
@@ -1625,7 +1705,7 @@ func (p *partitionAuthorizer) ServiceReadAll(ctx *AuthorizerContext) Enforcement
 // ServiceWrite checks for permission to create or update a given
 // service
 func (p *partitionAuthorizer) ServiceWrite(name string, ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.ServiceWrite(name, ctx); decision != Default {
 			return decision
@@ -1641,7 +1721,7 @@ func (p *partitionAuthorizer) ServiceWrite(name string, ctx *AuthorizerContext) 
 
 // SessionRead checks for permission to read sessions for a given node.
 func (p *partitionAuthorizer) SessionRead(node string, ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.SessionRead(node, ctx); decision != Default {
 			return decision
@@ -1657,7 +1737,7 @@ func (p *partitionAuthorizer) SessionRead(node string, ctx *AuthorizerContext) E
 
 // SessionWrite checks for permission to create sessions for a given node.
 func (p *partitionAuthorizer) SessionWrite(node string, ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.SessionWrite(node, ctx); decision != Default {
 			return decision
@@ -1676,7 +1756,7 @@ func (p *partitionAuthorizer) Snapshot(ctx *AuthorizerContext) EnforcementDecisi
 	// Snapshotting still requires acl:write because it will contain token secrets
 	// We cannot just call n.ACLWrite because ACLs can be partitioned where Snapshotting happens
 	// universally. Therefore we only consider ACL permissions defined within the default Paartition.
-	authz, _ := p.getPartitionAuthorizers(p.config.GetDefaultPartitionName())
+	authz, _ := p.getAuthorizersForPartition(p.config.GetDefaultPartitionName())
 	if authz != nil {
 		return authz.ACLWrite(ctx)
 	}
@@ -1685,7 +1765,7 @@ func (p *partitionAuthorizer) Snapshot(ctx *AuthorizerContext) EnforcementDecisi
 
 // NamespaceRead checks for permissions to read or list namespaces
 func (p *partitionAuthorizer) NamespaceRead(ns string, ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.NamespaceRead(ns, ctx); decision != Default {
 			return decision
@@ -1703,7 +1783,7 @@ func (p *partitionAuthorizer) NamespaceRead(ns string, ctx *AuthorizerContext) E
 
 // NamespaceWrite checks for permissions to create, update or delete namespaces
 func (p *partitionAuthorizer) NamespaceWrite(ns string, ctx *AuthorizerContext) EnforcementDecision {
-	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(p.targetPartition(ctx))
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
 	if exactAuthz != nil {
 		if decision := exactAuthz.NamespaceWrite(ns, ctx); decision != Default {
 			return decision
@@ -1727,7 +1807,7 @@ func (p *partitionAuthorizer) ServiceWriteAny(ctx *AuthorizerContext) Enforcemen
 		})
 	}
 
-	exactAuthz, prefixAuthz := p.getPartitionAuthorizers(partition)
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(partition)
 	if exactAuthz != nil {
 		if decision := exactAuthz.ServiceWriteAny(ctx); decision != Default {
 			return decision

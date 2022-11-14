@@ -2066,11 +2066,12 @@ func TestACLResolver_Enterprise_ResolveTokenAndDefaultMeta(t *testing.T) {
 		var got acl.EnterpriseMeta
 		got.Merge(&tc.entMeta)
 
-		var authzContext acl.AuthorizerContext
-		_, err := srv.ACLResolver.ResolveTokenAndDefaultMetaWithPeerName(
+		authzContext := acl.AuthorizerContext{
+			Peer: tc.peerName,
+		}
+		_, err := srv.ACLResolver.ResolveTokenAndDefaultMeta(
 			tc.token,
 			&got,
-			tc.peerName,
 			&authzContext,
 		)
 		require.NoError(t, err)

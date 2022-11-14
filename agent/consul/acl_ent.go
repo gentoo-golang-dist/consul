@@ -392,6 +392,6 @@ func (r *ACLResolver) resolveLocallyManagedEnterpriseToken(token string) (struct
 }
 
 func setEnterpriseConf(entMeta *acl.EnterpriseMeta, conf *acl.Config) {
-	conf.LocalPartition = entMeta.PartitionOrDefault()
-	conf.LocalNamespace = entMeta.NamespaceOrDefault()
+	conf.ACLIdentityPartition = entMeta.PartitionOrDefault()
+	conf.ACLIdentityNamespace = entMeta.NamespaceOrDefault()
 }

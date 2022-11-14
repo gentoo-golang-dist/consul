@@ -10,12 +10,27 @@ const (
 )
 
 // AuthorizerContext contains extra information that can be
-// used in the determination of an ACL enforcement decision but
-// specific to Consul Enterprise features
+// used in the determination of an ACL enforcement decision.
 type AuthorizerContext struct {
-	Scope     sentinel.ScopeFn
+	// Peer is the name of the peer that the resource was imported from.
+	// OSS and Enterprise.
+	Peer string
+
+	// Scope is a Sentinel-specific scope (Enterprise)
+	Scope sentinel.ScopeFn
+
+	// Namespace is the namespace of the requested resource (Enterprise).
 	Namespace string
+
+	// Partition is the partition of the requested resource (Enterprise).
 	Partition string
+}
+
+func (c *AuthorizerContext) PeerOrEmpty() string {
+	if c == nil {
+		return ""
+	}
+	return c.Peer
 }
 
 // enterpriseAuthorizer contains the extra enforcement methods

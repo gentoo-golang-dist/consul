@@ -22,11 +22,11 @@ type EnterpriseConfig struct {
 	WildcardPartitionName string
 	Sentinel              sentinel.Evaluator
 
-	// LocalPartition is the local partition for the ACL identity of the authorizer.
-	LocalPartition string
+	// ACLIdentityPartition is the local partition for the ACL identity of the authorizer.
+	ACLIdentityPartition string
 
-	// LocalNamespace is the local namespace for the ACL identity of the authorizer.
-	LocalNamespace string
+	// ACLIdentityNamespace is the local namespace for the ACL identity of the authorizer.
+	ACLIdentityNamespace string
 
 	// ExportFetcher is used for looking up information about exported services.
 	ExportFetcher ExportFetcher
@@ -57,7 +57,7 @@ func (e *ExportedServices) consumersForService(service, ns string) []string {
 		}
 	}
 
-	resp := make([]string, len(seen))
+	resp := make([]string, 0, len(seen))
 	for part := range seen {
 		resp = append(resp, part)
 	}
