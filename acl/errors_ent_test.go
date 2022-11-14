@@ -20,7 +20,7 @@ func TestPermissionDeniedErrorEnt(t *testing.T) {
 	}
 
 	var ctx = &AuthorizerContext{Namespace: "bar", Partition: "foo"}
-	auth1 := mockAuthorizer{}
+	auth1 := MockAuthorizer{}
 
 	cases := []testCase{
 		{
