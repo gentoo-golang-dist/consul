@@ -102,6 +102,7 @@ func (n *NodeInfo) FillAuthzContext(ctx *acl.AuthorizerContext) {
 	}
 	ctx.Namespace = WildcardSpecifier
 	ctx.Partition = n.PartitionOrDefault()
+	ctx.Peer = n.PeerName
 }
 
 func (c *Coordinate) FillAuthzContext(ctx *acl.AuthorizerContext) {
