@@ -233,7 +233,7 @@ func TestDNS_Enterprise_PartitionedServices(t *testing.T) {
 			in, _, err := c.Exchange(m, a.DNSAddr())
 			require.NoError(t, err)
 
-			require.Len(t, in.Answer, 1)
+			require.Len(t, in.Answer, 1, "zero valid records found for %q", question)
 
 			srvRec, ok := in.Answer[0].(*dns.SRV)
 			require.True(t, ok, "Answer is not a SRV record: %T", in.Answer[0])
@@ -253,10 +253,6 @@ func TestDNS_Enterprise_PartitionedServices(t *testing.T) {
 			"db.service.default.ns.alpha.ap.dc1.dc.consul.",
 			"db.service.default.ns.alpha.ap.consul.",
 			"db.service.alpha.ap.consul.",
-		}
-		invalidQuestions := []string{
-			// Queries with both peer and dc are not supported.
-			"db.service.alpha.ap.dc1.dc.ignore.peer.consul.",
 		}
 		invalidQuestions := []string{
 			// Queries with both peer and dc are not supported.
@@ -664,4 +660,121 @@ func TestDNS_Enterprise_NamespacedServices_PreferNamespace(t *testing.T) {
 	require.True(t, ok, "Extra is not an A record: %T", in.Extra[0])
 	require.Equal(t, "c6120103.addr.dc1.consul.", aRec.Hdr.Name)
 	require.Equal(t, "198.18.1.3", aRec.A.String())
+}
+
+func TestDNS_Enterprise_PeeredServices(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	a := StartTestAgent(t, TestAgent{HCL: ``, Overrides: `peering = { test_allow_peer_registrations = true }`})
+	defer a.Shutdown()
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
+
+	_, err := upsertTestPartition(a.RPCClientPartitions(), "", "alpha", nil)
+	require.NoError(t, err)
+
+	// Register a peer service in partition "alpha"
+	makeReq := func() *structs.RegisterRequest {
+		return &structs.RegisterRequest{
+			PeerName:   "peer1",
+			Datacenter: "dc1",
+			Node:       "peernode1",
+			Address:    "198.18.1.1",
+			Service: &structs.NodeService{
+				PeerName: "peer1",
+				Kind:     structs.ServiceKindConnectProxy,
+				Service:  "web-proxy",
+				Address:  "199.0.0.1",
+				Port:     12345,
+				Proxy: structs.ConnectProxyConfig{
+					DestinationServiceName: "peer-web",
+				},
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: "alpha", Namespace: "foo"},
+			},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "alpha", Namespace: "foo"},
+		}
+	}
+
+	dnsQuery := func(t *testing.T, question string, typ uint16) *dns.Msg {
+		m := new(dns.Msg)
+		m.SetQuestion(question, typ)
+
+		c := new(dns.Client)
+		reply, _, err := c.Exchange(m, a.DNSAddr())
+		require.NoError(t, err)
+		require.Len(t, reply.Answer, 1, "zero valid records found for %q", question)
+		return reply
+	}
+
+	assertARec := func(t *testing.T, rec dns.RR, expectName, expectIP string) {
+		aRec, ok := rec.(*dns.A)
+		require.True(t, ok, "Extra is not an A record: %T", rec)
+		require.Equal(t, expectName, aRec.Hdr.Name)
+		require.Equal(t, expectIP, aRec.A.String())
+	}
+
+	assertSRVRec := func(t *testing.T, rec dns.RR, expectName string, expectPort uint16) {
+		srvRec, ok := rec.(*dns.SRV)
+		require.True(t, ok, "Answer is not a SRV record: %T", rec)
+		require.Equal(t, expectName, srvRec.Target)
+		require.Equal(t, expectPort, srvRec.Port)
+	}
+
+	t.Run("srv-with-addr-reply", func(t *testing.T) {
+		require.NoError(t, a.RPC("Catalog.Register", makeReq(), &struct{}{}))
+		q := dnsQuery(t, "web-proxy.service.foo.ns.peer1.peer.alpha.ap.consul.", dns.TypeSRV)
+		require.Len(t, q.Answer, 1)
+		require.Len(t, q.Extra, 1)
+
+		addr := "c7000001.addr.consul."
+		assertSRVRec(t, q.Answer[0], addr, 12345)
+		assertARec(t, q.Extra[0], addr, "199.0.0.1")
+
+		// Query the addr to make sure it's also valid.
+		q = dnsQuery(t, addr, dns.TypeA)
+		require.Len(t, q.Answer, 1)
+		require.Len(t, q.Extra, 0)
+		assertARec(t, q.Answer[0], addr, "199.0.0.1")
+	})
+
+	t.Run("srv-with-node-reply", func(t *testing.T) {
+		req := makeReq()
+		// Clear service address to trigger node response
+		req.Service.Address = ""
+		require.NoError(t, a.RPC("Catalog.Register", req, &struct{}{}))
+		q := dnsQuery(t, "web-proxy.service.foo.ns.peer1.peer.alpha.ap.consul.", dns.TypeSRV)
+		require.Len(t, q.Answer, 1)
+		require.Len(t, q.Extra, 1)
+
+		nodeName := "peernode1.node.peer1.peer.alpha.ap.consul."
+		assertSRVRec(t, q.Answer[0], nodeName, 12345)
+		assertARec(t, q.Extra[0], nodeName, "198.18.1.1")
+
+		// Query the node to make sure it's also valid.
+		q = dnsQuery(t, nodeName, dns.TypeA)
+		require.Len(t, q.Answer, 1)
+		require.Len(t, q.Extra, 0)
+		assertARec(t, q.Answer[0], nodeName, "198.18.1.1")
+	})
+
+	t.Run("srv-with-fqdn-reply", func(t *testing.T) {
+		req := makeReq()
+		// Set non-ip address to trigger external response
+		req.Address = "localhost"
+		req.Service.Address = ""
+		require.NoError(t, a.RPC("Catalog.Register", req, &struct{}{}))
+		q := dnsQuery(t, "web-proxy.service.foo.ns.peer1.peer.alpha.ap.consul.", dns.TypeSRV)
+		require.Len(t, q.Answer, 1)
+		require.Len(t, q.Extra, 0)
+		assertSRVRec(t, q.Answer[0], "localhost.", 12345)
+	})
+
+	t.Run("a-reply", func(t *testing.T) {
+		require.NoError(t, a.RPC("Catalog.Register", makeReq(), &struct{}{}))
+		q := dnsQuery(t, "web-proxy.service.foo.ns.peer1.peer.alpha.ap.consul.", dns.TypeA)
+		require.Len(t, q.Answer, 1)
+		require.Len(t, q.Extra, 0)
+		assertARec(t, q.Answer[0], "web-proxy.service.foo.ns.peer1.peer.alpha.ap.consul.", "199.0.0.1")
+	})
 }
