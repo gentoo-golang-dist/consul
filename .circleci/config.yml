@@ -48,7 +48,7 @@ references:
     BASH_ENV: .circleci/bash_env.sh
     VAULT_BINARY_VERSION: 1.9.4
     GOPRIVATE: github.com/hashicorp
-    GO_VERSION: 1.18.1
+    GO_VERSION: 1.19.2
 
 steps:
   install-gotestsum: &install-gotestsum
