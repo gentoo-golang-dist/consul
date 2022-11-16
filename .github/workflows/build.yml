@@ -184,8 +184,8 @@ jobs:
     strategy:
       matrix:
         include:
-          - {go: "1.18.1", goos: "darwin", goarch: "amd64", gotags: "consulent,netcgo" }
-          - {go: "1.18.1", goos: "darwin", goarch: "arm64", gotags: "consulent,netcgo" }
+          - {go: "1.19.2", goos: "darwin", goarch: "amd64", gotags: "consulent,netcgo" }
+          - {go: "1.19.2", goos: "darwin", goarch: "arm64", gotags: "consulent,netcgo" }
         goos: [ darwin ]
         goarch: [ "amd64", "arm64" ]
         go: [ "1.19.2" ]
