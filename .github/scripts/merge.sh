@@ -90,7 +90,5 @@ hub pull-request \
   -a ${ACTOR} \
   -m "[${BASE_BRANCH/oss\/release\//}] OSS to ENT merge of (${SHA::7})" \
   -m "${BASE_BRANCH/oss\//} upstream merge of (${SHA::7})"
-# use an alternative user to approve the PR as using the creator user is forbidden by github
-GITHUB_TOKEN=${MERGE_APPROVE_TOKEN}
-gh pr review --approve
 gh pr merge --auto --merge
+# This PR will be automatically approved by the workflow shared w/ backport-assistant (.github/workflows/bot-auto-approve.yaml)
