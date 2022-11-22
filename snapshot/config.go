@@ -113,6 +113,12 @@ type HumanConfig struct {
 	S3 struct {
 		AccessKeyID          flags.StringValue `mapstructure:"access_key_id"`
 		SecretAccessKey      flags.StringValue `mapstructure:"secret_access_key"`
+		SessionToken         flags.StringValue `mapstructure:"session_token"`
+		IAMEndpoint          flags.StringValue `mapstructure:"iam_endpoint"`
+		RoleARN              flags.StringValue `mapstructure:"role_arn"`
+		RoleSessionName      flags.StringValue `mapstructure:"role_session_name"`
+		WebIdentityTokenFile flags.StringValue `mapstructure:"web_identity_token_file"`
+		STSEndpoint          flags.StringValue `mapstructure:"sts_endpoint"`
 		Region               flags.StringValue `mapstructure:"s3_region"`
 		Endpoint             flags.StringValue `mapstructure:"s3_endpoint"`
 		Bucket               flags.StringValue `mapstructure:"s3_bucket"`
@@ -295,6 +301,12 @@ func MergeConfig(dst *Config, src *HumanConfig) {
 	src.Local.Path.Merge(&dst.Local.Path)
 	src.S3.AccessKeyID.Merge(&dst.S3.AccessKeyID)
 	src.S3.SecretAccessKey.Merge(&dst.S3.SecretAccessKey)
+	src.S3.SessionToken.Merge(&dst.S3.SessionToken)
+	src.S3.IAMEndpoint.Merge(&dst.S3.IAMEndpoint)
+	src.S3.RoleARN.Merge(&dst.S3.RoleARN)
+	src.S3.RoleSessionName.Merge(&dst.S3.RoleSessionName)
+	src.S3.WebIdentityTokenFile.Merge(&dst.S3.WebIdentityTokenFile)
+	src.S3.STSEndpoint.Merge(&dst.S3.STSEndpoint)
 	src.S3.Region.Merge(&dst.S3.Region)
 	src.S3.Endpoint.Merge(&dst.S3.Endpoint)
 	src.S3.Bucket.Merge(&dst.S3.Bucket)

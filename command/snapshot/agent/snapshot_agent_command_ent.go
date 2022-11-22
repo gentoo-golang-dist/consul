@@ -82,6 +82,12 @@ func (c *cmd) init() {
 	// S3 librarian flags.
 	c.flags.Var(&c.cmdConfig.S3.AccessKeyID, "aws-access-key-id", "")
 	c.flags.Var(&c.cmdConfig.S3.SecretAccessKey, "aws-secret-access-key", "")
+	c.flags.Var(&c.cmdConfig.S3.SessionToken, "aws-session-token", "")
+	c.flags.Var(&c.cmdConfig.S3.IAMEndpoint, "aws-iam-endpoint", "")
+	c.flags.Var(&c.cmdConfig.S3.RoleARN, "aws-role-arn", "")
+	c.flags.Var(&c.cmdConfig.S3.RoleSessionName, "aws-role-session-name", "")
+	c.flags.Var(&c.cmdConfig.S3.WebIdentityTokenFile, "aws-web-identity-token-file", "")
+	c.flags.Var(&c.cmdConfig.S3.STSEndpoint, "aws-sts-endpoint", "")
 	c.flags.Var(&c.cmdConfig.S3.Region, "aws-s3-region", "")
 	c.flags.Var(&c.cmdConfig.S3.Endpoint, "aws-s3-endpoint", "")
 	c.flags.Var(&c.cmdConfig.S3.Bucket, "aws-s3-bucket", "")
@@ -346,6 +352,12 @@ Config File Options:
       "aws_storage": {
         "access_key_id": "",
         "secret_access_key": "",
+        "session_token": "",
+        "iam_endpoint": "",
+        "role_arn": "",
+        "role_session_name": "",
+        "web_identity_token_file": "",
+        "sts_endpoint": "",
         "s3_region": "",
         "s3_endpoint": "",
         "s3_bucket": "",
@@ -444,17 +456,33 @@ Local Storage Options:
 S3 Storage Options:
 Note that despite the AWS references, any S3-compatible endpoint can be specified with '-aws-s3-endpoint'.
 
-  -aws-access-key-id      These arguments supply authentication information for
+  -aws-access-key-id      These arguments supply static authentication information for
   -aws-secret-access-key  connecting to S3. These may also be supplied using
-                          the following alternative methods:
+  -aws-session-token      the following alternative methods:
 
-                          - AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY environment
-                            variables
+                          - AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, and
+                            AWS_SESSION_TOKEN environment variables
                           - A credentials file (~/.aws/credentials or the file at
                             the path specified by the AWS_SHARED_CREDENTIALS_FILE
                             environment variable)
                           - ECS task role metadata (container-specific)
                           - EC2 instance role metadata
+
+  -aws-iam-endpoint       IAM endpoint to use when authenticating with static credentials.
+                          Defaults to the global IAM endpoint.
+
+  -aws-role-arn                 These arguments are used to obtain temporary credentials
+  -aws-role-session-name        by assuming an IAM role. These may also be supplied using
+  -aws-web-identity-token-file  the following alternative methods:
+
+                                - AWS_ROLE_ARN, AWS_ROLE_SESSION_NAME, and
+                                  AWS_WEB_IDENTITY_TOKEN_FILE environment variables.
+                                - A credentials file (~/.aws/credentials or the file at
+                                  the path specified by the AWS_SHARED_CREDENTIALS_FILE
+                                  environment variable)
+
+  -aws-sts-endpoint       STS endpoint to use for obtaining temporary credentials.
+                          Defaults to the global STS endpoint.
 
   -aws-s3-bucket          S3 bucket to use. Required for S3 storage, and setting
                           this disables local storage.
@@ -464,8 +492,9 @@ Note that despite the AWS references, any S3-compatible endpoint can be specifie
 
   -aws-s3-region          S3 region to use. Required for S3 storage.
 
-  -aws-s3-endpoint        Optional S3 endpoint to use. Can also be specified using the
-                          AWS_S3_ENDPOINT environment variable.
+  -aws-s3-endpoint        S3 endpoint to use. Can also be specified using the
+                          AWS_S3_ENDPOINT environment variable. Defaults to
+                          the regional S3 endpoint.
 
   -aws-s3-server-side-encryption  Enables server side encryption with AES-256,
                                   when storing snapshots to S3. Defaults to false.

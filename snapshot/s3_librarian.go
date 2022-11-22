@@ -9,20 +9,20 @@ import (
 	"path"
 
 	"github.com/aws/aws-sdk-go/aws"
-	"github.com/aws/aws-sdk-go/aws/credentials"
-	"github.com/aws/aws-sdk-go/aws/defaults"
 	"github.com/aws/aws-sdk-go/aws/session"
 	"github.com/aws/aws-sdk-go/service/s3"
 	"github.com/aws/aws-sdk-go/service/s3/s3iface"
 	"github.com/aws/aws-sdk-go/service/s3/s3manager"
+	"github.com/hashicorp/go-secure-stdlib/awsutil"
 )
 
 // S3LibrarianConfig configures an S3 librarian.
 type S3LibrarianConfig struct {
 	// AccessKeyID and SecretAccessKey are used to supply authentication
-	// information for AWS. If these aren't supplied we will also use:
-	// - AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY environment
-	// variables
+	// information for AWS. SessionToken is needed when using temporary
+	// credentials. If these aren't supplied we will also use:
+	// - AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and AWS_SESSION_TOKEN
+	// environment variables
 	// - A credentials file (~/.aws/credentials) or the file at
 	// the path specified by the AWS_SHARED_CREDENTIALS_FILE
 	// environment variable
@@ -30,11 +30,33 @@ type S3LibrarianConfig struct {
 	// - EC2 instance role metadata
 	AccessKeyID     string
 	SecretAccessKey string
+	SessionToken    string
+
+	// IAMEndpoint is the AWS IAM endpoint to connect to.
+	// Default is to use the global IAM endpoint.
+	IAMEndpoint string
+
+	// RoleARN and WebIdentityTokenFile are used to supply authentication
+	// information for assuming an IAM role via a federated identity token.
+	// RoleSessionName is optional. If these are not provided we will
+	// attempt to use:
+	// - AWS_ROLE_ARN, AWS_ROLE_SESSION_NAME and AWS_WEB_IDENTITY_TOKEN_FILE
+	// environment variables.
+	// - A credentials file (~/.aws/credentials) or the file at
+	// the path specified by the AWS_SHARED_CREDENTIALS_FILE
+	// environment variable
+	RoleARN              string
+	RoleSessionName      string
+	WebIdentityTokenFile string
+
+	// STSEndpoint is the AWS STS endpoint to connect to.
+	// Default is to use the global STS endpoint.
+	STSEndpoint string
 
 	// Region is the AWS region where the bucket resides.
 	Region string
 
-	// Endpoint is the AWS endpoint to connect to.
+	// Endpoint is the AWS S3 endpoint to connect to.
 	Endpoint string
 
 	// Bucket is the S3 bucket to use for snapshots.
@@ -116,7 +138,10 @@ func (s *realS3) ListObjectsPaginated(input *s3.ListObjectsInput) ([]*s3.ListObj
 // S3LibrarianConfig for details on where the AWS authentication information can
 // come from.
 func NewS3Librarian(config *S3LibrarianConfig) (*S3Librarian, error) {
-	awsConfig := generateAWSConfig(config)
+	awsConfig, err := generateAWSConfig(config)
+	if err != nil {
+		return nil, err
+	}
 
 	s, err := session.NewSession(awsConfig)
 	if err != nil {
@@ -136,24 +161,45 @@ func NewS3Librarian(config *S3LibrarianConfig) (*S3Librarian, error) {
 }
 
 // generateAWSConfig returns an aws.Config for the given S3LibrarianConfig
-func generateAWSConfig(config *S3LibrarianConfig) *aws.Config {
+func generateAWSConfig(config *S3LibrarianConfig) (*aws.Config, error) {
+	// Maintain compatibility with existing behavior for static credentials.
+	// If they are provided in the configuration, use them.
+	credsConfig, err := awsutil.NewCredentialsConfig(
+		awsutil.WithAccessKey(config.AccessKeyID),
+		awsutil.WithSecretKey(config.SecretAccessKey),
+		awsutil.WithIamEndpoint(config.IAMEndpoint),
+		awsutil.WithStsEndpoint(config.STSEndpoint),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create credentials config: %w", err)
+	}
+
+	// Only overwrite the values in the credsConfig if they have been
+	// explicitly provided in the snapshot configuration. We don't want
+	// to potentially zero-out derived values if none were provided.
+	if config.SessionToken != "" {
+		credsConfig.SessionToken = config.SessionToken
+	}
+	if config.RoleARN != "" {
+		credsConfig.RoleARN = config.RoleARN
+	}
+	if config.RoleSessionName != "" {
+		credsConfig.RoleSessionName = config.RoleSessionName
+	}
+	if config.WebIdentityTokenFile != "" {
+		credsConfig.WebIdentityTokenFile = config.WebIdentityTokenFile
+	}
+
+	creds, err := credsConfig.GenerateCredentialChain()
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate credential chain: %w", err)
+	}
 	return &aws.Config{
 		Region:           &config.Region,
 		Endpoint:         &config.Endpoint,
 		S3ForcePathStyle: &config.ForcePathStyle,
-		Credentials: credentials.NewChainCredentials(
-			[]credentials.Provider{
-				&credentials.StaticProvider{
-					Value: credentials.Value{
-						AccessKeyID:     config.AccessKeyID,
-						SecretAccessKey: config.SecretAccessKey,
-					},
-				},
-				&credentials.EnvProvider{},
-				&credentials.SharedCredentialsProvider{},
-				defaults.RemoteCredProvider(*(defaults.Config()), defaults.Handlers()),
-			}),
-	}
+		Credentials:      creds,
+	}, nil
 }
 
 // makeKey returns a key name for the given snapshot ID.

@@ -297,21 +297,49 @@ func TestS3LibrarianWithStaticSnapshots(t *testing.T) {
 }
 
 func TestAWSConfig(t *testing.T) {
-	config := &S3LibrarianConfig{
-		Region:          "test-region",
-		Endpoint:        "test-endpoint",
-		AccessKeyID:     "test-access-key-id",
-		SecretAccessKey: "test-secret-key",
+	cases := map[string]struct {
+		region          string
+		endpoint        string
+		accessKeyID     string
+		secretAccessKey string
+		sessionToken    string
+	}{
+		"with session token": {
+			region:          "test-region-1",
+			endpoint:        "test-endpoint-1",
+			accessKeyID:     "test-access-key-id-1",
+			secretAccessKey: "test-secret-key-1",
+			sessionToken:    "test-session-token-1",
+		},
+		"without session token": {
+			region:          "test-region-2",
+			endpoint:        "test-endpoint-2",
+			accessKeyID:     "test-access-key-id-2",
+			secretAccessKey: "test-secret-key-2",
+		},
 	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			c := c
+			t.Parallel()
+			config := &S3LibrarianConfig{
+				Region:          c.region,
+				Endpoint:        c.endpoint,
+				AccessKeyID:     c.accessKeyID,
+				SecretAccessKey: c.secretAccessKey,
+				SessionToken:    c.sessionToken,
+			}
 
-	awsConfig := generateAWSConfig(config)
-	require.Equal(t, awsConfig.Region, &config.Region)
-	require.Equal(t, awsConfig.Endpoint, &config.Endpoint)
+			awsConfig, err := generateAWSConfig(config)
+			require.NoError(t, err)
+			require.Equal(t, awsConfig.Region, &config.Region)
+			require.Equal(t, awsConfig.Endpoint, &config.Endpoint)
 
-	creds, err := awsConfig.Credentials.Get()
-	if err != nil {
-		t.Fatal(err)
+			creds, err := awsConfig.Credentials.Get()
+			require.NoError(t, err)
+			require.Equal(t, config.AccessKeyID, creds.AccessKeyID)
+			require.Equal(t, config.SecretAccessKey, creds.SecretAccessKey)
+			require.Equal(t, config.SessionToken, creds.SessionToken)
+		})
 	}
-	require.Equal(t, creds.AccessKeyID, config.AccessKeyID)
-	require.Equal(t, creds.SecretAccessKey, config.SecretAccessKey)
 }
