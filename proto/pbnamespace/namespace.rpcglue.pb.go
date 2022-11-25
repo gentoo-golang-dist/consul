@@ -81,6 +81,16 @@ func (msg *NamespaceReadRequest) AllowStaleRead() bool {
 	return msg.QueryOptions.AllowStaleRead()
 }
 
+// BlockingTimeout implements pool.BlockableQuery
+func (msg *NamespaceReadRequest) BlockingTimeout(maxQueryTime, defaultQueryTime time.Duration) time.Duration {
+	maxTime := structs.DurationFromProto(msg.QueryOptions.GetMaxQueryTime())
+	o := structs.QueryOptions{
+		MaxQueryTime:  maxTime,
+		MinQueryIndex: msg.QueryOptions.GetMinQueryIndex(),
+	}
+	return o.BlockingTimeout(maxQueryTime, defaultQueryTime)
+}
+
 // HasTimedOut implements structs.RPCInfo
 func (msg *NamespaceReadRequest) HasTimedOut(start time.Time, rpcHoldTimeout time.Duration, a time.Duration, b time.Duration) (bool, error) {
 	if msg == nil || msg.QueryOptions == nil {
@@ -210,6 +220,16 @@ func (msg *NamespaceListRequest) IsRead() bool {
 // AllowStaleRead implements structs.RPCInfo
 func (msg *NamespaceListRequest) AllowStaleRead() bool {
 	return msg.QueryOptions.AllowStaleRead()
+}
+
+// BlockingTimeout implements pool.BlockableQuery
+func (msg *NamespaceListRequest) BlockingTimeout(maxQueryTime, defaultQueryTime time.Duration) time.Duration {
+	maxTime := structs.DurationFromProto(msg.QueryOptions.GetMaxQueryTime())
+	o := structs.QueryOptions{
+		MaxQueryTime:  maxTime,
+		MinQueryIndex: msg.QueryOptions.GetMinQueryIndex(),
+	}
+	return o.BlockingTimeout(maxQueryTime, defaultQueryTime)
 }
 
 // HasTimedOut implements structs.RPCInfo

@@ -9,11 +9,15 @@ import (
 
 	"github.com/golang/protobuf/ptypes/timestamp"
 
+	"github.com/hashicorp/consul/agent/pool"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbacl"
 	"github.com/hashicorp/consul/proto/pbpartition"
 )
+
+var _ pool.BlockableQuery = (*NamespaceReadRequest)(nil)
+var _ pool.BlockableQuery = (*NamespaceListRequest)(nil)
 
 const (
 	DefaultName  string = "default"
