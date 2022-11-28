@@ -856,13 +856,18 @@ func (d *DNSServer) dispatch(remoteAddr net.Addr, req, resp *dns.Msg, maxRecursi
 			// The datacenter of the request is not specified because cross-datacenter virtual IP
 			// queries are not supported. This guard rail is in place because virtual IPs are allocated
 			// within a DC, therefore their uniqueness is not guaranteed globally.
-			PeerName:       locality.peerOrDatacenter,
+			PeerName:       locality.peer,
 			ServiceName:    queryParts[len(queryParts)-1],
 			EnterpriseMeta: locality.EnterpriseMeta,
 			QueryOptions: structs.QueryOptions{
 				Token: d.agent.tokens.UserToken(),
 			},
 		}
+		if args.PeerName == "" {
+			// If the peer name was not explicitly defined, fall back to the ambiguously-parsed version.
+			args.PeerName = locality.peerOrDatacenter
+		}
+
 		var out string
 		if err := d.agent.RPC("Catalog.VirtualIPForService", &args, &out); err != nil {
 			return err
