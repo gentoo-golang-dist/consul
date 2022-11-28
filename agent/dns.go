@@ -831,6 +831,9 @@ func (d *DNSServer) dispatch(remoteAddr net.Addr, req, resp *dns.Msg, maxRecursi
 			return invalid()
 		}
 
+		// Peering is not currently supported for connect queries.
+		// Exposing this likely would not provide much value, since users would
+		// need to be very familiar with our TLS / SNI / mesh gateways to leverage it.
 		lookup := serviceLookup{
 			Datacenter:        locality.effectiveDatacenter(d.agent.config.Datacenter),
 			Service:           queryParts[len(queryParts)-1],
@@ -896,6 +899,8 @@ func (d *DNSServer) dispatch(remoteAddr net.Addr, req, resp *dns.Msg, maxRecursi
 			return invalid()
 		}
 
+		// Peering is not currently supported for ingress queries.
+		// We probably should not be encouraging chained calls from ingress to peers anyway.
 		lookup := serviceLookup{
 			Datacenter:        locality.effectiveDatacenter(d.agent.config.Datacenter),
 			Service:           queryParts[len(queryParts)-1],

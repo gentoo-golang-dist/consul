@@ -31,7 +31,7 @@ func (d *DNSServer) parseLocality(labels []string, cfg *dnsConfig) (queryLocalit
 		// - [.<peer>.peer]
 		for i := 0; i < len(labels); i += 2 {
 			switch labels[i+1] {
-			case "dc": // TODO do we want to support DC lookups for OSS?
+			case "dc":
 				locality.datacenter = labels[i]
 			case "peer":
 				locality.peer = labels[i]
