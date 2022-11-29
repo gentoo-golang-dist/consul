@@ -1451,7 +1451,7 @@ func (d *DNSServer) serviceLookup(cfg *dnsConfig, lookup serviceLookup, req, res
 	out.Nodes.Shuffle()
 
 	// Determine the TTL
-	ttl, _ := cfg.GetTTLForService(lookup.Service) // TODO what should the TTL be for peering?
+	ttl, _ := cfg.GetTTLForService(lookup.Service)
 
 	// Add various responses depending on the request
 	qType := req.Question[0].Qtype
