@@ -31,6 +31,7 @@ import (
 	partitiondelete "github.com/hashicorp/consul/command/partition/delete"
 	partitionlist "github.com/hashicorp/consul/command/partition/list"
 	partitionread "github.com/hashicorp/consul/command/partition/read"
+	partitionupdate "github.com/hashicorp/consul/command/partition/update"
 	partitionwrite "github.com/hashicorp/consul/command/partition/write"
 	snapagent "github.com/hashicorp/consul/command/snapshot/agent"
 	consulversion "github.com/hashicorp/consul/version"
@@ -66,5 +67,6 @@ func registerEnterpriseCommands(ui cli.Ui, registry map[string]mcli.CommandFacto
 		entry{"partition delete", func(ui cli.Ui) (cli.Command, error) { return partitiondelete.New(ui), nil }},
 		entry{"partition read", func(ui cli.Ui) (cli.Command, error) { return partitionread.New(ui), nil }},
 		entry{"partition write", func(ui cli.Ui) (cli.Command, error) { return partitionwrite.New(ui), nil }},
+		entry{"partition update", func(ui cli.Ui) (cli.Command, error) { return partitionupdate.New(ui), nil }},
 	)
 }
