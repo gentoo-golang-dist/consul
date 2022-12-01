@@ -35,8 +35,8 @@ require (
 	github.com/hashicorp/consul-awsauth v0.0.0-20220713182709-05ac1c5c2706
 	github.com/hashicorp/consul-licensing v0.2.0
 	github.com/hashicorp/consul-net-rpc v0.0.0-20220307172752-3602954411b4
-	github.com/hashicorp/consul/api v1.17.0
-	github.com/hashicorp/consul/proto-public v0.2.0
+	github.com/hashicorp/consul/api v1.18.0
+	github.com/hashicorp/consul/proto-public v0.2.1
 	github.com/hashicorp/consul/sdk v0.13.0
 	github.com/hashicorp/eventlogger v0.1.0
 	github.com/hashicorp/go-bexpr v0.1.2
