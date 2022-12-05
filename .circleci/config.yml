@@ -21,6 +21,11 @@ references:
     - &default_nomad_version "1.3.3"
     - "1.2.10"
     - "1.1.16"
+  vault-versions: &supported_vault_versions
+    - &default_vault_version "1.12.2"
+    - "1.11.6"
+    - "1.10.9"
+    - "1.9.10"
   images:
     # When updating the Go version, remember to also update the versions in the
     # workflows section for go-test-lib jobs.
@@ -46,7 +51,6 @@ references:
     S3_ARTIFACT_BUCKET: consul-dev-artifacts-v2
     S3_ARTIFACT_BUCKET_CLOUD: consul-enterprise-dev-artifacts-v2
     BASH_ENV: .circleci/bash_env.sh
-    VAULT_BINARY_VERSION: 1.9.4
     GOPRIVATE: github.com/hashicorp
     GO_VERSION: 1.19.2
 
@@ -680,7 +684,6 @@ jobs:
       - setup_remote_docker
       - run: make ci.dev-docker
       - run: *notify-slack-failure
-
   nomad-integration-test: &NOMAD_TESTS
     docker:
       - image: docker.mirror.hashicorp.services/cimg/go:1.19
@@ -1057,13 +1060,19 @@ jobs:
       - run: *rerun-fails-report
       - run: *notify-slack-failure
 
-  # run integration tests for the connect ca providers
-  test-connect-ca-providers:
+  # run integration tests for the connect ca providers with vault
+  vault-integration-test:
     docker:
       - image: *GOLANG_IMAGE
+    parameters:
+      vault-version:
+        type: enum
+        enum: *supported_vault_versions
+        default: *default_vault_version
     environment:
       <<: *ENVIRONMENT
-    steps:
+      VAULT_BINARY_VERSION: << parameters.vault-version >>
+    steps: &VAULT_INTEGRATION_TEST_STEPS
       - *add-private-ssh-key
       - run:
           name: Install vault
@@ -1071,6 +1080,7 @@ jobs:
             wget -q -O /tmp/vault.zip https://releases.hashicorp.com/vault/${VAULT_BINARY_VERSION}/vault_${VAULT_BINARY_VERSION}_linux_amd64.zip
             sudo unzip -d /usr/local/bin /tmp/vault.zip
             rm -rf /tmp/vault*
+            vault version
       - checkout
       - run: go mod download
       - run:
@@ -1083,7 +1093,7 @@ jobs:
       - run: *notify-slack-failure
 
   # run vault integration tests of consul storage backend against the docker image built from a consul-enterprise commit
-  vault-integ-test:
+  vault-integ-storage-test:
     machine: true
     shell: /usr/bin/env bash -euo pipefail -c
     working_directory: /go/src/github.com/hashicorp/vault
@@ -1273,9 +1283,6 @@ workflows:
           name: "lint-32bit"
           go-arch: "386"
           <<: *filter-ignore-non-go-branches
-      - test-connect-ca-providers:
-          <<: *filter-ignore-non-go-branches
-          context: *consul_exec_contexts
       - go-test-arm64: *filter-ignore-non-go-branches
       - dev-build: *filter-ignore-non-go-branches
       - go-test:
@@ -1379,6 +1386,12 @@ workflows:
           matrix:
             parameters:
               nomad-version: *supported_nomad_versions
+      - vault-integration-test:
+          context: *consul_exec_contexts
+          matrix:
+            parameters:
+              vault-version: *supported_vault_versions
+          <<: *filter-ignore-non-go-branches
       - envoy-integration-test:
           context: *consul_exec_contexts
           requires:
@@ -1449,7 +1462,7 @@ workflows:
             - dev-build
           context: consul-ci
 
-      - vault-integ-test:
+      - vault-integ-storage-test:
           # vault integration tests need to use a docker container so the commit container needs to be created first
           requires:
             - dev-upload-docker
