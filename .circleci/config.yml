@@ -52,7 +52,7 @@ references:
     S3_ARTIFACT_BUCKET_CLOUD: consul-enterprise-dev-artifacts-v2
     BASH_ENV: .circleci/bash_env.sh
     GOPRIVATE: github.com/hashicorp
-    GO_VERSION: 1.19.2
+    GO_VERSION: 1.19.4
 
 steps:
   install-gotestsum: &install-gotestsum
