@@ -29,7 +29,7 @@ references:
   images:
     # When updating the Go version, remember to also update the versions in the
     # workflows section for go-test-lib jobs.
-    go: &GOLANG_IMAGE docker.mirror.hashicorp.services/cimg/go:1.19.2
+    go: &GOLANG_IMAGE docker.mirror.hashicorp.services/cimg/go:1.19.4
     ember: &EMBER_IMAGE docker.mirror.hashicorp.services/circleci/node:14-browsers
     ubuntu: &UBUNTU_CI_IMAGE ubuntu-2004:202201-02
 
@@ -52,7 +52,7 @@ references:
     S3_ARTIFACT_BUCKET_CLOUD: consul-enterprise-dev-artifacts-v2
     BASH_ENV: .circleci/bash_env.sh
     GOPRIVATE: github.com/hashicorp
-    GO_VERSION: 1.19.2
+    GO_VERSION: 1.19.4
 
 steps:
   install-gotestsum: &install-gotestsum
