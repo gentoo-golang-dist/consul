@@ -109,9 +109,9 @@ function git_remote_not_blacklisted {
    local url=$(git_remote_url "$1" "$2")
    local normalized=$(normalize_git_url "${url}")
 
-   if (test "${normalized}" != "github.com:hashicorp/consul-enterprise") || (test "${normalized}" != "github.com:hashicorp/consul-enterprise-shared")
+   if (test "${normalized}" != "github.com:hashicorp/consul-enterprise")
    then
-      err "ERROR: We can only push to either consul-enterprise or consul-enterprise-shared."
+      err "ERROR: We can only push to consul-enterprise."
       return 1
    fi
 

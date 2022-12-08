@@ -52,22 +52,11 @@ function publish_release {
    status_stage "==> Confirming Git Remote"
    confirm_git_remote "${sdir}" "${remote}" || return 1
 
-   status_stage "==> Set Git Remote For External Repo"
-   # set up variables in case we rename them in the future
-   local external_shared_repo="https://github.com/hashicorp/consul-enterprise-shared.git"
-   local external_shared_repo_remote="external_shared_repo"
-   git remote add "${external_shared_repo_remote}" "${external_shared_repo}" || return 1
-
-   # this should always pass due to the logic above being explicit but just sanity check
-   status_stage "==> Checking for blacklisted Git Remote for Shared External Repo"
-   git_remote_not_blacklisted "${sdir}" "${external_shared_repo_remote}" || return 1
-
    if is_set "${pub_git}"
    then
       status_stage "==> Pushing to Git"
       git_push_ref "$1" "" "${remote}" || return 1
       git_push_ref "$1" "v${vers}" "${remote}" || return 1
-      git_push_ref "$1" "v${vers}" "${external_shared_repo_remote}" || return 1
    fi
 
    if is_set "${pub_hc_releases}"
