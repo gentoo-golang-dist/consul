@@ -103,3 +103,31 @@ func (ixn *Intention) FillPartitionAndNamespace(entMeta *acl.EnterpriseMeta, fil
 		ixn.DestinationNS = ns
 	}
 }
+
+func (ixn *Intention) SourcePartitionOrDefault() string {
+	if ixn.SourcePartition != "" {
+		return ixn.SourcePartition
+	}
+	return "default"
+}
+
+func (ixn *Intention) DestinationPartitionOrDefault() string {
+	if ixn.DestinationPartition != "" {
+		return ixn.DestinationPartition
+	}
+	return "default"
+}
+
+func (ixn *Intention) SourceNamespaceOrDefault() string {
+	if ixn.SourceNS != "" {
+		return ixn.SourceNS
+	}
+	return "default"
+}
+
+func (ixn *Intention) DestinationNamespaceOrDefault() string {
+	if ixn.DestinationNS != "" {
+		return ixn.DestinationNS
+	}
+	return "default"
+}

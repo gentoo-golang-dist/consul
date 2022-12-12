@@ -8,13 +8,155 @@ import (
 	"testing"
 	"time"
 
-	memdb "github.com/hashicorp/go-memdb"
-	"github.com/stretchr/testify/require"
-
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
+	memdb "github.com/hashicorp/go-memdb"
+	"github.com/stretchr/testify/require"
 )
+
+// TestStore_Enterprise_IntentionsListLegacy creates ConfigEntry based Intentions but with empty
+// Partition or namespace fields. This is an attempt to replicate the scenario where a user has
+// brought in Legacy intentions prior to Consul 1.10
+func TestStore_Enterprise_IntentionsListLegacy(t *testing.T) {
+	s := testConfigStateStore(t)
+	lastIndex := uint64(0)
+	type svc struct {
+		name, ns, part string
+	}
+	type memorykey struct {
+		src, dst svc
+	}
+	var (
+		idMap = map[memorykey]string{}
+	)
+	remember := func(id string, src, dst svc) {
+		idMap[memorykey{src: src, dst: dst}] = id
+	}
+	testIntention := func(src, dst svc) *structs.Intention {
+		ret := &structs.Intention{
+			ID:                   testUUID(),
+			SourceNS:             src.ns,
+			SourceName:           src.name,
+			SourcePartition:      src.part,
+			DestinationNS:        dst.ns,
+			DestinationName:      dst.name,
+			DestinationPartition: dst.part,
+			Action:               structs.IntentionActionAllow,
+			CreatedAt:            testTimeA,
+			UpdatedAt:            testTimeA,
+		}
+		return ret
+	}
+
+	testConfigEntry := func(dst svc, srcs ...svc) *structs.ServiceIntentionsConfigEntry {
+		conf := &structs.ServiceIntentionsConfigEntry{
+			Kind: structs.ServiceIntentions,
+			Name: dst.name,
+			EnterpriseMeta: acl.EnterpriseMeta{
+				Namespace: dst.ns,
+				Partition: dst.part,
+			},
+			Meta: map[string]string{},
+		}
+		for _, src := range srcs {
+			conf.Sources = append(conf.Sources, &structs.SourceIntention{
+				LegacyID: testUUID(),
+				Name:     src.name,
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: src.ns,
+					Partition: src.part,
+				},
+				Action:           structs.IntentionActionAllow,
+				LegacyCreateTime: &testTimeA,
+				LegacyUpdateTime: &testTimeA,
+			})
+		}
+		return conf
+	}
+
+	clearIrrelevantFields := func(ixns ...*structs.Intention) {
+		// Clear fields irrelevant for comparison.
+		for _, ixn := range ixns {
+			ixn.Hash = nil
+			ixn.CreateIndex = 0
+			ixn.ModifyIndex = 0
+			ixn.CreatedAt = time.Time{}
+			ixn.UpdatedAt = time.Time{}
+		}
+	}
+
+	listAndCompare := func(t *testing.T, entMeta *acl.EnterpriseMeta, expected structs.Intentions) {
+		t.Helper()
+		idx, actual, _, err := s.Intentions(nil, entMeta)
+		require.NoError(t, err)
+		require.Equal(t, lastIndex, idx)
+
+		clearIrrelevantFields(actual...)
+		require.Equal(t, expected, actual)
+	}
+
+	cmpIntention := func(ixn *structs.Intention) *structs.Intention {
+		ixn2 := ixn.Clone()
+		ixn2.ID = idMap[memorykey{
+			src: svc{
+				name: ixn2.SourceName,
+				ns:   ixn2.SourceNS,
+				part: ixn2.SourcePartition,
+			},
+			dst: svc{
+				name: ixn2.DestinationName,
+				ns:   ixn2.DestinationNS,
+				part: ixn2.DestinationPartition,
+			},
+		}]
+		clearIrrelevantFields(ixn2)
+		return ixn2
+	}
+
+	// Create a custom namespace.
+	for _, ns := range []string{"default", "alpha", "beta"} {
+		require.NoError(t, s.NamespaceWrite(0, &pbnamespace.Namespace{Name: ns}, false))
+	}
+
+	// Create some intentions
+	confs := []*structs.ServiceIntentionsConfigEntry{
+		testConfigEntry(
+			svc{ns: "beta", name: "bar"},
+			svc{ns: "alpha", name: "foo"},
+		),
+		testConfigEntry(
+			svc{ns: "default", name: "bar"},
+			svc{ns: "default", name: "foo"},
+		),
+	}
+
+	for _, conf := range confs {
+		lastIndex++
+		require.NoError(t, s.EnsureConfigEntry(lastIndex, conf))
+		for _, src := range conf.Sources {
+			remember(src.LegacyID,
+				svc{part: "", ns: src.Namespace, name: src.Name},
+				svc{part: "", ns: conf.Namespace, name: conf.Name},
+			)
+		}
+	}
+	// Read it back and verify in various ways.
+	t.Run("no partition, wildcard ns", func(t *testing.T) {
+		expected := structs.Intentions{
+			cmpIntention(testIntention(
+				svc{part: "", ns: "alpha", name: "foo"}, svc{part: "", ns: "beta", name: "bar"})),
+			cmpIntention(testIntention(
+				svc{part: "", ns: "default", name: "foo"}, svc{part: "", ns: "default", name: "bar"})),
+		}
+
+		entMeta := &acl.EnterpriseMeta{
+			Partition: "",
+			Namespace: "*",
+		}
+		listAndCompare(t, entMeta, expected)
+	})
+}
 
 func TestStore_Enterprise_IntentionsList(t *testing.T) {
 	testBothIntentionFormats(t, func(t *testing.T, s *Store, legacy bool) {

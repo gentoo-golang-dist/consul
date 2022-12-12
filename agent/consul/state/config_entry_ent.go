@@ -7,13 +7,12 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hashicorp/go-memdb"
-
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/configentry"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
+	"github.com/hashicorp/go-memdb"
 )
 
 func indexFromConfigEntryKindOnly(raw interface{}) ([]byte, error) {
@@ -215,15 +214,23 @@ func configIntentionsConvertToList(iter memdb.ResultIterator, entMeta *acl.Enter
 		entry := v.(*structs.ServiceIntentionsConfigEntry)
 		for _, src := range entry.Sources {
 			ixn := entry.ToIntention(src)
-			if ixn.SourcePartition != ap && ixn.DestinationPartition != ap {
+			// It is necessary to convert potential empty strings to "default" so that
+			// we are safely comparing them against `ns` and `ap` above which have also passed
+			// through cleanup phases. Otherwise we will inadvertently filter out intentions
+			// which were created before Admin Partitions existed.
+			sp := ixn.SourcePartitionOrDefault()
+			dp := ixn.DestinationPartitionOrDefault()
+			sn := ixn.SourceNamespaceOrDefault()
+			dn := ixn.DestinationNamespaceOrDefault()
+			if sp != ap && dp != ap {
 				continue
 			}
 
 			if nsWild ||
-				ixn.SourcePartition == ap && ixn.SourceNS == structs.WildcardSpecifier ||
-				ixn.SourcePartition == ap && ixn.SourceNS == ns ||
-				ixn.DestinationPartition == ap && ixn.DestinationNS == structs.WildcardSpecifier ||
-				ixn.DestinationPartition == ap && ixn.DestinationNS == ns {
+				sp == ap && sn == structs.WildcardSpecifier ||
+				sp == ap && sn == ns ||
+				dp == ap && dn == structs.WildcardSpecifier ||
+				dp == ap && dn == ns {
 				results = append(results, ixn)
 			}
 		}
