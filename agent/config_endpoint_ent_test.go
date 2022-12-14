@@ -117,7 +117,7 @@ func TestConfig_Get_Enterprise(t *testing.T) {
 	}
 	for _, req := range reqs {
 		out := false
-		require.NoError(t, a.RPC("ConfigEntry.Apply", &req, &out))
+		require.NoError(t, a.RPC(context.Background(), "ConfigEntry.Apply", &req, &out))
 	}
 
 	t.Run("invalid-namespace", func(t *testing.T) {
@@ -375,7 +375,7 @@ func TestConfig_Delete_Enterprise(t *testing.T) {
 	}
 	for _, req := range reqs {
 		out := false
-		require.NoError(t, a.RPC("ConfigEntry.Apply", &req, &out))
+		require.NoError(t, a.RPC(context.Background(), "ConfigEntry.Apply", &req, &out))
 	}
 
 	// Try to delete an entry in the wrong namespace.
@@ -412,7 +412,7 @@ func TestConfig_Delete_Enterprise(t *testing.T) {
 			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "ns1"},
 		}
 		var out structs.IndexedConfigEntries
-		require.NoError(t, a.RPC("ConfigEntry.List", &args, &out))
+		require.NoError(t, a.RPC(context.Background(), "ConfigEntry.List", &args, &out))
 		require.Equal(t, structs.ServiceDefaults, out.Kind)
 		require.Len(t, out.Entries, 1)
 		entry := out.Entries[0].(*structs.ServiceConfigEntry)
@@ -520,7 +520,7 @@ func TestConfig_Apply_Enterprise(t *testing.T) {
 	}
 	for _, req := range reqs {
 		out := false
-		require.NoError(t, a.RPC("ConfigEntry.Apply", &req, &out))
+		require.NoError(t, a.RPC(context.Background(), "ConfigEntry.Apply", &req, &out))
 	}
 
 	// Create a new config entry named foo in a namespace.

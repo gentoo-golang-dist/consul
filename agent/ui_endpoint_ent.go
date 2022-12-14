@@ -24,7 +24,7 @@ func (s *HTTPHandlers) UIOIDCAuthMethods(resp http.ResponseWriter, req *http.Req
 
 	var out structs.InternalOIDCAuthMethodListResponse
 	defer setMeta(resp, &out.QueryMeta)
-	if err := s.agent.RPC("Internal.OIDCAuthMethods", &args, &out); err != nil {
+	if err := s.agent.RPC(req.Context(), "Internal.OIDCAuthMethods", &args, &out); err != nil {
 		return nil, err
 	}
 

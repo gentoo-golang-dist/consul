@@ -5,6 +5,7 @@ package agent
 
 import (
 	"bufio"
+	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/tls"
@@ -1187,7 +1188,7 @@ func TestAutoConfig_Integration_Partitioned(t *testing.T) {
 			},
 		}
 		var reply interface{}
-		require.NoError(t, srv.RPC("ConnectCA.ConfigurationSet", &req, &reply))
+		require.NoError(t, srv.RPC(context.Background(), "ConnectCA.ConfigurationSet", &req, &reply))
 
 		// ensure that a new cert gets generated and pushed into the TLS configurator
 		retry.Run(t, func(r *retry.R) {
@@ -1443,7 +1444,7 @@ func TestAutoConfig_Integration_Segments(t *testing.T) {
 			},
 		}
 		var reply interface{}
-		require.NoError(t, srv.RPC("ConnectCA.ConfigurationSet", &req, &reply))
+		require.NoError(t, srv.RPC(context.Background(), "ConnectCA.ConfigurationSet", &req, &reply))
 
 		// ensure that a new cert gets generated and pushed into the TLS configurator
 		retry.Run(t, func(r *retry.R) {

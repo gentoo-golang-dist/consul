@@ -33,7 +33,7 @@ func (s *HTTPHandlers) ACLOIDCAuthURL(resp http.ResponseWriter, req *http.Reques
 	}
 
 	var out structs.ACLOIDCAuthURLResponse
-	if err := s.agent.RPC("ACL.OIDCAuthURL", args, &out); err != nil {
+	if err := s.agent.RPC(req.Context(), "ACL.OIDCAuthURL", args, &out); err != nil {
 		return nil, err
 	}
 
@@ -62,7 +62,7 @@ func (s *HTTPHandlers) ACLOIDCCallback(resp http.ResponseWriter, req *http.Reque
 	}
 
 	var out structs.ACLToken
-	if err := s.agent.RPC("ACL.OIDCCallback", args, &out); err != nil {
+	if err := s.agent.RPC(req.Context(), "ACL.OIDCCallback", args, &out); err != nil {
 		return nil, err
 	}
 

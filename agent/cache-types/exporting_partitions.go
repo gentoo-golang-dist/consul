@@ -4,6 +4,7 @@
 package cachetype
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/hashicorp/consul/agent/cache"
@@ -44,7 +45,7 @@ func (e *ExportingPartitions) Fetch(opts cache.FetchOptions, req cache.Request) 
 
 	// Fetch
 	var reply structs.IndexedPartitionNames
-	if err := e.RPC.RPC("Internal.ExportingPartitions", reqReal, &reply); err != nil {
+	if err := e.RPC.RPC(context.Background(), "Internal.ExportingPartitions", reqReal, &reply); err != nil {
 		return result, err
 	}
 

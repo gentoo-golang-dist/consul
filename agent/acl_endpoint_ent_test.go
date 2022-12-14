@@ -72,7 +72,7 @@ func upsertTestCustomizedPolicy(rpc rpcFn, secret string, datacenter string, mod
 
 	var out structs.ACLPolicy
 
-	err = rpc("ACL.PolicySet", &arg, &out)
+	err = rpc(context.Background(), "ACL.PolicySet", &arg, &out)
 
 	if err != nil {
 		return nil, err
@@ -103,7 +103,7 @@ func upsertTestToken(rpc rpcFn, secret, datacenter string, modify func(token *st
 
 	var out structs.ACLToken
 
-	err := rpc("ACL.TokenSet", &arg, &out)
+	err := rpc(context.Background(), "ACL.TokenSet", &arg, &out)
 
 	if err != nil {
 		return nil, err
@@ -152,7 +152,7 @@ func upsertTestNamespaceInPartition(rpc rpcFn, secret, datacenter, name, partiti
 
 	var out pbnamespace.Namespace
 
-	err := rpc("Namespace.Write", &arg, &out)
+	err := rpc(context.Background(), "Namespace.Write", &arg, &out)
 
 	if err != nil {
 		return nil, err
@@ -207,7 +207,7 @@ func upsertTestCustomizedRole(rpc rpcFn, initialManagementToken string, datacent
 
 	var out structs.ACLRole
 
-	err = rpc("ACL.RoleSet", &arg, &out)
+	err = rpc(context.Background(), "ACL.RoleSet", &arg, &out)
 
 	if err != nil {
 		return nil, err
@@ -2487,7 +2487,7 @@ func TestACL_Enterprise_Authorize(t *testing.T) {
 		WriteRequest: structs.WriteRequest{Token: TestDefaultInitialManagementToken},
 	}
 	var policy structs.ACLPolicy
-	require.NoError(t, a.RPC("ACL.PolicySet", &policyReq, &policy))
+	require.NoError(t, a.RPC(context.Background(), "ACL.PolicySet", &policyReq, &policy))
 
 	tokenReq := structs.ACLTokenSetRequest{
 		ACLToken: structs.ACLToken{
@@ -2502,7 +2502,7 @@ func TestACL_Enterprise_Authorize(t *testing.T) {
 	}
 
 	var token structs.ACLToken
-	require.NoError(t, a.RPC("ACL.TokenSet", &tokenReq, &token))
+	require.NoError(t, a.RPC(context.Background(), "ACL.TokenSet", &tokenReq, &token))
 
 	t.Run("initial-management-token", func(t *testing.T) {
 		request := []structs.ACLAuthorizationRequest{

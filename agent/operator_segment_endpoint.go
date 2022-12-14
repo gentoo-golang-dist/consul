@@ -25,7 +25,7 @@ func (s *HTTPHandlers) OperatorSegmentList(resp http.ResponseWriter, req *http.R
 	s.parseToken(req, &args.Token)
 
 	var reply []string
-	if err := s.agent.RPC("Operator.SegmentList", &args, &reply); err != nil {
+	if err := s.agent.RPC(req.Context(), "Operator.SegmentList", &args, &reply); err != nil {
 		return nil, err
 	}
 

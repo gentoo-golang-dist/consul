@@ -5,6 +5,7 @@ package agent
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -54,7 +55,7 @@ func TestOperator_AreaCreate(t *testing.T) {
 			ID:         r.ID,
 		}
 		var reply structs.IndexedAreas
-		if err := a.RPC("Operator.AreaGet", &args, &reply); err != nil {
+		if err := a.RPC(context.Background(), "Operator.AreaGet", &args, &reply); err != nil {
 			t.Fatalf("err: %v", err)
 		}
 		if len(reply.Areas) != 1 ||
@@ -136,7 +137,7 @@ func TestOperator_AreaUpdate(t *testing.T) {
 			ID:         r.ID,
 		}
 		var reply structs.IndexedAreas
-		if err := a.RPC("Operator.AreaGet", &args, &reply); err != nil {
+		if err := a.RPC(context.Background(), "Operator.AreaGet", &args, &reply); err != nil {
 			t.Fatalf("err: %v", err)
 		}
 		if len(reply.Areas) != 1 ||
@@ -166,7 +167,7 @@ func TestOperator_AreaUpdate(t *testing.T) {
 			t.Fatalf("bad code: %d, %v", resp.Code, resp.Body.String())
 		}
 
-		if err := a.RPC("Operator.AreaGet", &args, &reply); err != nil {
+		if err := a.RPC(context.Background(), "Operator.AreaGet", &args, &reply); err != nil {
 			t.Fatalf("err: %v", err)
 		}
 		if len(reply.Areas) != 1 ||
@@ -190,7 +191,7 @@ func populateAreas(t *testing.T, srv *HTTPHandlers, n int) map[types.AreaID]stru
 			},
 		}
 		var reply types.AreaID
-		if err := srv.agent.RPC("Operator.AreaApply", &args, &reply); err != nil {
+		if err := srv.agent.RPC(context.Background(), "Operator.AreaApply", &args, &reply); err != nil {
 			t.Fatalf("err: %v", err)
 		}
 		ids[reply] = struct{}{}
@@ -417,7 +418,7 @@ func TestOperator_AreaDelete(t *testing.T) {
 				ID:         areaID,
 			}
 			var reply structs.IndexedAreas
-			if err := a.RPC("Operator.AreaGet", &args, &reply); err != nil {
+			if err := a.RPC(context.Background(), "Operator.AreaGet", &args, &reply); err != nil {
 				t.Fatalf("err: %v", err)
 			}
 			if len(reply.Areas) != 0 {
@@ -469,7 +470,7 @@ func TestOperator_AreaJoin(t *testing.T) {
 					ID:         areaID,
 				}
 				var reply structs.AreaMembersResponse
-				if err := a.RPC("Operator.AreaMembers", &args, &reply); err != nil {
+				if err := a.RPC(context.Background(), "Operator.AreaMembers", &args, &reply); err != nil {
 					r.Fatalf("err: %v", err)
 				}
 				if len(reply.Members) == 0 {

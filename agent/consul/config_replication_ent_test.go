@@ -4,6 +4,7 @@
 package consul
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"testing"
@@ -177,7 +178,7 @@ func TestReplication_ConfigEntries_Namespaced(t *testing.T) {
 			}
 
 			out := false
-			require.NoError(t, s1.RPC("ConfigEntry.Apply", &arg, &out))
+			require.NoError(t, s1.RPC(context.Background(), "ConfigEntry.Apply", &arg, &out))
 			entries = append(entries, arg.Entry)
 		}
 	}
@@ -197,7 +198,7 @@ func TestReplication_ConfigEntries_Namespaced(t *testing.T) {
 		}
 
 		out := false
-		require.NoError(t, s1.RPC("ConfigEntry.Apply", &arg, &out))
+		require.NoError(t, s1.RPC(context.Background(), "ConfigEntry.Apply", &arg, &out))
 		entries = append(entries, arg.Entry)
 	}
 
@@ -265,7 +266,7 @@ func TestReplication_ConfigEntries_Namespaced(t *testing.T) {
 			}
 
 			out := false
-			require.NoError(t, s1.RPC("ConfigEntry.Apply", &arg, &out))
+			require.NoError(t, s1.RPC(context.Background(), "ConfigEntry.Apply", &arg, &out))
 		}
 	}
 
@@ -284,7 +285,7 @@ func TestReplication_ConfigEntries_Namespaced(t *testing.T) {
 		}
 
 		out := false
-		require.NoError(t, s1.RPC("ConfigEntry.Apply", &arg, &out))
+		require.NoError(t, s1.RPC(context.Background(), "ConfigEntry.Apply", &arg, &out))
 	}
 
 	// Wait for the replica to converge.
@@ -300,7 +301,7 @@ func TestReplication_ConfigEntries_Namespaced(t *testing.T) {
 		}
 
 		var out structs.ConfigEntryDeleteResponse
-		require.NoError(t, s1.RPC("ConfigEntry.Delete", &arg, &out))
+		require.NoError(t, s1.RPC(context.Background(), "ConfigEntry.Delete", &arg, &out))
 	}
 
 	// Wait for the replica to converge.
@@ -364,7 +365,7 @@ func TestReplication_ConfigEntries_Namespaced_InfiniteLoop(t *testing.T) {
 		}
 
 		out := false
-		require.NoError(t, s1.RPC("ConfigEntry.Apply", &arg, &out))
+		require.NoError(t, s1.RPC(context.Background(), "ConfigEntry.Apply", &arg, &out))
 	}
 
 	fooEntry := &structs.ServiceConfigEntry{
@@ -383,7 +384,7 @@ func TestReplication_ConfigEntries_Namespaced_InfiniteLoop(t *testing.T) {
 		}
 
 		out := false
-		require.NoError(t, s1.RPC("ConfigEntry.Apply", &arg, &out))
+		require.NoError(t, s1.RPC(context.Background(), "ConfigEntry.Apply", &arg, &out))
 	}
 
 	checkSame := func(t *retry.R) error {
@@ -437,7 +438,7 @@ func TestReplication_ConfigEntries_Namespaced_InfiniteLoop(t *testing.T) {
 		}
 
 		var out structs.ConfigEntryDeleteResponse
-		require.NoError(t, s1.RPC("ConfigEntry.Delete", &arg, &out))
+		require.NoError(t, s1.RPC(context.Background(), "ConfigEntry.Delete", &arg, &out))
 	}
 
 	// Wait for the replica to converge.
@@ -526,7 +527,7 @@ func TestReplication_DisallowedConfigEntries(t *testing.T) {
 	}
 	for _, arg := range args {
 		out := false
-		require.NoError(t, s1.RPC("ConfigEntry.Apply", &arg, &out))
+		require.NoError(t, s1.RPC(context.Background(), "ConfigEntry.Apply", &arg, &out))
 	}
 
 	retry.Run(t, func(r *retry.R) {

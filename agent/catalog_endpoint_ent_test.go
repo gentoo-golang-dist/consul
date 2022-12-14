@@ -4,6 +4,7 @@
 package agent
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -42,7 +43,7 @@ func upsertTestNode(rpc rpcFn, secret, datacenter, name, partition string, modif
 	}
 
 	var out struct{}
-	return rpc("Catalog.Register", &req, &out)
+	return rpc(context.Background(), "Catalog.Register", &req, &out)
 }
 
 func upsertTestService(rpc rpcFn, secret, datacenter, name, node, partition string, modifyFuncs ...func(*structs.NodeService)) error {
@@ -64,7 +65,7 @@ func upsertTestService(rpc rpcFn, secret, datacenter, name, node, partition stri
 	}
 
 	var out struct{}
-	return rpc("Catalog.Register", &req, &out)
+	return rpc(context.Background(), "Catalog.Register", &req, &out)
 }
 
 func upsertTestCheck(rpc rpcFn, secret, datacenter, name, node string, modify func(*structs.HealthCheck)) error {
@@ -87,7 +88,7 @@ func upsertTestCheck(rpc rpcFn, secret, datacenter, name, node string, modify fu
 	}
 
 	var out struct{}
-	return rpc("Catalog.Register", &req, &out)
+	return rpc(context.Background(), "Catalog.Register", &req, &out)
 }
 
 func requireWildcardNSError(t *testing.T, err error) {
@@ -181,7 +182,7 @@ func TestCatalog_Enterprise_RegisterDeregister(t *testing.T) {
 		}
 
 		var reply structs.IndexedNodeServices
-		require.NoError(t, a.RPC("Catalog.NodeServices", &req, &reply))
+		require.NoError(t, a.RPC(context.Background(), "Catalog.NodeServices", &req, &reply))
 
 		for svcID := range reply.NodeServices.Services {
 			if svcID == svc {
@@ -204,7 +205,7 @@ func TestCatalog_Enterprise_RegisterDeregister(t *testing.T) {
 		}
 
 		var reply structs.IndexedHealthChecks
-		require.NoError(t, a.RPC("Health.NodeChecks", &req, &reply))
+		require.NoError(t, a.RPC(context.Background(), "Health.NodeChecks", &req, &reply))
 
 		for _, hc := range reply.HealthChecks {
 			if hc.CheckID == chkID {

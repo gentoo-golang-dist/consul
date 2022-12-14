@@ -4,6 +4,7 @@
 package agent
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -77,7 +78,7 @@ func TestEnterprise_IntentionList(t *testing.T) {
 		req.Intention.DestinationNS = parsedDst.ns
 		req.Intention.DestinationName = parsedDst.name
 		var reply string
-		require.Nil(t, a.RPC("Intention.Apply", &req, &reply))
+		require.Nil(t, a.RPC(context.Background(), "Intention.Apply", &req, &reply))
 	}
 
 	type testcase struct {
@@ -496,7 +497,7 @@ func TestEnterprise_IntentionCreate(t *testing.T) {
 		}
 		req.Token = TestDefaultInitialManagementToken
 		var resp structs.IndexedIntentions
-		require.NoError(t, a.RPC("Intention.Get", req, &resp))
+		require.NoError(t, a.RPC(context.Background(), "Intention.Get", req, &resp))
 		require.Len(t, resp.Intentions, 1)
 		return resp.Intentions[0]
 	}
@@ -618,7 +619,7 @@ func TestEnterprise_IntentionMatch(t *testing.T) {
 		req.Intention.DestinationNS = parsedDst.ns
 		req.Intention.DestinationName = parsedDst.name
 		var reply string
-		require.Nil(t, a.RPC("Intention.Apply", &req, &reply))
+		require.Nil(t, a.RPC(context.Background(), "Intention.Apply", &req, &reply))
 	}
 
 	type testcase struct {
@@ -1220,7 +1221,7 @@ func TestEnterprise_IntentionCheck(t *testing.T) {
 			req.Intention.Action = structs.IntentionActionDeny
 		}
 		var reply string
-		require.Nil(t, a.RPC("Intention.Apply", &req, &reply))
+		require.Nil(t, a.RPC(context.Background(), "Intention.Apply", &req, &reply))
 	}
 
 	type testcase struct {
@@ -1436,7 +1437,7 @@ func TestEnterprise_IntentionPutExact(t *testing.T) {
 			}
 
 			var resp structs.IndexedIntentions
-			require.NoError(t, a.RPC("Intention.Get", req, &resp))
+			require.NoError(t, a.RPC(context.Background(), "Intention.Get", req, &resp))
 			require.Len(t, resp.Intentions, 1)
 			actual := resp.Intentions[0]
 			require.Equal(t, "foo", actual.SourceNS)
@@ -1559,7 +1560,7 @@ func TestEnterprise_IntentionGetExact(t *testing.T) {
 			Intention:  ixn,
 		}
 		var ignored string
-		require.NoError(t, a.RPC("Intention.Apply", &req, &ignored))
+		require.NoError(t, a.RPC(context.Background(), "Intention.Apply", &req, &ignored))
 	}
 
 	t.Run("success", func(t *testing.T) {
@@ -1625,7 +1626,7 @@ func TestEnterprise_IntentionDeleteExact(t *testing.T) {
 			Intention:  ixn,
 		}
 		var ignored string
-		require.NoError(t, a.RPC("Intention.Apply", &req, &ignored))
+		require.NoError(t, a.RPC(context.Background(), "Intention.Apply", &req, &ignored))
 	}
 
 	// Sanity check that the intention exists
@@ -1635,7 +1636,7 @@ func TestEnterprise_IntentionDeleteExact(t *testing.T) {
 			Exact:      exact,
 		}
 		var resp structs.IndexedIntentions
-		require.NoError(t, a.RPC("Intention.Get", req, &resp))
+		require.NoError(t, a.RPC(context.Background(), "Intention.Get", req, &resp))
 		require.Len(t, resp.Intentions, 1)
 		actual := resp.Intentions[0]
 		require.Equal(t, "ap1", actual.SourcePartition)
@@ -1667,7 +1668,7 @@ func TestEnterprise_IntentionDeleteExact(t *testing.T) {
 				Exact:      exact,
 			}
 			var resp structs.IndexedIntentions
-			err := a.RPC("Intention.Get", req, &resp)
+			err := a.RPC(context.Background(), "Intention.Get", req, &resp)
 			testutil.RequireErrorContains(t, err, "not found")
 		}
 	})
@@ -1712,7 +1713,7 @@ func TestEnterprise_IntentionSpecificUpdate(t *testing.T) {
 		req.Token = TestDefaultInitialManagementToken
 
 		var reply string
-		require.NoError(t, a.RPC("Intention.Apply", req, &reply), "error inserting test data")
+		require.NoError(t, a.RPC(context.Background(), "Intention.Apply", req, &reply), "error inserting test data")
 		return reply
 	}
 
@@ -1745,7 +1746,7 @@ func TestEnterprise_IntentionSpecificUpdate(t *testing.T) {
 		}
 		req.Token = TestDefaultInitialManagementToken
 		var resp structs.IndexedIntentions
-		require.NoError(t, a.RPC("Intention.Get", req, &resp))
+		require.NoError(t, a.RPC(context.Background(), "Intention.Get", req, &resp))
 		require.Len(t, resp.Intentions, 1)
 		return resp.Intentions[0]
 	}
@@ -1849,7 +1850,7 @@ func resetIntentions(t *testing.T, a *TestAgent) {
 	}
 	args.Token = TestDefaultInitialManagementToken
 	var reply structs.IndexedIntentions
-	require.NoError(t, a.RPC("Intention.List", &args, &reply))
+	require.NoError(t, a.RPC(context.Background(), "Intention.List", &args, &reply))
 
 	for _, ixn := range reply.Intentions {
 		args := structs.IntentionRequest{
@@ -1859,7 +1860,7 @@ func resetIntentions(t *testing.T, a *TestAgent) {
 		}
 		args.Token = TestDefaultInitialManagementToken
 		var reply string
-		require.NoError(t, a.RPC("Intention.Apply", &args, &reply), "could not delete ixn %s", ixn.ID)
+		require.NoError(t, a.RPC(context.Background(), "Intention.Apply", &args, &reply), "could not delete ixn %s", ixn.ID)
 	}
 }
 

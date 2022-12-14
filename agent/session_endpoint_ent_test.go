@@ -36,7 +36,7 @@ func insertTestNamespace(t *testing.T, a *TestAgent, ns string) {
 			Description: ns,
 		},
 	}
-	if err := a.RPC("Namespace.Write", req, &out); err != nil {
+	if err := a.RPC(context.Background(), "Namespace.Write", req, &out); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 }
@@ -62,7 +62,7 @@ func verifyNamespacedSession(t *testing.T, r *retry.R, a *TestAgent, want struct
 		EnterpriseMeta: acl.EnterpriseMeta{Namespace: want.Namespace},
 	}
 	var out structs.IndexedSessions
-	if err := a.RPC("Session.Get", args, &out); err != nil {
+	if err := a.RPC(context.Background(), "Session.Get", args, &out); err != nil {
 		r.Fatalf("err: %v", err)
 	}
 	if len(out.Sessions) != 1 {
@@ -117,7 +117,7 @@ func TestSessionCreate_Namespaced(t *testing.T) {
 	}
 
 	var out struct{}
-	if err := a.RPC("Catalog.Register", node, &out); err != nil {
+	if err := a.RPC(context.Background(), "Catalog.Register", node, &out); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -135,7 +135,7 @@ func TestSessionCreate_Namespaced(t *testing.T) {
 		},
 	}
 
-	if err := a.RPC("Catalog.Register", svc2, &out); err != nil {
+	if err := a.RPC(context.Background(), "Catalog.Register", svc2, &out); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
