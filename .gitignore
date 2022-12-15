@@ -64,3 +64,6 @@ override.tf.json
 # Ignore CLI configuration files
 .terraformrc
 terraform.rc
+
+# Ignore hack generated files
+hack/*.token
