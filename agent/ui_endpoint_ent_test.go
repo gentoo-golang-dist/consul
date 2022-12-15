@@ -359,7 +359,7 @@ func TestUIEndpoint_MetricsProxy_ACLDeny_Enterprise(t *testing.T) {
 			WriteRequest: structs.WriteRequest{Token: "root"},
 		}
 		var policy structs.ACLPolicy
-		require.NoError(t, a.RPC("ACL.PolicySet", &req, &policy))
+		require.NoError(t, a.RPC(context.Background(), "ACL.PolicySet", &req, &policy))
 	}
 
 	makeToken := func(t *testing.T, policyNames []string) string {
@@ -374,7 +374,7 @@ func TestUIEndpoint_MetricsProxy_ACLDeny_Enterprise(t *testing.T) {
 		require.Len(t, req.ACLToken.Policies, len(policyNames))
 
 		var token structs.ACLToken
-		require.NoError(t, a.RPC("ACL.TokenSet", &req, &token))
+		require.NoError(t, a.RPC(context.Background(), "ACL.TokenSet", &req, &token))
 		return token.SecretID
 	}
 
@@ -538,7 +538,7 @@ func TestUIExportedServices_Enterprise(t *testing.T) {
 	}
 	for _, args := range requests {
 		var out struct{}
-		require.NoError(t, a.RPC("Catalog.Register", args, &out))
+		require.NoError(t, a.RPC(context.Background(), "Catalog.Register", args, &out))
 	}
 
 	// write "peer-alpha" for both east and west
@@ -601,7 +601,7 @@ func TestUIExportedServices_Enterprise(t *testing.T) {
 			Entry:      args,
 		}
 		var configOutput bool
-		require.NoError(t, a.RPC("ConfigEntry.Apply", &req, &configOutput))
+		require.NoError(t, a.RPC(context.Background(), "ConfigEntry.Apply", &req, &configOutput))
 		require.True(t, configOutput)
 	}
 
@@ -630,7 +630,7 @@ func TestUIExportedServices_Enterprise(t *testing.T) {
 			Entry:      args,
 		}
 		var configOutput bool
-		require.NoError(t, a.RPC("ConfigEntry.Apply", &req, &configOutput))
+		require.NoError(t, a.RPC(context.Background(), "ConfigEntry.Apply", &req, &configOutput))
 		require.True(t, configOutput)
 	}
 

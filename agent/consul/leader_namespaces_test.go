@@ -1049,7 +1049,7 @@ func TestReplication_Namespaces(t *testing.T) {
 		}
 
 		out := pbnamespace.Namespace{}
-		require.NoError(t, s1.RPC("Namespace.Write", &arg, &out))
+		require.NoError(t, s1.RPC(context.Background(), "Namespace.Write", &arg, &out))
 	}
 
 	// stop ACL replication in the secondary to prevent the policy and role from being
@@ -1089,7 +1089,7 @@ func TestReplication_Namespaces(t *testing.T) {
 	}
 
 	var out pbnamespace.Namespace
-	require.NoError(t, s1.RPC("Namespace.Write", &args, &out))
+	require.NoError(t, s1.RPC(context.Background(), "Namespace.Write", &args, &out))
 
 	checkSame := func(t *retry.R, expectedNamespaces int) error {
 		_, remote, err := s1.fsm.State().NamespaceList(nil, pbpartition.DefaultName)
@@ -1126,7 +1126,7 @@ func TestReplication_Namespaces(t *testing.T) {
 		}
 
 		out := pbnamespace.Namespace{}
-		require.NoError(t, s1.RPC("Namespace.Write", &arg, &out))
+		require.NoError(t, s1.RPC(context.Background(), "Namespace.Write", &arg, &out))
 	}
 
 	// Wait for the replica to converge.
@@ -1150,7 +1150,7 @@ func TestReplication_Namespaces(t *testing.T) {
 		}
 
 		var out struct{}
-		require.NoError(t, s1.RPC("Namespace.Delete", &arg, &out))
+		require.NoError(t, s1.RPC(context.Background(), "Namespace.Delete", &arg, &out))
 	}
 
 	// Wait for the replica to converge.

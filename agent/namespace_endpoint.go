@@ -63,7 +63,7 @@ func (s *HTTPHandlers) NamespaceList(resp http.ResponseWriter, req *http.Request
 		QueryMeta: &pbcommon.QueryMeta{},
 	}
 	defer setMetaProtobuf(resp, out.QueryMeta)
-	if err := s.agent.RPC("Namespace.List", &args, &out); err != nil {
+	if err := s.agent.RPC(req.Context(), "Namespace.List", &args, &out); err != nil {
 		return nil, err
 	}
 
@@ -112,7 +112,7 @@ func (s *HTTPHandlers) namespaceRead(resp http.ResponseWriter, req *http.Request
 	}
 	defer setMetaProtobuf(resp, out.QueryMeta)
 
-	if err := s.agent.RPC("Namespace.Read", &args, &out); err != nil {
+	if err := s.agent.RPC(req.Context(), "Namespace.Read", &args, &out); err != nil {
 		return nil, err
 	}
 
@@ -169,7 +169,7 @@ func (s *HTTPHandlers) namespaceWrite(resp http.ResponseWriter, req *http.Reques
 	out := &pbnamespace.Namespace{
 		ACLs: &pbnamespace.NamespaceACLConfig{},
 	}
-	if err := s.agent.RPC("Namespace.Write", &args, &out); err != nil {
+	if err := s.agent.RPC(req.Context(), "Namespace.Write", &args, &out); err != nil {
 		return nil, err
 	}
 
@@ -199,7 +199,7 @@ func (s *HTTPHandlers) namespaceDelete(resp http.ResponseWriter, req *http.Reque
 	args.Partition = entMeta.Partition
 
 	var ignored struct{}
-	if err := s.agent.RPC("Namespace.Delete", &args, &ignored); err != nil {
+	if err := s.agent.RPC(req.Context(), "Namespace.Delete", &args, &ignored); err != nil {
 		return nil, err
 	}
 

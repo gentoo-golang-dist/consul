@@ -18,14 +18,14 @@ func (s *HTTPHandlers) operatorLicenseGet(resp http.ResponseWriter, req *http.Re
 	query := req.URL.Query()
 	if _, ok := query["signed"]; ok {
 		var reply structs.StoredLicense
-		if err := s.agent.RPC("Operator.LicenseGetSigned", &args, &reply); err != nil {
+		if err := s.agent.RPC(req.Context(), "Operator.LicenseGetSigned", &args, &reply); err != nil {
 			return nil, err
 		}
 		resp.Write([]byte(reply.Signed))
 		return nil, nil
 	} else {
 		var reply api.LicenseReply
-		if err := s.agent.RPC("Operator.LicenseGet", &args, &reply); err != nil {
+		if err := s.agent.RPC(req.Context(), "Operator.LicenseGet", &args, &reply); err != nil {
 			return nil, err
 		}
 

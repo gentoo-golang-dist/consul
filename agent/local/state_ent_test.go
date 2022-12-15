@@ -62,7 +62,7 @@ func insertTestNamespace(t *testing.T, a *agent.TestAgent, ns string, token stri
 		req.WriteRequest.Token = token
 	}
 
-	if err := a.RPC("Namespace.Write", req, &out); err != nil {
+	if err := a.RPC(context.Background(), "Namespace.Write", req, &out); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 }
@@ -96,7 +96,7 @@ func upsertTestTokenWithPolicyRules(agent *agent.TestAgent, initialManagementTok
 	}
 
 	var policy structs.ACLPolicy
-	if err := agent.RPC("ACL.PolicySet", &policyReq, &policy); err != nil {
+	if err := agent.RPC(context.Background(), "ACL.PolicySet", &policyReq, &policy); err != nil {
 		return structs.ACLToken{}, err
 	}
 
@@ -113,7 +113,7 @@ func upsertTestTokenWithPolicyRules(agent *agent.TestAgent, initialManagementTok
 	}
 
 	var userToken structs.ACLToken
-	if err := agent.RPC("ACL.TokenSet", &tokenReq, &userToken); err != nil {
+	if err := agent.RPC(context.Background(), "ACL.TokenSet", &tokenReq, &userToken); err != nil {
 		return structs.ACLToken{}, err
 	}
 	return userToken, nil
@@ -150,7 +150,7 @@ func TestAgentAntiEntropy_Services_Namespaced(t *testing.T) {
 	}
 	a.State.AddServiceWithChecks(srv1, nil, "")
 	args.Service = srv1
-	if err := a.RPC("Catalog.Register", args, &out); err != nil {
+	if err := a.RPC(context.Background(), "Catalog.Register", args, &out); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -172,7 +172,7 @@ func TestAgentAntiEntropy_Services_Namespaced(t *testing.T) {
 	*srv2_mod = *srv2
 	srv2_mod.Port = 9000
 	args.Service = srv2_mod
-	if err := a.RPC("Catalog.Register", args, &out); err != nil {
+	if err := a.RPC(context.Background(), "Catalog.Register", args, &out); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -203,7 +203,7 @@ func TestAgentAntiEntropy_Services_Namespaced(t *testing.T) {
 		EnterpriseMeta: fooMeta,
 	}
 	args.Service = srv4
-	if err := a.RPC("Catalog.Register", args, &out); err != nil {
+	if err := a.RPC(context.Background(), "Catalog.Register", args, &out); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -226,7 +226,7 @@ func TestAgentAntiEntropy_Services_Namespaced(t *testing.T) {
 	*srv5_mod = *srv5
 	srv5_mod.Address = "127.0.0.1"
 	args.Service = srv5_mod
-	if err := a.RPC("Catalog.Register", args, &out); err != nil {
+	if err := a.RPC(context.Background(), "Catalog.Register", args, &out); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -258,7 +258,7 @@ func TestAgentAntiEntropy_Services_Namespaced(t *testing.T) {
 		EnterpriseMeta: acl.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
 	}
 
-	if err := a.RPC("Catalog.NodeServiceList", &req, &services); err != nil {
+	if err := a.RPC(context.Background(), "Catalog.NodeServiceList", &req, &services); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -306,7 +306,7 @@ func TestAgentAntiEntropy_Services_Namespaced(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 
-	if err := a.RPC("Catalog.NodeServiceList", &req, &services); err != nil {
+	if err := a.RPC(context.Background(), "Catalog.NodeServiceList", &req, &services); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -372,7 +372,7 @@ func TestAgentAntiEntropy_Services_ConnectProxy_Namespaced(t *testing.T) {
 		EnterpriseMeta: fooMeta,
 	}
 	a.State.AddServiceWithChecks(srv1, nil, "")
-	assert.Nil(t, a.RPC("Catalog.Register", &structs.RegisterRequest{
+	assert.Nil(t, a.RPC(context.Background(), "Catalog.Register", &structs.RegisterRequest{
 		Datacenter: "dc1",
 		Node:       a.Config.NodeName,
 		Address:    "127.0.0.1",
@@ -396,7 +396,7 @@ func TestAgentAntiEntropy_Services_ConnectProxy_Namespaced(t *testing.T) {
 
 	srv2_mod := clone(srv2)
 	srv2_mod.Port = 9000
-	assert.Nil(t, a.RPC("Catalog.Register", &structs.RegisterRequest{
+	assert.Nil(t, a.RPC(context.Background(), "Catalog.Register", &structs.RegisterRequest{
 		Datacenter: "dc1",
 		Node:       a.Config.NodeName,
 		Address:    "127.0.0.1",
@@ -431,7 +431,7 @@ func TestAgentAntiEntropy_Services_ConnectProxy_Namespaced(t *testing.T) {
 		},
 		EnterpriseMeta: fooMeta,
 	}
-	assert.Nil(t, a.RPC("Catalog.Register", &structs.RegisterRequest{
+	assert.Nil(t, a.RPC(context.Background(), "Catalog.Register", &structs.RegisterRequest{
 		Datacenter: "dc1",
 		Node:       a.Config.NodeName,
 		Address:    "127.0.0.1",
@@ -464,7 +464,7 @@ func TestAgentAntiEntropy_Services_ConnectProxy_Namespaced(t *testing.T) {
 		Node:           a.Config.NodeName,
 		EnterpriseMeta: acl.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
 	}
-	assert.Nil(t, a.RPC("Catalog.NodeServiceList", &req, &services))
+	assert.Nil(t, a.RPC(context.Background(), "Catalog.NodeServiceList", &req, &services))
 
 	// We should have 5 services (consul included)
 	assert.Len(t, services.NodeServices.Services, 5)
@@ -532,7 +532,7 @@ func TestAgentAntiEntropy_Services_ConnectProxy_Namespaced(t *testing.T) {
 	// Remove one of the services
 	a.State.RemoveService(structs.NewServiceID("cache-proxy", &fooMeta))
 	assert.Nil(t, a.State.SyncFull())
-	assert.Nil(t, a.RPC("Catalog.NodeServiceList", &req, &services))
+	assert.Nil(t, a.RPC(context.Background(), "Catalog.NodeServiceList", &req, &services))
 
 	// We should have 4 services (consul included)
 	assert.Len(t, services.NodeServices.Services, 4)
@@ -708,7 +708,7 @@ func TestAgentAntiEntropy_EnableTagOverride_Namespaced(t *testing.T) {
 		},
 		EnterpriseMeta: fooMeta,
 	}
-	if err := a.RPC("Catalog.Register", args, &out); err != nil {
+	if err := a.RPC(context.Background(), "Catalog.Register", args, &out); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -724,7 +724,7 @@ func TestAgentAntiEntropy_EnableTagOverride_Namespaced(t *testing.T) {
 		},
 		EnterpriseMeta: fooMeta,
 	}
-	if err := a.RPC("Catalog.Register", args, &out); err != nil {
+	if err := a.RPC(context.Background(), "Catalog.Register", args, &out); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -740,7 +740,7 @@ func TestAgentAntiEntropy_EnableTagOverride_Namespaced(t *testing.T) {
 	var services structs.IndexedNodeServices
 
 	retry.Run(t, func(r *retry.R) {
-		if err := a.RPC("Catalog.NodeServices", &req, &services); err != nil {
+		if err := a.RPC(context.Background(), "Catalog.NodeServices", &req, &services); err != nil {
 			r.Fatalf("err: %v", err)
 		}
 
@@ -818,7 +818,7 @@ func TestAgentAntiEntropy_Services_WithChecks_Namespaced(t *testing.T) {
 			Node:       a.Config.NodeName,
 		}
 		var services structs.IndexedNodeServices
-		if err := a.RPC("Catalog.NodeServices", &svcReq, &services); err != nil {
+		if err := a.RPC(context.Background(), "Catalog.NodeServices", &svcReq, &services); err != nil {
 			t.Fatalf("err: %v", err)
 		}
 		if len(services.NodeServices.Services) != 2 {
@@ -831,7 +831,7 @@ func TestAgentAntiEntropy_Services_WithChecks_Namespaced(t *testing.T) {
 			ServiceName: "mysql",
 		}
 		var checks structs.IndexedHealthChecks
-		if err := a.RPC("Health.ServiceChecks", &chkReq, &checks); err != nil {
+		if err := a.RPC(context.Background(), "Health.ServiceChecks", &chkReq, &checks); err != nil {
 			t.Fatalf("err: %v", err)
 		}
 		if len(checks.HealthChecks) != 1 {
@@ -877,7 +877,7 @@ func TestAgentAntiEntropy_Services_WithChecks_Namespaced(t *testing.T) {
 			Node:       a.Config.NodeName,
 		}
 		var services structs.IndexedNodeServices
-		if err := a.RPC("Catalog.NodeServices", &svcReq, &services); err != nil {
+		if err := a.RPC(context.Background(), "Catalog.NodeServices", &svcReq, &services); err != nil {
 			t.Fatalf("err: %v", err)
 		}
 		if len(services.NodeServices.Services) != 3 {
@@ -890,7 +890,7 @@ func TestAgentAntiEntropy_Services_WithChecks_Namespaced(t *testing.T) {
 			ServiceName: "redis",
 		}
 		var checks structs.IndexedHealthChecks
-		if err := a.RPC("Health.ServiceChecks", &chkReq, &checks); err != nil {
+		if err := a.RPC(context.Background(), "Health.ServiceChecks", &chkReq, &checks); err != nil {
 			t.Fatalf("err: %v", err)
 		}
 		if len(checks.HealthChecks) != 2 {
@@ -972,7 +972,7 @@ func TestAgentAntiEntropy_Services_ACLDeny_Namespaced(t *testing.T) {
 			EnterpriseMeta: acl.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
 		}
 		var services structs.IndexedNodeServiceList
-		if err := a.RPC("Catalog.NodeServiceList", &req, &services); err != nil {
+		if err := a.RPC(context.Background(), "Catalog.NodeServiceList", &req, &services); err != nil {
 			t.Fatalf("err: %v", err)
 		}
 
@@ -1018,7 +1018,7 @@ func TestAgentAntiEntropy_Services_ACLDeny_Namespaced(t *testing.T) {
 			EnterpriseMeta: acl.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
 		}
 		var services structs.IndexedNodeServiceList
-		if err := a.RPC("Catalog.NodeServiceList", &req, &services); err != nil {
+		if err := a.RPC(context.Background(), "Catalog.NodeServiceList", &req, &services); err != nil {
 			t.Fatalf("err: %v", err)
 		}
 
@@ -1096,7 +1096,7 @@ func TestAgentAntiEntropy_Checks_Namespaced(t *testing.T) {
 	}
 	a.State.AddCheck(chk1, "")
 	args.Check = chk1
-	if err := a.RPC("Catalog.Register", args, &out); err != nil {
+	if err := a.RPC(context.Background(), "Catalog.Register", args, &out); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -1116,7 +1116,7 @@ func TestAgentAntiEntropy_Checks_Namespaced(t *testing.T) {
 	*chk2_mod = *chk2
 	chk2_mod.Status = api.HealthCritical
 	args.Check = chk2_mod
-	if err := a.RPC("Catalog.Register", args, &out); err != nil {
+	if err := a.RPC(context.Background(), "Catalog.Register", args, &out); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -1143,7 +1143,7 @@ func TestAgentAntiEntropy_Checks_Namespaced(t *testing.T) {
 		EnterpriseMeta: fooMeta,
 	}
 	args.Check = chk4
-	if err := a.RPC("Catalog.Register", args, &out); err != nil {
+	if err := a.RPC(context.Background(), "Catalog.Register", args, &out); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -1174,7 +1174,7 @@ func TestAgentAntiEntropy_Checks_Namespaced(t *testing.T) {
 	var checks structs.IndexedHealthChecks
 
 	// Verify that we are in sync
-	if err := a.RPC("Health.ServiceChecks", &req, &checks); err != nil {
+	if err := a.RPC(context.Background(), "Health.ServiceChecks", &req, &checks); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -1212,7 +1212,7 @@ func TestAgentAntiEntropy_Checks_Namespaced(t *testing.T) {
 			EnterpriseMeta: fooMeta,
 		}
 		var services structs.IndexedNodeServices
-		if err := a.RPC("Catalog.NodeServices", &req, &services); err != nil {
+		if err := a.RPC(context.Background(), "Catalog.NodeServices", &req, &services); err != nil {
 			t.Fatalf("err: %v", err)
 		}
 
@@ -1231,7 +1231,7 @@ func TestAgentAntiEntropy_Checks_Namespaced(t *testing.T) {
 	}
 
 	// Verify that we are in sync
-	if err := a.RPC("Health.ServiceChecks", &req, &checks); err != nil {
+	if err := a.RPC(context.Background(), "Health.ServiceChecks", &req, &checks); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -1290,7 +1290,7 @@ func TestAgentAntiEntropy_RemovingServiceAndCheck_Namespaced(t *testing.T) {
 		EnterpriseMeta: fooMeta,
 	}
 	args.Service = srv
-	if err := a.RPC("Catalog.Register", args, &out); err != nil {
+	if err := a.RPC(context.Background(), "Catalog.Register", args, &out); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -1305,7 +1305,7 @@ func TestAgentAntiEntropy_RemovingServiceAndCheck_Namespaced(t *testing.T) {
 	}
 
 	args.Check = chk
-	if err := a.RPC("Catalog.Register", args, &out); err != nil {
+	if err := a.RPC(context.Background(), "Catalog.Register", args, &out); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -1320,7 +1320,7 @@ func TestAgentAntiEntropy_RemovingServiceAndCheck_Namespaced(t *testing.T) {
 		EnterpriseMeta: acl.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
 	}
 
-	if err := a.RPC("Catalog.NodeServiceList", &req, &services); err != nil {
+	if err := a.RPC(context.Background(), "Catalog.NodeServiceList", &req, &services); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -1333,7 +1333,7 @@ func TestAgentAntiEntropy_RemovingServiceAndCheck_Namespaced(t *testing.T) {
 	var checks structs.IndexedHealthChecks
 	req.EnterpriseMeta = *structs.DefaultEnterpriseMetaInDefaultPartition()
 
-	if err := a.RPC("Health.NodeChecks", &req, &checks); err != nil {
+	if err := a.RPC(context.Background(), "Health.NodeChecks", &req, &checks); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -1415,7 +1415,7 @@ func TestAgentAntiEntropy_Checks_ACLDeny_Namespaced(t *testing.T) {
 			EnterpriseMeta: acl.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
 		}
 		var services structs.IndexedNodeServiceList
-		if err := a.RPC("Catalog.NodeServiceList", &req, &services); err != nil {
+		if err := a.RPC(context.Background(), "Catalog.NodeServiceList", &req, &services); err != nil {
 			t.Fatalf("err: %v", err)
 		}
 
@@ -1488,7 +1488,7 @@ func TestAgentAntiEntropy_Checks_ACLDeny_Namespaced(t *testing.T) {
 		EnterpriseMeta: acl.EnterpriseMeta{Namespace: pbnamespace.WildcardName},
 	}
 	var checks structs.IndexedHealthChecks
-	if err := a.RPC("Health.NodeChecks", &req, &checks); err != nil {
+	if err := a.RPC(context.Background(), "Health.NodeChecks", &req, &checks); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -1532,7 +1532,7 @@ func TestAgentAntiEntropy_Checks_ACLDeny_Namespaced(t *testing.T) {
 			},
 		}
 		var checks structs.IndexedHealthChecks
-		if err := a.RPC("Health.NodeChecks", &req, &checks); err != nil {
+		if err := a.RPC(context.Background(), "Health.NodeChecks", &req, &checks); err != nil {
 			t.Fatalf("err: %v", err)
 		}
 
@@ -1656,7 +1656,7 @@ func TestAgentAntiEntropy_Check_DeferSync_Namespaced(t *testing.T) {
 	}
 	var checks structs.IndexedHealthChecks
 	retry.Run(t, func(r *retry.R) {
-		if err := a.RPC("Health.NodeChecks", &req, &checks); err != nil {
+		if err := a.RPC(context.Background(), "Health.NodeChecks", &req, &checks); err != nil {
 			r.Fatalf("err: %v", err)
 		}
 		if got, want := len(checks.HealthChecks), 2; got != want {
@@ -1710,7 +1710,7 @@ func TestAgentAntiEntropy_Check_DeferSync_Namespaced(t *testing.T) {
 	// synced.
 	timer = &retry.Timer{Timeout: 6 * time.Second, Wait: 100 * time.Millisecond}
 	retry.RunWith(timer, t, func(r *retry.R) {
-		if err := a.RPC("Health.NodeChecks", &req, &checks); err != nil {
+		if err := a.RPC(context.Background(), "Health.NodeChecks", &req, &checks); err != nil {
 			r.Fatalf("err: %v", err)
 		}
 
@@ -1737,12 +1737,12 @@ func TestAgentAntiEntropy_Check_DeferSync_Namespaced(t *testing.T) {
 		WriteRequest:    structs.WriteRequest{},
 	}
 	var out struct{}
-	if err := a.RPC("Catalog.Register", &reg, &out); err != nil {
+	if err := a.RPC(context.Background(), "Catalog.Register", &reg, &out); err != nil {
 		t.Fatalf("err: %s", err)
 	}
 
 	// Verify that the output is out of sync.
-	if err := a.RPC("Health.NodeChecks", &req, &checks); err != nil {
+	if err := a.RPC(context.Background(), "Health.NodeChecks", &req, &checks); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 	for _, chk := range checks.HealthChecks {
@@ -1759,7 +1759,7 @@ func TestAgentAntiEntropy_Check_DeferSync_Namespaced(t *testing.T) {
 	}
 
 	// Verify that the output was synced back to the agent's value.
-	if err := a.RPC("Health.NodeChecks", &req, &checks); err != nil {
+	if err := a.RPC(context.Background(), "Health.NodeChecks", &req, &checks); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 	for _, chk := range checks.HealthChecks {
@@ -1772,12 +1772,12 @@ func TestAgentAntiEntropy_Check_DeferSync_Namespaced(t *testing.T) {
 	}
 
 	// Reset the catalog again.
-	if err := a.RPC("Catalog.Register", &reg, &out); err != nil {
+	if err := a.RPC(context.Background(), "Catalog.Register", &reg, &out); err != nil {
 		t.Fatalf("err: %s", err)
 	}
 
 	// Verify that the output is out of sync.
-	if err := a.RPC("Health.NodeChecks", &req, &checks); err != nil {
+	if err := a.RPC(context.Background(), "Health.NodeChecks", &req, &checks); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 	for _, chk := range checks.HealthChecks {
@@ -1798,7 +1798,7 @@ func TestAgentAntiEntropy_Check_DeferSync_Namespaced(t *testing.T) {
 
 	// Verify that the output is still out of sync since there's a deferred
 	// update pending.
-	if err := a.RPC("Health.NodeChecks", &req, &checks); err != nil {
+	if err := a.RPC(context.Background(), "Health.NodeChecks", &req, &checks); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 	for _, chk := range checks.HealthChecks {
@@ -1811,7 +1811,7 @@ func TestAgentAntiEntropy_Check_DeferSync_Namespaced(t *testing.T) {
 	}
 	// Wait for the deferred update.
 	retry.Run(t, func(r *retry.R) {
-		if err := a.RPC("Health.NodeChecks", &req, &checks); err != nil {
+		if err := a.RPC(context.Background(), "Health.NodeChecks", &req, &checks); err != nil {
 			r.Fatal(err)
 		}
 
@@ -1855,7 +1855,7 @@ func TestAgentAntiEntropy_NodeInfo_Namespaced(t *testing.T) {
 		Address:    "127.0.0.1",
 	}
 	var out struct{}
-	if err := a.RPC("Catalog.Register", args, &out); err != nil {
+	if err := a.RPC(context.Background(), "Catalog.Register", args, &out); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -1868,7 +1868,7 @@ func TestAgentAntiEntropy_NodeInfo_Namespaced(t *testing.T) {
 		Node:       a.Config.NodeName,
 	}
 	var services structs.IndexedNodeServices
-	if err := a.RPC("Catalog.NodeServices", &req, &services); err != nil {
+	if err := a.RPC(context.Background(), "Catalog.NodeServices", &req, &services); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -1881,7 +1881,7 @@ func TestAgentAntiEntropy_NodeInfo_Namespaced(t *testing.T) {
 	require.Equal(t, a.Config.NodeMeta, meta)
 
 	// Blow away the catalog version of the node info
-	if err := a.RPC("Catalog.Register", args, &out); err != nil {
+	if err := a.RPC(context.Background(), "Catalog.Register", args, &out); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -1890,7 +1890,7 @@ func TestAgentAntiEntropy_NodeInfo_Namespaced(t *testing.T) {
 	}
 
 	// Wait for the sync - this should have been a sync of just the node info
-	if err := a.RPC("Catalog.NodeServices", &req, &services); err != nil {
+	if err := a.RPC(context.Background(), "Catalog.NodeServices", &req, &services); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 
@@ -2172,7 +2172,7 @@ func TestAgent_sendCoordinate_Partitioned(t *testing.T) {
 
 	getNodes := func(t require.TestingT, partition string) []string {
 		var reply structs.IndexedCoordinates
-		err := a2.RPC("Coordinate.ListNodes", &structs.DCSpecificRequest{
+		err := a2.RPC(context.Background(), "Coordinate.ListNodes", &structs.DCSpecificRequest{
 			Datacenter: a2.Config.Datacenter,
 			EnterpriseMeta: acl.EnterpriseMeta{
 				Partition: partition,

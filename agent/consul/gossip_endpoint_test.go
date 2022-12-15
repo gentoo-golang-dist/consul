@@ -4,6 +4,7 @@
 package consul
 
 import (
+	"context"
 	"os"
 	"testing"
 
@@ -31,7 +32,7 @@ func testAreaPair(s1, s2 *Server, t *testing.T) {
 			Op: structs.AreaCreate,
 		}
 
-		err := s1.RPC("Operator.AreaApply", &req, &s1Area)
+		err := s1.RPC(context.Background(), "Operator.AreaApply", &req, &s1Area)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -49,7 +50,7 @@ func testAreaPair(s1, s2 *Server, t *testing.T) {
 			Op: structs.AreaCreate,
 		}
 
-		err := s2.RPC("Operator.AreaApply", &req, &s2Area)
+		err := s2.RPC(context.Background(), "Operator.AreaApply", &req, &s2Area)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -64,7 +65,7 @@ func testAreaPair(s1, s2 *Server, t *testing.T) {
 		}
 
 		var reply structs.AreaJoinResponse
-		err := s1.RPC("Operator.AreaJoin", &req, &reply)
+		err := s1.RPC(context.Background(), "Operator.AreaJoin", &req, &reply)
 		if err != nil {
 			r.Fatal(err)
 		}
@@ -86,7 +87,7 @@ func testAreaPair(s1, s2 *Server, t *testing.T) {
 		}
 
 		var reply structs.AreaJoinResponse
-		err := s2.RPC("Operator.AreaJoin", &req, &reply)
+		err := s2.RPC(context.Background(), "Operator.AreaJoin", &req, &reply)
 		if err != nil {
 			r.Fatal(err)
 		}
@@ -106,7 +107,7 @@ func testAreaPair(s1, s2 *Server, t *testing.T) {
 			ID:         s1Area,
 		}
 		var reply structs.AreaMembersResponse
-		err := s1.RPC("Operator.AreaMembers", &req, &reply)
+		err := s1.RPC(context.Background(), "Operator.AreaMembers", &req, &reply)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -124,7 +125,7 @@ func testAreaPair(s1, s2 *Server, t *testing.T) {
 			ID:         s2Area,
 		}
 		var reply structs.AreaMembersResponse
-		err := s2.RPC("Operator.AreaMembers", &req, &reply)
+		err := s2.RPC(context.Background(), "Operator.AreaMembers", &req, &reply)
 		if err != nil {
 			t.Fatal(err)
 		}

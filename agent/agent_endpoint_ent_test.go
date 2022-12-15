@@ -2540,7 +2540,7 @@ func TestAgent_Enterprise_ConnectAuthorize(t *testing.T) {
 		req.Intention.DestinationName = target
 		req.Intention.Action = structs.IntentionActionAllow
 
-		require.NoError(t, a.RPC("Intention.Apply", &req, &ixnId))
+		require.NoError(t, a.RPC(context.Background(), "Intention.Apply", &req, &ixnId))
 	}
 
 	spiffeID := connect.TestSpiffeIDService(t, "web")
@@ -2577,7 +2577,7 @@ func TestAgent_Enterprise_ConnectAuthorize(t *testing.T) {
 		req.Intention.DestinationName = target
 		req.Intention.Action = structs.IntentionActionDeny
 
-		require.NoError(t, a.RPC("Intention.Apply", &req, &ixnId))
+		require.NoError(t, a.RPC(context.Background(), "Intention.Apply", &req, &ixnId))
 	}
 
 	// Short sleep lets the cache background refresh happen
@@ -2635,7 +2635,7 @@ func TestAgentConnectCALeafCert_Namespaced(t *testing.T) {
 		},
 	}
 	var fooNS pbnamespace.Namespace
-	require.NoError(t, a.RPC("Namespace.Write", &nsReq, &fooNS))
+	require.NoError(t, a.RPC(context.Background(), "Namespace.Write", &nsReq, &fooNS))
 
 	// Register a local service
 	args := &structs.ServiceDefinition{

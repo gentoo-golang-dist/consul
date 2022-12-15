@@ -7,6 +7,7 @@ package agent
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -27,7 +28,7 @@ import (
 //       They are not intended to thoroughly test the backing RPC
 //       functionality as that will be done with other tests.
 
-func testNamespaceHTTPInjectACLs(t *testing.T, dc string, token string, rpcFn func(string, interface{}, interface{}) error) map[string]string {
+func testNamespaceHTTPInjectACLs(t *testing.T, dc string, token string, rpcFn func(context.Context, string, interface{}, interface{}) error) map[string]string {
 	nameMap := make(map[string]string)
 
 	policies := structs.ACLPolicies{
@@ -85,7 +86,7 @@ func testNamespaceHTTPInjectACLs(t *testing.T, dc string, token string, rpcFn fu
 			WriteRequest: structs.WriteRequest{Token: token},
 		}
 		var reply structs.ACLPolicy
-		require.NoError(t, rpcFn("ACL.PolicySet", &req, &reply))
+		require.NoError(t, rpcFn(context.Background(), "ACL.PolicySet", &req, &reply))
 		nameMap[reply.Name] = reply.ID
 	}
 
@@ -97,7 +98,7 @@ func testNamespaceHTTPInjectACLs(t *testing.T, dc string, token string, rpcFn fu
 		}
 
 		var reply structs.ACLRole
-		require.NoError(t, rpcFn("ACL.RoleSet", &req, &reply))
+		require.NoError(t, rpcFn(context.Background(), "ACL.RoleSet", &req, &reply))
 		nameMap[reply.Name] = reply.ID
 	}
 
@@ -364,7 +365,7 @@ func TestHTTP_Namespace_Read(t *testing.T) {
 		WriteRequest:     &pbcommon.WriteRequest{Token: TestDefaultInitialManagementToken},
 	}
 	var ns pbnamespace.Namespace
-	require.NoError(t, a.RPC("Namespace.Write", &req, &ns))
+	require.NoError(t, a.RPC(context.Background(), "Namespace.Write", &req, &ns))
 
 	t.Run("Not Found", func(t *testing.T) {
 		req, err := http.NewRequest("GET", "/v1/namespace/not-found", nil)
@@ -447,7 +448,7 @@ func TestHTTP_Namespace_List(t *testing.T) {
 		WriteRequest:     &pbcommon.WriteRequest{Token: TestDefaultInitialManagementToken},
 	}
 	var ns pbnamespace.Namespace
-	require.NoError(t, a.RPC("Namespace.Write", &writeReq, &ns))
+	require.NoError(t, a.RPC(context.Background(), "Namespace.Write", &writeReq, &ns))
 
 	writeReq = pbnamespace.NamespaceWriteRequest{
 		Namespace: &pbnamespace.Namespace{
@@ -457,7 +458,7 @@ func TestHTTP_Namespace_List(t *testing.T) {
 		WriteRequest:     &pbcommon.WriteRequest{Token: TestDefaultInitialManagementToken},
 	}
 
-	require.NoError(t, a.RPC("Namespace.Write", &writeReq, &ns))
+	require.NoError(t, a.RPC(context.Background(), "Namespace.Write", &writeReq, &ns))
 
 	req, err := http.NewRequest("GET", "/v1/namespaces", nil)
 	require.NoError(t, err)
@@ -522,7 +523,7 @@ func TestHTTP_Namespace_Delete(t *testing.T) {
 		WriteRequest:     &pbcommon.WriteRequest{Token: TestDefaultInitialManagementToken},
 	}
 	var ns pbnamespace.Namespace
-	require.NoError(t, a.RPC("Namespace.Write", &req, &ns))
+	require.NoError(t, a.RPC(context.Background(), "Namespace.Write", &req, &ns))
 
 	t.Run("No Name in URL", func(t *testing.T) {
 		req, err := http.NewRequest("DELETE", "/v1/namespace/", nil)

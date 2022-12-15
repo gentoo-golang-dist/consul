@@ -228,7 +228,7 @@ func (r *NamespaceIndexReplicator) FetchRemote(lastRemoteIndex uint64) (int, int
 	}
 
 	var response pbnamespace.NamespacesResponse
-	if err := r.srv.RPC("Namespace.List", &req, &response); err != nil {
+	if err := r.srv.RPC(context.Background(), "Namespace.List", &req, &response); err != nil {
 		return 0, nil, 0, err
 	}
 

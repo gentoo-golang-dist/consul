@@ -46,7 +46,7 @@ func (s *HTTPHandlers) operatorAreaCreate(resp http.ResponseWriter, req *http.Re
 	}
 
 	var reply types.AreaID
-	if err := s.agent.RPC("Operator.AreaApply", &args, &reply); err != nil {
+	if err := s.agent.RPC(req.Context(), "Operator.AreaApply", &args, &reply); err != nil {
 		return nil, err
 	}
 	return areaCreateResponse{reply}, nil
@@ -76,7 +76,7 @@ func (s *HTTPHandlers) operatorAreaUpdate(areaID types.AreaID, resp http.Respons
 	}
 
 	var reply types.AreaID
-	if err := s.agent.RPC("Operator.AreaApply", &args, &reply); err != nil {
+	if err := s.agent.RPC(req.Context(), "Operator.AreaApply", &args, &reply); err != nil {
 		return nil, err
 	}
 	return areaCreateResponse{reply}, nil
@@ -90,7 +90,7 @@ func (s *HTTPHandlers) operatorAreaList(resp http.ResponseWriter, req *http.Requ
 	}
 
 	var reply structs.IndexedAreas
-	if err := s.agent.RPC("Operator.AreaList", &args, &reply); err != nil {
+	if err := s.agent.RPC(req.Context(), "Operator.AreaList", &args, &reply); err != nil {
 		return nil, err
 	}
 
@@ -127,7 +127,7 @@ func (s *HTTPHandlers) operatorAreaGet(areaID types.AreaID, resp http.ResponseWr
 	s.parseToken(req, &args.Token)
 
 	var reply structs.IndexedAreas
-	if err := s.agent.RPC("Operator.AreaGet", &args, &reply); err != nil {
+	if err := s.agent.RPC(req.Context(), "Operator.AreaGet", &args, &reply); err != nil {
 		return nil, err
 	}
 
@@ -148,7 +148,7 @@ func (s *HTTPHandlers) operatorAreaMembers(areaID types.AreaID, resp http.Respon
 	s.parseToken(req, &args.Token)
 
 	var reply structs.AreaMembersResponse
-	if err := s.agent.RPC("Operator.AreaMembers", &args, &reply); err != nil {
+	if err := s.agent.RPC(req.Context(), "Operator.AreaMembers", &args, &reply); err != nil {
 		return nil, err
 	}
 
@@ -172,7 +172,7 @@ func (s *HTTPHandlers) operatorAreaDelete(areaID types.AreaID, resp http.Respons
 	s.parseToken(req, &args.Token)
 
 	var reply types.AreaID
-	if err := s.agent.RPC("Operator.AreaApply", &args, &reply); err != nil {
+	if err := s.agent.RPC(req.Context(), "Operator.AreaApply", &args, &reply); err != nil {
 		return nil, err
 	}
 	return nil, nil
@@ -191,7 +191,7 @@ func (s *HTTPHandlers) operatorAreaJoin(areaID types.AreaID, resp http.ResponseW
 	}
 
 	var reply structs.AreaJoinResponse
-	if err := s.agent.RPC("Operator.AreaJoin", &args, &reply); err != nil {
+	if err := s.agent.RPC(req.Context(), "Operator.AreaJoin", &args, &reply); err != nil {
 		return nil, err
 	}
 

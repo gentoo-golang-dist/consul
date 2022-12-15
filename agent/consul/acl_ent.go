@@ -4,6 +4,7 @@
 package consul
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"time"
@@ -338,7 +339,7 @@ func (r *ACLResolver) fetchAndCacheNamespaceIdentity(entMeta *acl.EnterpriseMeta
 	}
 
 	var resp pbnamespace.NamespaceResponse
-	err := r.backend.RPC("Namespace.Read", &req, &resp)
+	err := r.backend.RPC(context.Background(), "Namespace.Read", &req, &resp)
 	if err == nil {
 		if resp.Namespace == nil || !resp.Namespace.IsActive() {
 			r.cache.PutIdentity(id, nil)

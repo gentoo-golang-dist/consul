@@ -5,6 +5,7 @@ package consul
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"html/template"
 	"os"
@@ -113,7 +114,7 @@ func (_ *EnterpriseACLResolverTestDelegate) DatacenterSupportsNamespaces() bool 
 	return true
 }
 
-func (d *EnterpriseACLResolverTestDelegate) RPC(method string, args interface{}, reply interface{}) (bool, error) {
+func (d *EnterpriseACLResolverTestDelegate) RPC(ctx context.Context, method string, args interface{}, reply interface{}) (bool, error) {
 	switch method {
 	case "Namespace.Read":
 		if d.namespaceResolveFn != nil {
