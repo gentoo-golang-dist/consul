@@ -187,10 +187,10 @@ func TestLoad_AuditLoggingConfig(t *testing.T) {
 		}`
 
 		opts := LoadOpts{
-			FlagValues: Config{
+			FlagValues: FlagValuesTarget{Config: Config{
 				DataDir: &dir,
 				ACL:     ACL{Enabled: ptrBool(true)},
-			},
+			}},
 			Overrides: []Source{
 				FileSource{
 					Name:   "sinks.json",
@@ -222,10 +222,10 @@ func TestLoad_AuditLoggingConfig(t *testing.T) {
 		}`
 
 		opts := LoadOpts{
-			FlagValues: Config{
+			FlagValues: FlagValuesTarget{Config: Config{
 				DataDir: &dir,
 				ACL:     ACL{Enabled: ptrBool(true)},
-			},
+			}},
 			Overrides: []Source{
 				FileSource{
 					Name:   "sinks.hcl",
@@ -255,10 +255,10 @@ func TestLoad_AuditLoggingConfig(t *testing.T) {
         }`
 
 		opts := LoadOpts{
-			FlagValues: Config{
+			FlagValues: FlagValuesTarget{Config: Config{
 				DataDir: &dir,
 				ACL:     ACL{Enabled: ptrBool(true)},
-			},
+			}},
 			Overrides: []Source{
 				FileSource{
 					Name:   "sinks.hcl",
