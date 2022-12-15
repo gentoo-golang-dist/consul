@@ -304,7 +304,7 @@
     "RejoinAfterLeave": false,
     "RequestLimitsMode": 0,
     "RequestLimitsReadRate": 0,
-    "RequestLimitsWriteRate": 0,   
+    "RequestLimitsWriteRate": 0,
     "RetryJoinIntervalLAN": "0s",
     "RetryJoinIntervalWAN": "0s",
     "RetryJoinLAN": [
@@ -397,8 +397,6 @@
     ],
     "SessionTTLMin": "0s",
     "SkipLeaveOnInt": false,
-    "StartJoinAddrsLAN": [],
-    "StartJoinAddrsWAN": [],
     "StaticRuntimeConfig": {
         "EncryptVerifyIncoming": false,
         "EncryptVerifyOutgoing": false

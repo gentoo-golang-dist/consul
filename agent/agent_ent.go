@@ -180,7 +180,7 @@ func (a *Agent) startLicenseManager(ctx context.Context) error {
 		return serverLicenseRequiredErr
 	} else if a.tokens.AgentToken() == "" {
 		return clientMissingACLTokenErr
-	} else if len(a.config.StartJoinAddrsLAN) == 0 && len(a.config.RetryJoinLAN) == 0 {
+	} else if len(a.config.RetryJoinLAN) == 0 {
 		return clientMissingJoinAddrsErr
 	}
 
