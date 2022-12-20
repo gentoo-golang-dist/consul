@@ -325,6 +325,7 @@ func (c *ConnectProxyConfig) MarshalJSON() ([]byte, error) {
 	type Alias ConnectProxyConfig
 	out := struct {
 		TransparentProxy *TransparentProxyConfig `json:",omitempty"`
+		AccessLogs       *AccessLogsConfig       `json:",omitempty"`
 		Alias
 	}{
 		Alias: (Alias)(*c),
@@ -338,6 +339,10 @@ func (c *ConnectProxyConfig) MarshalJSON() ([]byte, error) {
 
 	if !c.TransparentProxy.IsZero() {
 		out.TransparentProxy = &out.Alias.TransparentProxy
+	}
+
+	if c.AccessLogs.Enabled {
+		out.AccessLogs = &out.Alias.AccessLogs
 	}
 
 	return json.Marshal(&out)
