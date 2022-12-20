@@ -132,9 +132,10 @@ type ExposePath struct {
 type LogSinkType string
 
 const (
-	FileLogSinkType   LogSinkType = "file"
-	StdErrLogSinkType LogSinkType = "stderr"
-	StdOutLogSinkType LogSinkType = "stdout"
+	DefaultLogSinkType LogSinkType = ""
+	FileLogSinkType    LogSinkType = "file"
+	StdErrLogSinkType  LogSinkType = "stderr"
+	StdOutLogSinkType  LogSinkType = "stdout"
 )
 
 // AccessLogsConfig contains the associated default settings for all Envoy instances within the datacenter or partition
