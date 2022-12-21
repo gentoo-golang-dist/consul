@@ -823,7 +823,7 @@ type AccessLogsConfig struct {
 
 	Enabled             bool `protobuf:"varint,1,opt,name=Enabled,proto3" json:"Enabled,omitempty"`
 	DisableListenerLogs bool `protobuf:"varint,2,opt,name=DisableListenerLogs,proto3" json:"DisableListenerLogs,omitempty"`
-	// Mode represents how the proxy's inbound and upstream listeners are dialed.
+	// Type represents the desired envoy log sink (e.g. stdout, stderr, file ...).
 	// mog: func-to=structs.LogSinkType func-from=string
 	Type       string `protobuf:"bytes,3,opt,name=Type,proto3" json:"Type,omitempty"`
 	Path       string `protobuf:"bytes,4,opt,name=Path,proto3" json:"Path,omitempty"`
