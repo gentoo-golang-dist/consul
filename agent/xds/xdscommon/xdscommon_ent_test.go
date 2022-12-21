@@ -16,7 +16,7 @@ import (
 	"github.com/hashicorp/consul/api"
 )
 
-func TestMakePluginConfiguration_TerminatingGateway(t *testing.T) {
+func TestGetExtensionConfigurations_TerminatingGateway(t *testing.T) {
 	snap := proxycfg.TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaServiceAndServiceResolvers(t)
 
 	var (
@@ -42,52 +42,62 @@ func TestMakePluginConfiguration_TerminatingGateway(t *testing.T) {
 		}
 	)
 
-	expected := PluginConfiguration{
-		Kind: api.ServiceKindTerminatingGateway,
-		ServiceConfigs: map[api.CompoundServiceName]ServiceConfig{
-			webService: {
-				Kind: api.ServiceKindTerminatingGateway,
-				EnvoyExtensions: []api.EnvoyExtension{
-					{
-						Name: "builtin/aws/lambda",
-						Arguments: map[string]interface{}{
-							"ARN":            "lambda-arn",
-							"InvocationMode": "asynchronous",
-							"Region":         "us-east-1",
-						},
+	expected := map[api.CompoundServiceName][]ExtensionConfiguration{
+		apiService:   {},
+		cacheService: {},
+		dbService:    {},
+		webService: {
+			{
+				EnvoyExtension: api.EnvoyExtension{
+					Name: structs.BuiltinAWSLambdaExtension,
+					Arguments: map[string]interface{}{
+						"ARN":            "lambda-arn",
+						"InvocationMode": "asynchronous",
+						"Region":         "us-east-1",
 					},
 				},
-			},
-			apiService: {
+				ServiceName: webService,
+				Upstreams: map[api.CompoundServiceName]UpstreamData{
+					apiService: {
+						SNI: map[string]struct{}{
+							"api.api-ns.dc1.internal.11111111-2222-3333-4444-555555555555.consul": {},
+						},
+						EnvoyID:           "default/api-ns/api",
+						OutgoingProxyKind: "terminating-gateway",
+					},
+					cacheService: {
+						SNI: map[string]struct{}{
+							"cache.default.dc1.internal.11111111-2222-3333-4444-555555555555.consul": {},
+						},
+						EnvoyID:           "cache",
+						OutgoingProxyKind: "terminating-gateway",
+					},
+					dbService: {
+						SNI: map[string]struct{}{
+							"db.default.db-part.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul": {},
+						},
+						EnvoyID:           "db-part/default/db",
+						OutgoingProxyKind: "terminating-gateway",
+					},
+					webService: {
+						SNI: map[string]struct{}{
+							"canary1.web.web-ns.web-part.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul": {},
+							"canary2.web.web-ns.web-part.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul": {},
+							"web.web-ns.web-part.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul":         {},
+						},
+						EnvoyID:           "web-part/web-ns/web",
+						OutgoingProxyKind: "terminating-gateway",
+					},
+				},
 				Kind: api.ServiceKindTerminatingGateway,
 			},
-			cacheService: {
-				Kind: api.ServiceKindTerminatingGateway,
-			},
-			dbService: {
-				Kind: api.ServiceKindTerminatingGateway,
-			},
-		},
-		SNIToServiceName: map[string]api.CompoundServiceName{
-			"api.api-ns.dc1.internal.11111111-2222-3333-4444-555555555555.consul":                     apiService,
-			"cache.default.dc1.internal.11111111-2222-3333-4444-555555555555.consul":                  cacheService,
-			"db.default.db-part.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul":          dbService,
-			"web.web-ns.web-part.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul":         webService,
-			"canary1.web.web-ns.web-part.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul": webService,
-			"canary2.web.web-ns.web-part.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul": webService,
-		},
-		EnvoyIDToServiceName: map[string]api.CompoundServiceName{
-			"web-part/web-ns/web": webService,
-			"db-part/default/db":  dbService,
-			"cache":               cacheService,
-			"default/api-ns/api":  apiService,
 		},
 	}
 
-	require.Equal(t, expected, MakePluginConfiguration(snap))
+	require.Equal(t, expected, GetExtensionConfigurations(snap))
 }
 
-func TestMakePluginConfiguration_ConnectProxy(t *testing.T) {
+func TestGetExtensionConfigurations_ConnectProxy(t *testing.T) {
 	dbService := api.CompoundServiceName{
 		Name:      "db",
 		Partition: "zip",
@@ -101,7 +111,7 @@ func TestMakePluginConfiguration_ConnectProxy(t *testing.T) {
 
 	envoyExtensions := []structs.EnvoyExtension{
 		{
-			Name: "builtin/aws/lambda",
+			Name: structs.BuiltinAWSLambdaExtension,
 			Arguments: map[string]interface{}{
 				"ARN":                "lambda-arn",
 				"PayloadPassthrough": true,
@@ -128,7 +138,8 @@ func TestMakePluginConfiguration_ConnectProxy(t *testing.T) {
 	})
 	dbChain := discoverychain.TestCompileConfigEntries(t, "db", "bar", "zip", "dc1", connect.TestClusterID+".consul", nil, serviceDefaults)
 
-	snap := proxycfg.TestConfigSnapshot_Partitions(t, false, nil, []proxycfg.UpdateEvent{
+	// Setup a snapshot where the db upstream is on a connect proxy.
+	snapConnect := proxycfg.TestConfigSnapshot_Partitions(t, false, nil, []proxycfg.UpdateEvent{
 		{
 			CorrelationID: "discovery-chain:" + dbUID.String(),
 			Result: &structs.DiscoveryChainResponse{
@@ -136,26 +147,110 @@ func TestMakePluginConfiguration_ConnectProxy(t *testing.T) {
 			},
 		},
 	})
-	expected := PluginConfiguration{
-		Kind: api.ServiceKindConnectProxy,
-		ServiceConfigs: map[api.CompoundServiceName]ServiceConfig{
-			dbService: {
-				Kind:            api.ServiceKindConnectProxy,
-				EnvoyExtensions: convertEnvoyExtensions(envoyExtensions),
-			},
-			cacheService: {
-				Kind: api.ServiceKindConnectProxy,
+
+	// Setup a snapshot where the db upstream is on a terminating gateway.
+	upstreamNodes := proxycfg.TestUpstreamNodes_Enterprise(t, "zip")
+	for _, node := range upstreamNodes {
+		node.Service.Kind = structs.ServiceKindTerminatingGateway
+	}
+	snapTermGw := proxycfg.TestConfigSnapshot_Partitions(t, false, nil, []proxycfg.UpdateEvent{
+		{
+			CorrelationID: "discovery-chain:" + dbUID.String(),
+			Result: &structs.DiscoveryChainResponse{
+				Chain: dbChain,
 			},
 		},
-		SNIToServiceName: map[string]api.CompoundServiceName{
-			"db.bar.zip.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul":    dbService,
-			"cache.foo.zap.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul": cacheService,
+		{
+			CorrelationID: "upstream-target:" + dbChain.ID() + ":" + dbUID.String(),
+			Result: &structs.IndexedCheckServiceNodes{
+				// upstreamNodes is set up with service kind terminating gateway, so this upstream should not be patched.
+				Nodes: upstreamNodes,
+			},
 		},
-		EnvoyIDToServiceName: map[string]api.CompoundServiceName{
-			"zip/bar/db":    dbService,
-			"zap/foo/cache": cacheService,
+	})
+
+	type testCase struct {
+		snapshot *proxycfg.ConfigSnapshot
+		expected map[api.CompoundServiceName][]ExtensionConfiguration
+	}
+	cases := map[string]testCase{
+		"connect proxy upstream": {
+			snapshot: snapConnect,
+			expected: map[api.CompoundServiceName][]ExtensionConfiguration{
+				cacheService: {},
+				dbService: {
+					{
+						EnvoyExtension: api.EnvoyExtension{
+							Name: structs.BuiltinAWSLambdaExtension,
+							Arguments: map[string]interface{}{
+								"ARN":                "lambda-arn",
+								"PayloadPassthrough": true,
+								"Region":             "us-east-1",
+							},
+						},
+						ServiceName: dbService,
+						Upstreams: map[api.CompoundServiceName]UpstreamData{
+							cacheService: {
+								SNI: map[string]struct{}{
+									"cache.foo.zap.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul": {},
+								},
+								EnvoyID:           "zap/foo/cache",
+								OutgoingProxyKind: "connect-proxy",
+							},
+							dbService: {
+								SNI: map[string]struct{}{
+									"db.bar.zip.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul": {},
+								},
+								EnvoyID:           "zip/bar/db",
+								OutgoingProxyKind: "connect-proxy",
+							},
+						},
+						Kind: api.ServiceKindConnectProxy,
+					},
+				},
+			},
+		},
+		"terminating gateway upstream": {
+			snapshot: snapTermGw,
+			expected: map[api.CompoundServiceName][]ExtensionConfiguration{
+				cacheService: {},
+				dbService: {
+					{
+						EnvoyExtension: api.EnvoyExtension{
+							Name: structs.BuiltinAWSLambdaExtension,
+							Arguments: map[string]interface{}{
+								"ARN":                "lambda-arn",
+								"PayloadPassthrough": true,
+								"Region":             "us-east-1",
+							},
+						},
+						ServiceName: dbService,
+						Upstreams: map[api.CompoundServiceName]UpstreamData{
+							cacheService: {
+								SNI: map[string]struct{}{
+									"cache.foo.zap.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul": {},
+								},
+								EnvoyID:           "zap/foo/cache",
+								OutgoingProxyKind: "connect-proxy",
+							},
+							dbService: {
+								SNI: map[string]struct{}{
+									"db.bar.zip.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul": {},
+								},
+								EnvoyID:           "zip/bar/db",
+								OutgoingProxyKind: "terminating-gateway",
+							},
+						},
+						Kind: api.ServiceKindConnectProxy,
+					},
+				},
+			},
 		},
 	}
 
-	require.Equal(t, expected, MakePluginConfiguration(snap))
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			require.Equal(t, tc.expected, GetExtensionConfigurations(tc.snapshot))
+		})
+	}
 }

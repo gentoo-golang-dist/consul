@@ -151,7 +151,7 @@ func TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaService(t testing.T
 				ProxyConfig: map[string]interface{}{"protocol": "http"},
 				EnvoyExtensions: []structs.EnvoyExtension{
 					{
-						Name: "builtin/aws/lambda",
+						Name: structs.BuiltinAWSLambdaExtension,
 						Arguments: map[string]interface{}{
 							"ARN":            "lambda-arn",
 							"InvocationMode": "asynchronous",

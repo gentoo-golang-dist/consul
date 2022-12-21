@@ -9,12 +9,10 @@ import (
 	"testing"
 
 	envoy_cluster_v3 "github.com/envoyproxy/go-control-plane/envoy/config/cluster/v3"
+	envoy_endpoint_v3 "github.com/envoyproxy/go-control-plane/envoy/config/endpoint/v3"
 	envoy_listener_v3 "github.com/envoyproxy/go-control-plane/envoy/config/listener/v3"
 	envoy_route_v3 "github.com/envoyproxy/go-control-plane/envoy/config/route/v3"
 	"github.com/golang/protobuf/proto"
-	testinf "github.com/mitchellh/go-testing-interface"
-	"github.com/stretchr/testify/require"
-
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/consul/discoverychain"
@@ -24,6 +22,8 @@ import (
 	"github.com/hashicorp/consul/agent/xds/serverlessplugin"
 	"github.com/hashicorp/consul/agent/xds/xdscommon"
 	"github.com/hashicorp/consul/sdk/testutil"
+	testinf "github.com/mitchellh/go-testing-interface"
+	"github.com/stretchr/testify/require"
 )
 
 func TestServerlessPluginFromSnapshot(t *testing.T) {
@@ -48,7 +48,7 @@ func TestServerlessPluginFromSnapshot(t *testing.T) {
 			Protocol: "http",
 			EnvoyExtensions: []structs.EnvoyExtension{
 				{
-					Name: "builtin/aws/lambda",
+					Name: structs.BuiltinAWSLambdaExtension,
 					Arguments: map[string]interface{}{
 						"ARN":                "lambda-arn",
 						"PayloadPassthrough": payloadPassthrough,
@@ -71,6 +71,11 @@ func TestServerlessPluginFromSnapshot(t *testing.T) {
 	})
 	dbChain1 := discoverychain.TestCompileConfigEntries(t, "db", "bar", "zip", "dc1", connect.TestClusterID+".consul", nil, makeServiceDefaults(false))
 	dbChain2 := discoverychain.TestCompileConfigEntries(t, "db", "bar", "zip", "dc1", connect.TestClusterID+".consul", nil, makeServiceDefaults(true))
+	upstreamNodes := proxycfg.TestUpstreamNodes_Enterprise(t, "zip")
+	for _, node := range upstreamNodes {
+		node.Service.Kind = structs.ServiceKindTerminatingGateway
+	}
+
 	tests := []struct {
 		name   string
 		create func(t testinf.T) *proxycfg.ConfigSnapshot
@@ -83,6 +88,26 @@ func TestServerlessPluginFromSnapshot(t *testing.T) {
 						CorrelationID: "discovery-chain:" + dbUID.String(),
 						Result: &structs.DiscoveryChainResponse{
 							Chain: dbChain1,
+						},
+					},
+				})
+			},
+		},
+		{
+			name: "lambda-connect-proxy-with-terminating-gateway-upstream",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot_Partitions(t, false, nil, []proxycfg.UpdateEvent{
+					{
+						CorrelationID: "discovery-chain:" + dbUID.String(),
+						Result: &structs.DiscoveryChainResponse{
+							Chain: dbChain1,
+						},
+					},
+					{
+						CorrelationID: "upstream-target:" + dbChain1.ID() + ":" + dbUID.String(),
+						Result: &structs.IndexedCheckServiceNodes{
+							// upstreamNodes is set up with service kind terminating gateway, so this upstream should not be patched.
+							Nodes: upstreamNodes,
 						},
 					},
 				})
@@ -135,8 +160,18 @@ func TestServerlessPluginFromSnapshot(t *testing.T) {
 					require.NoError(t, err)
 
 					indexedResources := indexResources(g.Logger, res)
-					newResourceMap, err := serverlessplugin.MutateIndexedResources(indexedResources, xdscommon.MakePluginConfiguration(snap))
-					require.NoError(t, err)
+
+					var newResourceMap *xdscommon.IndexedResources
+					cfgs := xdscommon.GetExtensionConfigurations(snap)
+					for _, extensions := range cfgs {
+						for _, ext := range extensions {
+							switch ext.EnvoyExtension.Name {
+							case structs.BuiltinAWSLambdaExtension:
+								newResourceMap, err = serverlessplugin.Extend(indexedResources, ext)
+								require.NoError(t, err)
+							}
+						}
+					}
 
 					entities := []struct {
 						name   string
@@ -167,6 +202,15 @@ func TestServerlessPluginFromSnapshot(t *testing.T) {
 							sorter: func(msgs []proto.Message) func(int, int) bool {
 								return func(i, j int) bool {
 									return msgs[i].(*envoy_route_v3.RouteConfiguration).Name < msgs[j].(*envoy_route_v3.RouteConfiguration).Name
+								}
+							},
+						},
+						{
+							name: "endpoints",
+							key:  xdscommon.EndpointType,
+							sorter: func(msgs []proto.Message) func(int, int) bool {
+								return func(i, j int) bool {
+									return msgs[i].(*envoy_endpoint_v3.ClusterLoadAssignment).ClusterName < msgs[j].(*envoy_endpoint_v3.ClusterLoadAssignment).ClusterName
 								}
 							},
 						},
