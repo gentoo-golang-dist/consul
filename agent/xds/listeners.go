@@ -2370,7 +2370,7 @@ func makeHTTPFilter(opts listenerFilterOpts) (*envoy_listener_v3.Filter, error) 
 
 	accessLogs, err := accesslogs.MakeAccessLogs(opts.accessLogs, false)
 	if err != nil && opts.logger != nil {
-		opts.logger.Warn("could not make access log xds for tcp proxy", err)
+		opts.logger.Warn("could not make access log xds for http connection manager", err)
 	}
 
 	cfg := &envoy_http_v3.HttpConnectionManager{

@@ -251,7 +251,7 @@ message AccessLogsConfig {
   bool Enabled = 1;
   bool DisableListenerLogs = 2;
 
-  // Mode represents how the proxy's inbound and upstream listeners are dialed.
+  // Type represents the desired envoy log sink (e.g. stdout, stderr, file ...).
   // mog: func-to=structs.LogSinkType func-from=string
   string Type = 3;
 
