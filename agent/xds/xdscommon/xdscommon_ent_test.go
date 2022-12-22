@@ -108,6 +108,11 @@ func TestGetExtensionConfigurations_ConnectProxy(t *testing.T) {
 		Partition: "zap",
 		Namespace: "foo",
 	}
+	webService := api.CompoundServiceName{
+		Name:      "web",
+		Partition: "part1",
+		Namespace: "ns1",
+	}
 
 	envoyExtensions := []structs.EnvoyExtension{
 		{
@@ -120,6 +125,7 @@ func TestGetExtensionConfigurations_ConnectProxy(t *testing.T) {
 		},
 	}
 
+	// Setup service defaults for db upstream.
 	serviceDefaults := &structs.ServiceConfigEntry{
 		Kind:            structs.ServiceDefaults,
 		Name:            "db",
@@ -139,7 +145,10 @@ func TestGetExtensionConfigurations_ConnectProxy(t *testing.T) {
 	dbChain := discoverychain.TestCompileConfigEntries(t, "db", "bar", "zip", "dc1", connect.TestClusterID+".consul", nil, serviceDefaults)
 
 	// Setup a snapshot where the db upstream is on a connect proxy.
-	snapConnect := proxycfg.TestConfigSnapshot_Partitions(t, false, nil, []proxycfg.UpdateEvent{
+	snapConnect := proxycfg.TestConfigSnapshot_Partitions(t, false, func(ns *structs.NodeService) {
+		ns.EnterpriseMeta.Namespace = "ns1"
+		ns.EnterpriseMeta.Partition = "part1"
+	}, []proxycfg.UpdateEvent{
 		{
 			CorrelationID: "discovery-chain:" + dbUID.String(),
 			Result: &structs.DiscoveryChainResponse{
@@ -153,7 +162,10 @@ func TestGetExtensionConfigurations_ConnectProxy(t *testing.T) {
 	for _, node := range upstreamNodes {
 		node.Service.Kind = structs.ServiceKindTerminatingGateway
 	}
-	snapTermGw := proxycfg.TestConfigSnapshot_Partitions(t, false, nil, []proxycfg.UpdateEvent{
+	snapTermGw := proxycfg.TestConfigSnapshot_Partitions(t, false, func(ns *structs.NodeService) {
+		ns.EnterpriseMeta.Namespace = "ns1"
+		ns.EnterpriseMeta.Partition = "part1"
+	}, []proxycfg.UpdateEvent{
 		{
 			CorrelationID: "discovery-chain:" + dbUID.String(),
 			Result: &structs.DiscoveryChainResponse{
@@ -168,6 +180,13 @@ func TestGetExtensionConfigurations_ConnectProxy(t *testing.T) {
 			},
 		},
 	})
+
+	// Setup a snapshot where the local service web has an extension.
+	snapWebConnect := proxycfg.TestConfigSnapshot_Partitions(t, false, func(ns *structs.NodeService) {
+		ns.EnterpriseMeta.Namespace = "ns1"
+		ns.EnterpriseMeta.Partition = "part1"
+		ns.Proxy.EnvoyExtensions = envoyExtensions
+	}, nil)
 
 	type testCase struct {
 		snapshot *proxycfg.ConfigSnapshot
@@ -208,6 +227,7 @@ func TestGetExtensionConfigurations_ConnectProxy(t *testing.T) {
 						Kind: api.ServiceKindConnectProxy,
 					},
 				},
+				webService: {},
 			},
 		},
 		"terminating gateway upstream": {
@@ -242,6 +262,29 @@ func TestGetExtensionConfigurations_ConnectProxy(t *testing.T) {
 							},
 						},
 						Kind: api.ServiceKindConnectProxy,
+					},
+				},
+				webService: {},
+			},
+		},
+		"local service with extension": {
+			snapshot: snapWebConnect,
+			expected: map[api.CompoundServiceName][]ExtensionConfiguration{
+				cacheService: {},
+				dbService:    {},
+				webService: {
+					{
+						EnvoyExtension: api.EnvoyExtension{
+							Name: structs.BuiltinAWSLambdaExtension,
+							Arguments: map[string]interface{}{
+								"ARN":                "lambda-arn",
+								"PayloadPassthrough": true,
+								"Region":             "us-east-1",
+							},
+						},
+						ServiceName: webService,
+						Upstreams:   nil,
+						Kind:        api.ServiceKindConnectProxy,
 					},
 				},
 			},
