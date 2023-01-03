@@ -86,7 +86,7 @@ func genVerifyServiceSpecificRequest_Enterprise(expectedService, expectedFilter,
 		require.True(t, ok)
 		require.Equal(t, expectedDatacenter, reqReal.Datacenter)
 		require.Equal(t, expectedService, reqReal.ServiceName)
-		require.True(t, entMeta.Matches(&reqReal.EnterpriseMeta))
+		require.True(t, entMeta.Matches(&reqReal.EnterpriseMeta), "invalid ent meta %+v expected %+v", entMeta, reqReal.EnterpriseMeta)
 		require.Equal(t, expectedFilter, reqReal.QueryOptions.Filter)
 		require.Equal(t, connect, reqReal.Connect)
 	}
@@ -218,6 +218,12 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 						DestinationPartition: "east",
 						LocalBindPort:        10008,
 					},
+					structs.Upstream{
+						DestinationType:      structs.UpstreamDestTypeService,
+						DestinationName:      "api-failover-to-peer",
+						DestinationNamespace: "bar",
+						LocalBindPort:        10009,
+					},
 				},
 			},
 		}
@@ -309,6 +315,19 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 						Mode: meshGatewayProxyConfigValue,
 					},
 					QueryOptions: queryOpts,
+				}),
+				fmt.Sprintf("discovery-chain:%s/bar/api-failover-to-peer", partition): genVerifyDiscoveryChainWatch(&structs.DiscoveryChainRequest{
+					Name:                 "api-failover-to-peer",
+					EvaluateInNamespace:  "bar",
+					EvaluateInDatacenter: "dc1",
+					EvaluateInPartition:  partition,
+					Datacenter:           "dc1",
+					OverrideMeshGateway: structs.MeshGatewayConfig{
+						Mode: meshGatewayProxyConfigValue,
+					},
+					QueryOptions: structs.QueryOptions{
+						Token: aclToken,
+					},
 				}),
 				"upstream:prepared_query:default/default/query": genVerifyPreparedQueryWatch("query", "dc1"),
 				rootsWatchID: genVerifyDCSpecificWatch("dc1"),
@@ -402,6 +421,27 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					},
 					Err: nil,
 				},
+				{
+					CorrelationID: fmt.Sprintf("discovery-chain:%s/bar/api-failover-to-peer", partition),
+					Result: &structs.DiscoveryChainResponse{
+						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-to-peer", "bar", partition, "dc1", "trustdomain.consul",
+							func(req *discoverychain.CompileRequest) {
+								req.OverrideMeshGateway.Mode = meshGatewayProxyConfigValue
+							}, &structs.ServiceResolverConfigEntry{
+								Kind: structs.ServiceResolver,
+								Name: "api-failover-to-peer",
+								Failover: map[string]structs.ServiceResolverFailover{
+									"*": {
+										Targets: []structs.ServiceResolverFailoverTarget{
+											{Peer: "cluster-01", Namespace: "foo"},
+										},
+									},
+								},
+								EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar", Partition: partition},
+							}),
+					},
+					Err: nil,
+				},
 			},
 			verifySnapshot: func(t testing.TB, snap *ConfigSnapshot) {
 				require.True(t, snap.Valid())
@@ -409,11 +449,11 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				require.Equal(t, indexedRoots, snap.Roots)
 
 				require.Equal(t, issuedCert, snap.ConnectProxy.Leaf)
-				require.Len(t, snap.ConnectProxy.DiscoveryChain, 7, "%+v", snap.ConnectProxy.DiscoveryChain)
-				require.Len(t, snap.ConnectProxy.WatchedUpstreams, 7, "%+v", snap.ConnectProxy.WatchedUpstreams)
-				require.Len(t, snap.ConnectProxy.WatchedUpstreamEndpoints, 7, "%+v", snap.ConnectProxy.WatchedUpstreamEndpoints)
-				require.Len(t, snap.ConnectProxy.WatchedGateways, 7, "%+v", snap.ConnectProxy.WatchedGateways)
-				require.Len(t, snap.ConnectProxy.WatchedGatewayEndpoints, 7, "%+v", snap.ConnectProxy.WatchedGatewayEndpoints)
+				require.Len(t, snap.ConnectProxy.DiscoveryChain, 8, "%+v", snap.ConnectProxy.DiscoveryChain)
+				require.Len(t, snap.ConnectProxy.WatchedUpstreams, 8, "%+v", snap.ConnectProxy.WatchedUpstreams)
+				require.Len(t, snap.ConnectProxy.WatchedUpstreamEndpoints, 8, "%+v", snap.ConnectProxy.WatchedUpstreamEndpoints)
+				require.Len(t, snap.ConnectProxy.WatchedGateways, 8, "%+v", snap.ConnectProxy.WatchedGateways)
+				require.Len(t, snap.ConnectProxy.WatchedGatewayEndpoints, 8, "%+v", snap.ConnectProxy.WatchedGatewayEndpoints)
 
 				require.Len(t, snap.ConnectProxy.WatchedServiceChecks, 0, "%+v", snap.ConnectProxy.WatchedServiceChecks)
 				require.Len(t, snap.ConnectProxy.PreparedQueryEndpoints, 0, "%+v", snap.ConnectProxy.PreparedQueryEndpoints)
@@ -421,6 +461,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 		}
 
 		barMeta := acl.EnterpriseMeta{Partition: partition, Namespace: "bar"}
+		fooMeta := acl.EnterpriseMeta{Partition: partition, Namespace: "foo"}
 		westMeta := acl.EnterpriseMeta{Partition: "west", Namespace: "default"}
 		eastMeta := acl.EnterpriseMeta{Partition: "east", Namespace: "default"}
 		requiredWatches := map[string]verifyWatchRequest{
@@ -430,6 +471,8 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 			fmt.Sprintf("upstream-target:api-failover-remote.bar.%s.dc2:%s/bar/api-failover-remote?dc=dc2", partition, partition): genVerifyServiceSpecificRequest_Enterprise("api-failover-remote", "", "dc2", barMeta, true),
 			fmt.Sprintf("upstream-target:api-failover-local.bar.%s.dc2:%s/bar/api-failover-local?dc=dc2", partition, partition):   genVerifyServiceSpecificRequest_Enterprise("api-failover-local", "", "dc2", barMeta, true),
 			fmt.Sprintf("upstream-target:api-failover-direct.bar.%s.dc2:%s/bar/api-failover-direct?dc=dc2", partition, partition): genVerifyServiceSpecificRequest_Enterprise("api-failover-direct", "", "dc2", barMeta, true),
+			// Peering ignores the local partition and always assigns a value of "default" for discovery chain target ids, but keeps the namespace of the remote.
+			upstreamPeerWatchIDPrefix + "default/foo/api-failover-to-peer?peer=cluster-01": genVerifyServiceSpecificRequest_Enterprise("api-failover-to-peer", "", "", fooMeta, true),
 		}
 
 		if partition == "default" {
@@ -447,11 +490,11 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 				require.Equal(t, indexedRoots, snap.Roots)
 
 				require.Equal(t, issuedCert, snap.ConnectProxy.Leaf)
-				require.Len(t, snap.ConnectProxy.DiscoveryChain, 7, "%+v", snap.ConnectProxy.DiscoveryChain)
-				require.Len(t, snap.ConnectProxy.WatchedUpstreams, 7, "%+v", snap.ConnectProxy.WatchedUpstreams)
-				require.Len(t, snap.ConnectProxy.WatchedUpstreamEndpoints, 7, "%+v", snap.ConnectProxy.WatchedUpstreamEndpoints)
-				require.Len(t, snap.ConnectProxy.WatchedGateways, 7, "%+v", snap.ConnectProxy.WatchedGateways)
-				require.Len(t, snap.ConnectProxy.WatchedGatewayEndpoints, 7, "%+v", snap.ConnectProxy.WatchedGatewayEndpoints)
+				require.Len(t, snap.ConnectProxy.DiscoveryChain, 8, "%+v", snap.ConnectProxy.DiscoveryChain)
+				require.Len(t, snap.ConnectProxy.WatchedUpstreams, 8, "%+v", snap.ConnectProxy.WatchedUpstreams)
+				require.Len(t, snap.ConnectProxy.WatchedUpstreamEndpoints, 8, "%+v", snap.ConnectProxy.WatchedUpstreamEndpoints)
+				require.Len(t, snap.ConnectProxy.WatchedGateways, 8, "%+v", snap.ConnectProxy.WatchedGateways)
+				require.Len(t, snap.ConnectProxy.WatchedGatewayEndpoints, 8, "%+v", snap.ConnectProxy.WatchedGatewayEndpoints)
 
 				require.Len(t, snap.ConnectProxy.WatchedServiceChecks, 0, "%+v", snap.ConnectProxy.WatchedServiceChecks)
 				require.Len(t, snap.ConnectProxy.PreparedQueryEndpoints, 0, "%+v", snap.ConnectProxy.PreparedQueryEndpoints)
