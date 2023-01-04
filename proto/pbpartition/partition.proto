@@ -12,16 +12,36 @@ package partition;
 
 import "google/protobuf/empty.proto";
 import "google/protobuf/timestamp.proto";
+import "proto-public/annotations/ratelimit/ratelimit.proto";
 import "proto/pbcommon/common.proto";
 
 // TODO(partitions): add docs
 // buf:lint:ignore RPC_REQUEST_STANDARD_NAME
 // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 service PartitionService {
-  rpc Read(PartitionReadRequest) returns (PartitionResponse);
-  rpc Write(PartitionWriteRequest) returns (Partition);
-  rpc Delete(PartitionDeleteRequest) returns (google.protobuf.Empty);
-  rpc List(PartitionListRequest) returns (PartitionListResponse);
+  rpc Read(PartitionReadRequest) returns (PartitionResponse) {
+    option (hashicorp.consul.internal.ratelimit.spec) = {
+      operation_type: OPERATION_TYPE_READ,
+    };
+  }
+
+  rpc Write(PartitionWriteRequest) returns (Partition) {
+    option (hashicorp.consul.internal.ratelimit.spec) = {
+      operation_type: OPERATION_TYPE_WRITE,
+    };
+  }
+
+  rpc Delete(PartitionDeleteRequest) returns (google.protobuf.Empty) {
+    option (hashicorp.consul.internal.ratelimit.spec) = {
+      operation_type: OPERATION_TYPE_WRITE,
+    };
+  }
+
+  rpc List(PartitionListRequest) returns (PartitionListResponse) {
+    option (hashicorp.consul.internal.ratelimit.spec) = {
+      operation_type: OPERATION_TYPE_READ,
+    };
+  }
 }
 
 // Partition is the definition of a Partition
