@@ -1,6 +1,6 @@
 schema = "1"
 
-project "consul" {
+project "consul-enterprise" {
   team = "consul core"
   slack {
     # feed-consul-ci
@@ -8,7 +8,7 @@ project "consul" {
   }
   github {
     organization = "hashicorp"
-    repository = "consul"
+    repository = "consul-enterprise"
     release_branches = [
       "main",
       "release/**",
@@ -35,6 +35,39 @@ event "prepare" {
 
   notification {
     on = "fail"
+  }
+}
+
+
+event "trigger-staging" {
+// This event is dispatched by the bob trigger-promotion command
+// and is required - do not delete.
+}
+
+event "promote-staging" {
+  depends = ["trigger-staging"]
+  action "promote-staging" {
+    organization = "hashicorp"
+    repository = "crt-workflows-common"
+    workflow = "promote-staging"
+    config = "release-metadata.hcl"
+  }
+
+  notification {
+    on = "always"
+  }
+}
+
+event "promote-staging-docker" {
+  depends = ["promote-staging"]
+  action "promote-staging-docker" {
+    organization = "hashicorp"
+    repository = "crt-workflows-common"
+    workflow = "promote-staging-docker"
+  }
+
+  notification {
+    on = "always"
   }
 }
 
@@ -81,17 +114,16 @@ event "promote-production-packaging" {
     on = "always"
   }
 }
-
-event "post-publish-website" {
+event "bump-version" {
   depends = ["promote-production-packaging"]
-  action "post-publish-website" {
+  action "bump-version" {
     organization = "hashicorp"
     repository = "crt-workflows-common"
-    workflow = "post-publish-website"
+    workflow = "bump-version"
   }
 
   notification {
-    on = "always"
+    on = "fail"
   }
 }
 event "bump-version" {
@@ -108,7 +140,7 @@ event "bump-version" {
 }
 
 event "update-ironbank" {
-  depends = ["bump-version"]
+  depends = ["promote-production-packaging"]
   action "update-ironbank" {
     organization = "hashicorp"
     repository = "crt-workflows-common"
