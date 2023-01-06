@@ -38,6 +38,7 @@ event "prepare" {
   }
 }
 
+
 event "trigger-staging" {
 // This event is dispatched by the bob trigger-promotion command
 // and is required - do not delete.
