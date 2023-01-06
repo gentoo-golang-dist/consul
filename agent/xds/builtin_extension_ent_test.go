@@ -19,14 +19,13 @@ import (
 	"github.com/hashicorp/consul/agent/proxycfg"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/agent/xds/proxysupport"
-	"github.com/hashicorp/consul/agent/xds/serverlessplugin"
 	"github.com/hashicorp/consul/agent/xds/xdscommon"
 	"github.com/hashicorp/consul/sdk/testutil"
 	testinf "github.com/mitchellh/go-testing-interface"
 	"github.com/stretchr/testify/require"
 )
 
-func TestServerlessPluginFromSnapshot(t *testing.T) {
+func TestBuiltinExtensionsFromSnapshot(t *testing.T) {
 	// If opposite is true, the returned service defaults config entry will have
 	// payload-passthrough=true and invocation-mode=asynchronous.
 	// Otherwise payload-passthrough=false and invocation-mode=synchronous.
@@ -161,15 +160,15 @@ func TestServerlessPluginFromSnapshot(t *testing.T) {
 
 					indexedResources := indexResources(g.Logger, res)
 
-					var newResourceMap *xdscommon.IndexedResources
 					cfgs := xdscommon.GetExtensionConfigurations(snap)
 					for _, extensions := range cfgs {
 						for _, ext := range extensions {
-							switch ext.EnvoyExtension.Name {
-							case structs.BuiltinAWSLambdaExtension:
-								newResourceMap, err = serverlessplugin.Extend(indexedResources, ext)
-								require.NoError(t, err)
-							}
+							builtInExtension, ok := GetBuiltInExtension(ext)
+							require.True(t, ok)
+							err := builtInExtension.Validate(ext)
+							require.NoError(t, err)
+							indexedResources, err = builtInExtension.Extend(indexedResources, ext)
+							require.NoError(t, err)
 						}
 					}
 
@@ -218,7 +217,7 @@ func TestServerlessPluginFromSnapshot(t *testing.T) {
 
 					for _, entity := range entities {
 						var msgs []proto.Message
-						for _, e := range newResourceMap.Index[entity.key] {
+						for _, e := range indexedResources.Index[entity.key] {
 							msgs = append(msgs, e)
 						}
 
@@ -230,7 +229,7 @@ func TestServerlessPluginFromSnapshot(t *testing.T) {
 							gotJSON := protoToJSON(t, r)
 
 							require.JSONEq(t, goldenEnvoy(t,
-								filepath.Join("serverless_plugin", entity.name, "enterprise-"+tt.name),
+								filepath.Join("builtin_extension", entity.name, "enterprise-"+tt.name),
 								envoyVersion, latestEnvoyVersion, gotJSON), gotJSON)
 						})
 					}
