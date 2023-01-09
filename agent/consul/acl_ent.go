@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	metrics "github.com/armon/go-metrics"
+	"github.com/armon/go-metrics"
 	"github.com/hashicorp/go-hclog"
 
 	"github.com/hashicorp/consul/acl"
@@ -151,7 +151,7 @@ func (r *ACLResolver) resolveEnterpriseIdentityAndRoles(identity structs.ACLIden
 	}
 
 	// Exempt the anonymous token from using the namespace defaults.
-	if identity.ID() == structs.ACLTokenAnonymousID {
+	if identity.ID() == acl.AnonymousTokenID {
 		return nil, nil, nil
 	}
 
@@ -204,7 +204,7 @@ func (r *ACLResolver) resolveEnterpriseIdentityAndPolicies(identity structs.ACLI
 	}
 
 	// Exempt the anonymous token from using the namespace defaults.
-	if identity.ID() == structs.ACLTokenAnonymousID {
+	if identity.ID() == acl.AnonymousTokenID {
 		return nil, nil, nil
 	}
 
