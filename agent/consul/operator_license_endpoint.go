@@ -89,7 +89,7 @@ func (op *Operator) LicenseGetSigned(args *structs.LicenseGetRequest, reply *str
 		return err
 	}
 	identity := authz.ACLIdentity
-	if identity == nil || identity.ID() == structs.ACLTokenAnonymousID {
+	if identity == nil || identity.ID() == acl.AnonymousTokenID {
 		// For EULA acceptance/licensing requirements to be met we can only serve the license out to valid users
 		// of a cluster. To prove they are an authorized user they must be in possesion of a valid ACL token. The
 		// token resolution process does treat the anonymous token as a valid regular token so we are special

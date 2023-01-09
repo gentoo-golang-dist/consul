@@ -11,11 +11,11 @@ import (
 
 	"github.com/armon/go-metrics"
 	"github.com/golang/protobuf/ptypes/empty"
+	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-memdb"
 	"google.golang.org/grpc"
 
-	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbcommon"
@@ -108,7 +108,7 @@ func (s *Service) Read(
 		return nil, err
 	}
 	identity := authz.Identity()
-	if identity != nil && identity.EnterpriseMetadata().PartitionOrDefault() == partitionName && identity.ID() != structs.ACLTokenAnonymousID {
+	if identity != nil && identity.EnterpriseMetadata().PartitionOrDefault() == partitionName && identity.ID() != acl.AnonymousTokenID {
 		// allow access for a token to read its own partition - except for the anonymous token.
 		// todo(partitions): does this matter for partitions?
 	} else if err := authz.ToAllowAuthorizer().OperatorReadAllowed(nil); err != nil {

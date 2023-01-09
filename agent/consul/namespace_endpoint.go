@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	metrics "github.com/armon/go-metrics"
+	"github.com/armon/go-metrics"
 	"github.com/golang/protobuf/proto"
-	memdb "github.com/hashicorp/go-memdb"
-
 	"github.com/hashicorp/consul-licensing/license"
+	"github.com/hashicorp/go-memdb"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/grpc-internal/services/partition"
@@ -83,7 +83,7 @@ func (n *Namespace) Read(req *pbnamespace.NamespaceReadRequest, reply *pbnamespa
 	if identity != nil &&
 		identity.EnterpriseMetadata().NamespaceOrDefault() == nsName &&
 		identity.EnterpriseMetadata().PartitionOrDefault() == req.Partition &&
-		identity.ID() != structs.ACLTokenAnonymousID {
+		identity.ID() != acl.AnonymousTokenID {
 		// allow access for a token to read its own namespace - except for the anonymous token.
 
 	} else if authz.NamespaceRead(nsName, &authzContext) != acl.Allow {
@@ -461,7 +461,7 @@ func (n *Namespace) List(req *pbnamespace.NamespaceListRequest, reply *pbnamespa
 
 	identityNS := ""
 	// only want to allow listing the ns based on the token for non-anon tokens
-	if identity != nil && identity.ID() != structs.ACLTokenAnonymousID {
+	if identity != nil && identity.ID() != acl.AnonymousTokenID {
 		identityNS = identity.EnterpriseMetadata().NamespaceOrDefault()
 	}
 
