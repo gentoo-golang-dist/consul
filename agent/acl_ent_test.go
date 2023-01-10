@@ -198,7 +198,7 @@ func TestACL_Enterprise_vetServiceRegister(t *testing.T) {
 		ID:             "my-service",
 		Service:        "other",
 		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
-	}, nil, "")
+	}, nil, "", false)
 	err = a.vetServiceRegister(serviceRWFooSecret, &structs.NodeService{
 		ID:             "my-service",
 		Service:        "service",
@@ -232,7 +232,7 @@ func TestACL_Enterprise_vetServiceUpdateWithAuthorizer(t *testing.T) {
 		ID:             "my-service",
 		Service:        "service",
 		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
-	}, nil, "")
+	}, nil, "", false)
 
 	// Should be able to update in the namespace
 	err = vetServiceUpdate(serviceRWFooSecret, fooID)
@@ -312,13 +312,13 @@ func TestACL_Enterprise_vetCheckRegisterWithAuthorizer(t *testing.T) {
 		ID:             "my-service",
 		Service:        "service",
 		EnterpriseMeta: fooMeta,
-	}, nil, "")
+	}, nil, "", false)
 	a.State.AddCheck(&structs.HealthCheck{
 		CheckID:        types.CheckID("my-check"),
 		ServiceID:      "my-service",
 		ServiceName:    "other",
 		EnterpriseMeta: fooMeta,
-	}, "")
+	}, "", false)
 	err = vetCheckRegister(serviceRWFooSecret, &structs.HealthCheck{
 		CheckID:     types.CheckID("my-check"),
 		ServiceID:   "my-service",
@@ -330,7 +330,7 @@ func TestACL_Enterprise_vetCheckRegisterWithAuthorizer(t *testing.T) {
 	// Try to register over a node check without write privs to the node.
 	a.State.AddCheck(&structs.HealthCheck{
 		CheckID: types.CheckID("my-node-check"),
-	}, "")
+	}, "", false)
 	err = vetCheckRegister(serviceRWAllSecret, &structs.HealthCheck{
 		CheckID:     types.CheckID("my-node-check"),
 		ServiceID:   "my-service",
@@ -366,13 +366,13 @@ func TestACL_Enterprise_vetCheckUpdateWithAuthorizer(t *testing.T) {
 		ID:             "my-service",
 		Service:        "service",
 		EnterpriseMeta: fooMeta,
-	}, nil, "")
+	}, nil, "", false)
 	a.State.AddCheck(&structs.HealthCheck{
 		CheckID:        types.CheckID("my-service-check"),
 		ServiceID:      "my-service",
 		ServiceName:    "service",
 		EnterpriseMeta: fooMeta,
-	}, "")
+	}, "", false)
 	err = vetCheckUpdate(serviceRWFooSecret, structs.NewCheckID("my-service-check", &fooMeta))
 	require.NoError(t, err)
 
@@ -389,7 +389,7 @@ func TestACL_Enterprise_vetCheckUpdateWithAuthorizer(t *testing.T) {
 	// Update node check with write privs.
 	a.State.AddCheck(&structs.HealthCheck{
 		CheckID: types.CheckID("my-node-check"),
-	}, "")
+	}, "", false)
 	err = vetCheckUpdate(nodeRWSecret, structs.NewCheckID("my-node-check", nil))
 	require.NoError(t, err)
 
