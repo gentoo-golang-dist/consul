@@ -1,0 +1,137 @@
+//go:build consulent
+// +build consulent
+
+package pbnamespace
+
+import (
+	"strings"
+	"time"
+
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"github.com/hashicorp/consul/agent/pool"
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/proto/pbacl"
+	"github.com/hashicorp/consul/proto/pbpartition"
+)
+
+var _ pool.BlockableQuery = (*NamespaceReadRequest)(nil)
+var _ pool.BlockableQuery = (*NamespaceListRequest)(nil)
+
+const (
+	DefaultName  string = "default"
+	WildcardName string = "*"
+)
+
+func (msg *Namespace) IsActive() bool {
+	if msg == nil || msg.DeletedAt == nil {
+		return true
+	}
+
+	// The minimum protobuf timestamp is the Unix epoch rather than go's zero.
+	return structs.IsZeroProtoTime(msg.DeletedAt)
+}
+
+func (msg *Namespace) PartitionOrDefault() string {
+	if msg == nil || msg.Partition == "" {
+		return pbpartition.DefaultName
+	}
+
+	return strings.ToLower(msg.Partition)
+}
+
+func (msg *NamespaceDeletionStatus) PartitionOrDefault() string {
+	if msg == nil || msg.Partition == "" {
+		return pbpartition.DefaultName
+	}
+
+	return strings.ToLower(msg.Partition)
+}
+
+func (n *Namespace) ToAPI() *api.Namespace {
+	var deletedAt *time.Time
+	if n.DeletedAt != nil {
+		d := n.DeletedAt.AsTime()
+		deletedAt = &d
+	}
+	return &api.Namespace{
+		Name:        n.Name,
+		Description: n.Description,
+		ACLs:        n.ACLs.ToAPI(),
+		Meta:        n.Meta,
+		DeletedAt:   deletedAt,
+		Partition:   n.Partition,
+		CreateIndex: n.CreateIndex,
+		ModifyIndex: n.ModifyIndex,
+	}
+}
+
+func (n *NamespaceACLConfig) ToAPI() *api.NamespaceACLConfig {
+	if n == nil {
+		return nil
+	}
+
+	var policyDefaults []api.ACLLink
+	var roleDefaults []api.ACLLink
+
+	if n.PolicyDefaults != nil {
+		for _, a := range n.PolicyDefaults {
+			policyDefaults = append(policyDefaults, a.ToAPI())
+		}
+	}
+
+	if n.RoleDefaults != nil {
+		for _, a := range n.RoleDefaults {
+			roleDefaults = append(roleDefaults, a.ToAPI())
+		}
+	}
+
+	return &api.NamespaceACLConfig{
+		PolicyDefaults: policyDefaults,
+		RoleDefaults:   roleDefaults,
+	}
+}
+
+func NamespaceFromAPI(n *api.Namespace) *Namespace {
+	var deletedAt *timestamppb.Timestamp
+	if n.DeletedAt != nil {
+		deletedAt = timestamppb.New(*n.DeletedAt)
+	}
+	return &Namespace{
+		Name:        n.Name,
+		Description: n.Description,
+		ACLs:        ACLConfigFromAPI(n.ACLs),
+		Meta:        n.Meta,
+		DeletedAt:   deletedAt,
+		Partition:   n.Partition,
+		CreateIndex: n.CreateIndex,
+		ModifyIndex: n.ModifyIndex,
+	}
+}
+
+func ACLConfigFromAPI(n *api.NamespaceACLConfig) *NamespaceACLConfig {
+	if n == nil {
+		return nil
+	}
+
+	var policyDefaults []*pbacl.ACLLink
+	var roleDefaults []*pbacl.ACLLink
+
+	if n.PolicyDefaults != nil {
+		for _, a := range n.PolicyDefaults {
+			policyDefaults = append(policyDefaults, pbacl.ACLLinkFromAPI(a))
+		}
+	}
+
+	if n.RoleDefaults != nil {
+		for _, a := range n.RoleDefaults {
+			roleDefaults = append(roleDefaults, pbacl.ACLLinkFromAPI(a))
+		}
+	}
+
+	return &NamespaceACLConfig{
+		PolicyDefaults: policyDefaults,
+		RoleDefaults:   roleDefaults,
+	}
+}
