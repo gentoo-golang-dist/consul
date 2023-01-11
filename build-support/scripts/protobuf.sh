@@ -105,9 +105,9 @@ function postprocess_protobuf_code {
     local build_tags
     build_tags="$(head -n 2 "${proto_path}" | grep '^//go:build\|// +build' || true)"
     if test -n "${build_tags}"; then
-       for file in "${proto_go_bin_path}" "${proto_go_grpc_path}"
+       for file in "${proto_go_path}" "${proto_go_bin_path}" "${proto_go_grpc_path}"
        do
-            if test -f "${file}"
+            if test -f "${file}" -a "$(head -n 2 ${file})" != "${build_tags}"
             then
                 echo "Adding build tags to ${file}"
                 echo -e "${build_tags}\n" >> "${file}.new"
