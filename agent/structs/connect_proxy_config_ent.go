@@ -10,14 +10,13 @@ func (us *Upstream) GetEnterpriseMeta() *acl.EnterpriseMeta {
 		return DefaultEnterpriseMetaInDefaultPartition()
 	}
 	entMeta := acl.NewEnterpriseMetaWithPartition(us.DestinationPartition, us.DestinationNamespace)
+	entMeta.Normalize()
 	return &entMeta
 }
 
 func (us *Upstream) DestinationID() ServiceID {
-	return ServiceID{
-		ID:             us.DestinationName,
-		EnterpriseMeta: acl.NewEnterpriseMetaWithPartition(us.DestinationPartition, us.DestinationNamespace),
-	}
+	entMeta := acl.NewEnterpriseMetaWithPartition(us.DestinationPartition, us.DestinationNamespace)
+	return NewServiceID(us.DestinationName, &entMeta)
 }
 
 func (us *Upstream) enterpriseStringPrefix() string {
