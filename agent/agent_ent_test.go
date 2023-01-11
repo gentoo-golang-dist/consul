@@ -23,10 +23,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/golang/protobuf/jsonpb"
 	"github.com/hashicorp/go-licensing/v3"
 	"github.com/hashicorp/serf/serf"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/encoding/protojson"
 	"gopkg.in/square/go-jose.v2/jwt"
 	"gotest.tools/v3/env"
 
@@ -1197,13 +1197,12 @@ func TestAutoConfig_Integration_Partitioned(t *testing.T) {
 			// check that the on disk certs match expectations
 			data, err := os.ReadFile(filepath.Join(client.DataDir, "auto-config.json"))
 			require.NoError(r, err)
-			rdr := strings.NewReader(string(data))
 
 			var resp pbautoconf.AutoConfigResponse
-			pbUnmarshaler := &jsonpb.Unmarshaler{
-				AllowUnknownFields: false,
+			pbUnmarshaler := &protojson.UnmarshalOptions{
+				DiscardUnknown: false,
 			}
-			require.NoError(r, pbUnmarshaler.Unmarshal(rdr, &resp), "data: %s", data)
+			require.NoError(r, pbUnmarshaler.Unmarshal(data, &resp), "data: %s", data)
 
 			actual, err := tls.X509KeyPair([]byte(resp.Certificate.CertPEM), []byte(resp.Certificate.PrivateKeyPEM))
 			require.NoError(r, err)
@@ -1453,13 +1452,12 @@ func TestAutoConfig_Integration_Segments(t *testing.T) {
 			// check that the on disk certs match expectations
 			data, err := os.ReadFile(filepath.Join(client.DataDir, "auto-config.json"))
 			require.NoError(r, err)
-			rdr := strings.NewReader(string(data))
 
 			var resp pbautoconf.AutoConfigResponse
-			pbUnmarshaler := &jsonpb.Unmarshaler{
-				AllowUnknownFields: false,
+			pbUnmarshaler := &protojson.UnmarshalOptions{
+				DiscardUnknown: false,
 			}
-			require.NoError(r, pbUnmarshaler.Unmarshal(rdr, &resp), "data: %s", data)
+			require.NoError(r, pbUnmarshaler.Unmarshal(data, &resp), "data: %s", data)
 
 			actual, err := tls.X509KeyPair([]byte(resp.Certificate.CertPEM), []byte(resp.Certificate.PrivateKeyPEM))
 			require.NoError(r, err)

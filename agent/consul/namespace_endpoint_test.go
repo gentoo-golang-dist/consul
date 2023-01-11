@@ -22,9 +22,11 @@ import (
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/testrpc"
 
-	"github.com/golang/protobuf/proto"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/durationpb"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
 	"github.com/hashicorp/consul-net-rpc/net/rpc"
@@ -618,7 +620,7 @@ func TestNamespaceRPC_Read(t *testing.T) {
 					QueryOptions: &pbcommon.QueryOptions{
 						Token:         testTokenOperatorReadSecret,
 						MinQueryIndex: ns.ModifyIndex,
-						MaxQueryTime:  structs.DurationToProto(time.Second),
+						MaxQueryTime:  durationpb.New(time.Second),
 					},
 				}
 
@@ -2102,7 +2104,7 @@ func TestNamespaceRPC_Write(t *testing.T) {
 		args := pbnamespace.NamespaceWriteRequest{
 			Namespace: &pbnamespace.Namespace{
 				Name:      "create-deleted",
-				DeletedAt: structs.TimeToProto(dtime),
+				DeletedAt: timestamppb.New(dtime),
 			},
 			TargetDatacenter: &pbcommon.TargetDatacenter{Datacenter: "dc1"},
 			WriteRequest:     &pbcommon.WriteRequest{Token: testTokenOperatorWriteSecret},
@@ -2775,7 +2777,7 @@ func TestNamespaceRPC_List(t *testing.T) {
 			QueryOptions: &pbcommon.QueryOptions{
 				Token:         testTokenOperatorReadSecret,
 				MinQueryIndex: index,
-				MaxQueryTime:  structs.DurationToProto(time.Second),
+				MaxQueryTime:  durationpb.New(time.Second),
 			},
 		}
 

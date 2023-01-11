@@ -109,6 +109,7 @@ function postprocess_protobuf_code {
        do
             if test -f "${file}"
             then
+                echo "Adding build tags to ${file}"
                 echo -e "${build_tags}\n" >> "${file}.new"
                 cat "${file}" >> "${file}.new"
                 mv "${file}.new" "${file}"

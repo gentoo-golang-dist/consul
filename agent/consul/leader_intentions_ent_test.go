@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 func testLeader_LegacyIntentionMigrationHookEnterprise(t *testing.T, srv *Server, firstTime bool) {
@@ -41,7 +42,7 @@ func testLeader_LegacyIntentionMigrationHookEnterprise(t *testing.T, srv *Server
 			Namespaces: []*pbnamespace.Namespace{
 				{
 					Name:      "dying",
-					DeletedAt: structs.TimeToProto(time.Now().UTC()),
+					DeletedAt: timestamppb.New(time.Now().UTC()),
 				},
 			},
 		})

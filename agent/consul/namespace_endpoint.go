@@ -9,10 +9,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/armon/go-metrics"
-	"github.com/golang/protobuf/proto"
+	metrics "github.com/armon/go-metrics"
+	memdb "github.com/hashicorp/go-memdb"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
 	"github.com/hashicorp/consul-licensing/license"
-	"github.com/hashicorp/go-memdb"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
@@ -414,7 +416,7 @@ func (n *Namespace) Delete(req *pbnamespace.NamespaceDeleteRequest, reply *struc
 			{
 				Name:      nsName,
 				Partition: req.Partition,
-				DeletedAt: structs.TimeToProto(deletionTime),
+				DeletedAt: timestamppb.New(deletionTime),
 			},
 		},
 	}

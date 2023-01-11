@@ -6,7 +6,7 @@ package pbpartition
 import (
 	"time"
 
-	"github.com/golang/protobuf/ptypes/timestamp"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
@@ -32,7 +32,7 @@ func (msg *Partition) ToAPI() *api.Partition {
 	}
 	var deletedAt *time.Time
 	if msg.DeletedAt != nil && !structs.IsZeroProtoTime(msg.DeletedAt) {
-		t := structs.TimeFromProto(msg.DeletedAt)
+		t := msg.DeletedAt.AsTime()
 		deletedAt = &t
 	}
 
@@ -51,10 +51,10 @@ func PartitionFromAPI(msg *api.Partition) *Partition {
 		return nil
 	}
 
-	var deletedAt *timestamp.Timestamp
+	var deletedAt *timestamppb.Timestamp
 	// The minimum protobuf timestamp is the Unix epoch rather than go's zero.
 	if msg.DeletedAt != nil && *msg.DeletedAt != time.Unix(0, 0) {
-		deletedAt = structs.TimeToProto(*msg.DeletedAt)
+		deletedAt = timestamppb.New(*msg.DeletedAt)
 	}
 
 	return &Partition{

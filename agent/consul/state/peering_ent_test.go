@@ -9,6 +9,7 @@ import (
 
 	"github.com/hashicorp/go-memdb"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/connect"
@@ -158,7 +159,7 @@ func testIndexerTablePeering() map[string]indexerTestCase {
 		Name:      "TheName",
 		Partition: "PartItioN",
 		ID:        id,
-		DeletedAt: structs.TimeToProto(time.Now()),
+		DeletedAt: timestamppb.New(time.Now()),
 	}
 
 	return map[string]indexerTestCase{
@@ -360,7 +361,7 @@ func TestStore_Peering_Watch_Partitioned(t *testing.T) {
 				Name:      "foo",
 				Partition: "default",
 				State:     pbpeering.PeeringState_DELETING,
-				DeletedAt: structs.TimeToProto(time.Now()),
+				DeletedAt: timestamppb.New(time.Now()),
 			},
 		})
 		require.NoError(t, err)
@@ -373,7 +374,7 @@ func TestStore_Peering_Watch_Partitioned(t *testing.T) {
 				Name:      "foo",
 				Partition: "part1",
 				State:     pbpeering.PeeringState_DELETING,
-				DeletedAt: structs.TimeToProto(time.Now()),
+				DeletedAt: timestamppb.New(time.Now()),
 			},
 		})
 		require.NoError(t, err)
@@ -601,7 +602,7 @@ func TestStore_PeeringList_Watch_Partitioned(t *testing.T) {
 				Name:      "foo",
 				Partition: "default",
 				State:     pbpeering.PeeringState_DELETING,
-				DeletedAt: structs.TimeToProto(time.Now()),
+				DeletedAt: timestamppb.New(time.Now()),
 			},
 		}))
 
@@ -613,7 +614,7 @@ func TestStore_PeeringList_Watch_Partitioned(t *testing.T) {
 				Name:      "foo",
 				Partition: "part1",
 				State:     pbpeering.PeeringState_DELETING,
-				DeletedAt: structs.TimeToProto(time.Now()),
+				DeletedAt: timestamppb.New(time.Now()),
 			},
 		}))
 
@@ -701,7 +702,7 @@ func TestStore_PeeringDelete_Partitioned(t *testing.T) {
 			ID:        testFooPeerID,
 			Name:      "foo",
 			State:     pbpeering.PeeringState_DELETING,
-			DeletedAt: structs.TimeToProto(time.Now()),
+			DeletedAt: timestamppb.New(time.Now()),
 		},
 	}))
 

@@ -12,6 +12,7 @@ import (
 
 	"github.com/hashicorp/go-multierror"
 	"github.com/hashicorp/serf/serf"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/hashicorp/consul-licensing/license"
 
@@ -363,7 +364,7 @@ func (r *NamespaceIndexReplicator) PerformDeletions(ctx context.Context, deletio
 
 		deletionTime := time.Now().UTC()
 		for _, ns := range batch {
-			ns.DeletedAt = structs.TimeToProto(deletionTime)
+			ns.DeletedAt = timestamppb.New(deletionTime)
 		}
 
 		req := pbnamespace.NamespaceRaftWriteRequest{

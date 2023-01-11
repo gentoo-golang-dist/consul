@@ -9,8 +9,8 @@ import (
 
 	memdb "github.com/hashicorp/go-memdb"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
 	"github.com/hashicorp/consul/sdk/testutil"
@@ -48,7 +48,7 @@ func insertTestPartitions(t *testing.T, s *Store) {
 
 	err = tx.Insert(tablePartition, &pbpartition.Partition{
 		Name:        "deleted",
-		DeletedAt:   structs.TimeToProto(testDeletedAt),
+		DeletedAt:   timestamppb.New(testDeletedAt),
 		CreateIndex: 7,
 		ModifyIndex: 7,
 	})
@@ -149,7 +149,7 @@ func TestStateStore_Partition_Read_Watches(t *testing.T) {
 		lastIdx++
 		require.NoError(t, s.PartitionWrite(lastIdx, &pbpartition.Partition{
 			Name:        "foo",
-			DeletedAt:   structs.TimeToProto(testDeletedAt),
+			DeletedAt:   timestamppb.New(testDeletedAt),
 			Description: "blah",
 		}))
 
@@ -196,7 +196,7 @@ func TestStateStore_Partition_Write(t *testing.T) {
 
 		err := s.PartitionWrite(42, &pbpartition.Partition{
 			Name:      "deleted",
-			DeletedAt: structs.TimeToProto(testDeletedAt),
+			DeletedAt: timestamppb.New(testDeletedAt),
 		})
 
 		require.Error(t, err)
@@ -347,7 +347,7 @@ func testStateStore_Partition_List_Watches(
 		lastIdx++
 		require.NoError(t, s.PartitionWrite(lastIdx, &pbpartition.Partition{
 			Name:        "foo",
-			DeletedAt:   structs.TimeToProto(testDeletedAt),
+			DeletedAt:   timestamppb.New(testDeletedAt),
 			Description: "blah",
 		}))
 
@@ -421,7 +421,7 @@ func TestStateStore_Partition_Delete(t *testing.T) {
 		deletedAt := time.Now().UTC()
 		err := s.PartitionWrite(9, &pbpartition.Partition{
 			Name:        "with-namespaces",
-			DeletedAt:   structs.TimeToProto(deletedAt),
+			DeletedAt:   timestamppb.New(deletedAt),
 			CreateIndex: 42,
 			ModifyIndex: 42,
 		})
@@ -431,7 +431,7 @@ func TestStateStore_Partition_Delete(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, namespaces, 2)
 		for _, ns := range namespaces {
-			require.Equal(t, ns.DeletedAt, structs.TimeToProto(deletedAt.UTC()))
+			require.Equal(t, ns.DeletedAt, timestamppb.New(deletedAt.UTC()))
 		}
 	})
 }

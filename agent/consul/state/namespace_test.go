@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/structs"
 	pbacl "github.com/hashicorp/consul/proto/pbacl"
 	"github.com/hashicorp/consul/proto/pbnamespace"
 	"github.com/hashicorp/consul/proto/pbpartition"
@@ -26,7 +26,7 @@ func testIndexerTableNamespace() map[string]indexerTestCase {
 	obj := &pbnamespace.Namespace{
 		Name:      "TheName",
 		Partition: "PartItioN",
-		DeletedAt: structs.TimeToProto(now),
+		DeletedAt: timestamppb.New(now),
 	}
 	return map[string]indexerTestCase{
 		indexID: {
@@ -127,7 +127,7 @@ func insertTestNamespaces(t *testing.T, s *Store) {
 
 	err = tx.Insert(tableNamespace, &pbnamespace.Namespace{
 		Name:        "deleted",
-		DeletedAt:   structs.TimeToProto(testDeletedAt),
+		DeletedAt:   timestamppb.New(testDeletedAt),
 		CreateIndex: 5,
 		ModifyIndex: 5,
 	})
@@ -202,7 +202,7 @@ func insertTestNamespaces(t *testing.T, s *Store) {
 
 	err = tx.Insert(tableNamespace, &pbnamespace.Namespace{
 		Name:        "deleted-foo-partition",
-		DeletedAt:   structs.TimeToProto(testDeletedAt),
+		DeletedAt:   timestamppb.New(testDeletedAt),
 		CreateIndex: 12,
 		ModifyIndex: 12,
 		Partition:   "foo",
@@ -243,7 +243,7 @@ func TestStateStore_Namespace_Read(t *testing.T) {
 		require.Equal(t, uint64(5), idx)
 		require.Equal(t, "deleted", ns.Name)
 		require.Nil(t, ns.ACLs)
-		require.Equal(t, testDeletedAt, structs.TimeFromProto(ns.DeletedAt))
+		require.Equal(t, testDeletedAt, ns.DeletedAt.AsTime())
 		require.Equal(t, uint64(5), ns.CreateIndex)
 		require.Equal(t, uint64(5), ns.ModifyIndex)
 	})
@@ -422,7 +422,7 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 
 		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
 			Name:      "foo",
-			DeletedAt: structs.TimeToProto(testDeletedAt),
+			DeletedAt: timestamppb.New(testDeletedAt),
 		}, false)
 
 		require.Error(t, err)
@@ -635,7 +635,7 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 
 		err := s.NamespaceWrite(42, &pbnamespace.Namespace{
 			Name:      "no-acls",
-			DeletedAt: structs.TimeToProto(testDeletedAt),
+			DeletedAt: timestamppb.New(testDeletedAt),
 		}, false)
 		require.NoError(t, err)
 
@@ -645,7 +645,7 @@ func TestStateStore_Namespace_Write(t *testing.T) {
 		require.Equal(t, uint64(42), idx)
 		require.NotNil(t, ns)
 		require.Equal(t, "no-acls", ns.Name)
-		require.Equal(t, testDeletedAt, structs.TimeFromProto(ns.DeletedAt))
+		require.Equal(t, testDeletedAt, ns.DeletedAt.AsTime())
 		require.Equal(t, uint64(4), ns.CreateIndex)
 		require.Equal(t, uint64(42), ns.ModifyIndex)
 	})

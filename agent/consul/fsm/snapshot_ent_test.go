@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/hashicorp/raft"
 
@@ -196,11 +197,11 @@ func TestFSM_RestoreDataFromDeletedNamespace(t *testing.T) {
 	now := time.Now()
 	require.NoError(t, fsm.state.NamespaceWrite(27, &pbnamespace.Namespace{
 		Name:      "foo",
-		DeletedAt: structs.TimeToProto(now),
+		DeletedAt: timestamppb.New(now),
 	}, true))
 	require.NoError(t, fsm.state.NamespaceWrite(27, &pbnamespace.Namespace{
 		Name:      "bar",
-		DeletedAt: structs.TimeToProto(now),
+		DeletedAt: timestamppb.New(now),
 	}, true))
 
 	// actually delete the "bar" namespace"

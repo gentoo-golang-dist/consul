@@ -10,11 +10,12 @@ import (
 	"time"
 
 	"github.com/armon/go-metrics"
-	"github.com/golang/protobuf/ptypes/empty"
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-memdb"
 	"google.golang.org/grpc"
+	"google.golang.org/protobuf/types/known/emptypb"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
@@ -206,7 +207,7 @@ func (s *Service) Write(
 func (s *Service) Delete(
 	ctx context.Context,
 	req *pbpartition.PartitionDeleteRequest,
-) (*empty.Empty, error) {
+) (*emptypb.Empty, error) {
 	if err := s.Backend.FeatureCheck(license.FeatureAdminPartitions); err != nil {
 		return nil, err
 	}
@@ -220,7 +221,7 @@ func (s *Service) Delete(
 		return err
 	})
 	if handled || err != nil {
-		return &empty.Empty{}, err
+		return &emptypb.Empty{}, err
 	}
 
 	defer metrics.MeasureSince([]string{"partition", "delete"}, time.Now())
@@ -244,7 +245,7 @@ func (s *Service) Delete(
 	}
 	if existing == nil || !existing.IsActive() {
 		// return early when the Partition doesn't exist or is already marked for deletion.
-		return &empty.Empty{}, nil
+		return &emptypb.Empty{}, nil
 	}
 
 	deletionTime := time.Now().UTC()
@@ -255,13 +256,13 @@ func (s *Service) Delete(
 	writeReq := pbpartition.PartitionWriteRequest{
 		Partition: &pbpartition.Partition{
 			Name:      req.Name,
-			DeletedAt: structs.TimeToProto(deletionTime),
+			DeletedAt: timestamppb.New(deletionTime),
 		},
 	}
 
 	// TODO: separate types for Raft operations?
 	err = s.Backend.Apply().Write(&writeReq)
-	return &empty.Empty{}, err
+	return &emptypb.Empty{}, err
 }
 
 func (s *Service) List(

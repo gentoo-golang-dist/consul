@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/golang/protobuf/ptypes/timestamp"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/hashicorp/consul/agent/pool"
 	"github.com/hashicorp/consul/agent/structs"
@@ -52,7 +52,7 @@ func (msg *NamespaceDeletionStatus) PartitionOrDefault() string {
 func (n *Namespace) ToAPI() *api.Namespace {
 	var deletedAt *time.Time
 	if n.DeletedAt != nil {
-		d := structs.TimeFromProto(n.DeletedAt)
+		d := n.DeletedAt.AsTime()
 		deletedAt = &d
 	}
 	return &api.Namespace{
@@ -94,9 +94,9 @@ func (n *NamespaceACLConfig) ToAPI() *api.NamespaceACLConfig {
 }
 
 func NamespaceFromAPI(n *api.Namespace) *Namespace {
-	var deletedAt *timestamp.Timestamp
+	var deletedAt *timestamppb.Timestamp
 	if n.DeletedAt != nil {
-		deletedAt = structs.TimeToProto(*n.DeletedAt)
+		deletedAt = timestamppb.New(*n.DeletedAt)
 	}
 	return &Namespace{
 		Name:        n.Name,
