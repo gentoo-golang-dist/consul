@@ -289,6 +289,10 @@ jobs:
           name: lint sdk
           working_directory: sdk
           command: *lintcmd
+      - run:
+          name: lint container tests
+          working_directory: test/integration/consul-container
+          command: *lintcmd
       - run: *notify-slack-failure
 
   check-go-mod:
@@ -961,7 +965,9 @@ jobs:
               --tags "${GOTAGS}" \
               -timeout=30m \
               ./... \
+              --target-image hashicorp/consul-enterprise \
               --target-version local \
+              --latest-image hashicorp/consul-enterprise \
               --latest-version latest
             ls -lrt
           environment:
@@ -972,9 +978,6 @@ jobs:
             # tput complains if this isn't set to something.
             TERM: ansi
             GOTAGS: "consulent" #GO TAGS for enterprise integration tests
-      - store_artifacts:
-          path: ./test/integration/consul-container/test/upgrade/workdir/logs
-          destination: container-logs
       - store_test_results:
           path: *TEST_RESULTS_DIR
       - store_artifacts:
@@ -1402,6 +1405,10 @@ workflows:
             parameters:
               envoy-version: *supported_envoy_versions
               xds-target: ["server", "client"]
+      - compatibility-integration-test:
+          context: *consul_exec_contexts
+          requires:
+            - dev-build
       - noop
   frontend:
     unless: << pipeline.parameters.trigger-load-test >>

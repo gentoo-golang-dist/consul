@@ -1,6 +1,6 @@
 //go:build consulent
 // +build consulent
 
-package agent
+package cluster
 
 const consulImage = "hashicorp/consul-enterprise"

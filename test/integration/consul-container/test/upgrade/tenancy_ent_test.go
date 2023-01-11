@@ -5,18 +5,16 @@ package upgrade
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"testing"
-
-	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
+	"github.com/stretchr/testify/require"
 
-	libagent "github.com/hashicorp/consul/test/integration/consul-container/libs/agent"
 	libcluster "github.com/hashicorp/consul/test/integration/consul-container/libs/cluster"
-
 	"github.com/hashicorp/consul/test/integration/consul-container/libs/utils"
 )
 
@@ -81,7 +79,7 @@ func TestLatestGAServersWithCurrentClients_NamespaceCRUD(t *testing.T) {
 			// CRUD namespaces
 			namespace, _, err := client.Namespaces().Read("default", nil)
 			require.NoError(t, err)
-			require.NotNil(t, namespace)
+			require.NotNil(t, namespace, "default namespace does not exist yet")
 			require.Equal(t, "default", namespace.Name)
 
 			fooNsReq := api.Namespace{Name: "foo-ns"}
@@ -131,23 +129,13 @@ func testLatestGAServersWithCurrentClients_TenancyCRUD(
 		numClients = 2
 	)
 
-	var (
-		Cluster *libcluster.Cluster
-		Clients []libagent.Agent
+	// Create initial cluster
+	Cluster := serversCluster(t, numServers, utils.LatestImageName, utils.LatestVersion)
+	clientsCreate(t, numClients, utils.LatestImageName, utils.LatestVersion, Cluster)
 
-		client *api.Client
-	)
-	testutil.RunStep(t, "Create initial cluster", func(t *testing.T) {
-		Cluster = serversCluster(t, numServers, *utils.LatestVersion, *utils.LatestImage)
-		Clients = clientsCreate(t, numClients, *utils.LatestVersion, *utils.LatestImage, Cluster)
-
-		require.NoError(t, Cluster.Join(Clients))
-
-		client = Clients[0].GetClient()
-
-		libcluster.WaitForLeader(t, Cluster, client)
-		libcluster.WaitForMembers(t, client, 5)
-	})
+	client := Cluster.APIClient(0)
+	libcluster.WaitForLeader(t, Cluster, client)
+	libcluster.WaitForMembers(t, client, 5)
 
 	testutil.RunStep(t, "Create "+tenancyName, func(t *testing.T) {
 		createFn(t, client)
@@ -167,47 +155,65 @@ func testLatestGAServersWithCurrentClients_TenancyCRUD(
 		leader, err := Cluster.Leader()
 		require.NoError(t, err)
 
-		var leaderIdx int
-		for idx, n := range Cluster.Agents {
+		// upgrade things in the following order:
+		//
+		// 1. follower servers
+		// 2. leader server
+		// 3. clients
+		var upgradeOrder []libcluster.Agent
+
+		followers, err := Cluster.Followers()
+		require.NoError(t, err)
+		upgradeOrder = append(upgradeOrder, followers...)
+		upgradeOrder = append(upgradeOrder, leader)
+		upgradeOrder = append(upgradeOrder, Cluster.Clients()...)
+
+		for _, n := range upgradeOrder {
 			conf := n.GetConfig()
 
-			if conf.Version != *utils.TargetImage && n != leader {
-				selfBefore, err := n.GetClient().Agent().Self()
-				require.NoError(t, err)
-
-				conf.Version = *utils.TargetImage
-				require.NoError(t, n.Upgrade(ctx, conf, idx))
-
-				selfAfter, err := n.GetClient().Agent().Self()
-				require.NoError(t, err)
-				require.NotEqual(t, selfBefore["Config"]["Version"], selfAfter["Config"]["Version"])
-
-				libcluster.WaitForLeader(t, Cluster, nil)
-				libcluster.WaitForMembers(t, Clients[0].GetClient(), 5)
+			// TODO: ensure this makes sense again, it was doing an apples/orange version!=image comparison
+			if conf.Version == utils.TargetVersion {
+				return
 			}
-			if conf.Version != *utils.TargetImage && n == leader {
-				leaderIdx = idx
+
+			conf.Version = utils.TargetVersion
+
+			if n.IsServer() {
+				// You only ever need bootstrap settings the FIRST time, so we do not need
+				// them again.
+				conf.ConfigBuilder.Unset("bootstrap")
+			} else {
+				// If we upgrade the clients fast enough
+				// membership might not be gossiped to all of
+				// the clients to persist into their serf
+				// snapshot, so force them to rejoin the
+				// normal way on restart.
+				conf.ConfigBuilder.Set("retry_join", []string{"agent-0"})
 			}
+
+			newJSON, err := json.MarshalIndent(conf.ConfigBuilder, "", "  ")
+			require.NoError(t, err)
+			conf.JSON = string(newJSON)
+			t.Logf("Upgraded cluster config for %q:\n%s", n.GetName(), conf.JSON)
+
+			selfBefore, err := n.GetClient().Agent().Self()
+			require.NoError(t, err)
+
+			require.NoError(t, n.Upgrade(ctx, conf))
+
+			selfAfter, err := n.GetClient().Agent().Self()
+			require.NoError(t, err)
+			require.NotEqual(t, selfBefore["Config"]["Version"], selfAfter["Config"]["Version"])
+
+			client := n.GetClient()
+
+			libcluster.WaitForLeader(t, Cluster, nil)
+			libcluster.WaitForMembers(t, client, 5)
 		}
 
 		//get the client again as it changed after upgrade.
-		client := Clients[0].GetClient()
+		client := Cluster.APIClient(0)
 		libcluster.WaitForLeader(t, Cluster, client)
-
-		// upgrade the leader
-		conf := leader.GetConfig()
-		selfBefore, err := leader.GetClient().Agent().Self()
-		require.NoError(t, err)
-
-		conf.Version = *utils.TargetImage
-		require.NoError(t, leader.Upgrade(ctx, conf, leaderIdx))
-
-		selfAfter, err := leader.GetClient().Agent().Self()
-		require.NoError(t, err)
-		require.NotEqual(t, selfBefore["Config"]["Version"], selfAfter["Config"]["Version"])
-
-		libcluster.WaitForLeader(t, Cluster, client)
-		libcluster.WaitForMembers(t, client, 5)
 
 		// Read data again
 		readFn(t, client)
@@ -218,29 +224,27 @@ func testLatestGAServersWithCurrentClients_TenancyCRUD(
 		require.NoError(t, Cluster.Terminate())
 	})
 
+	{ // Clear these so they super break if you tried to use them.
+		Cluster = nil
+		client = nil
+	}
+
+	// Create a fresh cluster from scratch
+	Cluster2 := serversCluster(t, numServers, utils.TargetImageName, utils.TargetVersion)
+	clientsCreate(t, numClients, utils.LatestImageName, utils.LatestVersion, Cluster2)
+
+	client2 := Cluster2.APIClient(0)
+
 	testutil.RunStep(t, "Restore saved snapshot", func(t *testing.T) {
-		const (
-			numServers = 3
-			numClients = 2
-		)
+		libcluster.WaitForLeader(t, Cluster2, client2)
+		libcluster.WaitForMembers(t, client2, 5)
 
-		//Create a cluster from scratch
-		Cluster := serversCluster(t, numServers, *utils.TargetVersion, *utils.TargetImage)
-		Clients := clientsCreate(t, numClients, *utils.LatestVersion, *utils.LatestImage, Cluster)
+		// Restore the saved snapshot
+		require.NoError(t, client2.Snapshot().Restore(nil, snapshot))
 
-		require.NoError(t, Cluster.Join(Clients))
+		libcluster.WaitForLeader(t, Cluster2, client2)
 
-		client := Clients[0].GetClient()
-
-		libcluster.WaitForLeader(t, Cluster, client)
-		libcluster.WaitForMembers(t, client, 5)
-
-		//Restore the saved snapshot
-		require.NoError(t, client.Snapshot().Restore(nil, snapshot))
-
-		libcluster.WaitForLeader(t, Cluster, client)
-
-		//make sure we still have the right data
-		readFn(t, client)
+		// make sure we still have the right data
+		readFn(t, client2)
 	})
 }
