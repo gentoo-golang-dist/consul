@@ -1311,6 +1311,9 @@ func TestConfigEntry_ResolveServiceConfig_Partitioned(t *testing.T) {
 			"foo": int64(1),
 		},
 		UpstreamConfigs: map[string]map[string]interface{}{
+			"*": {
+				"foo": int64(1),
+			},
 			"foo": {
 				"protocol": "http",
 			},
@@ -1388,6 +1391,9 @@ func TestConfigEntry_ResolveServiceConfig_Namespaced(t *testing.T) {
 			"protocol": "http",
 		},
 		UpstreamConfigs: map[string]map[string]interface{}{
+			"*": {
+				"foo": int64(1),
+			},
 			"baz": {
 				"protocol": "grpc",
 			},
@@ -1467,7 +1473,13 @@ func TestConfigEntry_ResolveServiceConfig_CrossNamespace(t *testing.T) {
 			"protocol": "http",
 		},
 		UpstreamIDConfigs: structs.OpaqueUpstreamConfigs{
-			structs.OpaqueUpstreamConfig{
+			{
+				Upstream: structs.NewServiceID(structs.WildcardSpecifier, acl.DefaultEnterpriseMeta().WithWildcardNamespace()),
+				Config: map[string]interface{}{
+					"foo": int64(1),
+				},
+			},
+			{
 				Upstream: upstreamSid,
 				Config: map[string]interface{}{
 					"protocol": "grpc",

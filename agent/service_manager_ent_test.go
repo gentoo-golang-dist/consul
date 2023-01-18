@@ -335,7 +335,13 @@ func TestServiceManager_Enterprise_PersistService_API(t *testing.T) {
 				"protocol": "http",
 			},
 			UpstreamIDConfigs: structs.OpaqueUpstreamConfigs{
-				structs.OpaqueUpstreamConfig{
+				{
+					Upstream: structs.NewServiceID(structs.WildcardSpecifier, fooMeta.WithWildcardNamespace()),
+					Config: map[string]interface{}{
+						"foo": int64(1),
+					},
+				},
+				{
 					Upstream: structs.NewServiceID("redis", &barMeta),
 					Config: map[string]interface{}{
 						"protocol": "tcp",
@@ -345,7 +351,7 @@ func TestServiceManager_Enterprise_PersistService_API(t *testing.T) {
 		},
 		EnterpriseMeta: fooMeta,
 	}
-	expectJSONFile(t, configFile, pcfg, resetDefaultsQueryMeta)
+	expectJSONFile(t, configFile, pcfg, fixPersistedServiceConfigForTest)
 
 	// Verify in memory state.
 	{
@@ -382,7 +388,13 @@ func TestServiceManager_Enterprise_PersistService_API(t *testing.T) {
 				"protocol": "http",
 			},
 			UpstreamIDConfigs: structs.OpaqueUpstreamConfigs{
-				structs.OpaqueUpstreamConfig{
+				{
+					Upstream: structs.NewServiceID(structs.WildcardSpecifier, fooMeta.WithWildcardNamespace()),
+					Config: map[string]interface{}{
+						"foo": int64(1),
+					},
+				},
+				{
 					Upstream: structs.NewServiceID("redis", &barMeta),
 					Config: map[string]interface{}{
 						"protocol": "tcp",
@@ -392,7 +404,7 @@ func TestServiceManager_Enterprise_PersistService_API(t *testing.T) {
 		},
 		EnterpriseMeta: fooMeta,
 	}
-	expectJSONFile(t, configFile, pcfg, resetDefaultsQueryMeta)
+	expectJSONFile(t, configFile, pcfg, fixPersistedServiceConfigForTest)
 
 	// Verify in memory state.
 	expectState.Proxy.LocalServicePort = 8001
@@ -576,7 +588,13 @@ func TestServiceManager_Enterprise_PersistService_ConfigFiles(t *testing.T) {
 				"protocol": "http",
 			},
 			UpstreamIDConfigs: structs.OpaqueUpstreamConfigs{
-				structs.OpaqueUpstreamConfig{
+				{
+					Upstream: structs.NewServiceID(structs.WildcardSpecifier, fooMeta.WithWildcardNamespace()),
+					Config: map[string]interface{}{
+						"foo": int64(1),
+					},
+				},
+				{
 					Upstream: structs.NewServiceID("redis", &barMeta),
 					Config: map[string]interface{}{
 						"protocol": "tcp",
@@ -585,7 +603,7 @@ func TestServiceManager_Enterprise_PersistService_ConfigFiles(t *testing.T) {
 			},
 		},
 		EnterpriseMeta: fooMeta,
-	}, resetDefaultsQueryMeta)
+	}, fixPersistedServiceConfigForTest)
 
 	// Verify in memory state.
 	{
