@@ -521,8 +521,8 @@ github.com/hashicorp/go-immutable-radix v1.0.0/go.mod h1:0y9vanUI8NX6FsYoO3zeMjh
 github.com/hashicorp/go-immutable-radix v1.3.0 h1:8exGP7ego3OmkfksihtSouGMZ+hQrhxx+FVELeXpVPE=
 github.com/hashicorp/go-immutable-radix v1.3.0/go.mod h1:0y9vanUI8NX6FsYoO3zeMjhV/C5i9g4Q3DwcSNZ4P60=
 github.com/hashicorp/go-kms-wrapping/entropy v0.1.0/go.mod h1:d1g9WGtAunDNpek8jUIEJnBlbgKS1N2Q61QkHiZyR1g=
-github.com/hashicorp/go-licensing/v3 v3.0.0 h1:R24YXJ7tMrv6KUcZWO0D3aVl6LE5Ifdq8SfVbteaGgg=
-github.com/hashicorp/go-licensing/v3 v3.0.0/go.mod h1:1i4RzSwgrF7Yo0ZPYIuyIgjCiQHTKvKZFpxqtsQbHHI=
+github.com/hashicorp/go-licensing/v3 v3.0.1 h1:tsxLMoW4TdPMtMDvlYlbF5kXbaYDI/nsNMkRBSb8ALU=
+github.com/hashicorp/go-licensing/v3 v3.0.1/go.mod h1:1i4RzSwgrF7Yo0ZPYIuyIgjCiQHTKvKZFpxqtsQbHHI=
 github.com/hashicorp/go-memdb v1.3.4 h1:XSL3NR682X/cVk2IeV0d70N4DZ9ljI885xAEU8IoK3c=
 github.com/hashicorp/go-memdb v1.3.4/go.mod h1:uBTr1oQbtuMgd1SSGoR8YV27eT3sBHbYiNm53bMpgSg=
 github.com/hashicorp/go-msgpack v0.5.3/go.mod h1:ahLV/dePpqEmjfWmKiqvPkv/twdG7iPBM1vqhUKIvfM=

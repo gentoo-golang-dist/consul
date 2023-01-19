@@ -7,8 +7,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/hashicorp/consul/api"
 	"github.com/mitchellh/cli"
+
+	"github.com/hashicorp/consul/api"
 )
 
 func OutputLicenseReply(ui cli.Ui, resp *api.LicenseReply) int {
@@ -45,7 +46,10 @@ func outputLicenseInfo(ui cli.Ui, lic *api.License, expired bool) {
 	} else {
 		ui.Output(fmt.Sprintf("Expires At: %s", lic.ExpirationTime.String()))
 	}
-	ui.Output(fmt.Sprintf("Terminates At: %s", lic.TerminationTime.String()))
+	if !lic.IgnoreTermination {
+		ui.Output(fmt.Sprintf("Terminates At: %s", lic.TerminationTime.String()))
+	}
+	ui.Output(fmt.Sprintf("Non-terminating: %t", lic.IgnoreTermination))
 	ui.Output(fmt.Sprintf("Datacenter: %s", lic.InstallationID))
 	if pkg, ok := lic.Flags["package"].(string); ok {
 		ui.Output(fmt.Sprintf("Package: %s", pkg))

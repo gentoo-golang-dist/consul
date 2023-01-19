@@ -25,17 +25,18 @@ func convertToAPILicense(l *license.License) *api.License {
 	}
 
 	return &api.License{
-		LicenseID:       l.LicenseID,
-		CustomerID:      l.CustomerID,
-		InstallationID:  l.InstallationID,
-		IssueTime:       l.IssueTime,
-		StartTime:       l.StartTime,
-		ExpirationTime:  l.ExpirationTime,
-		TerminationTime: l.TerminationTime,
-		Product:         l.Product,
-		Flags:           l.Flags,
-		Modules:         modules,
-		Features:        l.Features.StringList(),
+		LicenseID:         l.LicenseID,
+		CustomerID:        l.CustomerID,
+		InstallationID:    l.InstallationID,
+		IssueTime:         l.IssueTime,
+		StartTime:         l.StartTime,
+		ExpirationTime:    l.ExpirationTime,
+		TerminationTime:   l.TerminationTime,
+		IgnoreTermination: l.IgnoreTermination,
+		Product:           l.Product,
+		Flags:             l.Flags,
+		Modules:           modules,
+		Features:          l.Features.StringList(),
 	}
 }
 

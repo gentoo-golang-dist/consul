@@ -7,11 +7,12 @@ import (
 	"testing"
 	"time"
 
-	licensemanager "github.com/hashicorp/consul/agent/licensemanager"
 	sharedlicensing "github.com/hashicorp/go-licensing/v3"
 	"github.com/mitchellh/cli"
 	"github.com/sebdah/goldie/v2"
 	"github.com/stretchr/testify/require"
+
+	licensemanager "github.com/hashicorp/consul/agent/licensemanager"
 )
 
 func TestFlagOutput(t *testing.T) {
@@ -84,15 +85,16 @@ func TestFlagOutput(t *testing.T) {
 
 			now := time.Now()
 			err := flagOutput(ui, &sharedlicensing.License{
-				LicenseID:       "0a9b8746-ed34-4b5b-98f8-690acbd72bad",
-				CustomerID:      "2a67dc92-8326-4079-bd29-37caf5f7a4a2",
-				Product:         licensemanager.ProductName,
-				InstallationID:  "*",
-				IssueTime:       now.Add(-5 * time.Minute),
-				StartTime:       now.Add(-2 * time.Minute),
-				ExpirationTime:  now.Add(5 * time.Minute),
-				TerminationTime: now.Add(5 * time.Minute),
-				Flags:           tcase.flags,
+				LicenseID:         "0a9b8746-ed34-4b5b-98f8-690acbd72bad",
+				CustomerID:        "2a67dc92-8326-4079-bd29-37caf5f7a4a2",
+				Product:           licensemanager.ProductName,
+				InstallationID:    "*",
+				IssueTime:         now.Add(-5 * time.Minute),
+				StartTime:         now.Add(-2 * time.Minute),
+				ExpirationTime:    now.Add(5 * time.Minute),
+				TerminationTime:   now.Add(5 * time.Minute),
+				IgnoreTermination: false,
+				Flags:             tcase.flags,
 			})
 
 			if tcase.err != "" {
