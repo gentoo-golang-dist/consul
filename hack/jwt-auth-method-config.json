@@ -1,0 +1,9 @@
+{
+  "BoundIssuer": "$TEST_JWT_ISSUER",
+  "BoundAudiences": [
+    "$TEST_JWT_AUDIENCE"
+  ],
+  "JWTValidationPubKeys": [
+    "$TEST_JWT_PROVIDER_PUB_KEY"
+  ]
+}
