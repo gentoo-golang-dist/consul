@@ -153,9 +153,8 @@ func TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaService(t testing.T
 					{
 						Name: structs.BuiltinAWSLambdaExtension,
 						Arguments: map[string]interface{}{
-							"ARN":            "lambda-arn",
+							"ARN":            "arn:aws:lambda:us-east-1:111111111111:function:lambda-1234",
 							"InvocationMode": "asynchronous",
-							"Region":         "us-east-1",
 						},
 					},
 				},
