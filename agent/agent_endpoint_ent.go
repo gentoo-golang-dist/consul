@@ -20,3 +20,14 @@ func (s *HTTPHandlers) validateRequestPartition(resp http.ResponseWriter, entMet
 		entMeta.PartitionOrDefault(), s.agent.config.PartitionOrDefault())
 	return false
 }
+
+// defaultMetaPartitionToAgent sets the entMeta's partition to the agent partition
+// This is used the request token is generated from another partition, e.g.,
+// the default initial management token. In this case, the request is still sent
+// against the agent, which may in a different partition. Therefore, we default
+// the partition to agent partition for improved UX.
+func (s *HTTPHandlers) defaultMetaPartitionToAgent(entMeta *acl.EnterpriseMeta) {
+	if entMeta.PartitionOrEmpty() == "" {
+		entMeta.Partition = s.agent.config.PartitionOrDefault()
+	}
+}
