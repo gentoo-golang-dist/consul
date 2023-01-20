@@ -948,6 +948,87 @@ func TestAgent_loadServices_purgePersistedFromWrongPartition(t *testing.T) {
 	})
 }
 
+func TestAgent_loadAndRegisterServices_DefaultServicePartition(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	srv := NewTestAgent(t, `
+			server = true
+			bootstrap = true
+			enable_central_service_config = true
+		`)
+	defer srv.Shutdown()
+	testrpc.WaitForLeader(t, srv.RPC, "dc1")
+
+	// insert partitions
+	_, err := upsertTestPartition(srv.rpcClientPartitions, "", "foo", nil)
+	require.NoError(t, err)
+	_, err = upsertTestPartition(srv.rpcClientPartitions, "", "bar", nil)
+	require.NoError(t, err)
+
+	// need to wait until server spins up the partitioned serf instance
+	retry.Run(t, func(r *retry.R) {
+		parts, err := srv.ListSerfPartitions()
+		require.NoError(r, err)
+		require.Len(r, parts, 3)
+	})
+
+	a := StartTestAgent(t, TestAgent{HCL: `
+			server = false
+			bootstrap = false
+			enable_central_service_config = true
+			partition = "foo"
+			service {
+				name = "svc-1"
+				port = 9004
+				connect {
+					sidecar_service {
+					}
+				}
+			}
+		`})
+	defer a.Shutdown()
+
+	_, err = a.JoinLAN([]string{
+		fmt.Sprintf("127.0.0.1:%d", srv.Config.SerfPortLAN),
+	}, &acl.EnterpriseMeta{Partition: "foo"})
+	require.NoError(t, err)
+
+	testrpc.WaitForLeader(t, a.RPC, "dc1")
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
+
+	entMeta := &acl.EnterpriseMeta{
+		Namespace: pbnamespace.DefaultName,
+	}
+
+	{
+		args := &structs.ServiceDefinition{
+			ID:             "web",
+			Name:           "web",
+			Port:           8000,
+			EnterpriseMeta: *entMeta,
+			Connect: &structs.ServiceConnect{
+				SidecarService: &structs.ServiceDefinition{},
+			},
+			Checks: []*structs.CheckType{{
+				CheckID: types.CheckID("web-check"),
+				Name:    "web-check",
+				TTL:     15 * time.Second,
+				Status:  api.HealthPassing,
+			}},
+		}
+		req, err := http.NewRequest("PUT", "/v1/agent/service/register", jsonReader(args))
+		require.NoError(t, err)
+		resp := httptest.NewRecorder()
+		a.srv.h.ServeHTTP(resp, req)
+		require.Equal(t, http.StatusOK, resp.Code)
+	}
+
+	all := a.State.AllServices()
+	require.Len(t, all, 4)
+}
+
 func TestAutoConfig_Integration_Partitioned(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")

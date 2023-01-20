@@ -300,6 +300,7 @@ func TestAgent_Enterprise_Services(t *testing.T) {
 		name          string
 		token, ap, ns string
 		agent         *TestAgent
+		applyAgentAp  bool
 		expectCode    int
 		expectIds     []string
 		expectErr     string
@@ -313,7 +314,7 @@ func TestAgent_Enterprise_Services(t *testing.T) {
 		if tc.ns != "" {
 			req.Header.Add("X-Consul-Namespace", tc.ns)
 		}
-		if tc.ap != "" {
+		if tc.ap != "" && !tc.applyAgentAp {
 			req.Header.Add("X-Consul-Partition", tc.ap)
 		}
 		resp := httptest.NewRecorder()
@@ -408,6 +409,7 @@ func TestAgent_Enterprise_Services(t *testing.T) {
 			name:       "ap1 agent with initial management token in defaulted ns and ap",
 			token:      TestDefaultInitialManagementToken,
 			agent:      ap1Agent,
+			ap:         "default",
 			expectCode: http.StatusBadRequest,
 			expectErr:  `request targets partition "default" which does not match agent partition "ap1"`,
 		},
@@ -420,12 +422,30 @@ func TestAgent_Enterprise_Services(t *testing.T) {
 			expectIds:  []string{"web", "api"},
 		},
 		{
+			name:         "ap1 agent with initial management token in ap1 and defaulting partition to agent's partition",
+			token:        TestDefaultInitialManagementToken,
+			ap:           "ap1",
+			applyAgentAp: true,
+			agent:        ap1Agent,
+			expectCode:   http.StatusOK,
+			expectIds:    []string{"web", "api"},
+		},
+		{
 			name:       "ap1 agent with ap1-web:read token in ap1 ",
 			token:      webReadAp1.SecretID,
 			ap:         "ap1",
 			agent:      ap1Agent,
 			expectCode: http.StatusOK,
 			expectIds:  []string{"web"},
+		},
+		{
+			name:         "ap1 agent with ap1-web:read token in ap1 and defaulting partition to agent's partition",
+			token:        webReadAp1.SecretID,
+			ap:           "ap1",
+			applyAgentAp: true,
+			agent:        ap1Agent,
+			expectCode:   http.StatusOK,
+			expectIds:    []string{"web"},
 		},
 		{
 			name:       "ap1 agent with ap2-web:read token in ap1",
@@ -654,6 +674,15 @@ func TestAgent_Enterprise_Service(t *testing.T) {
 			expectPort: 8184,
 		},
 		{
+			name:       "ap1 agent can read ap1/web with defaulting partition",
+			url:        "/v1/agent/service/web",
+			agent:      ap1Agent,
+			token:      webReadAp1.SecretID,
+			expectCode: http.StatusOK,
+			expectSvc:  "web",
+			expectPort: 8184,
+		},
+		{
 			name:       "ap1 agent can read ap1/web with initial management token",
 			url:        "/v1/agent/service/web?partition=ap1",
 			agent:      ap1Agent,
@@ -664,7 +693,7 @@ func TestAgent_Enterprise_Service(t *testing.T) {
 		},
 		{
 			name:       "ap1 agent cannot read default/web",
-			url:        "/v1/agent/service/web",
+			url:        "/v1/agent/service/web?partition=default",
 			agent:      ap1Agent,
 			token:      TestDefaultInitialManagementToken,
 			expectCode: http.StatusBadRequest,
@@ -722,12 +751,13 @@ func TestAgent_Enterprise_RegisterService(t *testing.T) {
 	svcWriteAp2, err := upsertTestTokenWithPolicyRules(defaultAgent.RPC, TestDefaultInitialManagementToken, "dc1", `partition "ap2" { service_prefix "web" { policy = "write" } }`)
 	require.NoError(t, err)
 	type testcase struct {
-		name       string
-		ns, ap     string
-		token      string
-		agent      *TestAgent
-		expectCode int
-		expectErr  string
+		name         string
+		ns, ap       string
+		applyAgentAp bool
+		token        string
+		agent        *TestAgent
+		expectCode   int
+		expectErr    string
 	}
 	run := func(t *testing.T, tc testcase) {
 		entMeta := &acl.EnterpriseMeta{Partition: tc.ap, Namespace: tc.ns}
@@ -763,7 +793,7 @@ func TestAgent_Enterprise_RegisterService(t *testing.T) {
 		if tc.ns != "" {
 			req.Header.Add("X-Consul-Namespace", tc.ns)
 		}
-		if tc.ap != "" {
+		if tc.ap != "" && !tc.applyAgentAp {
 			req.Header.Add("X-Consul-Partition", tc.ap)
 		}
 		req.Header.Add("X-Consul-Token", tc.token)
@@ -874,6 +904,14 @@ func TestAgent_Enterprise_RegisterService(t *testing.T) {
 			expectCode: http.StatusOK,
 		},
 		{
+			name:         "ap1 agent with ap1 token in ap1 and applying agent partition to service req",
+			ap:           "ap1",
+			applyAgentAp: true,
+			token:        svcWriteAp1.SecretID,
+			agent:        ap1Agent,
+			expectCode:   http.StatusOK,
+		},
+		{
 			name:       "ap1 agent with initial management token in ap1",
 			ap:         "ap1",
 			token:      TestDefaultInitialManagementToken,
@@ -891,6 +929,7 @@ func TestAgent_Enterprise_RegisterService(t *testing.T) {
 		{
 			name:       "ap1 agent with initial management token in default",
 			token:      TestDefaultInitialManagementToken,
+			ap:         "default",
 			agent:      ap1Agent,
 			expectCode: http.StatusBadRequest,
 			expectErr:  `request targets partition "default" which does not match agent partition "ap1"`,
@@ -994,12 +1033,13 @@ func TestAgent_Enterprise_DeregisterService(t *testing.T) {
 	// END SETUP
 
 	type testcase struct {
-		name       string
-		ns, ap     string
-		token      string
-		agent      *TestAgent
-		expectCode int
-		expectErr  string
+		name         string
+		ns, ap       string
+		token        string
+		applyAgentAp bool
+		agent        *TestAgent
+		expectCode   int
+		expectErr    string
 	}
 	run := func(t *testing.T, tc testcase) {
 		t.Helper()
@@ -1013,7 +1053,7 @@ func TestAgent_Enterprise_DeregisterService(t *testing.T) {
 		if tc.ns != "" {
 			req.Header.Add("X-Consul-Namespace", tc.ns)
 		}
-		if tc.ap != "" {
+		if tc.ap != "" && !tc.applyAgentAp {
 			req.Header.Add("X-Consul-Partition", tc.ap)
 		}
 		req.Header.Add("X-Consul-Token", tc.token)
@@ -1092,6 +1132,14 @@ func TestAgent_Enterprise_DeregisterService(t *testing.T) {
 			expectCode: http.StatusOK,
 		},
 		{
+			name:         "ap1 agent with initial management token in ap1 and defaulting to agent partition",
+			ap:           "ap1",
+			token:        TestDefaultInitialManagementToken,
+			applyAgentAp: true,
+			agent:        ap1Agent,
+			expectCode:   http.StatusOK,
+		},
+		{
 			name:       "default agent with initial management token in ap1",
 			ap:         "ap1",
 			token:      TestDefaultInitialManagementToken,
@@ -1102,6 +1150,7 @@ func TestAgent_Enterprise_DeregisterService(t *testing.T) {
 		{
 			name:       "ap1 agent with initial management token in default",
 			token:      TestDefaultInitialManagementToken,
+			ap:         "default",
 			agent:      ap1Agent,
 			expectCode: http.StatusBadRequest,
 			expectErr:  `request targets partition "default" which does not match agent partition "ap1"`,
@@ -1208,6 +1257,7 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 	type testcase struct {
 		name          string
 		token, ap, ns string
+		applyAgentAp  bool
 		agent         *TestAgent
 		expectCode    int
 		expectErr     string
@@ -1229,7 +1279,7 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 		if tc.ns != "" {
 			req.Header.Add("X-Consul-Namespace", tc.ns)
 		}
-		if tc.ap != "" {
+		if tc.ap != "" && !tc.applyAgentAp {
 			req.Header.Add("X-Consul-Partition", tc.ap)
 		}
 
@@ -1349,6 +1399,7 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 		{
 			name:       "ap1 agent with initial management token in defaulted ns and ap",
 			token:      TestDefaultInitialManagementToken,
+			ap:         "default",
 			agent:      ap1Agent,
 			expectCode: http.StatusBadRequest,
 			expectErr:  `request targets partition "default" which does not match agent partition "ap1"`,
@@ -1359,6 +1410,14 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 			ap:         "ap1",
 			agent:      ap1Agent,
 			expectCode: http.StatusOK,
+		},
+		{
+			name:         "ap1 agent with initial management token in ap1",
+			token:        TestDefaultInitialManagementToken,
+			ap:           "ap1",
+			applyAgentAp: true,
+			agent:        ap1Agent,
+			expectCode:   http.StatusOK,
 		},
 		{
 			name:       "ap1 agent with ap1-web:read token in ap1 ",
@@ -1536,6 +1595,7 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 		name          string
 		token, ap, ns string
 		agent         *TestAgent
+		applyAgentAp  bool
 		expectCode    int
 		expect        []types.CheckID
 		expectErr     string
@@ -1549,7 +1609,7 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 		if tc.ns != "" {
 			req.Header.Add("X-Consul-Namespace", tc.ns)
 		}
-		if tc.ap != "" {
+		if tc.ap != "" && !tc.applyAgentAp {
 			req.Header.Add("X-Consul-Partition", tc.ap)
 		}
 		resp := httptest.NewRecorder()
@@ -1643,6 +1703,7 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 		{
 			name:       "ap1 agent with initial management token in defaulted ns and ap",
 			token:      TestDefaultInitialManagementToken,
+			ap:         "default",
 			agent:      ap1Agent,
 			expectCode: http.StatusBadRequest,
 			expectErr:  `request targets partition "default" which does not match agent partition "ap1"`,
@@ -1654,6 +1715,15 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 			agent:      ap1Agent,
 			expectCode: http.StatusOK,
 			expect:     []types.CheckID{"web:health:1", "api:health:1"},
+		},
+		{
+			name:         "ap1 agent with initial management token in ap1 and defaulting partition to agent's partition",
+			token:        TestDefaultInitialManagementToken,
+			ap:           "ap1",
+			applyAgentAp: true,
+			agent:        ap1Agent,
+			expectCode:   http.StatusOK,
+			expect:       []types.CheckID{"web:health:1", "api:health:1"},
 		},
 		{
 			name:       "ap1 agent with ap1-web:read token in ap1 ",
@@ -1760,13 +1830,14 @@ func TestAgent_Enterprise_RegisterCheck(t *testing.T) {
 	// END SETUP
 
 	type testcase struct {
-		name       string
-		body       api.AgentCheckRegistration
-		ns, ap     string
-		token      string
-		agent      *TestAgent
-		expectCode int
-		expectErr  string
+		name         string
+		body         api.AgentCheckRegistration
+		ns, ap       string
+		token        string
+		applyAgentAp bool
+		agent        *TestAgent
+		expectCode   int
+		expectErr    string
 	}
 	run := func(t *testing.T, tc testcase) {
 		t.Helper()
@@ -1776,7 +1847,7 @@ func TestAgent_Enterprise_RegisterCheck(t *testing.T) {
 		if tc.ns != "" {
 			req.Header.Add("X-Consul-Namespace", tc.ns)
 		}
-		if tc.ap != "" {
+		if tc.ap != "" && !tc.applyAgentAp {
 			req.Header.Add("X-Consul-Partition", tc.ap)
 		}
 		req.Header.Add("X-Consul-Token", tc.token)
@@ -1920,8 +1991,18 @@ func TestAgent_Enterprise_RegisterCheck(t *testing.T) {
 			expectCode: http.StatusOK,
 		},
 		{
+			name:         "ap1 agent write to ap with initial management token and defaulting partition to agent's partition",
+			body:         apiHealthCheckReg,
+			ap:           "ap1",
+			applyAgentAp: true,
+			token:        TestDefaultInitialManagementToken,
+			agent:        ap1Agent,
+			expectCode:   http.StatusOK,
+		},
+		{
 			name:       "ap1 agent write to default",
 			body:       apiHealthCheckReg,
+			ap:         "default",
 			token:      TestDefaultInitialManagementToken,
 			agent:      ap1Agent,
 			expectCode: http.StatusBadRequest,
@@ -2084,13 +2165,14 @@ func TestAgent_Enterprise_DeregisterCheck(t *testing.T) {
 	// END SETUP
 
 	type testcase struct {
-		name       string
-		ns, ap     string
-		token      string
-		id         string
-		agent      *TestAgent
-		expectCode int
-		expectErr  string
+		name         string
+		ns, ap       string
+		token        string
+		applyAgentAp bool
+		id           string
+		agent        *TestAgent
+		expectCode   int
+		expectErr    string
 	}
 	run := func(t *testing.T, tc testcase) {
 		t.Helper()
@@ -2100,7 +2182,7 @@ func TestAgent_Enterprise_DeregisterCheck(t *testing.T) {
 		if tc.ns != "" {
 			req.Header.Add("X-Consul-Namespace", tc.ns)
 		}
-		if tc.ap != "" {
+		if tc.ap != "" && !tc.applyAgentAp {
 			req.Header.Add("X-Consul-Partition", tc.ap)
 		}
 		req.Header.Add("X-Consul-Token", tc.token)
@@ -2194,6 +2276,15 @@ func TestAgent_Enterprise_DeregisterCheck(t *testing.T) {
 			id:         "node:health",
 			agent:      ap1Agent,
 			expectCode: http.StatusOK,
+		},
+		{
+			name:         "ap1 agent with initial management token can deregister ap1 node check and defautling to agent partition",
+			token:        TestDefaultInitialManagementToken,
+			ap:           "ap1",
+			applyAgentAp: true,
+			id:           "node:health",
+			agent:        ap1Agent,
+			expectCode:   http.StatusOK,
 		},
 		{
 			name:       "ap1 agent with ap2 token write to ap1 fails",
