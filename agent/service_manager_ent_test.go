@@ -336,12 +336,6 @@ func TestServiceManager_Enterprise_PersistService_API(t *testing.T) {
 			},
 			UpstreamIDConfigs: structs.OpaqueUpstreamConfigs{
 				{
-					Upstream: structs.NewServiceID(structs.WildcardSpecifier, fooMeta.WithWildcardNamespace()),
-					Config: map[string]interface{}{
-						"foo": int64(1),
-					},
-				},
-				{
 					Upstream: structs.NewServiceID("redis", &barMeta),
 					Config: map[string]interface{}{
 						"protocol": "tcp",
@@ -388,12 +382,6 @@ func TestServiceManager_Enterprise_PersistService_API(t *testing.T) {
 				"protocol": "http",
 			},
 			UpstreamIDConfigs: structs.OpaqueUpstreamConfigs{
-				{
-					Upstream: structs.NewServiceID(structs.WildcardSpecifier, fooMeta.WithWildcardNamespace()),
-					Config: map[string]interface{}{
-						"foo": int64(1),
-					},
-				},
 				{
 					Upstream: structs.NewServiceID("redis", &barMeta),
 					Config: map[string]interface{}{
@@ -588,12 +576,6 @@ func TestServiceManager_Enterprise_PersistService_ConfigFiles(t *testing.T) {
 				"protocol": "http",
 			},
 			UpstreamIDConfigs: structs.OpaqueUpstreamConfigs{
-				{
-					Upstream: structs.NewServiceID(structs.WildcardSpecifier, fooMeta.WithWildcardNamespace()),
-					Config: map[string]interface{}{
-						"foo": int64(1),
-					},
-				},
 				{
 					Upstream: structs.NewServiceID("redis", &barMeta),
 					Config: map[string]interface{}{

@@ -1311,9 +1311,6 @@ func TestConfigEntry_ResolveServiceConfig_Partitioned(t *testing.T) {
 			"foo": int64(1),
 		},
 		UpstreamConfigs: map[string]map[string]interface{}{
-			"*": {
-				"foo": int64(1),
-			},
 			"foo": {
 				"protocol": "http",
 			},
@@ -1391,9 +1388,6 @@ func TestConfigEntry_ResolveServiceConfig_Namespaced(t *testing.T) {
 			"protocol": "http",
 		},
 		UpstreamConfigs: map[string]map[string]interface{}{
-			"*": {
-				"foo": int64(1),
-			},
 			"baz": {
 				"protocol": "grpc",
 			},
@@ -1433,6 +1427,9 @@ func TestConfigEntry_ResolveServiceConfig_CrossNamespace(t *testing.T) {
 	require.NoError(t, state.EnsureConfigEntry(1, &structs.ProxyConfigEntry{
 		Kind: structs.ProxyDefaults,
 		Name: structs.ProxyConfigGlobal,
+		MeshGateway: structs.MeshGatewayConfig{
+			Mode: structs.MeshGatewayModeLocal,
+		},
 		Config: map[string]interface{}{
 			"foo": 1,
 		},
@@ -1476,20 +1473,26 @@ func TestConfigEntry_ResolveServiceConfig_CrossNamespace(t *testing.T) {
 			{
 				Upstream: structs.NewServiceID(structs.WildcardSpecifier, acl.DefaultEnterpriseMeta().WithWildcardNamespace()),
 				Config: map[string]interface{}{
-					"foo": int64(1),
+					"mesh_gateway": map[string]interface{}{
+						"Mode": "local",
+					},
 				},
 			},
 			{
 				Upstream: upstreamSid,
 				Config: map[string]interface{}{
 					"protocol": "grpc",
+					"mesh_gateway": map[string]interface{}{
+						"Mode": "local",
+					},
 				},
 			},
 		},
 		// Don't know what this is deterministically
 		QueryMeta: out.QueryMeta,
 	}
-	require.Equal(t, expected, out)
+	require.ElementsMatch(t, expected.UpstreamIDConfigs, out.UpstreamIDConfigs)
+	require.Equal(t, expected.ProxyConfig, out.ProxyConfig)
 
 	// Check the generated proxy config against the one from proxy-defaults.
 	_, entry, err := s1.fsm.State().ConfigEntry(nil, structs.ProxyDefaults, structs.ProxyConfigGlobal, structs.DefaultEnterpriseMetaInDefaultPartition())
