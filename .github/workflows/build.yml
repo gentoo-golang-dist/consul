@@ -193,7 +193,7 @@ jobs:
         goos: [ darwin ]
         goarch: [ "amd64", "arm64" ]
         go: [ "1.19.4" ]
-        gotags: [ "consulent", "netcgo" ]
+        gotags: [ "consulent,netcgo" ]
       fail-fast: true
 
     name: Go ${{ matrix.go }} ${{ matrix.goos }} ${{ matrix.goarch }} build
