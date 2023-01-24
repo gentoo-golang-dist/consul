@@ -190,12 +190,10 @@ jobs:
     runs-on: [self-hosted, macos]
     strategy:
       matrix:
-        include:
-          - {go: "1.19.2", goos: "darwin", goarch: "amd64", gotags: "consulent,netcgo" }
-          - {go: "1.19.2", goos: "darwin", goarch: "arm64", gotags: "consulent,netcgo" }
         goos: [ darwin ]
         goarch: [ "amd64", "arm64" ]
         go: [ "1.19.4" ]
+        gotags: [ "consulent", "netcgo" ]
       fail-fast: true
 
     name: Go ${{ matrix.go }} ${{ matrix.goos }} ${{ matrix.goarch }} build
