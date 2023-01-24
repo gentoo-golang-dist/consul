@@ -922,6 +922,11 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, uint64(0), idx)
 			require.Equal(t, map[string]int{
+				structs.APIGateway:         0,
+				structs.BoundAPIGateway:    0,
+				structs.HTTPRoute:          0,
+				structs.TCPRoute:           0,
+				structs.InlineCertificate:  0,
 				structs.ServiceDefaults:    0,
 				structs.MeshConfig:         0,
 				structs.IngressGateway:     0,
@@ -936,6 +941,11 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 			require.Equal(t, dropKeys(!tc.createAnyPartitions, map[string]map[string]map[string]int{
 				"default": {
 					"foo": {
+						structs.APIGateway:         0,
+						structs.BoundAPIGateway:    0,
+						structs.HTTPRoute:          0,
+						structs.TCPRoute:           0,
+						structs.InlineCertificate:  0,
 						structs.ServiceDefaults:    0,
 						structs.MeshConfig:         0,
 						structs.IngressGateway:     0,
@@ -948,6 +958,11 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.ExportedServices:   0,
 					},
 					"bar": {
+						structs.APIGateway:         0,
+						structs.BoundAPIGateway:    0,
+						structs.HTTPRoute:          0,
+						structs.TCPRoute:           0,
+						structs.InlineCertificate:  0,
 						structs.ServiceDefaults:    0,
 						structs.MeshConfig:         0,
 						structs.IngressGateway:     0,
@@ -960,6 +975,11 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.ExportedServices:   0,
 					},
 					"default": {
+						structs.APIGateway:         0,
+						structs.BoundAPIGateway:    0,
+						structs.HTTPRoute:          0,
+						structs.TCPRoute:           0,
+						structs.InlineCertificate:  0,
 						structs.ServiceDefaults:    0,
 						structs.MeshConfig:         0,
 						structs.IngressGateway:     0,
@@ -974,6 +994,11 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 				},
 				"foo-part": {
 					"foo": {
+						structs.APIGateway:         0,
+						structs.BoundAPIGateway:    0,
+						structs.HTTPRoute:          0,
+						structs.TCPRoute:           0,
+						structs.InlineCertificate:  0,
 						structs.ServiceDefaults:    0,
 						structs.MeshConfig:         0,
 						structs.IngressGateway:     0,
@@ -986,6 +1011,11 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.ExportedServices:   0,
 					},
 					"default": {
+						structs.APIGateway:         0,
+						structs.BoundAPIGateway:    0,
+						structs.HTTPRoute:          0,
+						structs.TCPRoute:           0,
+						structs.InlineCertificate:  0,
 						structs.ServiceDefaults:    0,
 						structs.MeshConfig:         0,
 						structs.IngressGateway:     0,
@@ -1061,6 +1091,11 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, uint64(12), idx)
 			require.Equal(t, map[string]int{
+				structs.APIGateway:         0,
+				structs.BoundAPIGateway:    0,
+				structs.HTTPRoute:          0,
+				structs.TCPRoute:           0,
+				structs.InlineCertificate:  0,
 				structs.ServiceDefaults:    0,
 				structs.MeshConfig:         0,
 				structs.IngressGateway:     3,
@@ -1075,6 +1110,11 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 			require.Equal(t, dropKeys(!tc.createAnyPartitions, map[string]map[string]map[string]int{
 				"default": {
 					"foo": {
+						structs.APIGateway:         0,
+						structs.BoundAPIGateway:    0,
+						structs.HTTPRoute:          0,
+						structs.TCPRoute:           0,
+						structs.InlineCertificate:  0,
 						structs.ServiceDefaults:    0,
 						structs.MeshConfig:         0,
 						structs.IngressGateway:     3,
@@ -1087,6 +1127,11 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.ExportedServices:   0,
 					},
 					"bar": {
+						structs.APIGateway:         0,
+						structs.BoundAPIGateway:    0,
+						structs.HTTPRoute:          0,
+						structs.TCPRoute:           0,
+						structs.InlineCertificate:  0,
 						structs.ServiceDefaults:    0,
 						structs.MeshConfig:         0,
 						structs.IngressGateway:     0,
@@ -1099,6 +1144,11 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.ExportedServices:   0,
 					},
 					"default": {
+						structs.APIGateway:         0,
+						structs.BoundAPIGateway:    0,
+						structs.HTTPRoute:          0,
+						structs.TCPRoute:           0,
+						structs.InlineCertificate:  0,
 						structs.ServiceDefaults:    0,
 						structs.MeshConfig:         0,
 						structs.IngressGateway:     0,
@@ -1114,6 +1164,11 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 
 				"foo-part": {
 					"foo": {
+						structs.APIGateway:         0,
+						structs.BoundAPIGateway:    0,
+						structs.HTTPRoute:          0,
+						structs.TCPRoute:           0,
+						structs.InlineCertificate:  0,
 						structs.ServiceDefaults:    0,
 						structs.MeshConfig:         0,
 						structs.IngressGateway:     0,
@@ -1126,6 +1181,11 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.ExportedServices:   0,
 					},
 					"default": {
+						structs.APIGateway:         0,
+						structs.BoundAPIGateway:    0,
+						structs.HTTPRoute:          0,
+						structs.TCPRoute:           0,
+						structs.InlineCertificate:  0,
 						structs.ServiceDefaults:    0,
 						structs.MeshConfig:         0,
 						structs.IngressGateway:     0,
