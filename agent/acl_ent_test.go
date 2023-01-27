@@ -46,7 +46,7 @@ var (
 	nodeReadAlphaSecret = "641db5bf-a09b-48c1-af88-c5a58260f7af"
 	nodeReadBetaSecret  = "e0480f37-4e9c-4511-9bf1-9b47e2c04ef8"
 
-	testNSTokens = map[string]testToken{
+	testNSTokens = map[string]testTokenRules{
 		nodeReadAllSecret: {
 			token: structs.ACLToken{
 				AccessorID: "61c3c2a3-62cf-4b22-8ded-624a574fa3e8",
