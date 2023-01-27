@@ -25,11 +25,11 @@ func TestPermissionDeniedErrorEnt(t *testing.T) {
 	cases := []testCase{
 		{
 			err:      PermissionDeniedByACL(&auth1, ctx, ResourceService, AccessRead, "foobar"),
-			expected: "Permission denied: provided token lacks permission 'service:read' on \"foobar\" in partition \"foo\" in namespace \"bar\"",
+			expected: "Permission denied: token with AccessorID '' lacks permission 'service:read' on \"foobar\" in partition \"foo\" in namespace \"bar\"",
 		},
 		{
 			err:      PermissionDeniedByACLUnnamed(&auth1, ctx, ResourceService, AccessRead),
-			expected: "Permission denied: provided token lacks permission 'service:read'",
+			expected: "Permission denied: token with AccessorID '' lacks permission 'service:read'",
 		},
 	}
 
