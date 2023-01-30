@@ -1,5 +1,5 @@
-//go:build consulent
-// +build consulent
+//go:build !consulent
+// +build !consulent
 
 package xds
 
@@ -12,25 +12,26 @@ import (
 	envoy_endpoint_v3 "github.com/envoyproxy/go-control-plane/envoy/config/endpoint/v3"
 	envoy_listener_v3 "github.com/envoyproxy/go-control-plane/envoy/config/listener/v3"
 	envoy_route_v3 "github.com/envoyproxy/go-control-plane/envoy/config/route/v3"
-	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/connect"
-	"github.com/hashicorp/consul/agent/consul/discoverychain"
-	"github.com/hashicorp/consul/agent/proxycfg"
-	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/agent/xds/proxysupport"
-	"github.com/hashicorp/consul/agent/xds/xdscommon"
-	"github.com/hashicorp/consul/sdk/testutil"
 	testinf "github.com/mitchellh/go-testing-interface"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
+
+	"github.com/hashicorp/consul/agent/envoyextensions"
+	"github.com/hashicorp/consul/agent/proxycfg"
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/agent/xds/extensionruntime"
+	"github.com/hashicorp/consul/agent/xds/proxysupport"
+	"github.com/hashicorp/consul/agent/xds/xdscommon"
+	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/sdk/testutil"
 )
 
-func TestBuiltinExtensionsFromSnapshot(t *testing.T) {
+func TestEnvoyExtenderWithSnapshot(t *testing.T) {
 	// If opposite is true, the returned service defaults config entry will have
 	// payload-passthrough=true and invocation-mode=asynchronous.
 	// Otherwise payload-passthrough=false and invocation-mode=synchronous.
 	// This is used to test all the permutations.
-	makeServiceDefaults := func(opposite bool) *structs.ServiceConfigEntry {
+	makeLambdaServiceDefaults := func(opposite bool) *structs.ServiceConfigEntry {
 		payloadPassthrough := true
 		if opposite {
 			payloadPassthrough = false
@@ -47,7 +48,7 @@ func TestBuiltinExtensionsFromSnapshot(t *testing.T) {
 			Protocol: "http",
 			EnvoyExtensions: []structs.EnvoyExtension{
 				{
-					Name: structs.BuiltinAWSLambdaExtension,
+					Name: api.BuiltinAWSLambdaExtension,
 					Arguments: map[string]interface{}{
 						"ARN":                "arn:aws:lambda:us-east-1:111111111111:function:lambda-1234",
 						"PayloadPassthrough": payloadPassthrough,
@@ -55,23 +56,33 @@ func TestBuiltinExtensionsFromSnapshot(t *testing.T) {
 					},
 				},
 			},
-			EnterpriseMeta: acl.EnterpriseMeta{
-				Partition: "zip",
-				Namespace: "bar",
-			},
 		}
 	}
-	dbUID := proxycfg.NewUpstreamID(&structs.Upstream{
-		DestinationName:      "db",
-		DestinationNamespace: "bar",
-		DestinationPartition: "zip",
-		LocalBindPort:        9191,
-	})
-	dbChain1 := discoverychain.TestCompileConfigEntries(t, "db", "bar", "zip", "dc1", connect.TestClusterID+".consul", nil, makeServiceDefaults(false))
-	dbChain2 := discoverychain.TestCompileConfigEntries(t, "db", "bar", "zip", "dc1", connect.TestClusterID+".consul", nil, makeServiceDefaults(true))
-	upstreamNodes := proxycfg.TestUpstreamNodes_Enterprise(t, "zip")
-	for _, node := range upstreamNodes {
-		node.Service.Kind = structs.ServiceKindTerminatingGateway
+
+	makeLuaServiceDefaults := func(inbound bool) *structs.ServiceConfigEntry {
+		listener := "inbound"
+		if !inbound {
+			listener = "outbound"
+		}
+
+		return &structs.ServiceConfigEntry{
+			Kind:     structs.ServiceDefaults,
+			Name:     "db",
+			Protocol: "http",
+			EnvoyExtensions: []structs.EnvoyExtension{
+				{
+					Name: api.BuiltinLuaExtension,
+					Arguments: map[string]interface{}{
+						"ProxyType": "connect-proxy",
+						"Listener":  listener,
+						"Script": `
+function envoy_on_request(request_handle)
+  request_handle:headers():add("test", "test")
+end`,
+					},
+				},
+			},
+		}
 	}
 
 	tests := []struct {
@@ -81,58 +92,99 @@ func TestBuiltinExtensionsFromSnapshot(t *testing.T) {
 		{
 			name: "lambda-connect-proxy",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-				return proxycfg.TestConfigSnapshot_Partitions(t, false, nil, []proxycfg.UpdateEvent{
-					{
-						CorrelationID: "discovery-chain:" + dbUID.String(),
-						Result: &structs.DiscoveryChainResponse{
-							Chain: dbChain1,
-						},
-					},
-				})
+				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "default", nil, nil, makeLambdaServiceDefaults(false))
 			},
 		},
 		{
+			name: "lambda-connect-proxy-tproxy",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				extra := makeLambdaServiceDefaults(false)
+				extra.Name = "google"
+				return proxycfg.TestConfigSnapshotTransparentProxyHTTPUpstream(t, extra)
+			},
+		},
+		// Make sure that if the upstream type is different from ExtensionConfiguration.Kind is, that the resources are not patched.
+		{
 			name: "lambda-connect-proxy-with-terminating-gateway-upstream",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-				return proxycfg.TestConfigSnapshot_Partitions(t, false, nil, []proxycfg.UpdateEvent{
-					{
-						CorrelationID: "discovery-chain:" + dbUID.String(),
-						Result: &structs.DiscoveryChainResponse{
-							Chain: dbChain1,
-						},
-					},
-					{
-						CorrelationID: "upstream-target:" + dbChain1.ID() + ":" + dbUID.String(),
-						Result: &structs.IndexedCheckServiceNodes{
-							// upstreamNodes is set up with service kind terminating gateway, so this upstream should not be patched.
-							Nodes: upstreamNodes,
-						},
-					},
-				})
+				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "register-to-terminating-gateway", nil, nil, makeLambdaServiceDefaults(false))
 			},
 		},
 		{
 			name: "lambda-connect-proxy-opposite-meta",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-				return proxycfg.TestConfigSnapshot_Partitions(t, false, nil, []proxycfg.UpdateEvent{
-					{
-						CorrelationID: "discovery-chain:" + dbUID.String(),
-						Result: &structs.DiscoveryChainResponse{
-							Chain: dbChain2,
-						},
-					},
-				})
+				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "default", nil, nil, makeLambdaServiceDefaults(true))
 			},
 		},
 		{
 			name: "lambda-terminating-gateway",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-				return proxycfg.TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaService(t)
+				return proxycfg.TestConfigSnapshotTerminatingGatewayWithLambdaService(t)
 			},
 		},
 		{
 			name:   "lambda-terminating-gateway-with-service-resolvers",
-			create: proxycfg.TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaServiceAndServiceResolvers,
+			create: proxycfg.TestConfigSnapshotTerminatingGatewayWithLambdaServiceAndServiceResolvers,
+		},
+		{
+			name: "lua-outbound-applies-to-upstreams",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "default", nil, nil, makeLuaServiceDefaults(false))
+			},
+		},
+		{
+			name: "lua-inbound-doesnt-applies-to-upstreams",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "default", nil, nil, makeLuaServiceDefaults(true))
+			},
+		},
+		{
+			name: "lua-inbound-applies-to-inbound",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot(t, func(ns *structs.NodeService) {
+					ns.Proxy.Config["protocol"] = "http"
+					ns.Proxy.EnvoyExtensions = []structs.EnvoyExtension{
+						{
+							Name: api.BuiltinLuaExtension,
+							Arguments: map[string]interface{}{
+								"ProxyType": "connect-proxy",
+								"Listener":  "inbound",
+								"Script": `
+function envoy_on_request(request_handle)
+  request_handle:headers():add("test", "test")
+end`,
+							},
+						},
+					}
+				}, nil)
+			},
+		},
+		{
+			name: "lua-outbound-doesnt-apply-to-inbound",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot(t, func(ns *structs.NodeService) {
+					ns.Proxy.Config["protocol"] = "http"
+					ns.Proxy.EnvoyExtensions = []structs.EnvoyExtension{
+						{
+							Name: api.BuiltinLuaExtension,
+							Arguments: map[string]interface{}{
+								"ProxyType": "connect-proxy",
+								"Listener":  "outbound",
+								"Script": `
+function envoy_on_request(request_handle)
+  request_handle:headers():add("test", "test")
+end`,
+							},
+						},
+					}
+				}, nil)
+			},
+		},
+		{
+			name: "lua-connect-proxy-with-terminating-gateway-upstream",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "register-to-terminating-gateway", nil, nil, makeLambdaServiceDefaults(false))
+			},
 		},
 	}
 
@@ -158,15 +210,14 @@ func TestBuiltinExtensionsFromSnapshot(t *testing.T) {
 					require.NoError(t, err)
 
 					indexedResources := indexResources(g.Logger, res)
-
-					cfgs := xdscommon.GetExtensionConfigurations(snap)
+					cfgs := extensionruntime.GetRuntimeConfigurations(snap)
 					for _, extensions := range cfgs {
 						for _, ext := range extensions {
-							builtInExtension, ok := GetBuiltInExtension(ext)
-							require.True(t, ok)
-							err := builtInExtension.Validate(ext)
+							extender, err := envoyextensions.ConstructExtension(ext.EnvoyExtension)
 							require.NoError(t, err)
-							indexedResources, err = builtInExtension.Extend(indexedResources, ext)
+							err = extender.Validate(&ext)
+							require.NoError(t, err)
+							indexedResources, err = extender.Extend(indexedResources, &ext)
 							require.NoError(t, err)
 						}
 					}
@@ -228,7 +279,7 @@ func TestBuiltinExtensionsFromSnapshot(t *testing.T) {
 							gotJSON := protoToJSON(t, r)
 
 							require.JSONEq(t, goldenEnvoy(t,
-								filepath.Join("builtin_extension", entity.name, "enterprise-"+tt.name),
+								filepath.Join("builtin_extension", entity.name, tt.name),
 								envoyVersion, latestEnvoyVersion, gotJSON), gotJSON)
 						})
 					}

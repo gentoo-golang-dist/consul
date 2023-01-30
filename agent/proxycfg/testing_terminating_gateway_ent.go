@@ -8,6 +8,7 @@ import (
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
+	consulapi "github.com/hashicorp/consul/api"
 )
 
 func TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaService(t testing.T, extraUpdateEvents ...UpdateEvent) *ConfigSnapshot {
@@ -151,7 +152,7 @@ func TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaService(t testing.T
 				ProxyConfig: map[string]interface{}{"protocol": "http"},
 				EnvoyExtensions: []structs.EnvoyExtension{
 					{
-						Name: structs.BuiltinAWSLambdaExtension,
+						Name: consulapi.BuiltinAWSLambdaExtension,
 						Arguments: map[string]interface{}{
 							"ARN":            "arn:aws:lambda:us-east-1:111111111111:function:lambda-1234",
 							"InvocationMode": "asynchronous",
