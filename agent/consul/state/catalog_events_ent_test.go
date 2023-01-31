@@ -101,7 +101,7 @@ func TestServiceHealthEventsFromChanges_Enterprise(t *testing.T) {
 				},
 				EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("ns-tgate"),
 			}
-			return ensureConfigEntryTxn(tx, tx.Index, configEntry)
+			return ensureConfigEntryTxn(tx, tx.Index, false, configEntry)
 		},
 		Mutate: func(s *Store, tx *txn) error {
 			if err := s.ensureRegistrationTxn(
@@ -185,7 +185,7 @@ func TestServiceHealthEventsFromChanges_Enterprise(t *testing.T) {
 				},
 				EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("ns-tgate"),
 			}
-			err := ensureConfigEntryTxn(tx, tx.Index, configEntry)
+			err := ensureConfigEntryTxn(tx, tx.Index, false, configEntry)
 			if err != nil {
 				return err
 			}
@@ -273,7 +273,7 @@ func TestServiceHealthEventsFromChanges_Enterprise(t *testing.T) {
 				},
 				EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("ns-tgate"),
 			}
-			err := ensureConfigEntryTxn(tx, tx.Index, configEntry)
+			err := ensureConfigEntryTxn(tx, tx.Index, false, configEntry)
 			if err != nil {
 				return err
 			}
@@ -296,7 +296,7 @@ func TestServiceHealthEventsFromChanges_Enterprise(t *testing.T) {
 				},
 				EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("ns-tgate"),
 			}
-			return ensureConfigEntryTxn(tx, tx.Index, configEntry)
+			return ensureConfigEntryTxn(tx, tx.Index, false, configEntry)
 		},
 		WantEvents: []stream.Event{
 			testServiceHealthEvent(nil,
@@ -357,7 +357,7 @@ func TestServiceHealthEventsFromChanges_Enterprise(t *testing.T) {
 				},
 				EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("ns-tgate"),
 			}
-			err := ensureConfigEntryTxn(tx, tx.Index, configEntry)
+			err := ensureConfigEntryTxn(tx, tx.Index, false, configEntry)
 			if err != nil {
 				return err
 			}
@@ -376,7 +376,7 @@ func TestServiceHealthEventsFromChanges_Enterprise(t *testing.T) {
 				},
 				EnterpriseMeta: structs.NewEnterpriseMetaInDefaultPartition("ns-tgate"),
 			}
-			return ensureConfigEntryTxn(tx, tx.Index, configEntry)
+			return ensureConfigEntryTxn(tx, tx.Index, false, configEntry)
 		},
 		WantEvents: []stream.Event{
 			testServiceHealthEvent(t,
