@@ -81,7 +81,10 @@ func (c *cmd) Run(args []string) int {
 		c.UI.Error("error running the tests: " + err.Error())
 		return 1
 	}
-	c.UI.Output(output)
+
+	for _, o := range output {
+		c.UI.Output(o)
+	}
 	return 0
 }
 
