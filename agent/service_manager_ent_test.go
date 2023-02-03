@@ -334,9 +334,11 @@ func TestServiceManager_Enterprise_PersistService_API(t *testing.T) {
 				"foo":      1,
 				"protocol": "http",
 			},
-			UpstreamIDConfigs: structs.OpaqueUpstreamConfigs{
+			UpstreamConfigs: structs.OpaqueUpstreamConfigs{
 				{
-					Upstream: structs.NewServiceID("redis", &barMeta),
+					Upstream: structs.PeeredServiceName{
+						ServiceName: structs.NewServiceName("redis", &barMeta),
+					},
 					Config: map[string]interface{}{
 						"protocol": "tcp",
 					},
@@ -381,9 +383,11 @@ func TestServiceManager_Enterprise_PersistService_API(t *testing.T) {
 				"foo":      1,
 				"protocol": "http",
 			},
-			UpstreamIDConfigs: structs.OpaqueUpstreamConfigs{
+			UpstreamConfigs: structs.OpaqueUpstreamConfigs{
 				{
-					Upstream: structs.NewServiceID("redis", &barMeta),
+					Upstream: structs.PeeredServiceName{
+						ServiceName: structs.NewServiceName("redis", &barMeta),
+					},
 					Config: map[string]interface{}{
 						"protocol": "tcp",
 					},
@@ -575,9 +579,11 @@ func TestServiceManager_Enterprise_PersistService_ConfigFiles(t *testing.T) {
 				"foo":      1,
 				"protocol": "http",
 			},
-			UpstreamIDConfigs: structs.OpaqueUpstreamConfigs{
+			UpstreamConfigs: structs.OpaqueUpstreamConfigs{
 				{
-					Upstream: structs.NewServiceID("redis", &barMeta),
+					Upstream: structs.PeeredServiceName{
+						ServiceName: structs.NewServiceName("redis", &barMeta),
+					},
 					Config: map[string]interface{}{
 						"protocol": "tcp",
 					},

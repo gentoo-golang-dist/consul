@@ -14,9 +14,12 @@ func (us *Upstream) GetEnterpriseMeta() *acl.EnterpriseMeta {
 	return &entMeta
 }
 
-func (us *Upstream) DestinationID() ServiceID {
+func (us *Upstream) DestinationID() PeeredServiceName {
 	entMeta := acl.NewEnterpriseMetaWithPartition(us.DestinationPartition, us.DestinationNamespace)
-	return NewServiceID(us.DestinationName, &entMeta)
+	return PeeredServiceName{
+		Peer:        us.DestinationPeer,
+		ServiceName: NewServiceName(us.DestinationName, &entMeta),
+	}
 }
 
 func (us *Upstream) enterpriseStringPrefix() string {

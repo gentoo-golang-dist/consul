@@ -1296,11 +1296,15 @@ func TestConfigEntry_ResolveServiceConfig_Partitioned(t *testing.T) {
 	}))
 
 	// Make a service request with one upstream in the namespace and one upstream outside it.
+	entMeta := acl.DefaultEnterpriseMeta()
 	args := structs.ServiceConfigRequest{
-		Name:           "bar",
-		Datacenter:     s.srv.config.Datacenter,
-		Upstreams:      []string{"foo", "baz"},
-		EnterpriseMeta: acl.EnterpriseMeta{Partition: "default", Namespace: "default"},
+		Name:       "bar",
+		Datacenter: s.srv.config.Datacenter,
+		UpstreamServiceNames: []structs.PeeredServiceName{
+			{ServiceName: structs.NewServiceName("foo", entMeta)},
+			{ServiceName: structs.NewServiceName("baz", entMeta)},
+		},
+		EnterpriseMeta: *entMeta,
 		QueryOptions:   structs.QueryOptions{Token: readTokenMap["default"]["default"].SecretID},
 	}
 	var out structs.ServiceConfigResponse
@@ -1310,15 +1314,21 @@ func TestConfigEntry_ResolveServiceConfig_Partitioned(t *testing.T) {
 		ProxyConfig: map[string]interface{}{
 			"foo": int64(1),
 		},
-		UpstreamConfigs: map[string]map[string]interface{}{
-			"foo": {
-				"protocol": "http",
+		UpstreamConfigs: structs.OpaqueUpstreamConfigs{
+			{
+				Upstream: structs.PeeredServiceName{
+					ServiceName: structs.NewServiceName("foo", entMeta),
+				},
+				Config: map[string]interface{}{
+					"protocol": "http",
+				},
 			},
 		},
 		// Don't know what this is deterministically
 		QueryMeta: out.QueryMeta,
 	}
-	require.Equal(t, expected, out)
+	require.ElementsMatch(t, expected.UpstreamConfigs, out.UpstreamConfigs)
+	require.Equal(t, expected.ProxyConfig, out.ProxyConfig)
 
 	// Check the generated proxy config against the one from proxy-defaults.
 	_, entry, err := s.srv.fsm.State().ConfigEntry(nil, structs.ProxyDefaults, structs.ProxyConfigGlobal, structs.DefaultEnterpriseMetaInDefaultPartition())
@@ -1373,11 +1383,15 @@ func TestConfigEntry_ResolveServiceConfig_Namespaced(t *testing.T) {
 	}))
 
 	// Make a service request with one upstream in the namespace and one upstream outside it.
+	entMeta := acl.EnterpriseMeta{Namespace: "foo"}
 	args := structs.ServiceConfigRequest{
-		Name:           "bar",
-		Datacenter:     s1.config.Datacenter,
-		Upstreams:      []string{"foo", "baz"},
-		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
+		Name:       "bar",
+		Datacenter: s1.config.Datacenter,
+		UpstreamServiceNames: []structs.PeeredServiceName{
+			{ServiceName: structs.NewServiceName("foo", &entMeta)},
+			{ServiceName: structs.NewServiceName("baz", &entMeta)},
+		},
+		EnterpriseMeta: entMeta,
 	}
 	var out structs.ServiceConfigResponse
 	require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.ResolveServiceConfig", &args, &out))
@@ -1387,15 +1401,21 @@ func TestConfigEntry_ResolveServiceConfig_Namespaced(t *testing.T) {
 			"foo":      int64(1),
 			"protocol": "http",
 		},
-		UpstreamConfigs: map[string]map[string]interface{}{
-			"baz": {
-				"protocol": "grpc",
+		UpstreamConfigs: structs.OpaqueUpstreamConfigs{
+			{
+				Upstream: structs.PeeredServiceName{
+					ServiceName: structs.NewServiceName("baz", &entMeta),
+				},
+				Config: map[string]interface{}{
+					"protocol": "grpc",
+				},
 			},
 		},
 		// Don't know what this is deterministically
 		QueryMeta: out.QueryMeta,
 	}
-	require.Equal(t, expected, out)
+	require.ElementsMatch(t, expected.UpstreamConfigs, out.UpstreamConfigs)
+	require.Equal(t, expected.ProxyConfig, out.ProxyConfig)
 
 	// Check the generated proxy config against the one from proxy-defaults.
 	_, entry, err := s1.fsm.State().ConfigEntry(nil, structs.ProxyDefaults, structs.ProxyConfigGlobal, structs.DefaultEnterpriseMetaInDefaultPartition())
@@ -1452,14 +1472,17 @@ func TestConfigEntry_ResolveServiceConfig_CrossNamespace(t *testing.T) {
 		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 	}))
 
-	upstreamSid := structs.NewServiceID("baz", &acl.EnterpriseMeta{Namespace: "bar"})
+	entMeta := acl.EnterpriseMeta{Namespace: "bar"}
+	upstream := structs.PeeredServiceName{
+		ServiceName: structs.NewServiceName("baz", &entMeta),
+	}
 
 	// Make a service request with one upstream in the namespace and one upstream outside it.
 	args := structs.ServiceConfigRequest{
-		Name:           "bar",
-		Datacenter:     s1.config.Datacenter,
-		UpstreamIDs:    []structs.ServiceID{upstreamSid},
-		EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
+		Name:                 "bar",
+		Datacenter:           s1.config.Datacenter,
+		UpstreamServiceNames: []structs.PeeredServiceName{upstream},
+		EnterpriseMeta:       acl.EnterpriseMeta{Namespace: "foo"},
 	}
 	var out structs.ServiceConfigResponse
 	require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.ResolveServiceConfig", &args, &out))
@@ -1469,9 +1492,13 @@ func TestConfigEntry_ResolveServiceConfig_CrossNamespace(t *testing.T) {
 			"foo":      int64(1),
 			"protocol": "http",
 		},
-		UpstreamIDConfigs: structs.OpaqueUpstreamConfigs{
+		UpstreamConfigs: structs.OpaqueUpstreamConfigs{
 			{
-				Upstream: structs.NewServiceID(structs.WildcardSpecifier, acl.DefaultEnterpriseMeta().WithWildcardNamespace()),
+				Upstream: structs.PeeredServiceName{
+					ServiceName: structs.NewServiceName(
+						structs.WildcardSpecifier,
+						acl.DefaultEnterpriseMeta().WithWildcardNamespace()),
+				},
 				Config: map[string]interface{}{
 					"mesh_gateway": map[string]interface{}{
 						"Mode": "local",
@@ -1479,7 +1506,7 @@ func TestConfigEntry_ResolveServiceConfig_CrossNamespace(t *testing.T) {
 				},
 			},
 			{
-				Upstream: upstreamSid,
+				Upstream: upstream,
 				Config: map[string]interface{}{
 					"protocol": "grpc",
 					"mesh_gateway": map[string]interface{}{
@@ -1491,7 +1518,7 @@ func TestConfigEntry_ResolveServiceConfig_CrossNamespace(t *testing.T) {
 		// Don't know what this is deterministically
 		QueryMeta: out.QueryMeta,
 	}
-	require.ElementsMatch(t, expected.UpstreamIDConfigs, out.UpstreamIDConfigs)
+	require.ElementsMatch(t, expected.UpstreamConfigs, out.UpstreamConfigs)
 	require.Equal(t, expected.ProxyConfig, out.ProxyConfig)
 
 	// Check the generated proxy config against the one from proxy-defaults.
