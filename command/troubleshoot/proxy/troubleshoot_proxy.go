@@ -100,7 +100,7 @@ const (
 	synopsis = "Troubleshoots service mesh issues from the current envoy instance"
 	help     = `
 Usage: consul troubleshoot proxy [options]
-
+  
   Connects to local envoy proxy and troubleshoots service mesh communication issues.
   Requires an upstream service envoy identifier.
   Examples:
