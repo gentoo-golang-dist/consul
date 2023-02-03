@@ -1,13 +1,15 @@
 //go:build consulent
 // +build consulent
 
-package xds
+package validateupstream
 
 import (
 	"testing"
 
 	"github.com/hashicorp/consul/agent/proxycfg"
+	"github.com/hashicorp/consul/agent/xds"
 	"github.com/hashicorp/consul/agent/xds/proxysupport"
+	"github.com/hashicorp/consul/agent/xds/testcommon"
 	"github.com/hashicorp/consul/agent/xds/xdscommon"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/sdk/testutil"
@@ -47,7 +49,7 @@ func TestValidateUpstreams_Enterprise(t *testing.T) {
 	}
 
 	latestEnvoyVersion := proxysupport.EnvoyVersions[0]
-	sf, err := determineSupportedProxyFeaturesFromString(latestEnvoyVersion)
+	sf, err := xdscommon.DetermineSupportedProxyFeaturesFromString(latestEnvoyVersion)
 	require.NoError(t, err)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -57,15 +59,15 @@ func TestValidateUpstreams_Enterprise(t *testing.T) {
 			// We need to replace the TLS certs with deterministic ones to make golden
 			// files workable. Note we don't update these otherwise they'd change
 			// golden files for every test case and so not be any use!
-			setupTLSRootsAndLeaf(t, snap)
+			testcommon.SetupTLSRootsAndLeaf(t, snap)
 
-			g := newResourceGenerator(testutil.Logger(t), nil, false)
+			g := xds.NewResourceGenerator(testutil.Logger(t), nil, false)
 			g.ProxyFeatures = sf
 
-			res, err := g.allResourcesFromSnapshot(snap)
+			res, err := g.AllResourcesFromSnapshot(snap)
 			require.NoError(t, err)
 
-			indexedResources := indexResources(g.Logger, res)
+			indexedResources := xdscommon.IndexResources(g.Logger, res)
 			if tt.patcher != nil {
 				indexedResources = tt.patcher(indexedResources)
 			}
