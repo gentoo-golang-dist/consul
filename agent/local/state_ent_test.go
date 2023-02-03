@@ -32,10 +32,6 @@ import (
 )
 
 var testNSRegisterRules = `
- node "" {
- 	policy = "write"
- }
-
  namespace "foo" {
 	service "api" {
 		policy = "write"
@@ -916,6 +912,9 @@ func TestAgentAntiEntropy_Services_ACLDeny_Namespaced(t *testing.T) {
 	defer a.Shutdown()
 	testrpc.WaitForLeader(t, a.RPC, "dc1")
 
+	// The agent token is the only token used for deleteService.
+	setAgentToken(t, a)
+
 	fooMeta := acl.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	insertTestNamespace(t, a, fooMeta.Namespace, "root")
 
@@ -1364,6 +1363,9 @@ func TestAgentAntiEntropy_Checks_ACLDeny_Namespaced(t *testing.T) {
 	defer a.Shutdown()
 
 	testrpc.WaitForTestAgent(t, a.RPC, dc, testrpc.WithToken("root"))
+
+	// The agent token is the only token used for deleteCheck.
+	setAgentToken(t, a)
 
 	fooMeta := acl.EnterpriseMeta{Partition: pbpartition.DefaultName, Namespace: "foo"}
 	insertTestNamespace(t, a, fooMeta.Namespace, "root")
