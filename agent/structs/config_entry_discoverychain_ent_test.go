@@ -27,7 +27,7 @@ func TestConfigEntries_ListRelatedServices_AndACLs_Namespaces(t *testing.T) {
 			buf.WriteString(fmt.Sprintf("partition %q {namespace %q {service %q { policy = \"write\" }}}\n", s.PartitionOrDefault(), s.NamespaceOrDefault(), s.ID))
 		}
 
-		policy, err := acl.NewPolicyFromSource(buf.String(), acl.SyntaxCurrent, nil, nil)
+		policy, err := acl.NewPolicyFromSource(buf.String(), nil, nil)
 		require.NoError(t, err)
 
 		authorizer, err := acl.NewPolicyAuthorizerWithDefaults(acl.DenyAll(), []*acl.Policy{policy}, nil)
@@ -391,7 +391,7 @@ func TestConfigEntries_ListRelatedServices_AndACLs_Partitions(t *testing.T) {
 			buf.WriteString(fmt.Sprintf("partition %q {service %q { policy = \"write\" }}\n", s.PartitionOrDefault(), s.ID))
 		}
 
-		policy, err := acl.NewPolicyFromSource(buf.String(), acl.SyntaxCurrent, nil, nil)
+		policy, err := acl.NewPolicyFromSource(buf.String(), nil, nil)
 		require.NoError(t, err)
 
 		authorizer, err := acl.NewPolicyAuthorizerWithDefaults(acl.DenyAll(), []*acl.Policy{policy}, nil)

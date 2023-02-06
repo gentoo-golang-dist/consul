@@ -274,16 +274,14 @@ func newTestServerWithACLs(t *testing.T) testServer {
 	store := s.Server.FSM().State()
 	policies := structs.ACLPolicies{
 		{
-			ID:     testPolicyOperatorReadID,
-			Name:   "operator-read",
-			Rules:  `operator = "read"`,
-			Syntax: acl.SyntaxCurrent,
+			ID:    testPolicyOperatorReadID,
+			Name:  "operator-read",
+			Rules: `operator = "read"`,
 		},
 		{
-			ID:     testPolicyOperatorWriteID,
-			Name:   "operator-write",
-			Rules:  `operator = "write"`,
-			Syntax: acl.SyntaxCurrent,
+			ID:    testPolicyOperatorWriteID,
+			Name:  "operator-write",
+			Rules: `operator = "write"`,
 		},
 	}
 	require.NoError(t, store.ACLPolicyBatchSet(100, policies))

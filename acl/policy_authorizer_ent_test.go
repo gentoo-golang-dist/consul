@@ -3866,7 +3866,7 @@ func TestPartitionAuthorizer_NamespaceAccessPolicyLine(t *testing.T) {
 	}
 `
 
-	policy, err := NewPolicyFromSource(rules, SyntaxCurrent, nil, nil)
+	policy, err := NewPolicyFromSource(rules, nil, nil)
 	require.NoError(t, err)
 
 	authz, err := NewPolicyAuthorizerWithDefaults(DenyAll(), []*Policy{policy}, nil)
@@ -3954,7 +3954,7 @@ func TestPartitionAuthorizer_NamespaceAccessDefaultsToOperator(t *testing.T) {
 	}
 
 	run := func(t *testing.T, tc testCase) {
-		policy, err := NewPolicyFromSource(tc.rules, SyntaxCurrent, nil, nil)
+		policy, err := NewPolicyFromSource(tc.rules, nil, nil)
 		require.NoError(t, err)
 
 		authz, err := NewPolicyAuthorizerWithDefaults(DenyAll(), []*Policy{policy}, nil)
@@ -4030,11 +4030,11 @@ func TestPartitionAuthorizer_TopLevelNamespacePolicyLine(t *testing.T) {
 		meta := &EnterprisePolicyMeta{Namespace: "ns1"}
 
 		rules := `policy = "read"`
-		policy1, err := NewPolicyFromSource(rules, SyntaxCurrent, nil, meta)
+		policy1, err := NewPolicyFromSource(rules, nil, meta)
 		require.NoError(t, err)
 
 		rules = `policy = "write"`
-		policy2, err := NewPolicyFromSource(rules, SyntaxCurrent, nil, meta)
+		policy2, err := NewPolicyFromSource(rules, nil, meta)
 		require.NoError(t, err)
 
 		authz, err := NewPolicyAuthorizerWithDefaults(DenyAll(), []*Policy{policy1, policy2}, nil)
@@ -4045,7 +4045,7 @@ func TestPartitionAuthorizer_TopLevelNamespacePolicyLine(t *testing.T) {
 
 	t.Run("error in default namespace", func(t *testing.T) {
 		rules := `policy = "write"`
-		_, err := NewPolicyFromSource(rules, SyntaxCurrent, nil, nil)
+		_, err := NewPolicyFromSource(rules, nil, nil)
 		testutil.RequireErrorContains(t, err, "not allowed in default namespace")
 	})
 

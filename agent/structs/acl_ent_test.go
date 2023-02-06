@@ -99,7 +99,7 @@ func TestACLPolicyNamespaceManagement_AllNamespaceAccess(t *testing.T) {
 
 	rules := ACLPolicyNamespaceManagement
 	entMeta := acl.EnterprisePolicyMeta{Partition: "ap1", Namespace: "ns1"}
-	policy, err := acl.NewPolicyFromSource(rules, acl.SyntaxCurrent, nil, &entMeta)
+	policy, err := acl.NewPolicyFromSource(rules, nil, &entMeta)
 	require.NoError(t, err)
 
 	authz, err := acl.NewPolicyAuthorizerWithDefaults(acl.DenyAll(), []*acl.Policy{policy}, nil)

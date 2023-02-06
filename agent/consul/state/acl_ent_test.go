@@ -326,7 +326,6 @@ func setupExtraEntPolicies(t *testing.T, s *Store) {
 			Name:           "node-read",
 			Description:    "Allows reading all node information",
 			Rules:          `node_prefix "" { policy = "read" }`,
-			Syntax:         acl.SyntaxCurrent,
 			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		},
 		&structs.ACLPolicy{
@@ -334,7 +333,6 @@ func setupExtraEntPolicies(t *testing.T, s *Store) {
 			Name:           "agent-read",
 			Description:    "Allows reading all node information",
 			Rules:          `agent_prefix "" { policy = "read" }`,
-			Syntax:         acl.SyntaxCurrent,
 			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		},
 		&structs.ACLPolicy{
@@ -342,7 +340,6 @@ func setupExtraEntPolicies(t *testing.T, s *Store) {
 			Name:           "acl-read",
 			Description:    "Allows acl read",
 			Rules:          `acl = "read"`,
-			Syntax:         acl.SyntaxCurrent,
 			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		},
 		&structs.ACLPolicy{
@@ -350,7 +347,6 @@ func setupExtraEntPolicies(t *testing.T, s *Store) {
 			Name:           "acl-write",
 			Description:    "Allows acl write",
 			Rules:          `acl = "write"`,
-			Syntax:         acl.SyntaxCurrent,
 			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		},
 		&structs.ACLPolicy{
@@ -358,7 +354,6 @@ func setupExtraEntPolicies(t *testing.T, s *Store) {
 			Name:           "kv-read",
 			Description:    "Allows kv read",
 			Rules:          `key_prefix "" { policy = "read" }`,
-			Syntax:         acl.SyntaxCurrent,
 			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		},
 	}
@@ -403,7 +398,6 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 			ID:             testPolicyID_A,
 			Name:           "test-policy",
 			Rules:          `acl = "write"`,
-			Syntax:         acl.SyntaxCurrent,
 			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 		}
 
@@ -421,7 +415,6 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 			ID:             testPolicyID_A,
 			Name:           "test-policy",
 			Rules:          `acl = "write"`,
-			Syntax:         acl.SyntaxCurrent,
 			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 		require.NoError(t, s.ACLPolicySet(200, policy))
@@ -430,7 +423,6 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 			ID:             testPolicyID_A,
 			Name:           "test-policy",
 			Rules:          `acl = "write"`,
-			Syntax:         acl.SyntaxCurrent,
 			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		}
 
@@ -448,7 +440,6 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 			ID:             testPolicyID_A,
 			Name:           "test-policy",
 			Rules:          `acl = "write"`,
-			Syntax:         acl.SyntaxCurrent,
 			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
@@ -484,7 +475,6 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 			ID:             testPolicyID_A,
 			Name:           "test-policy",
 			Rules:          `acl = "write"`,
-			Syntax:         acl.SyntaxCurrent,
 			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
@@ -494,7 +484,6 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 			ID:             testPolicyID_B,
 			Name:           "test-policy",
 			Rules:          `acl = "write"`,
-			Syntax:         acl.SyntaxCurrent,
 			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		}
 
@@ -533,7 +522,6 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 			ID:             testPolicyID_A,
 			Name:           "test-policy",
 			Rules:          `acl = "write"`,
-			Syntax:         acl.SyntaxCurrent,
 			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 
@@ -543,7 +531,6 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 			ID:             testPolicyID_B,
 			Name:           "test-policy",
 			Rules:          `acl = "write"`,
-			Syntax:         acl.SyntaxCurrent,
 			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		}
 
@@ -589,7 +576,6 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 			ID:             testPolicyID_A,
 			Name:           "test-policy",
 			Rules:          `acl = "write"`,
-			Syntax:         acl.SyntaxCurrent,
 			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 		require.NoError(t, s.ACLPolicySet(200, policy))
@@ -598,7 +584,6 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 			ID:             testPolicyID_B,
 			Name:           "test-policy",
 			Rules:          `acl = "write"`,
-			Syntax:         acl.SyntaxCurrent,
 			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		}
 		require.NoError(t, s.ACLPolicySet(201, policy))
@@ -607,7 +592,6 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 			ID:             testPolicyID_C,
 			Name:           "test-policy2",
 			Rules:          `acl = "write"`,
-			Syntax:         acl.SyntaxCurrent,
 			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}
 		require.NoError(t, s.ACLPolicySet(202, policy))
@@ -616,7 +600,6 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 			ID:             testPolicyID_E,
 			Name:           "test-policy-in-food",
 			Rules:          `acl = "write"`,
-			Syntax:         acl.SyntaxCurrent,
 			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "food"},
 		}
 		require.NoError(t, s.ACLPolicySet(203, policy))
@@ -625,7 +608,6 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 			ID:             testPolicyID_D,
 			Name:           "test-policy2",
 			Rules:          `acl = "write"`,
-			Syntax:         acl.SyntaxCurrent,
 			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "default"},
 		}
 		require.NoError(t, s.ACLPolicySet(204, policy))

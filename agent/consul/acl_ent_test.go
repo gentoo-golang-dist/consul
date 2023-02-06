@@ -289,7 +289,6 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 				Name:           "foo-policy",
 				Description:    "foo-policy",
 				Rules:          `key_prefix "foo" { policy = "write" }`,
-				Syntax:         acl.SyntaxCurrent,
 				RaftIndex:      structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
 				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
@@ -322,7 +321,6 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 				Name:           "foo-policy",
 				Description:    "foo-policy",
 				Rules:          `key_prefix "foo" { policy = "write" }`,
-				Syntax:         acl.SyntaxCurrent,
 				RaftIndex:      structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
 				EnterpriseMeta: acl.EnterpriseMeta{Partition: "blah", Namespace: "bar"},
 			},
@@ -358,7 +356,6 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 				Name:        "ns-discovery-policy",
 				Description: "ns-discovery-policy",
 				Rules:       `namespace_prefix "" {node_prefix "" { policy = "read" } service_prefix "" { policy = "read" }}`,
-				Syntax:      acl.SyntaxCurrent,
 				RaftIndex:   structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
 			},
 			&pbnamespace.Namespace{
@@ -398,7 +395,6 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 				Name:           "ns-discovery-policy",
 				Description:    "ns-discovery-policy",
 				Rules:          `namespace_prefix "" {node_prefix "" { policy = "read" } service_prefix "" { policy = "read" }}`,
-				Syntax:         acl.SyntaxCurrent,
 				EnterpriseMeta: acl.EnterpriseMeta{Partition: "blah", Namespace: "default"},
 				RaftIndex:      structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
 			},
@@ -454,7 +450,6 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 				Name:        "ns-discovery-policy",
 				Description: "ns-discovery-policy",
 				Rules:       `namespace_prefix "" {node_prefix "" { policy = "read" } service_prefix "" { policy = "read" }}`,
-				Syntax:      acl.SyntaxCurrent,
 				RaftIndex:   structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
 			},
 			&pbnamespace.Namespace{
@@ -504,7 +499,6 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 				Name:           "ns-discovery-policy",
 				Description:    "ns-discovery-policy",
 				Rules:          `namespace_prefix "" {node_prefix "" { policy = "read" } service_prefix "" { policy = "read" }}`,
-				Syntax:         acl.SyntaxCurrent,
 				EnterpriseMeta: acl.EnterpriseMeta{Partition: "blah", Namespace: "default"},
 				RaftIndex:      structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
 			},
@@ -550,7 +544,6 @@ func testACLResolver_enterprise_variousTokens(t *testing.T, delegate *ACLResolve
 				Name:        "node-wr",
 				Description: "node-wr",
 				Rules:       `node_prefix "" { policy = "write"}`,
-				Syntax:      acl.SyntaxCurrent,
 				Datacenters: []string{"dc1"},
 				RaftIndex:   structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
 			},
@@ -672,7 +665,6 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 				Name:           "foo-policy",
 				Description:    "foo-policy",
 				Rules:          `key_prefix "foo" { policy = "write" }`,
-				Syntax:         acl.SyntaxCurrent,
 				RaftIndex:      structs.RaftIndex{CreateIndex: 1, ModifyIndex: 2},
 				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
@@ -892,7 +884,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 }
 
 func buildAuthz(t *testing.T, rules, nsName string, aclConfig *acl.Config) acl.Authorizer {
-	policy, err := acl.NewPolicyFromSource(rules, acl.SyntaxCurrent, aclConfig, &acl.EnterprisePolicyMeta{Namespace: nsName})
+	policy, err := acl.NewPolicyFromSource(rules, aclConfig, &acl.EnterprisePolicyMeta{Namespace: nsName})
 	require.NoError(t, err)
 
 	authz, err := acl.NewPolicyAuthorizerWithDefaults(acl.DenyAll(), []*acl.Policy{policy}, aclConfig)
@@ -1688,7 +1680,6 @@ func TestStructsCreateACLAuthorizationResponses(t *testing.T) {
 				Name:           "global-management",
 				Description:    "Builtin Policy that grants unlimited access",
 				Rules:          structs.ACLPolicyGlobalManagement,
-				Syntax:         acl.SyntaxCurrent,
 				EnterpriseMeta: entMeta("", ""),
 			},
 		})

@@ -305,7 +305,6 @@ func (n *Namespace) Write(req *pbnamespace.NamespaceWriteRequest, reply *pbnames
 					Name:           "namespace-management",
 					Description:    "Default policy that grants all available privileges within a single namespace",
 					Rules:          structs.ACLPolicyNamespaceManagement,
-					Syntax:         acl.SyntaxCurrent,
 					EnterpriseMeta: acl.NewEnterpriseMetaWithPartition(req.Namespace.Partition, req.Namespace.Name),
 				},
 			},
