@@ -1,0 +1,81 @@
+//go:build consulent
+// +build consulent
+
+package proxycfgglue
+
+import (
+	"context"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	cachetype "github.com/hashicorp/consul/agent/cache-types"
+	"github.com/hashicorp/consul/agent/consul/state"
+	"github.com/hashicorp/consul/agent/proxycfg"
+	"github.com/hashicorp/consul/proto/pbpeering"
+	"github.com/hashicorp/consul/sdk/testutil"
+)
+
+func TestServerPeeringList_WilcardACLEnforcement(t *testing.T) {
+	store := state.NewStateStore(nil)
+
+	req := pbpeering.PeeringWriteRequest{
+		Peering: &pbpeering.Peering{
+			Name: "peer-01",
+			ID:   "00000000-0000-0000-0000-000000000000",
+		},
+	}
+
+	require.NoError(t, store.PeeringWrite(1, &req))
+
+	req = pbpeering.PeeringWriteRequest{
+		Peering: &pbpeering.Peering{
+			Name:      "peer-02",
+			ID:        "00000000-0000-0000-0000-000000000001",
+			Partition: "foo",
+		},
+	}
+
+	require.NoError(t, store.PeeringWrite(2, &req))
+
+	testutil.RunStep(t, "can read wildcard with all partition access", func(t *testing.T) {
+		authz := policyAuthorizer(t, `partition_prefix "" { peering = "read" }`)
+		dataSource := ServerPeeringList(ServerDataSourceDeps{
+			GetStore:    func() Store { return store },
+			ACLResolver: newStaticResolver(authz),
+		})
+
+		eventCh := make(chan proxycfg.UpdateEvent)
+		err := dataSource.Notify(context.Background(), &cachetype.PeeringListRequest{
+			Request: &pbpeering.PeeringListRequest{
+				Partition: "*",
+			},
+		}, "", eventCh)
+		require.NoError(t, err)
+
+		result := getEventResult[*pbpeering.PeeringListResponse](t, eventCh)
+		require.Len(t, result.Peerings, 2)
+		require.Equal(t, "peer-01", result.Peerings[0].Name)
+		require.Equal(t, "peer-02", result.Peerings[1].Name)
+		require.Equal(t, uint64(2), result.Index)
+	})
+
+	testutil.RunStep(t, "can't read wildcard with only single partition access ", func(t *testing.T) {
+		authz := policyAuthorizer(t, `partition_prefix "default" { peering = "read" }`)
+		dataSource := ServerPeeringList(ServerDataSourceDeps{
+			GetStore:    func() Store { return store },
+			ACLResolver: newStaticResolver(authz),
+		})
+
+		eventCh := make(chan proxycfg.UpdateEvent)
+		err := dataSource.Notify(context.Background(), &cachetype.PeeringListRequest{
+			Request: &pbpeering.PeeringListRequest{
+				Partition: "*",
+			},
+		}, "", eventCh)
+		require.NoError(t, err)
+
+		err = getEventError(t, eventCh)
+		require.Contains(t, err.Error(), "token with AccessorID '' lacks permission 'peering:read'")
+	})
+}
