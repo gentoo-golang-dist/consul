@@ -171,7 +171,6 @@ func (b BasicEnvoyExtender) patchTerminatingGatewayListener(config *RuntimeConfi
 				filters = append(filters, filter)
 				continue
 			}
-
 			if ok {
 				filters = append(filters, newFilter)
 				patched = true

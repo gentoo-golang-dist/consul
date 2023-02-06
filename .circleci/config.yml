@@ -1327,12 +1327,14 @@ workflows:
           go-version: "1.19"
           requires: [dev-build]
           context: *consul_exec_contexts
+          <<: *filter-ignore-non-go-branches
       - go-test-lib:
           name: "go-test-troubleshoot"
           path: troubleshoot
           go-version: "1.19"
           requires: [dev-build]
           context: *consul_exec_contexts
+          <<: *filter-ignore-non-go-branches
       - go-test-lib:
           name: "go-test-api go1.18"
           path: api
