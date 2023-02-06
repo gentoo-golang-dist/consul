@@ -11,10 +11,10 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/consul/discoverychain"
-	"github.com/hashicorp/consul/agent/envoyextensions/extensioncommon"
 	"github.com/hashicorp/consul/agent/proxycfg"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/envoyextensions/extensioncommon"
 )
 
 func TestGetRuntimeConfigurations_TerminatingGateway(t *testing.T) {
@@ -57,7 +57,7 @@ func TestGetRuntimeConfigurations_TerminatingGateway(t *testing.T) {
 					},
 				},
 				ServiceName: webService,
-				Upstreams: map[api.CompoundServiceName]extensioncommon.UpstreamData{
+				Upstreams: map[api.CompoundServiceName]*extensioncommon.UpstreamData{
 					apiService: {
 						SNI: map[string]struct{}{
 							"api.api-ns.dc1.internal.11111111-2222-3333-4444-555555555555.consul": {},
@@ -206,7 +206,7 @@ func TestGetRuntimeConfigurations_ConnectProxy(t *testing.T) {
 							},
 						},
 						ServiceName: dbService,
-						Upstreams: map[api.CompoundServiceName]extensioncommon.UpstreamData{
+						Upstreams: map[api.CompoundServiceName]*extensioncommon.UpstreamData{
 							cacheService: {
 								SNI: map[string]struct{}{
 									"cache.foo.zap.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul": {},
@@ -242,7 +242,7 @@ func TestGetRuntimeConfigurations_ConnectProxy(t *testing.T) {
 							},
 						},
 						ServiceName: dbService,
-						Upstreams: map[api.CompoundServiceName]extensioncommon.UpstreamData{
+						Upstreams: map[api.CompoundServiceName]*extensioncommon.UpstreamData{
 							cacheService: {
 								SNI: map[string]struct{}{
 									"cache.foo.zap.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul": {},

@@ -1,18 +1,17 @@
 //go:build consulent
 // +build consulent
 
-package validateupstream
+package validateupstream_test
 
 import (
 	"testing"
 
 	"github.com/hashicorp/consul/agent/proxycfg"
 	"github.com/hashicorp/consul/agent/xds"
-	"github.com/hashicorp/consul/agent/xds/proxysupport"
 	"github.com/hashicorp/consul/agent/xds/testcommon"
-	"github.com/hashicorp/consul/agent/xds/xdscommon"
-	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/envoyextensions/xdscommon"
 	"github.com/hashicorp/consul/sdk/testutil"
+	troubleshoot "github.com/hashicorp/consul/troubleshoot/proxy"
 	testinf "github.com/mitchellh/go-testing-interface"
 	"github.com/stretchr/testify/require"
 )
@@ -21,13 +20,13 @@ func TestValidateUpstreams_Enterprise(t *testing.T) {
 	sni := "db.bar.zip.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul"
 
 	tests := []struct {
-		name        string
-		create      func(t testinf.T) *proxycfg.ConfigSnapshot
-		patcher     func(*xdscommon.IndexedResources) *xdscommon.IndexedResources
-		err         string
-		peer        string
-		serviceName *api.CompoundServiceName
-		vip         string
+		name    string
+		create  func(t testinf.T) *proxycfg.ConfigSnapshot
+		patcher func(*xdscommon.IndexedResources) *xdscommon.IndexedResources
+		err     string
+		peer    string
+		vip     string
+		envoyID string
 	}{
 		{
 			name: "partition-namespace-success",
@@ -48,7 +47,7 @@ func TestValidateUpstreams_Enterprise(t *testing.T) {
 		},
 	}
 
-	latestEnvoyVersion := proxysupport.EnvoyVersions[0]
+	latestEnvoyVersion := xdscommon.EnvoyVersions[0]
 	sf, err := xdscommon.DetermineSupportedProxyFeaturesFromString(latestEnvoyVersion)
 	require.NoError(t, err)
 	for _, tt := range tests {
@@ -71,19 +70,15 @@ func TestValidateUpstreams_Enterprise(t *testing.T) {
 			if tt.patcher != nil {
 				indexedResources = tt.patcher(indexedResources)
 			}
-			serviceName := tt.serviceName
-			if serviceName == nil {
-				serviceName = &api.CompoundServiceName{
-					Name:      "db",
-					Partition: "zip",
-					Namespace: "bar",
-				}
+			envoyID := tt.envoyID
+			vip := tt.vip
+			if envoyID == "" && vip == "" {
+				envoyID = "zip/bar/db"
 			}
-			peer := tt.peer
 
 			// This only tests validation for listeners, routes, and clusters. Endpoints validation is done in a top
 			// level test that can parse the output of the /clusters endpoint. So for this test, we set clusters to nil.
-			err = Validate(indexedResources, *serviceName, peer, tt.vip, false, nil)
+			err = troubleshoot.Validate(indexedResources, envoyID, vip, false, nil)
 
 			if len(tt.err) == 0 {
 				require.NoError(t, err)
