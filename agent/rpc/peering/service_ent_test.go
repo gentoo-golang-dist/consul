@@ -374,7 +374,6 @@ func upsertPartitionACLs(t *testing.T, store *state.Store) {
 		Rules: `partition_prefix "" {
 	 peering = "read"
 	}`,
-		Syntax: acl.SyntaxCurrent,
 	}))
 
 	require.NoError(t, store.ACLTokenSet(2, &structs.ACLToken{
@@ -389,10 +388,9 @@ func upsertPartitionACLs(t *testing.T, store *state.Store) {
 	}))
 
 	require.NoError(t, store.ACLPolicySet(3, &structs.ACLPolicy{
-		ID:     testPolicyPeeringReadDefaultPartitionID,
-		Name:   "partition-default-peering-read",
-		Rules:  `peering = "read"`,
-		Syntax: acl.SyntaxCurrent,
+		ID:    testPolicyPeeringReadDefaultPartitionID,
+		Name:  "partition-default-peering-read",
+		Rules: `peering = "read"`,
 	}))
 
 	require.NoError(t, store.ACLTokenSet(4, &structs.ACLToken{

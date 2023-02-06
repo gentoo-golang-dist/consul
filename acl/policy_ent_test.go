@@ -1567,7 +1567,7 @@ func TestPolicySourceParseEnt(t *testing.T) {
 				}
 			}
 
-			actual, err := NewPolicyFromSource(tc.Rules, SyntaxCurrent, entConf, entMeta)
+			actual, err := NewPolicyFromSource(tc.Rules, entConf, entMeta)
 			if tc.Err != "" {
 				require.Error(t, err)
 				require.Contains(t, err.Error(), tc.Err)

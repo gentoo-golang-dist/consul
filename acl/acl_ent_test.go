@@ -117,7 +117,7 @@ func TestACL_ReadAll_Enterprise(t *testing.T) {
 	}
 
 	run := func(t *testing.T, rules string, defaultPolicy Authorizer, check, checkAllNS func(t *testing.T, authz Authorizer, prefix string, entCtx *AuthorizerContext)) {
-		policy, err := NewPolicyFromSource(rules, SyntaxCurrent, nil, nil)
+		policy, err := NewPolicyFromSource(rules, nil, nil)
 		require.NoError(t, err)
 
 		acl, err := NewPolicyAuthorizerWithDefaults(defaultPolicy, []*Policy{policy}, nil)

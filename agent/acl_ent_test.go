@@ -150,7 +150,7 @@ func genEnterprisePolicyProvider(t *testing.T) func(string) (structs.ACLIdentity
 			return nil, nil, err
 		}
 
-		policy, err := acl.NewPolicyFromSource(rules, acl.SyntaxCurrent, aclConfig, &acl.EnterprisePolicyMeta{
+		policy, err := acl.NewPolicyFromSource(rules, aclConfig, &acl.EnterprisePolicyMeta{
 			Namespace: pbnamespace.DefaultName,
 			Partition: pbpartition.DefaultName,
 		})

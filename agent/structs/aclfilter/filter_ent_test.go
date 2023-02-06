@@ -629,7 +629,7 @@ func TestACL_Enterprise_filterCoordinates(t *testing.T) {
 					Partition: tc.tokenPartition,
 				}
 
-				policy, err := acl.NewPolicyFromSource(tc.policy, acl.SyntaxCurrent, aclConfig, entPolicyMeta)
+				policy, err := acl.NewPolicyFromSource(tc.policy, aclConfig, entPolicyMeta)
 				require.NoError(t, err)
 				perms, err := acl.NewPolicyAuthorizerWithDefaults(tc.authz, []*acl.Policy{policy}, aclConfig)
 				require.NoError(t, err)
@@ -774,7 +774,7 @@ func newACLConfig(p acl.ExportFetcher, logger hclog.Logger) *acl.Config {
 }
 
 func buildAuthz(t *testing.T, rules, nsName string, aclConfig *acl.Config) acl.Authorizer {
-	policy, err := acl.NewPolicyFromSource(rules, acl.SyntaxCurrent, aclConfig, &acl.EnterprisePolicyMeta{Namespace: nsName})
+	policy, err := acl.NewPolicyFromSource(rules, aclConfig, &acl.EnterprisePolicyMeta{Namespace: nsName})
 	require.NoError(t, err)
 
 	authz, err := acl.NewPolicyAuthorizerWithDefaults(acl.DenyAll(), []*acl.Policy{policy}, aclConfig)

@@ -15,7 +15,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/pbacl"
@@ -33,24 +32,20 @@ func testNamespaceHTTPInjectACLs(t *testing.T, dc string, token string, rpcFn fu
 
 	policies := structs.ACLPolicies{
 		&structs.ACLPolicy{
-			Name:   "operator-read",
-			Rules:  `operator = "read"`,
-			Syntax: acl.SyntaxCurrent,
+			Name:  "operator-read",
+			Rules: `operator = "read"`,
 		},
 		&structs.ACLPolicy{
-			Name:   "operator-write",
-			Rules:  `operator = "write"`,
-			Syntax: acl.SyntaxCurrent,
+			Name:  "operator-write",
+			Rules: `operator = "write"`,
 		},
 		&structs.ACLPolicy{
-			Name:   "acl-read",
-			Rules:  `acl = "read"`,
-			Syntax: acl.SyntaxCurrent,
+			Name:  "acl-read",
+			Rules: `acl = "read"`,
 		},
 		&structs.ACLPolicy{
-			Name:   "acl-write",
-			Rules:  `acl = "write"`,
-			Syntax: acl.SyntaxCurrent,
+			Name:  "acl-write",
+			Rules: `acl = "write"`,
 		},
 	}
 

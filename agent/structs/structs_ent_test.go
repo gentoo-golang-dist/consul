@@ -35,7 +35,7 @@ namespace "ns1" {
 }
 `
 	cfg := &acl.Config{WildcardName: WildcardSpecifier}
-	authz, err := acl.NewAuthorizerFromRules(rules, acl.SyntaxCurrent, cfg, nil)
+	authz, err := acl.NewAuthorizerFromRules(rules, cfg, nil)
 	require.NoError(t, err)
 
 	fn := func(t *testing.T, tc testCase) {
