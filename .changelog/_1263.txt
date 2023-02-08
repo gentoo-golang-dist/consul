@@ -1,0 +1,3 @@
+```release-note:improvement
+sentinel: **(Enterprise Only)** Sentinel now uses SHA256 to generate policy ids
+```

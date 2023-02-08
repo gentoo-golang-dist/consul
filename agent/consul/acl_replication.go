@@ -169,7 +169,7 @@ type itemDiffResults struct {
 }
 
 func diffACLType(tr aclTypeReplicator, lastRemoteIndex uint64) itemDiffResults {
-	// Note: items with empty IDs will bubble up to the top (like legacy, unmigrated Tokens)
+	// Note: items with empty IDs will bubble up to the top
 
 	lenLocal, lenRemote := tr.SortState()
 
