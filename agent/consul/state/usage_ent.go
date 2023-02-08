@@ -14,17 +14,6 @@ import (
 	"github.com/hashicorp/consul/proto/pbpeering"
 )
 
-type EnterpriseServiceUsage struct {
-	// A map of partition+namespace to number of unique services registered in that namespace
-	PartitionNamespaceServices map[string]map[string]int
-
-	// A map of partition+namespace to number of service instances registered in that namespace
-	PartitionNamespaceServiceInstances map[string]map[string]int
-
-	// A map of partition+namespace+kind to number of service-mesh instances registered in that namespace
-	PartitionNamespaceConnectServiceInstances map[string]map[string]map[string]int
-}
-
 type EnterpriseNodeUsage struct {
 	PartitionNodes map[string]int
 }
@@ -107,6 +96,10 @@ func addEnterpriseServiceUsage(usageDeltas map[string]int, serviceStates map[str
 	return
 }
 
+func addEnterpriseBillableServiceInstanceUsage(usageDeltas map[string]int, svc *structs.ServiceNode, delta int) {
+	usageDeltas[partitionedAndNamespacedIndexEntryName(billableServiceInstancesTableName(), &svc.EnterpriseMeta)] += delta
+}
+
 func addEnterpriseKVUsage(usageDeltas map[string]int, change memdb.Change) {
 	var delta int
 	if change.Created() {
@@ -178,26 +171,28 @@ func compileEnterprisePeeringUsage(tx ReadTxn, usage PeeringUsage) (PeeringUsage
 	return usage, nil
 }
 
-func compileEnterpriseServiceUsage(ws memdb.WatchSet, tx ReadTxn, usage ServiceUsage) (ServiceUsage, error) {
+func compileEnterpriseServiceUsage(ws memdb.WatchSet, tx ReadTxn, usage structs.ServiceUsage) (structs.ServiceUsage, error) {
 	partitionNames, err := listPartitionNamesIncludeDefault(ws, tx)
 	if err != nil {
-		return ServiceUsage{}, err
+		return structs.ServiceUsage{}, err
 	}
 
 	var (
-		partitionInstances        = make(map[string]map[string]int)
-		partitionServices         = make(map[string]map[string]int)
-		partitionConnectInstances = make(map[string]map[string]map[string]int)
+		partitionInstances         = make(map[string]map[string]int)
+		partitionServices          = make(map[string]map[string]int)
+		partitionConnectInstances  = make(map[string]map[string]map[string]int)
+		partitionBillableInstances = make(map[string]map[string]int)
 	)
 
 	for _, partition := range partitionNames {
 		namespaceInstances := make(map[string]int)
 		namespaceServices := make(map[string]int)
 		namespaceConnectKindInstances := make(map[string]map[string]int)
+		namespaceBillableInstances := make(map[string]int)
 
 		_, namespaces, err := namespaceListTxn(tx, ws, partition)
 		if err != nil {
-			return ServiceUsage{}, fmt.Errorf("failed to list namespaces in the %q partition: %w", partition, err)
+			return structs.ServiceUsage{}, fmt.Errorf("failed to list namespaces in the %q partition: %w", partition, err)
 		}
 
 		for _, ns := range namespaces {
@@ -205,38 +200,45 @@ func compileEnterpriseServiceUsage(ws memdb.WatchSet, tx ReadTxn, usage ServiceU
 
 			namespaceInstanceUsage, err := firstUsageEntry(nil, tx, partitionedAndNamespacedIndexEntryName(tableServices, &entMeta))
 			if err != nil {
-				return ServiceUsage{}, fmt.Errorf("failed partition %q namespace %q services lookup: %s", partition, ns.Name, err)
+				return structs.ServiceUsage{}, fmt.Errorf("failed partition %q namespace %q services lookup: %s", partition, ns.Name, err)
 			}
 
 			namespaceNamesUsage, err := firstUsageEntry(nil, tx, partitionedAndNamespacedIndexEntryName(serviceNamesUsageTable, &entMeta))
 			if err != nil {
-				return ServiceUsage{}, fmt.Errorf("failed partition %q namespace %q services lookup: %s", partition, ns.Name, err)
+				return structs.ServiceUsage{}, fmt.Errorf("failed partition %q namespace %q services lookup: %s", partition, ns.Name, err)
 			}
 
 			serviceKindInstances := make(map[string]int)
 			for _, kind := range allConnectKind {
 				usage, err := firstUsageEntry(ws, tx, partitionedAndNamespacedIndexEntryName(connectUsageTableName(kind), &entMeta))
 				if err != nil {
-					return ServiceUsage{}, fmt.Errorf("failed services lookup: %s", err)
+					return structs.ServiceUsage{}, fmt.Errorf("failed services lookup: %s", err)
 				}
 				serviceKindInstances[kind] = usage.Count
+			}
+
+			namespaceBillableInstanceUsage, err := firstUsageEntry(nil, tx, partitionedAndNamespacedIndexEntryName(billableServiceInstancesTableName(), &entMeta))
+			if err != nil {
+				return structs.ServiceUsage{}, fmt.Errorf("failed partition %q namespace %q services lookup: %s", partition, ns.Name, err)
 			}
 
 			namespaceInstances[ns.Name] = namespaceInstanceUsage.Count
 			namespaceServices[ns.Name] = namespaceNamesUsage.Count
 			namespaceConnectKindInstances[ns.Name] = serviceKindInstances
-
+			namespaceBillableInstances[ns.Name] = namespaceBillableInstanceUsage.Count
 		}
 
 		partitionInstances[partition] = namespaceInstances
 		partitionServices[partition] = namespaceServices
 		partitionConnectInstances[partition] = namespaceConnectKindInstances
+		partitionBillableInstances[partition] = namespaceBillableInstances
 	}
 
-	usage.EnterpriseServiceUsage = EnterpriseServiceUsage{
-		PartitionNamespaceServiceInstances:        partitionInstances,
-		PartitionNamespaceServices:                partitionServices,
-		PartitionNamespaceConnectServiceInstances: partitionConnectInstances,
+	usage.EnterpriseServiceUsage = structs.EnterpriseServiceUsage{
+		PartitionNamespaceServiceInstances:         partitionInstances,
+		PartitionNamespaceServices:                 partitionServices,
+		PartitionNamespaceConnectServiceInstances:  partitionConnectInstances,
+		PartitionNamespaceBillableServiceInstances: partitionBillableInstances,
 	}
 	return usage, nil
 }

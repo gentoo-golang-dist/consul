@@ -4,9 +4,12 @@
 package agent
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
+	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/raft"
 	autopilot "github.com/hashicorp/raft-autopilot"
@@ -969,4 +972,137 @@ func TestAutopilotEntStateToAPIConversion(t *testing.T) {
 	}
 
 	require.Equal(t, &expected, autopilotToAPIState(&input))
+}
+
+func TestOperator_Usage_Enterprise(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	maybeSkipEntTest(t)
+
+	t.Parallel()
+	a := NewTestAgent(t, "")
+	defer a.Shutdown()
+
+	setupEnterpriseCatalogData(t, a, "", "dc1")
+
+	newTestRequest := func(t *testing.T, path string) (*http.Request, *httptest.ResponseRecorder) {
+		req, err := http.NewRequest("GET", path, nil)
+		require.NoError(t, err)
+		return req, httptest.NewRecorder()
+	}
+
+	req, resp := newTestRequest(t, "/v1/operator/usage")
+
+	// Add connect-native service to check that we include it in the billable service instances
+	require.NoError(t, upsertTestService(a.RPC, "", "dc1", "connect-native-app", "test-node", "", func(svc *structs.NodeService) {
+		svc.Connect.Native = true
+	}))
+
+	raw, err := a.srv.OperatorUsage(resp, req)
+	require.NoError(t, err)
+
+	expected := map[string]structs.ServiceUsage{
+		"dc1": {
+			Services:         8,
+			ServiceInstances: 8,
+			ConnectServiceInstances: map[string]int{
+				"connect-native":      1,
+				"connect-proxy":       1,
+				"ingress-gateway":     0,
+				"mesh-gateway":        0,
+				"terminating-gateway": 0,
+			},
+			// 6 = 8 total service instances - 1 connect proxy - 1 consul service
+			BillableServiceInstances: 6,
+			EnterpriseServiceUsage: structs.EnterpriseServiceUsage{
+				PartitionNamespaceServices: map[string]map[string]int{
+					"a": {
+						"bar":     1,
+						"default": 0,
+						"foo":     1,
+					},
+					"default": {
+						"bar":     1,
+						"default": 2,
+						"foo":     3,
+					},
+				},
+				PartitionNamespaceServiceInstances: map[string]map[string]int{
+					"a": {
+						"bar":     1,
+						"default": 0,
+						"foo":     1,
+					},
+					"default": {
+						"bar":     1,
+						"default": 2,
+						"foo":     3,
+					},
+				},
+				PartitionNamespaceBillableServiceInstances: map[string]map[string]int{
+					"a": {
+						"bar":     1,
+						"default": 0,
+						"foo":     1,
+					},
+					"default": {
+						"bar":     1,
+						"default": 1,
+						"foo":     2,
+					},
+				},
+				PartitionNamespaceConnectServiceInstances: map[string]map[string]map[string]int{
+					"a": {
+						"bar": {
+							"connect-native":      0,
+							"connect-proxy":       0,
+							"ingress-gateway":     0,
+							"mesh-gateway":        0,
+							"terminating-gateway": 0,
+						},
+						"default": {
+							"connect-native":      0,
+							"connect-proxy":       0,
+							"ingress-gateway":     0,
+							"mesh-gateway":        0,
+							"terminating-gateway": 0,
+						},
+						"foo": {
+							"connect-native":      0,
+							"connect-proxy":       0,
+							"ingress-gateway":     0,
+							"mesh-gateway":        0,
+							"terminating-gateway": 0,
+						},
+					},
+					"default": {
+						"bar": {
+							"connect-native":      0,
+							"connect-proxy":       0,
+							"ingress-gateway":     0,
+							"mesh-gateway":        0,
+							"terminating-gateway": 0,
+						},
+						"default": {
+							"connect-native":      1,
+							"connect-proxy":       0,
+							"ingress-gateway":     0,
+							"mesh-gateway":        0,
+							"terminating-gateway": 0,
+						},
+						"foo": {
+							"connect-native":      0,
+							"connect-proxy":       1,
+							"ingress-gateway":     0,
+							"mesh-gateway":        0,
+							"terminating-gateway": 0,
+						},
+					},
+				},
+			},
+		},
+	}
+	require.Equal(t, expected, raw.(structs.Usage).Usage)
 }

@@ -5,6 +5,7 @@ package usagemetrics
 
 import (
 	"github.com/armon/go-metrics"
+	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/serf/serf"
 
 	"github.com/hashicorp/consul/acl"
@@ -86,7 +87,7 @@ func (u *UsageMetricsReporter) emitMemberUsage(members []serf.Member) {
 	)
 }
 
-func (u *UsageMetricsReporter) emitServiceUsage(serviceUsage state.ServiceUsage) {
+func (u *UsageMetricsReporter) emitServiceUsage(serviceUsage structs.ServiceUsage) {
 	// HCS does not bill on this metric
 	for partition, namespaceServices := range serviceUsage.PartitionNamespaceServices {
 		for ns, serviceCount := range namespaceServices {
@@ -130,6 +131,12 @@ func (u *UsageMetricsReporter) emitServiceUsage(serviceUsage state.ServiceUsage)
 			}
 		}
 	}
+
+	metrics.SetGaugeWithLabels(
+		[]string{"state", "billable_service_instances"},
+		float32(serviceUsage.BillableServiceInstances),
+		u.metricLabels,
+	)
 }
 
 func (u *UsageMetricsReporter) emitKVUsage(kvUsage state.KVUsage) {

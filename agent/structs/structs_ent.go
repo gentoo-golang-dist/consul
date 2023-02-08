@@ -384,3 +384,17 @@ type IndexedPartitionNames struct {
 	Partitions []string
 	QueryMeta
 }
+
+type EnterpriseServiceUsage struct {
+	// A map of partition+namespace to number of unique services registered in that namespace
+	PartitionNamespaceServices map[string]map[string]int
+
+	// A map of partition+namespace to number of service instances registered in that namespace
+	PartitionNamespaceServiceInstances map[string]map[string]int
+
+	// A map of partition+namespace+kind to number of service-mesh instances registered in that namespace
+	PartitionNamespaceConnectServiceInstances map[string]map[string]map[string]int
+
+	// A map of partition+namespace to number of billable instances registered in that namespace
+	PartitionNamespaceBillableServiceInstances map[string]map[string]int
+}
