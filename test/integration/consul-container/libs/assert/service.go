@@ -92,11 +92,12 @@ func ServiceLogContains(t *testing.T, service libservice.Service, target string)
 	return strings.Contains(logs, target)
 }
 
-// FortioName asserts that the fortio service replying at urlbase/debug
-// has a `FORTIO_NAME` of name. Analogous to helpers.bash#assert_expected_fortio_name
+// AssertFortioName asserts that the fortio service replying at urlbase/debug
+// has a `FORTIO_NAME` env variable set. This validates that the client is sending
+// traffic to the right envoy proxy.
 //
 // It retries with timeout defaultHTTPTimeout and wait defaultHTTPWait.
-func FortioName(t *testing.T, urlbase string, name string) {
+func AssertFortioName(t *testing.T, urlbase string, name string) {
 	t.Helper()
 	var fortioNameRE = regexp.MustCompile(("\nFORTIO_NAME=(.+)\n"))
 	var body []byte
