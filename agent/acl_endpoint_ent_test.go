@@ -295,7 +295,7 @@ func TestACLEndpoint_Enterprise_TokenRead(t *testing.T) {
 		// validate the response
 		require.Nil(t, raw)
 		require.Error(t, err)
-		require.Equal(t, acl.ErrNotFound, err)
+		require.ErrorContains(t, err, "token not found in namespace")
 	})
 
 	t.Run("namespaced-retrieve-by-secret", func(t *testing.T) {
@@ -357,7 +357,7 @@ func TestACLEndpoint_Enterprise_TokenClone(t *testing.T) {
 
 		// validate the response
 		require.Error(t, err)
-		require.Equal(t, acl.ErrNotFound, err)
+		require.ErrorContains(t, err, "token not found in namespace")
 	})
 
 	t.Run("namespace-copy", func(t *testing.T) {
@@ -524,8 +524,9 @@ func TestACLEndpoint_Enterprise_TokenDelete(t *testing.T) {
 		// make the request
 		raw, err := a.srv.ACLTokenCRUD(resp, req)
 
-		require.NoError(t, err)
-		require.Equal(t, true, raw)
+		require.Error(t, err)
+		require.ErrorContains(t, err, "Cannot find token to delete")
+		require.Nil(t, raw)
 
 		// validate that nothing was actually deleted
 
@@ -561,7 +562,7 @@ func TestACLEndpoint_Enterprise_TokenDelete(t *testing.T) {
 		// make the request
 		_, err = a.srv.ACLTokenCRUD(resp, req)
 		require.Error(t, err)
-		require.Equal(t, acl.ErrNotFound, err)
+		require.ErrorContains(t, err, "token not found in namespace")
 	})
 }
 
@@ -674,7 +675,7 @@ func TestACLEndpoint_Enterprise_PolicyRead(t *testing.T) {
 
 		// validate the response
 		require.Error(t, err)
-		require.Equal(t, acl.ErrNotFound, err)
+		require.ErrorContains(t, err, "Requested policy not found in namespace")
 		require.Nil(t, raw)
 	})
 
@@ -828,10 +829,12 @@ func TestACLEndpoint_Enterprise_PolicyDelete(t *testing.T) {
 	resp = httptest.NewRecorder()
 
 	// make the request
-	_, err = a.srv.ACLPolicyCRUD(resp, req)
+	raw, err = a.srv.ACLPolicyCRUD(resp, req)
 
 	// validate the response
-	require.Equal(t, acl.ErrNotFound, err)
+	require.Error(t, err)
+	require.ErrorContains(t, err, "Requested policy not found in namespace")
+	require.Nil(t, raw)
 }
 
 func TestACLEndpoint_Enterprise_PolicyList(t *testing.T) {
@@ -949,7 +952,8 @@ func TestACLEndpoint_Enterprise_RoleRead(t *testing.T) {
 		// make the request
 		raw, err := a.srv.ACLRoleCRUD(resp, req)
 
-		require.NoError(t, err)
+		require.Error(t, err)
+		require.ErrorContains(t, err, "Requested role not found in namespace")
 		require.Nil(t, raw)
 		require.Equal(t, 404, resp.Result().StatusCode)
 
@@ -962,7 +966,8 @@ func TestACLEndpoint_Enterprise_RoleRead(t *testing.T) {
 		// make the request
 		raw, err = a.srv.ACLRoleReadByName(resp, req)
 
-		require.NoError(t, err)
+		require.Error(t, err)
+		require.ErrorContains(t, err, "Requested role not found in namespace")
 		require.Nil(t, raw)
 		require.Equal(t, 404, resp.Result().StatusCode)
 	})
@@ -1127,7 +1132,8 @@ func TestACLEndpoint_Enterprise_RoleDelete(t *testing.T) {
 	raw, err = a.srv.ACLRoleCRUD(resp, req)
 
 	// validate the response
-	require.NoError(t, err)
+	require.Error(t, err)
+	require.ErrorContains(t, err, "Requested role not found in namespace")
 	require.Nil(t, raw)
 	require.Equal(t, 404, resp.Result().StatusCode)
 }
@@ -1244,7 +1250,8 @@ func TestACLEndpoint_Enterprise_AuthMethodRead(t *testing.T) {
 		// make the request
 		raw, err := a.srv.ACLAuthMethodCRUD(resp, req)
 
-		require.NoError(t, err)
+		require.Error(t, err)
+		require.ErrorContains(t, err, "Requested auth method not found in namespace")
 		require.Nil(t, raw)
 		require.Equal(t, 404, resp.Result().StatusCode)
 	})
@@ -1394,7 +1401,8 @@ func TestACLEndpoint_Enterprise_AuthMethodDelete(t *testing.T) {
 	raw, err = a.srv.ACLAuthMethodCRUD(resp, req)
 
 	// validate the response
-	require.NoError(t, err)
+	require.Error(t, err)
+	require.ErrorContains(t, err, "Requested auth method not found in namespace")
 	require.Nil(t, raw)
 	require.Equal(t, 404, resp.Result().StatusCode)
 }
@@ -1518,7 +1526,8 @@ func TestACLEndpoint_Enterprise_BindingRuleRead(t *testing.T) {
 		// make the request
 		raw, err := a.srv.ACLBindingRuleCRUD(resp, req)
 
-		require.NoError(t, err)
+		require.Error(t, err)
+		require.ErrorContains(t, err, "Requested binding rule not found in namespace")
 		require.Nil(t, raw)
 		require.Equal(t, 404, resp.Result().StatusCode)
 	})
@@ -1680,7 +1689,8 @@ func TestACLEndpoint_Enterprise_BindingRuleDelete(t *testing.T) {
 	raw, err = a.srv.ACLBindingRuleCRUD(resp, req)
 
 	// validate the response
-	require.NoError(t, err)
+	require.Error(t, err)
+	require.ErrorContains(t, err, "Requested binding rule not found in namespace")
 	require.Nil(t, raw)
 	require.Equal(t, 404, resp.Result().StatusCode)
 }
@@ -1864,7 +1874,7 @@ func TestACLEndpoint_Enterprise_LoginLogout(t *testing.T) {
 	// make the request
 	_, err = a.srv.ACLTokenCRUD(resp, req)
 	require.Error(t, err)
-	require.Equal(t, acl.ErrNotFound, err)
+	require.ErrorContains(t, err, "token not found in namespace")
 }
 
 func TestACLEndpoint_Enterprise_ListByAuthMethod(t *testing.T) {
@@ -2342,7 +2352,7 @@ func TestACLEndpoint_Enterprise_LoginLogout_AlternateNamespace(t *testing.T) {
 	// make the request
 	_, err = a.srv.ACLTokenCRUD(resp, req)
 	require.Error(t, err)
-	require.Equal(t, acl.ErrNotFound, err)
+	require.ErrorContains(t, err, "token not found in namespace")
 
 	// login using the auth method in the default for a token in the foo ns
 	loginInput = &structs.ACLLoginParams{
@@ -2376,7 +2386,7 @@ func TestACLEndpoint_Enterprise_LoginLogout_AlternateNamespace(t *testing.T) {
 	// make the request
 	_, err = a.srv.ACLTokenCRUD(resp, req)
 	require.Error(t, err)
-	require.Equal(t, acl.ErrNotFound, err)
+	require.ErrorContains(t, err, "token not found in namespace")
 }
 
 func TestACLEndpoint_Enterprise_LoginLogout_AlternateNamespace_OneDotEight(t *testing.T) {
@@ -2464,7 +2474,7 @@ func TestACLEndpoint_Enterprise_LoginLogout_AlternateNamespace_OneDotEight(t *te
 	// make the request
 	_, err = a.srv.ACLTokenCRUD(resp, req)
 	require.Error(t, err)
-	require.Equal(t, acl.ErrNotFound, err)
+	require.ErrorContains(t, err, "token not found in namespace")
 }
 
 func TestACL_Enterprise_Authorize(t *testing.T) {
