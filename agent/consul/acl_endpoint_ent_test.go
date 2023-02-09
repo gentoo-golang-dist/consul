@@ -18,6 +18,7 @@ import (
 
 	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
 	"github.com/hashicorp/consul-net-rpc/net/rpc"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/authmethod/testauth"
 	"github.com/hashicorp/consul/agent/structs"
@@ -659,8 +660,8 @@ func TestACLEndpoint_Enterprise_TokenRead_ACLCover(t *testing.T) {
 		}
 	}
 
-	testACLPermutations(t, "ACLTokenRead with WriteToken", aclPolicyHelperAllow, writeTokenMap, run)
-	testACLPermutations(t, "ACLTokenRead with ReadToken", aclPolicyHelperAllow, readTokenMap, run)
+	testACLPermutations(t, "ACLTokenRead with WriteToken", aclPolicyHelperAllowNotFound, writeTokenMap, run)
+	testACLPermutations(t, "ACLTokenRead with ReadToken", aclPolicyHelperAllowNotFound, readTokenMap, run)
 }
 
 func TestACLEndpoint_Enterprise_TokenRead_ACL(t *testing.T) {
@@ -736,6 +737,7 @@ func TestACLEndpoint_Enterprise_TokenRead_ACL(t *testing.T) {
 			},
 			token:       targetTokenMap["default"]["foo"].AccessorID,
 			expectToken: nil,
+			expectErr:   "token not found in namespace default: ACL not found",
 		},
 		{
 			testcaseAclBase: testcaseAclBase{
@@ -746,6 +748,7 @@ func TestACLEndpoint_Enterprise_TokenRead_ACL(t *testing.T) {
 			},
 			token:       targetTokenMap["alpha"]["default"].AccessorID,
 			expectToken: nil,
+			expectErr:   "token not found in namespace default: ACL not found",
 		},
 		{
 			testcaseAclBase: testcaseAclBase{
@@ -756,6 +759,7 @@ func TestACLEndpoint_Enterprise_TokenRead_ACL(t *testing.T) {
 			},
 			token:       targetTokenMap["alpha"]["foo"].AccessorID,
 			expectToken: nil,
+			expectErr:   "token not found in namespace default: ACL not found",
 		},
 		{ // Group matching namespace to target works
 			testcaseAclBase: testcaseAclBase{
@@ -807,6 +811,7 @@ func TestACLEndpoint_Enterprise_TokenRead_ACL(t *testing.T) {
 			},
 			token:       targetTokenMap["default"]["default"].AccessorID,
 			expectToken: nil,
+			expectErr:   "token not found in namespace foo: ACL not found",
 		},
 		{
 			testcaseAclBase: testcaseAclBase{
@@ -817,6 +822,7 @@ func TestACLEndpoint_Enterprise_TokenRead_ACL(t *testing.T) {
 			},
 			token:       targetTokenMap["default"]["foo"].AccessorID,
 			expectToken: nil,
+			expectErr:   "token not found in namespace foo: ACL not found",
 		},
 		{
 			testcaseAclBase: testcaseAclBase{
@@ -827,6 +833,7 @@ func TestACLEndpoint_Enterprise_TokenRead_ACL(t *testing.T) {
 			},
 			token:       targetTokenMap["alpha"]["default"].AccessorID,
 			expectToken: nil,
+			expectErr:   "token not found in namespace foo: ACL not found",
 		},
 		{
 			testcaseAclBase: testcaseAclBase{
@@ -996,7 +1003,8 @@ func TestACLEndpoint_Enterprise_TokenRead(t *testing.T) {
 		resp := structs.ACLTokenResponse{}
 
 		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenRead", &req, &resp)
-		require.NoError(t, err)
+		require.Error(t, err)
+		require.ErrorContains(t, err, "token not found in namespace default: ACL not found")
 		require.Nil(t, resp.Token)
 	})
 
@@ -1800,7 +1808,7 @@ func TestACLEndpoint_Enterprise_TokenDelete_ACLCover(t *testing.T) {
 		}
 	}
 
-	testACLPermutations(t, "ACLTokenDelete with WriteToken", aclPolicyHelperAllow, writeTokenMap, run)
+	testACLPermutations(t, "ACLTokenDelete with WriteToken", aclPolicyHelperAllowNotFound, writeTokenMap, run)
 	testACLPermutations(t, "ACLTokenDelete with ReadToken", aclPolicyHelperDeny, readTokenMap, run)
 }
 
@@ -1863,8 +1871,8 @@ func TestACLEndpoint_Enterprise_TokenDelete(t *testing.T) {
 		var resp string
 
 		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenDelete", &req, &resp)
-		require.NoError(t, err)
-		require.Empty(t, resp)
+		require.Error(t, err)
+		require.ErrorContains(t, err, "token not found in namespace")
 
 		_, token, err := s.srv.fsm.State().ACLTokenGetByAccessor(nil, nsToken.AccessorID, nil)
 		require.NoError(t, err)
@@ -2638,7 +2646,7 @@ func TestACLEndpoint_Enterprise_PolicyDelete_ACLCover(t *testing.T) {
 		}
 	}
 
-	testACLPermutations(t, "ACLPolicyDelete with WriteToken", aclPolicyHelperAllow, writeTokenMap, run)
+	testACLPermutations(t, "ACLPolicyDelete with WriteToken", aclPolicyHelperAllowNotFound, writeTokenMap, run)
 	testACLPermutations(t, "ACLPolicyDelete with ReadToken", aclPolicyHelperDeny, readTokenMap, run)
 }
 
@@ -2699,7 +2707,8 @@ func TestACLEndpoint_Enterprise_PolicyDelete(t *testing.T) {
 		resp := ""
 
 		err := msgpackrpc.CallWithCodec(s.codec, "ACL.PolicyDelete", &req, &resp)
-		require.NoError(t, err)
+		require.Error(t, err)
+		require.ErrorContains(t, err, "policy not found in namespace bar: ACL not found")
 		require.Empty(t, resp)
 
 		getReq := structs.ACLPolicyGetRequest{
@@ -3584,7 +3593,7 @@ func TestACLEndpoint_Enterprise_RoleDelete_ACLCover(t *testing.T) {
 		}
 	}
 
-	testACLPermutations(t, "ACLPolicyDelete with WriteToken", aclPolicyHelperAllow, writeTokenMap, run)
+	testACLPermutations(t, "ACLPolicyDelete with WriteToken", aclPolicyHelperAllowNotFound, writeTokenMap, run)
 	testACLPermutations(t, "ACLPolicyDelete with ReadToken", aclPolicyHelperDeny, readTokenMap, run)
 }
 
@@ -3645,7 +3654,8 @@ func TestACLEndpoint_Enterprise_RoleDelete(t *testing.T) {
 		resp := ""
 
 		err := msgpackrpc.CallWithCodec(s.codec, "ACL.RoleDelete", &req, &resp)
-		require.NoError(t, err)
+		require.Error(t, err)
+		require.ErrorContains(t, err, "role not found in namespace bar: ACL not found")
 		require.Empty(t, resp)
 
 		getReq := structs.ACLRoleGetRequest{
@@ -4471,7 +4481,7 @@ func TestACLEndpoint_Enterprise_AuthMethodDelete_ACLCover(t *testing.T) {
 		}
 	}
 
-	testACLPermutations(t, "ACLAuthMethodDelete with WriteToken", aclPolicyHelperAllow, writeTokenMap, run)
+	testACLPermutations(t, "ACLAuthMethodDelete with WriteToken", aclPolicyHelperAllowNotFound, writeTokenMap, run)
 	testACLPermutations(t, "ACLAuthMethodDelete with ReadToken", aclPolicyHelperDeny, readTokenMap, run)
 }
 
@@ -4532,7 +4542,8 @@ func TestACLEndpoint_Enterprise_AuthMethodDelete(t *testing.T) {
 		resp := false
 
 		err := msgpackrpc.CallWithCodec(s.codec, "ACL.AuthMethodDelete", &req, &resp)
-		require.NoError(t, err)
+		require.Error(t, err)
+		require.ErrorContains(t, err, "auth method not found in namespace")
 		require.False(t, resp)
 
 		getReq := structs.ACLAuthMethodGetRequest{
@@ -5268,7 +5279,7 @@ func TestACLEndpoint_Enterprise_BindingRuleDelete_ACLCover(t *testing.T) {
 		}
 	}
 
-	testACLPermutations(t, "ACLBindingRuleDelete with WriteToken", aclPolicyHelperAllow, writeTokenMap, run)
+	testACLPermutations(t, "ACLBindingRuleDelete with WriteToken", aclPolicyHelperAllowNotFound, writeTokenMap, run)
 	testACLPermutations(t, "ACLBindingRuleDelete with ReadToken", aclPolicyHelperDeny, readTokenMap, run)
 }
 
@@ -5348,7 +5359,8 @@ func TestACLEndpoint_Enterprise_BindingRuleDelete(t *testing.T) {
 		resp := false
 
 		err := msgpackrpc.CallWithCodec(s.codec, "ACL.BindingRuleDelete", &req, &resp)
-		require.NoError(t, err)
+		require.Error(t, err)
+		require.ErrorContains(t, err, "binding rule not found in namespace bar: ACL not found")
 		require.False(t, resp)
 
 		getReq := structs.ACLBindingRuleGetRequest{
@@ -5698,7 +5710,8 @@ func TestACLEndpoint_Enterprise_LoginLogout(t *testing.T) {
 	resp := structs.ACLTokenResponse{}
 
 	err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenRead", &req, &resp)
-	require.NoError(t, err)
+	require.Error(t, err)
+	require.ErrorContains(t, err, "token not found in namespace foo: ACL not found")
 	require.Nil(t, resp.Token)
 }
 
