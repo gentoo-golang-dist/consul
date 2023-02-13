@@ -4,5 +4,4 @@ services {
   connect {
     sidecar_service {}
   }
-  partition = "ap1"
 }

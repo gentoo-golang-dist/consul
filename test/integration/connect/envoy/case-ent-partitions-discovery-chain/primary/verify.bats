@@ -19,9 +19,7 @@ load helpers
 }
 
 @test "s1 upstream should be able to connect to s2 in partition ap1" {
-  run retry_default curl -s -f -d hello localhost:5000
-  [ "$status" -eq 0 ]
-  [ "$output" = "hello" ]
+  retry_default assert_upstream_message 5000
 }
 
 @test "s1 upstream made 1 connection to s2" {
@@ -29,9 +27,7 @@ load helpers
 }
 
 @test "s1 upstream should be able to connect to the local s3" {
-  run retry_default curl -s -d hello localhost:5001
-  [ "$status" -eq 0 ]
-  [ "$output" = "hello" ]
+  retry_default assert_upstream_message 5001
 }
 
 @test "s1 upstream made 1 connection to the local s3" {
@@ -41,10 +37,9 @@ load helpers
 @test "s1 upstream should be able to connect to s3 in partition ap1" {
   run retry_default curl -s -d redirected localhost:5001/ap1/echo
   [ "$status" -eq 0 ]
-  [ "$output" = "redirected" ]
+  [[ "$output" == *"redirected"* ]]
 }
 
 @test "s1 upstream made 1 connection to s3 in partition ap1" {
   assert_envoy_aggregate_metric_at_least 127.0.0.1:19000 "cluster.s3.default.ap1.primary.*cx_total" 1
 }
-

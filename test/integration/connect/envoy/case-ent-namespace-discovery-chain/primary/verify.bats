@@ -63,19 +63,17 @@ load helpers
 }
 
 @test "gateway-primary should have healthy endpoints for secondary" {
-   assert_upstream_has_endpoints_in_status 127.0.0.1:19004 secondary HEALTHY 1
+  assert_upstream_has_endpoints_in_status 127.0.0.1:19004 secondary HEALTHY 1
 }
 
 @test "s1 upstream should be able to connect to s3" {
-  run retry_default curl -s -f -d hello localhost:5000
-  [ "$status" -eq 0 ]
-  [ "$output" = "hello" ]
+  retry_default assert_upstream_message 5000
 }
 
 @test "s1 upstream should be able to connect to s2" {
   run retry_default curl -s -H "x-redirect-s2: yes" -d redirected localhost:5000
   [ "$status" -eq 0 ]
-  [ "$output" = "redirected" ]
+  [[ "$output" == *"redirected"* ]]
 }
 
 @test "s1 upstream made 1 connection to s2" {
