@@ -43,7 +43,7 @@ func TestValidateUpstreams_Enterprise(t *testing.T) {
 				delete(ir.Index[xdscommon.ClusterType], sni)
 				return ir
 			},
-			err: "no cluster \"db.bar.zip.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul\" for upstream \"zip/bar/db\"",
+			err: "No cluster \"db.bar.zip.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul\" for upstream \"zip/bar/db\"",
 		},
 	}
 
@@ -83,7 +83,9 @@ func TestValidateUpstreams_Enterprise(t *testing.T) {
 			var outputErrors string
 			for _, msgError := range messages.Errors() {
 				outputErrors += msgError.Message
-				outputErrors += msgError.PossibleActions
+				for _, action := range msgError.PossibleActions {
+					outputErrors += action
+				}
 			}
 			if len(tt.err) == 0 {
 				require.True(t, messages.Success())
