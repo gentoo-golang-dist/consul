@@ -1,6 +1,7 @@
 package ratelimit
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"testing"
@@ -45,9 +46,11 @@ func TestServerRequestRateLimit(t *testing.T) {
 	type testCase struct {
 		description string
 		cmd         string
+		mode        string
 		operations  []operation
 	}
 
+	// getKV and putKV are net/RPC calls
 	getKV := action{
 		function: func(client *api.Client) error {
 			_, _, err := client.KV().Get("foo", &api.QueryOptions{})
@@ -65,11 +68,36 @@ func TestServerRequestRateLimit(t *testing.T) {
 		rateLimitType:      "global/write",
 	}
 
+	// listPartition and putPartition are gRPC calls
+	listPartition := action{
+		function: func(client *api.Client) error {
+			ctx := context.Background()
+			_, _, err := client.Partitions().List(ctx, nil)
+			return err
+		},
+		rateLimitOperation: "/partition.PartitionService/List",
+		rateLimitType:      "global/read",
+	}
+
+	putPartition := action{
+		function: func(client *api.Client) error {
+			ctx := context.Background()
+			p := api.Partition{
+				Name: "ptest",
+			}
+			_, _, err := client.Partitions().Create(ctx, &p, nil)
+			return err
+		},
+		rateLimitOperation: "/partition.PartitionService/Write",
+		rateLimitType:      "global/write",
+	}
+
 	testCases := []testCase{
 		// HTTP & net/RPC
 		{
 			description: "HTTP & net/RPC / Mode: disabled - errors: no / exceeded logs: no / metrics: no",
 			cmd:         `-hcl=limits { request_limits { mode = "disabled" read_rate = 0 write_rate = 0 }}`,
+			mode:        "disabled",
 			operations: []operation{
 				{
 					action:            putKV,
@@ -86,8 +114,9 @@ func TestServerRequestRateLimit(t *testing.T) {
 			},
 		},
 		{
-			description: "HTTP & net/RPC / Mode: permissive - errors: no / exceeded logs: yes / metrics: yes",
+			description: "HTTP & net/RPC / Mode: permissive - errors: no / exceeded logs: yes / metrics: no",
 			cmd:         `-hcl=limits { request_limits { mode = "permissive" read_rate = 0 write_rate = 0 }}`,
+			mode:        "permissive",
 			operations: []operation{
 				{
 					action:            putKV,
@@ -106,6 +135,7 @@ func TestServerRequestRateLimit(t *testing.T) {
 		{
 			description: "HTTP & net/RPC / Mode: enforcing - errors: yes / exceeded logs: yes / metrics: yes",
 			cmd:         `-hcl=limits { request_limits { mode = "enforcing" read_rate = 0 write_rate = 0 }}`,
+			mode:        "enforcing",
 			operations: []operation{
 				{
 					action:            putKV,
@@ -120,7 +150,66 @@ func TestServerRequestRateLimit(t *testing.T) {
 					expectMetric:      true,
 				},
 			},
-		}}
+		},
+		// gRPC
+		{
+			description: "GRPC / Mode: disabled - errors: no / exceeded logs: no / metrics: no",
+			cmd:         `-hcl=limits { request_limits { mode = "disabled" read_rate = 0 write_rate = 0 }}`,
+			mode:        "disabled",
+			operations: []operation{
+				{
+					action:            putPartition,
+					expectedErrorMsg:  "",
+					expectExceededLog: false,
+					expectMetric:      false,
+				},
+				{
+					action:            listPartition,
+					expectedErrorMsg:  "",
+					expectExceededLog: false,
+					expectMetric:      false,
+				},
+			},
+		},
+		{
+			description: "GRPC / Mode: permissive - errors: no / exceeded logs: yes / metrics: no",
+			cmd:         `-hcl=limits { request_limits { mode = "permissive" read_rate = 0 write_rate = 0 }}`,
+			mode:        "permissive",
+			operations: []operation{
+				{
+					action:            putPartition,
+					expectedErrorMsg:  "",
+					expectExceededLog: true,
+					expectMetric:      false,
+				},
+				{
+					action:            listPartition,
+					expectedErrorMsg:  "",
+					expectExceededLog: true,
+					expectMetric:      false,
+				},
+			},
+		},
+		{
+			description: "GRPC / Mode: enforcing - errors: yes / exceeded logs: yes / metrics: yes",
+			cmd:         `-hcl=limits { request_limits { mode = "enforcing" read_rate = 0 write_rate = 0 }}`,
+			mode:        "enforcing",
+			operations: []operation{
+				{
+					action:            putPartition,
+					expectedErrorMsg:  nonRetryableErrorMsg,
+					expectExceededLog: true,
+					expectMetric:      true,
+				},
+				{
+					action:            listPartition,
+					expectedErrorMsg:  retryableErrorMsg,
+					expectExceededLog: true,
+					expectMetric:      true,
+				},
+			},
+		},
+	}
 
 	for _, tc := range testCases {
 		t.Run(tc.description, func(t *testing.T) {
@@ -154,7 +243,7 @@ func TestServerRequestRateLimit(t *testing.T) {
 					//			require.NoError(t, err)
 					if metricsInfo != nil && err == nil {
 						if op.expectMetric {
-							checkForMetric(r, metricsInfo, op.action.rateLimitOperation, op.action.rateLimitType)
+							checkForMetric(r, metricsInfo, op.action.rateLimitOperation, op.action.rateLimitType, tc.mode)
 						}
 					}
 
@@ -171,17 +260,17 @@ func TestServerRequestRateLimit(t *testing.T) {
 	}
 }
 
-func checkForMetric(t *retry.R, metricsInfo *api.MetricsInfo, operationName string, expectedLimitType string) {
-	const counterName = "rpc.rate_limit.exceeded"
+func checkForMetric(t *retry.R, metricsInfo *api.MetricsInfo, operationName string, expectedLimitType string, expectedMode string) {
+	const counterName = "consul.rpc.rate_limit.exceeded"
 
 	var counter api.SampledValue
 	for _, c := range metricsInfo.Counters {
-		if counter.Name == counterName {
+		if c.Name == counterName {
 			counter = c
 			break
 		}
 	}
-	require.NotNilf(t, counter, "counter not found: %s", counterName)
+	require.NotEmptyf(t, counter.Name, "counter not found: %s", counterName)
 
 	operation, ok := counter.Labels["op"]
 	require.True(t, ok)
@@ -193,9 +282,9 @@ func checkForMetric(t *retry.R, metricsInfo *api.MetricsInfo, operationName stri
 	require.True(t, ok)
 
 	if operation == operationName {
-		require.Equal(t, 2, counter.Count)
+		require.GreaterOrEqual(t, counter.Count, 1)
 		require.Equal(t, expectedLimitType, limitType)
-		require.Equal(t, "disabled", mode)
+		require.Equal(t, expectedMode, mode)
 	}
 }
 
