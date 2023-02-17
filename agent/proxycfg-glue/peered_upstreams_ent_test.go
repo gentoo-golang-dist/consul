@@ -14,7 +14,7 @@ import (
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/proxycfg"
 	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/proto/pbpartition"
+	"github.com/hashicorp/consul/proto/private/pbpartition"
 )
 
 func TestServerPeeredUpstreams_Enterprise(t *testing.T) {

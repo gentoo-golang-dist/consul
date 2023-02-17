@@ -4,7 +4,7 @@
 package fsm
 
 import (
-	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/private/pbnamespace"
 )
 
 func writeTestEntMeta(fsm *FSM) error {

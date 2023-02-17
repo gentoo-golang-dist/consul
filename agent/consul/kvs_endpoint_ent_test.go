@@ -16,7 +16,7 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/private/pbnamespace"
 	"github.com/hashicorp/consul/testrpc"
 )
 

@@ -10,7 +10,7 @@ import (
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/proto/pbpartition"
+	"github.com/hashicorp/consul/proto/private/pbpartition"
 )
 
 func TestAgent_sidecarServiceFromNodeService_namespaced(t *testing.T) {

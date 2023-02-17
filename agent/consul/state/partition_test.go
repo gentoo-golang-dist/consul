@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/hashicorp/consul/proto/pbpartition"
+	"github.com/hashicorp/consul/proto/private/pbnamespace"
+	"github.com/hashicorp/consul/proto/private/pbpartition"
 	"github.com/hashicorp/consul/sdk/testutil"
 )
 

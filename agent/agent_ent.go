@@ -27,7 +27,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/lib"
-	"github.com/hashicorp/consul/proto/pbpartition"
+	"github.com/hashicorp/consul/proto/private/pbpartition"
 )
 
 const (

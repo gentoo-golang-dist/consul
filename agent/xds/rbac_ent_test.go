@@ -16,8 +16,8 @@ import (
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/proto/pbpartition"
-	"github.com/hashicorp/consul/proto/pbpeering"
+	"github.com/hashicorp/consul/proto/private/pbpartition"
+	"github.com/hashicorp/consul/proto/private/pbpeering"
 )
 
 func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {

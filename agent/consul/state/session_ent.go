@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/proto/pbpartition"
+	"github.com/hashicorp/consul/proto/private/pbpartition"
 
 	"github.com/hashicorp/consul/types"
 
@@ -17,7 +17,7 @@ import (
 
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/private/pbnamespace"
 )
 
 func sessionIndexer() indexerSingleWithPrefix[Query, *structs.Session, any] {

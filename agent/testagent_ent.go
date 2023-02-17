@@ -4,8 +4,8 @@
 package agent
 
 import (
-	"github.com/hashicorp/consul/proto/pbpartition"
-	"github.com/hashicorp/consul/proto/pbpeering"
+	"github.com/hashicorp/consul/proto/private/pbpartition"
+	"github.com/hashicorp/consul/proto/private/pbpeering"
 )
 
 func (a *TestAgent) RPCClientPartitions() pbpartition.PartitionServiceClient {

@@ -6,8 +6,8 @@ package state
 import (
 	"fmt"
 
-	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/hashicorp/consul/proto/pbpartition"
+	"github.com/hashicorp/consul/proto/private/pbnamespace"
+	"github.com/hashicorp/consul/proto/private/pbpartition"
 )
 
 func (s *Store) writeTestEntMeta() error {

@@ -5,7 +5,7 @@ package consul
 
 import (
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/private/pbnamespace"
 )
 
 func (c *Client) ResolveEnterpriseNamespace(_ *acl.EnterpriseMeta) (bool, *pbnamespace.Namespace, error) {

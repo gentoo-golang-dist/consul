@@ -8,8 +8,8 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/hashicorp/consul/proto/pbnamespace"
-	"github.com/hashicorp/consul/proto/pbpartition"
+	"github.com/hashicorp/consul/proto/private/pbnamespace"
+	"github.com/hashicorp/consul/proto/private/pbpartition"
 )
 
 // indexWithEnterpriseIndexable adds partition and namespace to the index.

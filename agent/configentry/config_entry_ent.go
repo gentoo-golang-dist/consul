@@ -5,7 +5,7 @@ package configentry
 
 import (
 	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/proto/pbnamespace"
+	"github.com/hashicorp/consul/proto/private/pbnamespace"
 )
 
 // Normalize the EnterpriseMeta fields. This method is required so that
