@@ -82,15 +82,15 @@ jobs:
     strategy:
       matrix:
         include:
-          - {go: "1.19.4", goos: "linux", goarch: "386", gotags: "consulent"}
-          - {go: "1.19.4", goos: "linux", goarch: "amd64", gotags: "consulent"}
-          - {go: "1.19.4", goos: "linux", goarch: "arm", gotags: "consulent"}
-          - {go: "1.19.4", goos: "linux", goarch: "arm64", gotags: "consulent"}
-          - {go: "1.19.4", goos: "freebsd", goarch: "386", gotags: "consulent"}
-          - {go: "1.19.4", goos: "freebsd", goarch: "amd64", gotags: "consulent"}
-          - {go: "1.19.4", goos: "windows", goarch: "386", gotags: "consulent"}
-          - {go: "1.19.4", goos: "windows", goarch: "amd64", gotags: "consulent"}
-          - {go: "1.19.4", goos: "solaris", goarch: "amd64", gotags: "consulent"}
+          - {go: "1.20.1", goos: "linux", goarch: "386", gotags: "consulent"}
+          - {go: "1.20.1", goos: "linux", goarch: "amd64", gotags: "consulent"}
+          - {go: "1.20.1", goos: "linux", goarch: "arm", gotags: "consulent"}
+          - {go: "1.20.1", goos: "linux", goarch: "arm64", gotags: "consulent"}
+          - {go: "1.20.1", goos: "freebsd", goarch: "386", gotags: "consulent"}
+          - {go: "1.20.1", goos: "freebsd", goarch: "amd64", gotags: "consulent"}
+          - {go: "1.20.1", goos: "windows", goarch: "386", gotags: "consulent"}
+          - {go: "1.20.1", goos: "windows", goarch: "amd64", gotags: "consulent"}
+          - {go: "1.20.1", goos: "solaris", goarch: "amd64", gotags: "consulent"}
       fail-fast: true
 
     name: Go ${{ matrix.go }} ${{ matrix.goos }} ${{ matrix.goarch }} build
@@ -192,7 +192,7 @@ jobs:
       matrix:
         goos: [ darwin ]
         goarch: [ "amd64", "arm64" ]
-        go: [ "1.19.4" ]
+        go: [ "1.20.1" ]
         gotags: [ "consulent,netcgo" ]
       fail-fast: true
 

@@ -13,12 +13,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/lib"
 )
 
 func TestInternalOIDCAuthMethods_Sort(t *testing.T) {
-	lib.SeedMathRand()
-
 	type TYPE = InternalOIDCAuthMethod
 
 	NEW := func(name, namespace string) *InternalOIDCAuthMethod {
