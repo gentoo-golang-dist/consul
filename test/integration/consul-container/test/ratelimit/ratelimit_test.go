@@ -46,8 +46,8 @@ func TestServerRequestRateLimit(t *testing.T) {
 	type testCase struct {
 		description string
 		cmd         string
-		mode        string
 		operations  []operation
+		mode        string
 	}
 
 	// getKV and putKV are net/RPC calls
