@@ -1145,12 +1145,21 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 		lastIdx++
 		require.NoError(t, s.NamespaceWrite(lastIdx, &pbnamespace.Namespace{Partition: "ap1", Name: "finance"}, false))
 		lastIdx++
+		require.NoError(t, s.NamespaceWrite(lastIdx, &pbnamespace.Namespace{Partition: "ap1", Name: "db"}, true))
+		lastIdx++
 		require.NoError(t, s.NamespaceWrite(lastIdx, &pbnamespace.Namespace{Partition: "ap1", Name: "api"}, false))
+
+		ensureConfigEntry(t, &structs.ServiceResolverConfigEntry{
+			Kind:           structs.ServiceResolver,
+			Name:           "mysql",
+			EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "db"),
+		})
 
 		entry := &structs.ExportedServicesConfigEntry{
 			Name: "ap1",
 			Services: []structs.ExportedService{
 				{
+					// Should be both a normal service and disco chain because it has a resolver.
 					Name:      "mysql",
 					Namespace: "db",
 					Consumers: []structs.ServiceConsumer{
@@ -1158,6 +1167,7 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 					},
 				},
 				{
+					// Should be only a normal service.
 					Name:      "redis",
 					Namespace: "cache",
 					Consumers: []structs.ServiceConsumer{
@@ -1165,6 +1175,7 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 					},
 				},
 				{
+					// Should not be included at all because different partition.
 					Name:      "mongo",
 					Namespace: "db",
 					Consumers: []structs.ServiceConsumer{
@@ -1191,17 +1202,6 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 				},
 			},
 			DiscoChains: map[structs.ServiceName]structs.ExportedDiscoveryChainInfo{
-				newSN("ap1", "cache", "redis"): {
-					Protocol: "tcp",
-					TCPTargets: []*structs.DiscoveryTarget{
-						newTarget(structs.DiscoveryTargetOpts{
-							Service:    "redis",
-							Namespace:  "cache",
-							Partition:  "ap1",
-							Datacenter: "dc1",
-						}),
-					},
-				},
 				newSN("ap1", "db", "mysql"): {
 					Protocol: "tcp",
 					TCPTargets: []*structs.DiscoveryTarget{
@@ -1245,6 +1245,17 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 		lastIdx++
 		require.NoError(t, s.EnsureService(lastIdx, "foo", &structs.NodeService{
 			ID: "billing", Service: "billing", Port: 5000, EnterpriseMeta: financeMeta,
+		}))
+		lastIdx++
+		require.NoError(t, s.EnsureService(lastIdx, "foo", &structs.NodeService{
+			Kind:           structs.ServiceKindConnectProxy,
+			ID:             "billing-sidecar-proxy",
+			Service:        "billing-sidecar-proxy",
+			Port:           5000,
+			EnterpriseMeta: financeMeta,
+			Proxy: structs.ConnectProxyConfig{
+				DestinationServiceName: "billing",
+			},
 		}))
 
 		// Ensure everything is L7-capable in all namespaces.
@@ -1325,8 +1336,9 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 			ID: "payments", Service: "payments", Port: 5000, EnterpriseMeta: financeMeta,
 		}))
 
-		// The proxy will be ignored.
-		lastIdx++
+		// The proxy will be ignored, because it doesn't have a destination service.
+		// lastIdx is NOT incremented, because this write should not have affected tableKindServiceNames
+		// for the ServiceKindConnectEnabled index.
 		require.NoError(t, s.EnsureService(lastIdx, "foo", &structs.NodeService{
 			Kind:           structs.ServiceKindConnectProxy,
 			ID:             "payments-proxy",
@@ -1353,9 +1365,6 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 				newSN("ap1", "finance", "billing"): {
 					Protocol: "http",
 				},
-				newSN("ap1", "finance", "payments"): {
-					Protocol: "http",
-				},
 				newSN("ap1", "finance", "resolver"): {
 					Protocol: "http",
 				},
@@ -1366,7 +1375,7 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 		}
 		idx, got, err := s.ExportedServicesForPeer(ws, id, "dc1")
 		require.NoError(t, err)
-		require.Equal(t, lastIdx-1 /*skip payment proxy write*/, idx)
+		require.Equal(t, lastIdx, idx)
 		require.Equal(t, expect, got)
 	})
 
@@ -1389,9 +1398,6 @@ func TestStateStore_ExportedServicesForPeer_Enterprise(t *testing.T) {
 				// NOTE: no payments-proxy here
 			},
 			DiscoChains: map[structs.ServiceName]structs.ExportedDiscoveryChainInfo{
-				newSN("ap1", "finance", "payments"): {
-					Protocol: "http",
-				},
 				newSN("ap1", "finance", "resolver"): {
 					Protocol: "http",
 				},
