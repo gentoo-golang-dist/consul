@@ -48,7 +48,6 @@ func TestServerRequestRateLimit(t *testing.T) {
 		cmd         string
 		mode        string
 		operations  []operation
-		mode        string
 	}
 
 	// getKV and putKV are net/RPC calls
