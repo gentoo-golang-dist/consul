@@ -131,7 +131,7 @@ func TestTrafficManagement_ServiceResolverDefaultSubset(t *testing.T) {
 		libassert.AssertServiceHasHealthyInstances(t, node, libservice.StaticServerServiceName, true, 3)
 
 		// static-client upstream should connect to static-server-v2 because the default subset value is to v2 set in the service resolver
-		libassert.AssertFortioName(t, fmt.Sprintf("http://localhost:%d", port), "static-server-v2")
+		libassert.AssertFortioName(t, fmt.Sprintf("http://localhost:%d", port), "static-server-v2", "")
 	}
 
 	for _, tc := range tcs {

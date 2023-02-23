@@ -133,7 +133,7 @@ func BasicPeeringTwoClustersSetup(
 	libassert.AssertUpstreamEndpointStatus(t, adminPort, fmt.Sprintf("static-server.default.%s.external", DialingPeerName), "HEALTHY", 1)
 	_, port := clientSidecarService.GetAddr()
 	libassert.HTTPServiceEchoes(t, "localhost", port, "")
-	libassert.AssertFortioName(t, fmt.Sprintf("http://localhost:%d", port), "static-server")
+	libassert.AssertFortioName(t, fmt.Sprintf("http://localhost:%d", port), "static-server", "")
 
 	return &BuiltCluster{
 			Cluster:   acceptingCluster,
@@ -215,6 +215,9 @@ func NewPeeringCluster(
 	require.NotEmpty(t, buildOpts.Datacenter)
 	require.True(t, numServers > 0)
 
+	// TODO: make this configurable by the caller?
+	const numClients = 2
+
 	opts := libcluster.BuildOptions{
 		Datacenter:             buildOpts.Datacenter,
 		InjectAutoEncryption:   buildOpts.InjectAutoEncryption,
@@ -239,7 +242,7 @@ func NewPeeringCluster(
 		retryJoin = append(retryJoin, fmt.Sprintf("agent-%d", i))
 	}
 
-	// Add a stable client to register the service
+	// Add numClients static clients to register the service
 	configbuiilder := libcluster.NewConfigBuilder(ctx).
 		Client().
 		Peering(true).
@@ -247,13 +250,13 @@ func NewPeeringCluster(
 	clientConf := configbuiilder.ToAgentConfig(t)
 	t.Logf("%s client config: \n%s", opts.Datacenter, clientConf.JSON)
 
-	require.NoError(t, cluster.AddN(*clientConf, 1, true))
+	require.NoError(t, cluster.AddN(*clientConf, numClients, true))
 
 	// Use the client agent as the HTTP endpoint since we will not rotate it in many tests.
 	clientNode := cluster.Agents[numServers]
 	client := clientNode.GetClient()
 	libcluster.WaitForLeader(t, cluster, client)
-	libcluster.WaitForMembers(t, client, numServers+1)
+	libcluster.WaitForMembers(t, client, numServers+numClients)
 
 	// Default Proxy Settings
 	ok, err := utils.ApplyDefaultProxySettings(client)
