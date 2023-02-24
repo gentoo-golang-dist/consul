@@ -127,7 +127,7 @@ func TestTrafficManagement_ServiceResolverSubsetOnlyPassing(t *testing.T) {
 		libassert.AssertUpstreamEndpointStatus(t, adminPort, "test.static-server.default", "UNHEALTHY", 1)
 
 		// static-client upstream should connect to static-server-v2 because the default subset value is to v2 set in the service resolver
-		libassert.AssertFortioName(t, fmt.Sprintf("http://localhost:%d", port), libservice.StaticServerServiceName, "")
+		libassert.AssertFortioName(t, fmt.Sprintf("http://localhost:%d", port), libservice.StaticServerServiceName)
 
 		// ###########################
 		// ## with onlypassing=false
