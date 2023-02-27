@@ -183,7 +183,7 @@ func TestHTTPRouteFlattening(t *testing.T) {
 	//create gateway service
 	gatewayService, err := libservice.NewGatewayService(context.Background(), gatewayName, "api", cluster.Agents[0], listenerPort)
 	require.NoError(t, err)
-	libassert.CatalogServiceExists(t, client, gatewayName)
+	libassert.CatalogServiceExists(t, client, gatewayName, nil)
 
 	//make sure config entries have been properly created
 	require.Eventually(t, func() bool {

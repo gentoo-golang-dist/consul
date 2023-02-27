@@ -157,8 +157,8 @@ func createService(t *testing.T, cluster *libcluster.Cluster, serviceOpts *libse
 	service, _, err := libservice.CreateAndRegisterStaticServerAndSidecar(node, serviceOpts, containerArgs...)
 	assert.NoError(t, err)
 
-	libassert.CatalogServiceExists(t, client, serviceOpts.Name+"-sidecar-proxy")
-	libassert.CatalogServiceExists(t, client, serviceOpts.Name)
+	libassert.CatalogServiceExists(t, client, serviceOpts.Name+"-sidecar-proxy", nil)
+	libassert.CatalogServiceExists(t, client, serviceOpts.Name, nil)
 
 	return service
 
@@ -178,7 +178,7 @@ func createServices(t *testing.T, cluster *libcluster.Cluster, ports ...int) (li
 
 	gatewayService, err := libservice.NewGatewayService(context.Background(), "api-gateway", "api", cluster.Agents[0], ports...)
 	require.NoError(t, err)
-	libassert.CatalogServiceExists(t, client, "api-gateway")
+	libassert.CatalogServiceExists(t, client, "api-gateway", nil)
 
 	return clientConnectProxy, gatewayService
 }
