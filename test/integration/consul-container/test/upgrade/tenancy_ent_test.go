@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	libcluster "github.com/hashicorp/consul/test/integration/consul-container/libs/cluster"
+	libservice "github.com/hashicorp/consul/test/integration/consul-container/libs/service"
 	"github.com/hashicorp/consul/test/integration/consul-container/libs/utils"
 )
 
@@ -29,6 +30,7 @@ func TestLatestGAServersWithCurrentClients_PartitionCRUD(t *testing.T) {
 			// CRUD partitions
 			partition, _, err := client.Partitions().Read(ctx, "default", nil)
 			require.NoError(t, err)
+			fmt.Printf("%+v\n", partition)
 			require.NotNil(t, partition)
 			require.Equal(t, "default", partition.Name)
 
@@ -131,15 +133,17 @@ func testLatestGAServersWithCurrentClients_TenancyCRUD(
 	)
 
 	// Create initial cluster
-	Cluster := serversCluster(t, numServers, utils.LatestImageName, utils.LatestVersion)
-	clientsCreate(t, numClients, utils.LatestImageName, utils.LatestVersion, Cluster)
+	cluster := serversCluster(t, numServers, utils.LatestImageName, utils.LatestVersion)
+	libservice.ClientsCreate(t, numClients, utils.LatestImageName, utils.LatestVersion, cluster)
 
-	client := Cluster.APIClient(0)
-	libcluster.WaitForLeader(t, Cluster, client)
+	client := cluster.APIClient(0)
+	libcluster.WaitForLeader(t, cluster, client)
 	libcluster.WaitForMembers(t, client, 5)
 
 	testutil.RunStep(t, "Create "+tenancyName, func(t *testing.T) {
+		fmt.Println("!!!!!!!")
 		createFn(t, client)
+		fmt.Println("!!!!DONE!!!!")
 	})
 
 	ctx := context.Background()
@@ -153,7 +157,7 @@ func testLatestGAServersWithCurrentClients_TenancyCRUD(
 
 	testutil.RunStep(t, "Check "+tenancyName+" after upgrade", func(t *testing.T) {
 		// Upgrade nodes
-		leader, err := Cluster.Leader()
+		leader, err := cluster.Leader()
 		require.NoError(t, err)
 
 		// upgrade things in the following order:
@@ -163,11 +167,11 @@ func testLatestGAServersWithCurrentClients_TenancyCRUD(
 		// 3. clients
 		var upgradeOrder []libcluster.Agent
 
-		followers, err := Cluster.Followers()
+		followers, err := cluster.Followers()
 		require.NoError(t, err)
 		upgradeOrder = append(upgradeOrder, followers...)
 		upgradeOrder = append(upgradeOrder, leader)
-		upgradeOrder = append(upgradeOrder, Cluster.Clients()...)
+		upgradeOrder = append(upgradeOrder, cluster.Clients()...)
 
 		for _, n := range upgradeOrder {
 			conf := n.GetConfig()
@@ -211,13 +215,13 @@ func testLatestGAServersWithCurrentClients_TenancyCRUD(
 
 			client := n.GetClient()
 
-			libcluster.WaitForLeader(t, Cluster, nil)
+			libcluster.WaitForLeader(t, cluster, nil)
 			libcluster.WaitForMembers(t, client, 5)
 		}
 
 		//get the client again as it changed after upgrade.
-		client := Cluster.APIClient(0)
-		libcluster.WaitForLeader(t, Cluster, client)
+		client := cluster.APIClient(0)
+		libcluster.WaitForLeader(t, cluster, client)
 
 		// Read data again
 		readFn(t, client)
@@ -225,28 +229,28 @@ func testLatestGAServersWithCurrentClients_TenancyCRUD(
 
 	// Terminate the cluster for the snapshot test
 	testutil.RunStep(t, "Terminate the cluster", func(t *testing.T) {
-		require.NoError(t, Cluster.Terminate())
+		require.NoError(t, cluster.Terminate())
 	})
 
 	{ // Clear these so they super break if you tried to use them.
-		Cluster = nil
+		cluster = nil
 		client = nil
 	}
 
 	// Create a fresh cluster from scratch
-	Cluster2 := serversCluster(t, numServers, utils.TargetImageName, utils.TargetVersion)
-	clientsCreate(t, numClients, utils.LatestImageName, utils.LatestVersion, Cluster2)
+	cluster2 := serversCluster(t, numServers, utils.TargetImageName, utils.TargetVersion)
+	libservice.ClientsCreate(t, numClients, utils.LatestImageName, utils.LatestVersion, cluster2)
 
-	client2 := Cluster2.APIClient(0)
+	client2 := cluster2.APIClient(0)
 
 	testutil.RunStep(t, "Restore saved snapshot", func(t *testing.T) {
-		libcluster.WaitForLeader(t, Cluster2, client2)
+		libcluster.WaitForLeader(t, cluster2, client2)
 		libcluster.WaitForMembers(t, client2, 5)
 
 		// Restore the saved snapshot
 		require.NoError(t, client2.Snapshot().Restore(nil, snapshot))
 
-		libcluster.WaitForLeader(t, Cluster2, client2)
+		libcluster.WaitForLeader(t, cluster2, client2)
 
 		// make sure we still have the right data
 		readFn(t, client2)
