@@ -39,6 +39,9 @@ event "prepare" {
 }
 
 
+## These are promotion and post-publish events
+## they should be added to the end of the file after the verify event stanza.
+
 event "trigger-staging" {
 // This event is dispatched by the bob trigger-promotion command
 // and is required - do not delete.
