@@ -6,7 +6,6 @@ package upgrade
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"testing"
 
@@ -204,10 +203,7 @@ func testLatestGAServersWithCurrentClients_TenancyCRUD(
 
 			selfAfter, err := n.GetClient().Agent().Self()
 			require.NoError(t, err)
-			require.Truef(t,
-				(selfBefore["Config"]["Version"] != selfAfter["Config"]["Version"]) || (selfBefore["Config"]["Revision"] != selfAfter["Config"]["Revision"]),
-				fmt.Sprintf("upgraded version must be different (%s, %s), (%s, %s)", selfBefore["Config"]["Version"], selfBefore["Config"]["Revision"], selfAfter["Config"]["Version"], selfAfter["Config"]["Revision"]),
-			)
+			require.NotEqual(t, selfBefore["Config"]["Version"], selfAfter["Config"]["Version"])
 
 			client := n.GetClient()
 
