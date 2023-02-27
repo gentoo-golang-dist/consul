@@ -24,9 +24,9 @@ const (
 )
 
 // CatalogServiceExists verifies the service name exists in the Consul catalog
-func CatalogServiceExists(t *testing.T, c *api.Client, svc string, opts *api.QueryOptions) {
+func CatalogServiceExists(t *testing.T, c *api.Client, svc string) {
 	retry.Run(t, func(r *retry.R) {
-		services, _, err := c.Catalog().Service(svc, "", opts)
+		services, _, err := c.Catalog().Service(svc, "", nil)
 		if err != nil {
 			r.Fatal("error reading service data")
 		}
