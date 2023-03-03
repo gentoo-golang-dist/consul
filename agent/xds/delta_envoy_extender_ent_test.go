@@ -268,7 +268,7 @@ func TestEnvoyExtenderWithSnapshot(t *testing.T) {
 		{
 			name: "lambda-terminating-gateway",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-				return proxycfg.TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaService(t)
+				return proxycfg.TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaService(t, nil)
 			},
 		},
 		{

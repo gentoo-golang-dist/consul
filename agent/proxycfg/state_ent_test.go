@@ -1212,7 +1212,17 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 			},
 		},
 	}
-	barDBResolver := &structs.ConfigEntryResponse{}
+	barDBResolver := &structs.ConfigEntryResponse{
+		Entry: &structs.ServiceResolverConfigEntry{
+			Name:           "db",
+			Kind:           structs.ServiceResolver,
+			EnterpriseMeta: fooMeta,
+			Redirect: &structs.ServiceResolverRedirect{
+				Service:    "db",
+				Datacenter: "dc2",
+			},
+		},
+	}
 
 	type verificationStage struct {
 		requiredWatches map[string]verifyWatchRequest
@@ -1474,8 +1484,9 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 						require.True(t, snap.TerminatingGateway.ServiceResolversSet[fooDB])
 						require.True(t, snap.TerminatingGateway.ServiceResolversSet[barDB])
 
-						require.Len(t, snap.TerminatingGateway.ServiceResolvers, 1)
+						require.Len(t, snap.TerminatingGateway.ServiceResolvers, 2)
 						require.Equal(t, fooDBResolver.Entry, snap.TerminatingGateway.ServiceResolvers[fooDB])
+						require.Equal(t, barDBResolver.Entry, snap.TerminatingGateway.ServiceResolvers[barDB])
 					},
 				},
 				{
@@ -1513,13 +1524,15 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 						require.Len(t, snap.TerminatingGateway.WatchedResolvers, 1)
 						require.Contains(t, snap.TerminatingGateway.WatchedResolvers, barDB)
 
+						require.Len(t, snap.TerminatingGateway.ServiceResolvers, 1)
+						require.Equal(t, barDBResolver.Entry, snap.TerminatingGateway.ServiceResolvers[barDB])
+
 						require.Len(t, snap.TerminatingGateway.GatewayServices, 1)
 						require.Contains(t, snap.TerminatingGateway.GatewayServices, barDB)
 
 						// There was no update event for bar DB's leaf/endpoints, so length is 0
 						require.Len(t, snap.TerminatingGateway.ServiceGroups, 0)
 						require.Len(t, snap.TerminatingGateway.ServiceLeaves, 0)
-						require.Len(t, snap.TerminatingGateway.ServiceResolvers, 0)
 					},
 				},
 			},
