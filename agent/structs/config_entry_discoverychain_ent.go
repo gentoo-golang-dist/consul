@@ -107,3 +107,9 @@ func (req *DiscoveryChainRequest) WithEnterpriseMeta(entMeta *acl.EnterpriseMeta
 		req.EvaluateInPartition = entMeta.Partition
 	}
 }
+
+// ValidateEnterprise validates that enterprise fields are only set
+// with enterprise binaries.
+func (f *ServiceResolverFailoverPolicy) ValidateEnterprise() error {
+	return nil
+}

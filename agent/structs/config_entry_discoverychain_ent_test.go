@@ -890,6 +890,32 @@ func TestValidateWithPartition(t *testing.T) {
 		require.Error(t, config.Validate(), "Partition is not allowed with Datacenter")
 	}
 	{
+		config := &ServiceResolverConfigEntry{
+			Kind: ServiceResolver,
+			Name: "test",
+			Failover: map[string]ServiceResolverFailover{
+				"*": {
+					Service: "test",
+					Policy:  &ServiceResolverFailoverPolicy{Mode: "fake"},
+				},
+			},
+		}
+		require.EqualError(t, config.Validate(), `Bad Failover["*"]: Policy must be one of '', 'default', or 'order-by-locality'`)
+	}
+	for _, mode := range []string{"order-by-locality", "default", ""} {
+		config := &ServiceResolverConfigEntry{
+			Kind: ServiceResolver,
+			Name: "test",
+			Failover: map[string]ServiceResolverFailover{
+				"*": {
+					Service: "test",
+					Policy:  &ServiceResolverFailoverPolicy{Mode: mode},
+				},
+			},
+		}
+		require.NoError(t, config.Validate())
+	}
+	{
 		config := ServiceResolverConfigEntry{
 			Kind: ServiceResolver,
 			Name: "test",

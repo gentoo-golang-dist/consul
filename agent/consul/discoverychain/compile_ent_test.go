@@ -24,7 +24,8 @@ func TestCompile_Enterprise(t *testing.T) {
 		"resolver":                 testcase_ResolverEnterprise(),
 		"router-splitter-resolver": testcase_RouterSplitterResolver(),
 		"target failover":          testcase_Failover_TargetsEnterprise(),
-		"redirect to cluster peer": testcase_Redirect_ClusterPeerEnterprise(),
+		"target failover with proxy-defaults policy": testcase_Failover_ProxyDefaultsPolicy_TargetsEnterprise(),
+		"redirect to cluster peer":                   testcase_Redirect_ClusterPeerEnterprise(),
 	}
 
 	for name, tc := range cases {
@@ -121,7 +122,7 @@ func testcase_DefaultChainEnterprise() compileTestCase {
 	return compileTestCase{entries: entries, expect: expect}
 }
 
-func testcase_Failover_TargetsEnterprise() compileTestCase {
+func testcase_Failover_ProxyDefaultsPolicy_TargetsEnterprise() compileTestCase {
 	fooZipMeta := acl.EnterpriseMeta{Namespace: "foo", Partition: "zip"}
 	entries := newEntries()
 
@@ -129,6 +130,7 @@ func testcase_Failover_TargetsEnterprise() compileTestCase {
 		Kind:           structs.ProxyDefaults,
 		Name:           structs.ProxyConfigGlobal,
 		EnterpriseMeta: fooZipMeta,
+		FailoverPolicy: &structs.ServiceResolverFailoverPolicy{Mode: "order-by-locality"},
 	})
 
 	entries.AddResolvers(
@@ -166,6 +168,93 @@ func testcase_Failover_TargetsEnterprise() compileTestCase {
 							"main.ns1.default.external.cluster-01",
 							"main.default.default.external.cluster-02",
 						},
+						Policy: &structs.ServiceResolverFailoverPolicy{Mode: "order-by-locality"},
+					},
+				},
+			},
+		},
+		Targets: map[string]*structs.DiscoveryTarget{
+			"main.foo.zip.dc1": newTarget(structs.DiscoveryTargetOpts{
+				Service:    "main",
+				Namespace:  "foo",
+				Partition:  "zip",
+				Datacenter: "dc1",
+			}, nil),
+			"main.foo.ap1.dc1": newTarget(structs.DiscoveryTargetOpts{
+				Service:    "main",
+				Namespace:  "foo",
+				Partition:  "ap1",
+				Datacenter: "dc1",
+			}, nil),
+			"main.ns1.zip.dc1": newTarget(structs.DiscoveryTargetOpts{
+				Service:    "main",
+				Namespace:  "ns1",
+				Partition:  "zip",
+				Datacenter: "dc1",
+			}, nil),
+			"main.ns1.default.external.cluster-01": newTarget(structs.DiscoveryTargetOpts{
+				Service:   "main",
+				Namespace: "ns1",
+				Peer:      "cluster-01",
+			}, func(t *structs.DiscoveryTarget) {
+				t.SNI = ""
+				t.Name = ""
+				t.Datacenter = ""
+			}),
+			"main.default.default.external.cluster-02": newTarget(structs.DiscoveryTargetOpts{
+				Service: "main",
+				Peer:    "cluster-02",
+			}, func(t *structs.DiscoveryTarget) {
+				t.SNI = ""
+				t.Name = ""
+				t.Datacenter = ""
+			}),
+		},
+	}
+	return compileTestCase{entries: entries, expect: expect}
+}
+
+func testcase_Failover_TargetsEnterprise() compileTestCase {
+	fooZipMeta := acl.EnterpriseMeta{Namespace: "foo", Partition: "zip"}
+	entries := newEntries()
+
+	entries.AddResolvers(
+		&structs.ServiceResolverConfigEntry{
+			Kind:           "service-resolver",
+			Name:           "main",
+			EnterpriseMeta: fooZipMeta,
+			Failover: map[string]structs.ServiceResolverFailover{
+				"*": {
+					Targets: []structs.ServiceResolverFailoverTarget{
+						{Partition: "ap1"},
+						{Namespace: "ns1"},
+						{Peer: "cluster-01", Namespace: "ns1"},
+						{Peer: "cluster-02"},
+					},
+					Policy: &structs.ServiceResolverFailoverPolicy{Mode: "order-by-locality"},
+				},
+			},
+		},
+	)
+
+	expect := &structs.CompiledDiscoveryChain{
+		Protocol:  "tcp",
+		StartNode: "resolver:main.foo.zip.dc1",
+		Nodes: map[string]*structs.DiscoveryGraphNode{
+			"resolver:main.foo.zip.dc1": {
+				Type: structs.DiscoveryGraphNodeTypeResolver,
+				Name: "main.foo.zip.dc1",
+				Resolver: &structs.DiscoveryResolver{
+					ConnectTimeout: 5 * time.Second,
+					Target:         "main.foo.zip.dc1",
+					Failover: &structs.DiscoveryFailover{
+						Targets: []string{
+							"main.foo.ap1.dc1",
+							"main.ns1.zip.dc1",
+							"main.ns1.default.external.cluster-01",
+							"main.default.default.external.cluster-02",
+						},
+						Policy: &structs.ServiceResolverFailoverPolicy{Mode: "order-by-locality"},
 					},
 				},
 			},
