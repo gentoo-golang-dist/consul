@@ -1,0 +1,3 @@
+```release-note:bug
+api: Fix a bug that causes partition to be ignored when creating a namespace [[GH-12845](https://github.com/hashicorp/consul/issues/12845)]
+```

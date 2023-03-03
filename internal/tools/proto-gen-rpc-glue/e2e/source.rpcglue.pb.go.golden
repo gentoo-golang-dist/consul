@@ -28,14 +28,6 @@ func (msg *ExampleWriteRequest) HasTimedOut(start time.Time, rpcHoldTimeout time
 	return msg.WriteRequest.HasTimedOut(start, rpcHoldTimeout, a, b)
 }
 
-// Timeout implements structs.RPCInfo
-func (msg *ExampleWriteRequest) Timeout(rpcHoldTimeout time.Duration, a time.Duration, b time.Duration) time.Duration {
-	if msg == nil || msg.WriteRequest == nil {
-		return 0
-	}
-	return msg.WriteRequest.Timeout(rpcHoldTimeout, a, b)
-}
-
 // IsRead implements structs.RPCInfo
 func (msg *ExampleWriteRequest) IsRead() bool {
 	return false
@@ -88,14 +80,6 @@ func (msg *ExampleReadRequest) HasTimedOut(start time.Time, rpcHoldTimeout time.
 		return false, nil
 	}
 	return msg.ReadRequest.HasTimedOut(start, rpcHoldTimeout, a, b)
-}
-
-// Timeout implements structs.RPCInfo
-func (msg *ExampleReadRequest) Timeout(rpcHoldTimeout time.Duration, a time.Duration, b time.Duration) time.Duration {
-	if msg == nil || msg.ReadRequest == nil {
-		return 0
-	}
-	return msg.ReadRequest.Timeout(rpcHoldTimeout, a, b)
 }
 
 // SetTokenSecret implements structs.RPCInfo
@@ -152,14 +136,6 @@ func (msg *ExampleQueryOptions) HasTimedOut(start time.Time, rpcHoldTimeout time
 		return false, nil
 	}
 	return msg.QueryOptions.HasTimedOut(start, rpcHoldTimeout, a, b)
-}
-
-// Timeout implements structs.RPCInfo
-func (msg *ExampleQueryOptions) Timeout(rpcHoldTimeout time.Duration, a time.Duration, b time.Duration) time.Duration {
-	if msg == nil || msg.QueryOptions == nil {
-		return 0
-	}
-	return msg.QueryOptions.Timeout(rpcHoldTimeout, a, b)
 }
 
 // SetTokenSecret implements structs.RPCInfo
@@ -285,12 +261,6 @@ func (msg *ExampleReadTODO) HasTimedOut(start time.Time, rpcHoldTimeout time.Dur
 	return time.Since(start) > rpcHoldTimeout, nil
 }
 
-// Timeout implements structs.RPCInfo
-func (msg *ExampleReadTODO) Timeout(rpcHoldTimeout time.Duration, a time.Duration, b time.Duration) time.Duration {
-	// TODO(peering): figure out read semantics here
-	return rpcHoldTimeout
-}
-
 // SetTokenSecret implements structs.RPCInfo
 func (msg *ExampleReadTODO) SetTokenSecret(s string) {
 	// TODO(peering): figure out read semantics here
@@ -329,12 +299,6 @@ func (msg *ExampleLeaderReadTODO) HasTimedOut(start time.Time, rpcHoldTimeout ti
 	return time.Since(start) > rpcHoldTimeout, nil
 }
 
-// Timeout implements structs.RPCInfo
-func (msg *ExampleLeaderReadTODO) Timeout(rpcHoldTimeout time.Duration, a time.Duration, b time.Duration) time.Duration {
-	// TODO(peering): figure out read semantics here
-	return rpcHoldTimeout
-}
-
 // SetTokenSecret implements structs.RPCInfo
 func (msg *ExampleLeaderReadTODO) SetTokenSecret(s string) {
 	// TODO(peering): figure out read semantics here
@@ -370,12 +334,6 @@ func (msg *ExampleWriteTODO) HasTimedOut(start time.Time, rpcHoldTimeout time.Du
 	return time.Since(start) > rpcHoldTimeout, nil
 }
 
-// Timeout implements structs.RPCInfo
-func (msg *ExampleWriteTODO) Timeout(rpcHoldTimeout time.Duration, a time.Duration, b time.Duration) time.Duration {
-	// TODO(peering): figure out write semantics here
-	return rpcHoldTimeout
-}
-
 // SetTokenSecret implements structs.RPCInfo
 func (msg *ExampleWriteTODO) SetTokenSecret(s string) {
 	// TODO(peering): figure out write semantics here
@@ -398,14 +356,6 @@ func (msg *AltExampleWriteRequest) HasTimedOut(start time.Time, rpcHoldTimeout t
 		return false, nil
 	}
 	return msg.AltWriteRequest.HasTimedOut(start, rpcHoldTimeout, a, b)
-}
-
-// Timeout implements structs.RPCInfo
-func (msg *AltExampleWriteRequest) Timeout(rpcHoldTimeout time.Duration, a time.Duration, b time.Duration) time.Duration {
-	if msg == nil || msg.AltWriteRequest == nil {
-		return 0
-	}
-	return msg.AltWriteRequest.Timeout(rpcHoldTimeout, a, b)
 }
 
 // IsRead implements structs.RPCInfo
@@ -454,14 +404,6 @@ func (msg *AltExampleReadRequest) HasTimedOut(start time.Time, rpcHoldTimeout ti
 	return msg.AltReadRequest.HasTimedOut(start, rpcHoldTimeout, a, b)
 }
 
-// Timeout implements structs.RPCInfo
-func (msg *AltExampleReadRequest) Timeout(rpcHoldTimeout time.Duration, a time.Duration, b time.Duration) time.Duration {
-	if msg == nil || msg.AltReadRequest == nil {
-		return 0
-	}
-	return msg.AltReadRequest.Timeout(rpcHoldTimeout, a, b)
-}
-
 // SetTokenSecret implements structs.RPCInfo
 func (msg *AltExampleReadRequest) SetTokenSecret(s string) {
 	// TODO: initialize if nil
@@ -500,14 +442,6 @@ func (msg *AltExampleQueryOptions) HasTimedOut(start time.Time, rpcHoldTimeout t
 		return false, nil
 	}
 	return msg.AltQueryOptions.HasTimedOut(start, rpcHoldTimeout, a, b)
-}
-
-// Timeout implements structs.RPCInfo
-func (msg *AltExampleQueryOptions) Timeout(rpcHoldTimeout time.Duration, a time.Duration, b time.Duration) time.Duration {
-	if msg == nil || msg.AltQueryOptions == nil {
-		return 0
-	}
-	return msg.AltQueryOptions.Timeout(rpcHoldTimeout, a, b)
 }
 
 // SetTokenSecret implements structs.RPCInfo
