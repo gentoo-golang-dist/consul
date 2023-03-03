@@ -11,7 +11,7 @@ import (
 	consulapi "github.com/hashicorp/consul/api"
 )
 
-func TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaService(t testing.T, extraUpdateEvents ...UpdateEvent) *ConfigSnapshot {
+func TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaService(t testing.T, extraUpdateEvents []UpdateEvent, finalUpdateEvents ...UpdateEvent) *ConfigSnapshot {
 	var (
 		web   = structs.NewServiceName("web", &acl.EnterpriseMeta{Namespace: "web-ns", Partition: "web-part"})
 		api   = structs.NewServiceName("api", &acl.EnterpriseMeta{Namespace: "api-ns"})
@@ -251,13 +251,15 @@ func TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaService(t testing.T
 			},
 		})
 
+	updateEvents = append(updateEvents, finalUpdateEvents...)
+
 	return TestConfigSnapshotTerminatingGateway(t, false, nil, updateEvents)
 }
 
 func TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaServiceAndServiceResolvers(t testing.T) *ConfigSnapshot {
 	web := structs.NewServiceName("web", &acl.EnterpriseMeta{Namespace: "web-ns", Partition: "web-part"})
 
-	return TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaService(t,
+	return TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaService(t, nil,
 		UpdateEvent{
 			CorrelationID: serviceResolverIDPrefix + web.String(),
 			Result: &structs.ConfigEntryResponse{
