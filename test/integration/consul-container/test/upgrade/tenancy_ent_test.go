@@ -135,17 +135,23 @@ func testLatestGAServersWithCurrentClients_TenancyCRUD(
 	)
 
 	// Create initial cluster
-	cluster := serversCluster(t, numServers, utils.LatestImageName, utils.LatestVersion)
-	libservice.ClientsCreate(t, numClients, utils.LatestImageName, utils.LatestVersion, cluster)
+	cluster, _, _ := libtopology.NewCluster(t, &libtopology.ClusterConfig{
+		NumServers: numServers,
+		NumClients: numClients,
+		BuildOpts: &libcluster.BuildOptions{
+			Datacenter:      "dc1",
+			ConsulImageName: utils.LatestImageName,
+			ConsulVersion:   utils.LatestVersion,
+		},
+		ApplyDefaultProxySettings: true,
+	})
 
 	client := cluster.APIClient(0)
 	libcluster.WaitForLeader(t, cluster, client)
 	libcluster.WaitForMembers(t, client, 5)
 
 	testutil.RunStep(t, "Create "+tenancyName, func(t *testing.T) {
-		fmt.Println("!!!!!!!")
 		createFn(t, client)
-		fmt.Println("!!!!DONE!!!!")
 	})
 
 	ctx := context.Background()
@@ -240,9 +246,16 @@ func testLatestGAServersWithCurrentClients_TenancyCRUD(
 	}
 
 	// Create a fresh cluster from scratch
-	cluster2 := serversCluster(t, numServers, utils.TargetImageName, utils.TargetVersion)
-	libservice.ClientsCreate(t, numClients, utils.LatestImageName, utils.LatestVersion, cluster2)
-
+	cluster2, _, _ := libtopology.NewCluster(t, &libtopology.ClusterConfig{
+		NumServers: numServers,
+		NumClients: numClients,
+		BuildOpts: &libcluster.BuildOptions{
+			Datacenter:      "dc1",
+			ConsulImageName: utils.LatestImageName,
+			ConsulVersion:   utils.LatestVersion,
+		},
+		ApplyDefaultProxySettings: true,
+	})
 	client2 := cluster2.APIClient(0)
 
 	testutil.RunStep(t, "Restore saved snapshot", func(t *testing.T) {
@@ -428,12 +441,11 @@ func TestPartition_Discovery_Chain(t *testing.T) {
 		assertionAdditionalResources()
 	}
 
-	targetVersion := utils.TargetVersion
 	for _, oldVersion := range UpgradeFromVersions {
 		for _, tc := range tcs {
-			t.Run(fmt.Sprintf("%s upgrade from %s to %s", tc.name, oldVersion, targetVersion),
+			t.Run(fmt.Sprintf("%s upgrade from %s to %s", tc.name, oldVersion, utils.TargetVersion),
 				func(t *testing.T) {
-					run(t, tc, oldVersion, targetVersion)
+					run(t, tc, oldVersion, utils.TargetVersion)
 				})
 		}
 	}
