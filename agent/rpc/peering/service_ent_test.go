@@ -406,17 +406,27 @@ func upsertPartitionACLs(t *testing.T, store *state.Store) {
 }
 
 func TestPeeringService_RemoteInfo(t *testing.T) {
+	s1Locality := structs.Locality{
+		Region: "us-west-1",
+		Zone:   "us-west-1a",
+	}
 	s1 := newTestServer(t, func(c *consul.Config) {
 		c.Datacenter = "dc1"
 		c.PrimaryDatacenter = "dc1"
 		c.GRPCTLSPort = freeport.GetOne(t)
+		c.Locality = s1Locality
 	})
 	client1 := pbpeering.NewPeeringServiceClient(s1.ClientConn(t))
 
+	s2Locality := structs.Locality{
+		Region: "us-west-2",
+		Zone:   "us-west-2a",
+	}
 	s2 := newTestServer(t, func(c *consul.Config) {
 		c.Datacenter = "dc2"
 		c.PrimaryDatacenter = "dc2"
 		c.GRPCTLSPort = freeport.GetOne(t)
+		c.Locality = s2Locality
 	})
 	client2 := pbpeering.NewPeeringServiceClient(s2.ClientConn(t))
 
@@ -441,6 +451,7 @@ func TestPeeringService_RemoteInfo(t *testing.T) {
 
 		require.Equal(t, "dc1", token.Remote.Datacenter)
 		require.Equal(t, "test-part1", token.Remote.Partition)
+		require.Equal(t, s1Locality, token.Remote.Locality)
 	})
 
 	testutil.RunStep(t, "peering dialer has the correct remote info", func(t *testing.T) {
@@ -467,6 +478,7 @@ func TestPeeringService_RemoteInfo(t *testing.T) {
 		require.Equal(t, "my-peer-s1", resp.Peering.Name)
 		require.Equal(t, "dc1", resp.Peering.Remote.Datacenter)
 		require.Equal(t, "test-part1", resp.Peering.Remote.Partition)
+		require.Equal(t, pbpeering.LocalityFromStruct(s1Locality), resp.Peering.Remote.Locality)
 	})
 
 	testutil.RunStep(t, "peering acceptor has the correct remote info", func(t *testing.T) {
@@ -487,5 +499,6 @@ func TestPeeringService_RemoteInfo(t *testing.T) {
 		require.NotNil(t, p)
 		require.Equal(t, "dc2", p.Peering.Remote.Datacenter)
 		require.Equal(t, "test-part2", p.Peering.Remote.Partition)
+		require.Equal(t, pbpeering.LocalityFromStruct(s2Locality), p.Peering.Remote.Locality)
 	})
 }
