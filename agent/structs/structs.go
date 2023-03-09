@@ -1153,7 +1153,7 @@ func (sn *ServiceNode) CompoundServiceID() ServiceID {
 	}
 }
 
-func (sn *ServiceNode) CompoundServiceName() PeeredServiceName {
+func (sn *ServiceNode) CompoundServiceName() ServiceName {
 	name := sn.ServiceName
 	if name == "" {
 		name = sn.ServiceID
@@ -1163,14 +1163,10 @@ func (sn *ServiceNode) CompoundServiceName() PeeredServiceName {
 	entMeta := sn.EnterpriseMeta
 	entMeta.Normalize()
 
-	return PeeredServiceName{
-		ServiceName: ServiceName{
-			Name:           name,
-			EnterpriseMeta: entMeta,
-		},
-		Peer: sn.PeerName,
+	return ServiceName{
+		Name:           name,
+		EnterpriseMeta: entMeta,
 	}
-
 }
 
 // Weights represent the weight used by DNS for a given status
