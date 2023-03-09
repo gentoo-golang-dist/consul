@@ -1007,70 +1007,69 @@ jobs:
       - run: *notify-slack-failure
 
   upgrade-integration-test:
-    machine:
-      image: *UBUNTU_CI_IMAGE
-      docker_layer_caching: true
-    parallelism: 3
-    resource_class: large
-    parameters:
-      consul-version:
-        type: enum
-        enum: *consul_versions
-    environment:
-      CONSUL_VERSION: << parameters.consul-version >>
-    steps:
-      - *add-private-ssh-key
-      - checkout
-      # Get go binary from workspace
-      - attach_workspace:
-          at: .
-      # Build the consul:local image from the already built binary
-      - run:
-          command: |
-            sudo rm -rf /usr/local/go
-            wget https://dl.google.com/go/go${GO_VERSION}.linux-amd64.tar.gz
-            sudo tar -C /usr/local -xzvf go${GO_VERSION}.linux-amd64.tar.gz
-          environment:
-            <<: *ENVIRONMENT
-      - run: *install-gotestsum
-      - run: docker build -t hashicorp/consul-enterprise:local -f ./build-support/docker/Consul-Dev.dockerfile .
-      - run:
-          name: Upgrade Integration Tests
-          command: |
-            mkdir -p /tmp/test-results/
-            cd ./test/integration/consul-container
-            docker run --rm hashicorp/consul-enterprise:local consul version
-            gotestsum \
-              --raw-command \
-              --format=short-verbose \
-              --debug \
-              --rerun-fails=3 \
-              --packages="./..." \
-              -- \
-              go test \
-              -p=4 \
-              -tags "${GOTAGS}" \
-              -timeout=30m \
-              -json \
-              ./.../upgrade/ \
-              --target-image hashicorp/consul-enterprise \
-              --target-version local \
-              --latest-image hashicorp/consul-enterprise \
-              --latest-version $CONSUL_VERSION
-            ls -lrt
-          environment:
-            # this is needed because of incompatibility between RYUK container and circleci
-            GOTESTSUM_JUNITFILE: /tmp/test-results/results.xml
-            GOTESTSUM_FORMAT: standard-verbose
-            COMPOSE_INTERACTIVE_NO_CLI: 1
-            # tput complains if this isn't set to something.
-            TERM: ansi
-            GOTAGS: "consulent" #GO TAGS for enterprise integration tests
-      - store_test_results:
-          path: *TEST_RESULTS_DIR
-      - store_artifacts:
-          path: *TEST_RESULTS_DIR
-      - run: *notify-slack-failure
+        machine:
+          image: *UBUNTU_CI_IMAGE
+          docker_layer_caching: true
+        parallelism: 3
+        resource_class: large
+        parameters:
+          consul-version:
+            type: enum
+            enum: *consul_versions
+        environment:
+          CONSUL_VERSION: << parameters.consul-version >>
+        steps:
+          - *add-private-ssh-key
+          - checkout
+          # Get go binary from workspace
+          - attach_workspace:
+              at: .
+          # Build the consul:local image from the already built binary
+          - run:
+              command: |
+                sudo rm -rf /usr/local/go
+                wget https://dl.google.com/go/go${GO_VERSION}.linux-amd64.tar.gz
+                sudo tar -C /usr/local -xzvf go${GO_VERSION}.linux-amd64.tar.gz
+              environment:
+                <<: *ENVIRONMENT
+          - run: *install-gotestsum
+          - run: docker build -t hashicorp/consul-enterprise:local -f ./build-support/docker/Consul-Dev.dockerfile .
+          - run:
+              name: Upgrade Integration Tests
+              command: |
+                mkdir -p /tmp/test-results/
+                cd ./test/integration/consul-container
+                docker run --rm hashicorp/consul-enterprise:local consul version
+                gotestsum \
+                  --raw-command \
+                  --format=short-verbose \
+                  --debug \
+                  --packages="./..." \
+                  -- \
+                  go test \
+                  -p=4 \
+                  -tags "${GOTAGS}" \
+                  -timeout=30m \
+                  -json \
+                  ./.../upgrade/ \
+                  --target-image hashicorp/consul-enterprise \
+                  --target-version local \
+                  --latest-image hashicorp/consul-enterprise \
+                  --latest-version $CONSUL_VERSION
+                ls -lrt
+              environment:
+                # this is needed because of incompatibility between RYUK container and circleci
+                GOTESTSUM_JUNITFILE: /tmp/test-results/results.xml
+                GOTESTSUM_FORMAT: standard-verbose
+                COMPOSE_INTERACTIVE_NO_CLI: 1
+                # tput complains if this isn't set to something.
+                TERM: ansi
+                GOTAGS: "consulent" #GO TAGS for enterprise integration tests
+          - store_test_results:
+              path: *TEST_RESULTS_DIR
+          - store_artifacts:
+              path: *TEST_RESULTS_DIR
+          - run: *notify-slack-failure
 
   # Lints all *.dockerfile but don't fail at this time
   dockerfile-lint:
@@ -1512,13 +1511,6 @@ workflows:
           context: *consul_exec_contexts
           requires:
             - dev-build
-      - upgrade-integration-test:
-          requires:
-            - dev-build
-          matrix:
-            parameters:
-              consul-version: *consul_versions
-              
       - noop
       - upgrade-integration-test:
           context: *consul_exec_contexts
