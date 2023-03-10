@@ -19,6 +19,7 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/private/pbcommon"
 	"github.com/hashicorp/consul/proto/private/pbnamespace"
 	"github.com/hashicorp/consul/proto/private/pbpeering"
 	"github.com/hashicorp/consul/proto/private/prototest"
@@ -406,7 +407,7 @@ func upsertPartitionACLs(t *testing.T, store *state.Store) {
 }
 
 func TestPeeringService_RemoteInfo(t *testing.T) {
-	s1Locality := structs.Locality{
+	s1Locality := &structs.Locality{
 		Region: "us-west-1",
 		Zone:   "us-west-1a",
 	}
@@ -418,7 +419,7 @@ func TestPeeringService_RemoteInfo(t *testing.T) {
 	})
 	client1 := pbpeering.NewPeeringServiceClient(s1.ClientConn(t))
 
-	s2Locality := structs.Locality{
+	s2Locality := &structs.Locality{
 		Region: "us-west-2",
 		Zone:   "us-west-2a",
 	}
@@ -478,7 +479,7 @@ func TestPeeringService_RemoteInfo(t *testing.T) {
 		require.Equal(t, "my-peer-s1", resp.Peering.Name)
 		require.Equal(t, "dc1", resp.Peering.Remote.Datacenter)
 		require.Equal(t, "test-part1", resp.Peering.Remote.Partition)
-		require.Equal(t, pbpeering.LocalityFromStruct(s1Locality), resp.Peering.Remote.Locality)
+		require.Equal(t, pbcommon.LocalityToProto(s1Locality), resp.Peering.Remote.Locality)
 	})
 
 	testutil.RunStep(t, "peering acceptor has the correct remote info", func(t *testing.T) {
@@ -499,6 +500,6 @@ func TestPeeringService_RemoteInfo(t *testing.T) {
 		require.NotNil(t, p)
 		require.Equal(t, "dc2", p.Peering.Remote.Datacenter)
 		require.Equal(t, "test-part2", p.Peering.Remote.Partition)
-		require.Equal(t, pbpeering.LocalityFromStruct(s2Locality), p.Peering.Remote.Locality)
+		require.Equal(t, pbcommon.LocalityToProto(s2Locality), p.Peering.Remote.Locality)
 	})
 }

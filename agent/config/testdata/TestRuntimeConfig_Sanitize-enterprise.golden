@@ -398,6 +398,7 @@
             },
             "ID": "",
             "Kind": "",
+            "Locality": null,
             "Meta": {},
             "Name": "foo",
             "Port": 0,
