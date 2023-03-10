@@ -275,8 +275,8 @@ func testLatestGAServersWithCurrentClients_TenancyCRUD(
 func TestPartition_Discovery_Chain(t *testing.T) {
 	t.Parallel()
 	type testcase struct {
-		name       string
-		create     func(*libcluster.Cluster) (libservice.Service, func(), func(), error)
+		name   string
+		create func(*libcluster.Cluster) (libservice.Service, func(), func(), error)
 	}
 	tcs := []testcase{
 		{
