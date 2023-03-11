@@ -310,6 +310,8 @@ jobs:
       - run:
           name: lint container tests
           working_directory: test/integration/consul-container
+          environment:
+            GOTAGS: "consulent"
           command: *lintcmd
       - run: *notify-slack-failure
 
