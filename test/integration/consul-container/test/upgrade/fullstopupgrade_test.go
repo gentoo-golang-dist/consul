@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	goretry "github.com/avast/retry-go"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/api"
@@ -77,30 +76,7 @@ func TestStandardUpgradeToTarget_fromLatest(t *testing.T) {
 		require.NoError(t, client.Agent().ServiceRegister(
 			&api.AgentServiceRegistration{Name: serviceName, Port: 9998},
 		))
-		err = goretry.Do(
-			func() error {
-				ch, errCh := libservice.ServiceHealthBlockingQuery(client, serviceName, index)
-				select {
-				case err := <-errCh:
-					require.NoError(t, err)
-				case service := <-ch:
-					index = service[0].Service.ModifyIndex
-					if len(service) != 1 {
-						return fmt.Errorf("service is %d, want 1", len(service))
-					}
-					if serviceName != service[0].Service.Service {
-						return fmt.Errorf("service name is %s, want %s", service[0].Service.Service, serviceName)
-					}
-					if service[0].Service.Port != 9998 {
-						return fmt.Errorf("service is %d, want 9998", service[0].Service.Port)
-					}
-				}
-				return nil
-			},
-			goretry.Attempts(5),
-			goretry.Delay(time.Second),
-		)
-		require.NoError(t, err)
+		checkServiceHealth(t, client, "api", index)
 
 		// upgrade the cluster to the Target version
 		t.Logf("initiating standard upgrade to version=%q", tc.targetVersion)
@@ -130,4 +106,23 @@ func TestStandardUpgradeToTarget_fromLatest(t *testing.T) {
 			})
 		time.Sleep(1 * time.Second)
 	}
+}
+
+func checkServiceHealth(t *testing.T, client *api.Client, serviceName string, index uint64) {
+	failer := func() *retry.Timer {
+		return &retry.Timer{Timeout: time.Second * 10, Wait: time.Second}
+	}
+	retry.RunWith(failer(), t, func(r *retry.R) {
+		ch, errCh := libservice.ServiceHealthBlockingQuery(client, serviceName, index)
+		select {
+		case err := <-errCh:
+			require.NoError(t, err)
+		case service := <-ch:
+			require.Equal(r, 1, len(service))
+
+			index = service[0].Service.ModifyIndex
+			require.Equal(r, serviceName, service[0].Service.Service)
+			require.Equal(r, 9998, service[0].Service.Port)
+		}
+	})
 }
