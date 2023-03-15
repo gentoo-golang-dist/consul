@@ -89,7 +89,6 @@ func CreateAndRegisterStaticServerAndSidecar(node libcluster.Agent, serviceOpts 
 			},
 		},
 		Namespace: serviceOpts.Namespace,
-		Check:     &agentCheck,
 		Meta:      serviceOpts.Meta,
 		Check: &api.AgentServiceCheck{
 			Name:     "Static Server Listening",
@@ -97,7 +96,6 @@ func CreateAndRegisterStaticServerAndSidecar(node libcluster.Agent, serviceOpts 
 			Interval: "10s",
 			Status:   api.HealthPassing,
 		},
-		Meta: serviceOpts.Meta,
 	}
 	return createAndRegisterStaticServerAndSidecar(node, serviceOpts.GRPCPort, req, containerArgs...)
 }
