@@ -6,13 +6,14 @@ import (
 	"testing"
 
 	"github.com/docker/go-connections/nat"
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/api"
 	libassert "github.com/hashicorp/consul/test/integration/consul-container/libs/assert"
 	libcluster "github.com/hashicorp/consul/test/integration/consul-container/libs/cluster"
 	libservice "github.com/hashicorp/consul/test/integration/consul-container/libs/service"
 	"github.com/hashicorp/consul/test/integration/consul-container/libs/topology"
 	"github.com/hashicorp/consul/test/integration/consul-container/libs/utils"
-	"github.com/stretchr/testify/require"
 )
 
 func TestIngressGateway_GRPC_UpgradeToTarget_fromLatest(t *testing.T) {
@@ -39,7 +40,12 @@ func TestIngressGateway_GRPC_UpgradeToTarget_fromLatest(t *testing.T) {
 
 	const nameS1 = libservice.StaticServerServiceName
 
-	igw, err := libservice.NewGatewayService(context.Background(), nameIG, "ingress", cluster.Servers()[0])
+	gwCfg := libservice.GatewayConfig{
+		Name: nameIG,
+		Kind: "ingress",
+	}
+
+	igw, err := libservice.NewGatewayService(context.Background(), gwCfg, cluster.Servers()[0])
 	require.NoError(t, err)
 
 	// these must be one of the externally-mapped ports from
