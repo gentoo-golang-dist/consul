@@ -4,11 +4,10 @@
 package structs
 
 import (
-	"testing"
-	"time"
-
 	"github.com/hashicorp/hcl"
 	"github.com/stretchr/testify/require"
+	"testing"
+	"time"
 
 	"github.com/hashicorp/consul/acl"
 )
@@ -865,7 +864,7 @@ func TestDecodeConfigEntry_Enterprise(t *testing.T) {
 						  service                  = "carrot"
 						  service_subset           = "kale"
 						  namespace                = "leek"
- 						  partition                = "chard"
+						  partition                = "chard"
 						  prefix_rewrite           = "/alternate"
 						  request_timeout          = "99s"
 						  num_retries              = 12345
@@ -1261,6 +1260,51 @@ func TestDecodeConfigEntry_Enterprise(t *testing.T) {
 					Namespace:     "alt",
 					Partition:     "west",
 					Datacenter:    "dc9",
+				},
+			},
+		},
+		{
+			name: "control-plane-request-limit",
+			snake: `
+				kind = "control-plane-request-limit"
+				name = "foo"
+				meta {
+					"foo" = "bar"
+					"gir" = "zim"
+				}
+				readrate = 500.0
+				writerate = 500.0
+				acl {
+					readrate = 50.0
+					writerate = 10.0
+				}
+			`,
+			camel: `
+				Kind = "control-plane-request-limit"
+				Name = "foo"
+				Meta {
+					"foo" = "bar"
+					"gir" = "zim"
+				}
+				ReadRate = 500.0
+				WriteRate = 500.0
+				ACL {
+					ReadRate = 50.0
+					WriteRate = 10.0
+				}
+			`,
+			expect: &RateLimitIPConfigEntry{
+				Kind: "control-plane-request-limit",
+				Name: "foo",
+				Meta: map[string]string{
+					"foo": "bar",
+					"gir": "zim",
+				},
+				ReadRate:  500.0,
+				WriteRate: 500.0,
+				ACL: &readWriteRatesConfig{
+					ReadRate:  50.0,
+					WriteRate: 10.0,
 				},
 			},
 		},
