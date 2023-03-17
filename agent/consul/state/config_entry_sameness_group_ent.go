@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/configentry"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/go-memdb"
 )
@@ -55,6 +56,33 @@ func (*SamenessGroupDefaultIndex) FromArgs(args ...interface{}) ([]byte, error) 
 	buf := newIndexBuilder(len(partition) + 1)
 	buf.String(partition)
 	return buf.Bytes(), nil
+}
+
+// getExportedServicesConfigEntryTxn is a convenience method for fetching a
+// sameness-group config entries.
+//
+// If an override KEY is present for the requested config entry, the index
+// returned will be 0. Any override VALUE (nil or otherwise) will be returned
+// if there is a KEY match.
+func getSamenessGroupConfigEntryTxn(
+	tx ReadTxn,
+	ws memdb.WatchSet,
+	name string,
+	overrides map[configentry.KindName]structs.ConfigEntry,
+	entMeta *acl.EnterpriseMeta,
+) (uint64, *structs.SamenessGroupConfigEntry, error) {
+	idx, entry, err := configEntryWithOverridesTxn(tx, ws, structs.SamenessGroup, name, overrides, entMeta)
+	if err != nil {
+		return 0, nil, err
+	} else if entry == nil {
+		return idx, nil, nil
+	}
+
+	samenessGroup, ok := entry.(*structs.SamenessGroupConfigEntry)
+	if !ok {
+		return 0, nil, fmt.Errorf("invalid service config type %T", entry)
+	}
+	return idx, samenessGroup, nil
 }
 
 func getDefaultSamenessGroup(tx ReadTxn, ws memdb.WatchSet, partition string) (uint64, *structs.SamenessGroupConfigEntry, error) {

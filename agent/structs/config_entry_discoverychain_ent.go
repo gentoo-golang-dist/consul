@@ -3,7 +3,10 @@
 
 package structs
 
-import "github.com/hashicorp/consul/acl"
+import (
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/lib/maps"
+)
 
 func mergeMeta(ns string, partition string, base *acl.EnterpriseMeta) *acl.EnterpriseMeta {
 	if ns == "" && partition == "" {
@@ -112,4 +115,22 @@ func (req *DiscoveryChainRequest) WithEnterpriseMeta(entMeta *acl.EnterpriseMeta
 // with enterprise binaries.
 func (f *ServiceResolverFailoverPolicy) ValidateEnterprise() error {
 	return nil
+}
+
+// RelatedSamenessGroups returns all sameness groups referenced by the
+// service resolver.
+func (e *ServiceResolverConfigEntry) RelatedSamenessGroups() []string {
+	samenessGroups := make(map[string]struct{})
+
+	if r := e.Redirect; r != nil && r.SamenessGroup != "" {
+		samenessGroups[r.SamenessGroup] = struct{}{}
+	}
+
+	for _, f := range e.Failover {
+		if f.SamenessGroup != "" {
+			samenessGroups[f.SamenessGroup] = struct{}{}
+		}
+	}
+
+	return maps.SliceOfKeys(samenessGroups)
 }
