@@ -60,7 +60,7 @@ func LaunchContainerOnNode(
 		Started:          true,
 	})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("creating container: %w", err)
 	}
 	deferClean.Add(func() {
 		_ = container.Terminate(ctx)
@@ -68,12 +68,12 @@ func LaunchContainerOnNode(
 
 	ip, err := container.ContainerIP(ctx)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("fetching container IP: %w", err)
 	}
 
 	if utils.FollowLog {
 		if err := container.StartLogProducer(ctx); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("starting log producer: %w", err)
 		}
 		container.FollowOutput(&LogConsumer{
 			Prefix: req.Name,
@@ -87,7 +87,7 @@ func LaunchContainerOnNode(
 	for _, portStr := range mapPorts {
 		mapped, err := pod.MappedPort(ctx, nat.Port(portStr))
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("mapping port %s: %w", portStr, err)
 		}
 		ports[portStr] = mapped
 	}

@@ -3,7 +3,6 @@ package upgrade
 import (
 	"context"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -56,22 +55,11 @@ func TestTargetServersWithLatestGAClients(t *testing.T) {
 	const serviceName = "api"
 	index := libservice.ServiceCreate(t, client, serviceName)
 
-	ch, errCh := libservice.ServiceHealthBlockingQuery(client, serviceName, index)
 	require.NoError(t, client.Agent().ServiceRegister(
 		&api.AgentServiceRegistration{Name: serviceName, Port: 9998},
 	))
 
-	timer := time.NewTimer(3 * time.Second)
-	select {
-	case err := <-errCh:
-		require.NoError(t, err)
-	case service := <-ch:
-		require.Len(t, service, 1)
-		require.Equal(t, serviceName, service[0].Service.Service)
-		require.Equal(t, 9998, service[0].Service.Port)
-	case <-timer.C:
-		t.Fatalf("test timeout")
-	}
+	checkServiceHealth(t, client, "api", index)
 }
 
 // Test health check GRPC call using Mixed (majority latest) Servers and Latest GA Clients
@@ -153,21 +141,8 @@ func testMixedServersGAClient(t *testing.T, majorityIsTarget bool) {
 
 	const serviceName = "api"
 	index := libservice.ServiceCreate(t, client, serviceName)
-
-	ch, errCh := libservice.ServiceHealthBlockingQuery(client, serviceName, index)
 	require.NoError(t, client.Agent().ServiceRegister(
 		&api.AgentServiceRegistration{Name: serviceName, Port: 9998},
 	))
-
-	timer := time.NewTimer(3 * time.Second)
-	select {
-	case err := <-errCh:
-		require.NoError(t, err)
-	case service := <-ch:
-		require.Len(t, service, 1)
-		require.Equal(t, serviceName, service[0].Service.Service)
-		require.Equal(t, 9998, service[0].Service.Port)
-	case <-timer.C:
-		t.Fatalf("test timeout")
-	}
+	checkServiceHealth(t, client, "api", index)
 }

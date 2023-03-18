@@ -1,0 +1,22 @@
+{
+ "OIDCDiscoveryURL": "$OIDC_DISCOVERY_URL",
+ "OIDCClientID": "$OIDC_CLIENT_ID",
+ "OIDCClientSecret": "$OIDC_CLIENT_SECRET",
+ "OIDCACRValues": [
+   "urn:mace:incommon:iap:gold",
+   "urn:mace:incommon:iap:silver",
+   "urn:mace:incommon:iap:bronze"
+ ],
+ "BoundAudiences": ["$OIDC_CLIENT_ID"],
+ "ClaimMappings": {
+    "http://consul.internal/first_name": "first_name",
+    "http://consul.internal/last_name": "last_name"
+  },
+  "ListClaimMappings": {
+    "http://consul.internal/groups": "groups"
+  },
+ "AllowedRedirectURIs": [
+  "http://localhost:8550/oidc/callback",
+  "http://localhost:8500/ui/oidc/callback"
+ ]
+}
