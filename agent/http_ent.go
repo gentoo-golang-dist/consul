@@ -86,12 +86,12 @@ func (s *HTTPHandlers) enterpriseHandler(next http.Handler) http.Handler {
 		}
 
 		// Audit the request
-		req := s.auditReq(r)
+		req := s.auditReq(r, event.HTTPEvent)
 		// Ensure we the response after we serve the request.
 		// note(kit): We close over this with a function to get the status code of this response and not
 		//  the initial value we set on the EnterpriseResponseWriter
 		defer func() {
-			s.auditResp(req, entWriter.httpCode)
+			s.auditResp(req, entWriter.httpCode, event.HTTPEvent)
 		}()
 
 		// Pass through to our original handler
@@ -175,12 +175,12 @@ func (s *HTTPHandlers) rewordUnknownEnterpriseFieldError(err error) error {
 
 // auditReq takes an http request, builds an event payload, writes the event,
 // and returns the payload for use in downstream events.
-func (s *HTTPHandlers) auditReq(req *http.Request) interface{} {
+func (s *HTTPHandlers) auditReq(req *http.Request, eventType event.PayloadType) interface{} {
 	payload := event.AuditPayload{
 		Version:   event.V1,
-		Type:      event.HTTPEvent,
+		Type:      eventType,
 		Timestamp: time.Now(),
-		Stage:     "OperationStart",
+		Stage:     event.StageStart,
 	}
 
 	payloadID, err := uuid.GenerateUUID()
@@ -233,7 +233,7 @@ func (s *HTTPHandlers) auditReq(req *http.Request) interface{} {
 }
 
 // auditResp takes the request payload and a response code, converting it into an audit payload and writing the event
-func (s *HTTPHandlers) auditResp(reqPayload interface{}, httpCode int) {
+func (s *HTTPHandlers) auditResp(reqPayload interface{}, httpCode int, eventType event.PayloadType) {
 	// Convert the response struct because we return nil in oss
 	req, ok := reqPayload.(event.AuditPayload)
 	if !ok {
@@ -262,9 +262,9 @@ func (s *HTTPHandlers) auditResp(reqPayload interface{}, httpCode int) {
 	payload := event.AuditPayload{
 		ID:        uid,
 		Version:   event.V1,
-		Type:      event.HTTPEvent,
+		Type:      eventType,
 		Timestamp: time.Now(),
-		Stage:     "OperationComplete",
+		Stage:     event.StageComplete,
 		Auth:      req.Auth,
 		Request:   req.Request,
 		Response:  &aResp,

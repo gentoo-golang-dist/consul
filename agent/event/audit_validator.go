@@ -66,52 +66,55 @@ func (n *AuditValidator) Process(ctx context.Context, e *eventlogger.Event) (*ev
 		n.recordFailure(false, e, err)
 	}
 
-	// Validate Auth object
-	if p.Auth == nil {
-		err := fmt.Errorf("payload.auth must not be nil, auth=%v", p.Auth)
-		result = multierror.Append(result, err)
-		n.recordFailure(true, e, err)
-		reject = true
-	}
+	// TODO: RONALD - include this information or skip validation for RPCEvents
+	if p.Type == HTTPEvent {
+		// Validate Auth object
+		if p.Auth == nil {
+			err := fmt.Errorf("payload.auth must not be nil, auth=%v", p.Auth)
+			result = multierror.Append(result, err)
+			n.recordFailure(true, e, err)
+			reject = true
+		}
 
-	accessorID := p.Auth.AccessorID
-	if accessorID != "" && !isValidUUID(accessorID) {
-		err := fmt.Errorf("payload.auth.accessor_id must be a valid uuid or empty, accessorID=%v", accessorID)
-		result = multierror.Append(result, err)
-		n.recordFailure(true, e, err)
-		reject = true
-	}
+		accessorID := p.Auth.AccessorID
+		if accessorID != "" && !isValidUUID(accessorID) {
+			err := fmt.Errorf("payload.auth.accessor_id must be a valid uuid or empty, accessorID=%v", accessorID)
+			result = multierror.Append(result, err)
+			n.recordFailure(true, e, err)
+			reject = true
+		}
 
-	// No semantic validation for p.Auth.Error
-	// No semantic validation for p.Auth.Description
-	// No semantic validation for p.Auth.CreateTime
-	// No semantic validation for p.Auth.Global
-	// No semantic validation for p.Auth.Type
-	// No semantic validation for p.Auth.Roles
-	// No semantic validation for p.Auth.Policies
+		// No semantic validation for p.Auth.Error
+		// No semantic validation for p.Auth.Description
+		// No semantic validation for p.Auth.CreateTime
+		// No semantic validation for p.Auth.Global
+		// No semantic validation for p.Auth.Type
+		// No semantic validation for p.Auth.Roles
+		// No semantic validation for p.Auth.Policies
 
-	// Validate Request object
-	if p.Request == nil {
-		err := fmt.Errorf("payload.request must not be nil, request=%v", p.Request)
-		result = multierror.Append(result, err)
-		n.recordFailure(true, e, err)
-		reject = true
-	}
+		// Validate Request object
+		if p.Request == nil {
+			err := fmt.Errorf("payload.request must not be nil, request=%v", p.Request)
+			result = multierror.Append(result, err)
+			n.recordFailure(true, e, err)
+			reject = true
+		}
 
-	op := p.Request.Operation
-	if op == "" {
-		err := fmt.Errorf("payload.request.operation must be filled, operation=%v", op)
-		result = multierror.Append(result, err)
-		n.recordFailure(true, e, err)
-		reject = true
-	}
+		op := p.Request.Operation
+		if op == "" {
+			err := fmt.Errorf("payload.request.operation must be filled, operation=%v", op)
+			result = multierror.Append(result, err)
+			n.recordFailure(true, e, err)
+			reject = true
+		}
 
-	endpoint := p.Request.Endpoint
-	if endpoint == "" {
-		err := fmt.Errorf("payload.request.endpoint must be filled, endpoint=%v", endpoint)
-		result = multierror.Append(result, err)
-		n.recordFailure(true, e, err)
-		reject = true
+		endpoint := p.Request.Endpoint
+		if endpoint == "" {
+			err := fmt.Errorf("payload.request.endpoint must be filled, endpoint=%v", endpoint)
+			result = multierror.Append(result, err)
+			n.recordFailure(true, e, err)
+			reject = true
+		}
 	}
 
 	// note(kit): RequestIDs will be implemented in some fashion during RPC auditing

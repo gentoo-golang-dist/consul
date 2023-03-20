@@ -237,7 +237,7 @@ func TestHTTPHandlers_AuditReq_LogHeaderExtraction(t *testing.T) {
 			req.Header.Add(hdr, "test")
 			req.Header.Add("X-Consul-Token", "test-token")
 
-			payload := handlers.auditReq(req)
+			payload := handlers.auditReq(req, event.HTTPEvent)
 			auditPayload, correctType := payload.(event.AuditPayload)
 			require.True(t, correctType)
 			require.NotNil(t, auditPayload.Request)

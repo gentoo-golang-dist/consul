@@ -22,6 +22,11 @@ type EnterpriseRuntimeConfig struct {
 	// hcl: audit = { enabled = (true|false) }
 	AuditEnabled bool
 
+	// AuditRPCEnabled is used to enable rpc logging.
+	//
+	// hcl: audit = { rpc_enabled = (true|false) }
+	AuditRPCEnabled bool
+
 	// AuditSinks is used to provide a collection of audit sinks to the event broker.
 	//
 	// hcl: audit = { sink "something" = {...} }

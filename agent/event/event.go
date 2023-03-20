@@ -8,6 +8,7 @@ package event
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/armon/go-metrics"
@@ -96,6 +97,18 @@ func (e *Eventer) Write(et eventlogger.EventType, payload interface{}) error {
 					async = true
 				}
 			}
+
+			p, ok := payload.(AuditPayload)
+
+			if !ok {
+				return fmt.Errorf("Unexpected payload type for audit events.")
+			}
+
+			if p.Type == RPCEvent && !e.AuditConfig.RPCEnabled {
+				//skipping rpc logs when not enabled
+				return nil
+			}
+
 			if async {
 				go e.broker.Send(e.ctx, et, payload)
 				metrics.IncrCounter([]string{"agent", "event"}, 1.0)
