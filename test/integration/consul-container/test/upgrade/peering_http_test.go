@@ -374,8 +374,11 @@ func TestPeering_UpgradeToTarget_fromLatest(t *testing.T) {
 	}
 
 	for _, tc := range tcs {
+		// avoid lint loopclosure complaint
+		tc := tc
 		t.Run(fmt.Sprintf("%s upgrade from %s to %s", tc.name, utils.LatestVersion, utils.TargetVersion),
 			func(t *testing.T) {
+				t.Parallel()
 				run(t, tc, utils.LatestVersion, utils.TargetVersion)
 			})
 	}

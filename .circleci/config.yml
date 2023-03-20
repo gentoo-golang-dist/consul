@@ -1013,8 +1013,8 @@ jobs:
         machine:
           image: *UBUNTU_CI_IMAGE
           docker_layer_caching: true
-        parallelism: 3
-        resource_class: large
+        parallelism: 4
+        resource_class: 2xlarge
         parameters:
           consul-version:
             type: enum
@@ -1041,20 +1041,24 @@ jobs:
               name: Upgrade Integration Tests
               command: |
                 mkdir -p /tmp/test-results/
-                cd ./test/integration/consul-container
+                cd ./test/integration/consul-container/test/upgrade
                 docker run --rm hashicorp/consul-enterprise:local consul version
+                PACKAGE_NAMES_ALL=$(go list -tags "$GOTAGS" ./...)
+                echo PACKAGE_NAMES_ALL=$PACKAGE_NAMES_ALL
+                PACKAGE_NAMES=$(echo $PACKAGE_NAMES_ALL| circleci tests split --split-by=timings --timings-type=classname)
+                echo $PACKAGE_NAMES
                 gotestsum \
                   --raw-command \
                   --format=short-verbose \
                   --debug \
-                  --packages="./..." \
+                  --packages="${PACKAGE_NAMES}" \
                   -- \
                   go test \
                   -p=4 \
                   -tags "${GOTAGS}" \
                   -timeout=30m \
                   -json \
-                  ./.../upgrade/ \
+                  ./... \
                   --target-image hashicorp/consul-enterprise \
                   --target-version local \
                   --latest-image hashicorp/consul-enterprise \
