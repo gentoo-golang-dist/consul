@@ -1541,6 +1541,84 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 				}},
 			},
 		},
+		"can't redirect to a missing sameness group": {
+			opAdd: &structs.ServiceResolverConfigEntry{
+				Name: "test",
+				Redirect: &structs.ServiceResolverRedirect{
+					SamenessGroup: "group-1",
+				},
+			},
+			expectGraphErr: true,
+			expectErr:      `sameness group missing for service "test"`,
+		},
+		"can redirect to a sameness group": {
+			entries: []structs.ConfigEntry{
+				&structs.SamenessGroupConfigEntry{
+					Name: "group-1",
+				},
+			},
+			opAdd: &structs.ServiceResolverConfigEntry{
+				Name: "test",
+				Redirect: &structs.ServiceResolverRedirect{
+					SamenessGroup: "group-1",
+				},
+			},
+		},
+		"can't remove a sameness group referenced by a redirect": {
+			entries: []structs.ConfigEntry{
+				&structs.SamenessGroupConfigEntry{
+					Name: "group-1",
+				},
+				&structs.ServiceResolverConfigEntry{
+					Name: "test",
+					Redirect: &structs.ServiceResolverRedirect{
+						SamenessGroup: "group-1",
+					},
+				},
+			},
+			opDelete:       configentry.NewKindName(structs.SamenessGroup, "group-1", nil),
+			expectGraphErr: true,
+			expectErr:      `sameness group missing for service "test"`,
+		},
+		"can't failover to a missing sameness group": {
+			opAdd: &structs.ServiceResolverConfigEntry{
+				Name: "test",
+				Failover: map[string]structs.ServiceResolverFailover{
+					"*": {SamenessGroup: "group-1"},
+				},
+			},
+			expectGraphErr: true,
+			expectErr:      `sameness group missing for service "test"`,
+		},
+		"can failover to a sameness group": {
+			entries: []structs.ConfigEntry{
+				&structs.SamenessGroupConfigEntry{
+					Name: "group-1",
+				},
+			},
+			opAdd: &structs.ServiceResolverConfigEntry{
+				Name: "test",
+				Failover: map[string]structs.ServiceResolverFailover{
+					"*": {SamenessGroup: "group-1"},
+				},
+			},
+		},
+		"can't remove a sameness group referenced by a failover": {
+			entries: []structs.ConfigEntry{
+				&structs.SamenessGroupConfigEntry{
+					Name: "group-1",
+				},
+				&structs.ServiceResolverConfigEntry{
+					Name: "test",
+					Failover: map[string]structs.ServiceResolverFailover{
+						"*": {SamenessGroup: "group-1"},
+					},
+				},
+			},
+			opDelete:       configentry.NewKindName(structs.SamenessGroup, "group-1", nil),
+			expectGraphErr: true,
+			expectErr:      `sameness group missing for service "test"`,
+		},
 	}
 
 	for name, tc := range cases {
@@ -2157,36 +2235,6 @@ func TestStore_peersForService(t *testing.T) {
 	}
 }
 
-func TestStore_ReadDiscoveryChainConfigEntries_MissingSamenessGroup(t *testing.T) {
-	s := testConfigStateStore(t)
-
-	entries := []structs.ConfigEntry{
-		&structs.ServiceResolverConfigEntry{
-			Kind: structs.ServiceResolver,
-			Name: "main",
-			Failover: map[string]structs.ServiceResolverFailover{
-				"*": {
-					SamenessGroup: "group-1",
-				},
-			},
-		},
-	}
-
-	for _, entry := range entries {
-		require.NoError(t, s.EnsureConfigEntry(0, entry))
-	}
-
-	_, entrySet, err := s.readDiscoveryChainConfigEntries(nil, "main", nil, nil)
-	require.NoError(t, err)
-
-	require.Len(t, entrySet.Routers, 0)
-	require.Len(t, entrySet.Splitters, 0)
-	require.Len(t, entrySet.Resolvers, 1)
-	require.Len(t, entrySet.Services, 0)
-	require.Len(t, entrySet.SamenessGroups, 0)
-	require.Len(t, entrySet.Peers, 0)
-}
-
 func TestStore_ReadDiscoveryChainConfigEntries_SamenessGroupAndPeers(t *testing.T) {
 	s := testConfigStateStore(t)
 
@@ -2200,11 +2248,7 @@ func TestStore_ReadDiscoveryChainConfigEntries_SamenessGroupAndPeers(t *testing.
 	}
 
 	entries := []structs.ConfigEntry{
-		&structs.ServiceConfigEntry{
-			Kind:     structs.ServiceDefaults,
-			Name:     "main",
-			Protocol: "http",
-		},
+		samenessGroup,
 		&structs.ServiceResolverConfigEntry{
 			Kind: structs.ServiceResolver,
 			Name: "main",
@@ -2214,7 +2258,6 @@ func TestStore_ReadDiscoveryChainConfigEntries_SamenessGroupAndPeers(t *testing.
 				},
 			},
 		},
-		samenessGroup,
 	}
 
 	for _, entry := range entries {
@@ -2234,7 +2277,7 @@ func TestStore_ReadDiscoveryChainConfigEntries_SamenessGroupAndPeers(t *testing.
 	require.Len(t, entrySet.Routers, 0)
 	require.Len(t, entrySet.Splitters, 0)
 	require.Len(t, entrySet.Resolvers, 1)
-	require.Len(t, entrySet.Services, 1)
+	require.Len(t, entrySet.Services, 0)
 	prototest.AssertDeepEqual(t, entrySet.SamenessGroups, map[string]*structs.SamenessGroupConfigEntry{
 		"group-1": samenessGroup,
 	})
