@@ -131,7 +131,7 @@ event "bump-version" {
 }
 
 event "update-ironbank" {
-  depends = ["promote-production-packaging"]
+  depends = ["bump-version"]
   action "update-ironbank" {
     organization = "hashicorp"
     repository = "crt-workflows-common"
