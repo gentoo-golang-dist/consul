@@ -11,7 +11,6 @@ import (
 	envoy_listener_v3 "github.com/envoyproxy/go-control-plane/envoy/config/listener/v3"
 	"github.com/hashicorp/consul/agent/xds/testcommon"
 
-	testinf "github.com/mitchellh/go-testing-interface"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/agent/proxycfg"
@@ -27,19 +26,13 @@ func TestListenersFromSnapshot_Enterprise(t *testing.T) {
 		t.Skip("too slow for testing.Short")
 	}
 
-	tests := []struct {
-		name               string
-		create             func(t testinf.T) *proxycfg.ConfigSnapshot
-		overrideGoldenName string
-		serverSetup        func(*Server)
-		generatorSetup     func(*ResourceGenerator)
-	}{
+	tests := []listenerTestCase{
 		{
-			name:   "enterprise-ingress-partitioned",
+			name:   "ingress-partitioned",
 			create: proxycfg.TestConfigSnapshotIngress_Enterprise,
 		},
 		{
-			name:   "enterprise-ingress-with-sds-namespace-kitchen-sink",
+			name:   "ingress-with-sds-namespace-kitchen-sink",
 			create: proxycfg.TestConfigSnapshotIngressGatewaySDS_NamespaceKitchenSink_Enterprise,
 		},
 		{
@@ -47,10 +40,12 @@ func TestListenersFromSnapshot_Enterprise(t *testing.T) {
 			create: proxycfg.TestConfigSnapshotTransparentProxyCrossPartition,
 		},
 		{
-			name:   "enterprise-terminating-gateway-destination-partitioned",
+			name:   "terminating-gateway-destination-partitioned",
 			create: proxycfg.TestConfigSnapshotTerminatingGatewayEnterpriseWithDestinations,
 		},
 	}
+
+	tests = append(tests, makeListenerDiscoChainTests(true)...)
 
 	latestEnvoyVersion := xdscommon.EnvoyVersions[0]
 	for _, envoyVersion := range xdscommon.EnvoyVersions {
@@ -89,7 +84,7 @@ func TestListenersFromSnapshot_Enterprise(t *testing.T) {
 					t.Run("current", func(t *testing.T) {
 						gotJSON := protoToJSON(t, r)
 
-						gName := tt.name
+						gName := "enterprise-" + tt.name
 						if tt.overrideGoldenName != "" {
 							gName = tt.overrideGoldenName
 						}

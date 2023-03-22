@@ -27,33 +27,29 @@ func Test_endpointsFromSnapshot_Enterprise(t *testing.T) {
 		t.Skip("too slow for testing.Short")
 	}
 
-	tests := []struct {
-		name               string
-		create             func(t testinf.T) *proxycfg.ConfigSnapshot
-		overrideGoldenName string
-	}{
+	tests := []endpointTestCase{
 		{
 			// this test ensures that the cluster names for local services
 			// get created with the namespaces instead of "default"
-			name:   "enterprise-mesh-gateway-namespaced",
+			name:   "mesh-gateway-namespaced",
 			create: proxycfg.TestConfigSnapshotMeshGateway_Namespaces,
 		},
 		{
 			// this test ensures that the partition is encoded for gateways
 			// in the non-default partition.
-			name:   "enterprise-mesh-gateway-partitioned",
+			name:   "mesh-gateway-partitioned",
 			create: proxycfg.TestConfigSnapshotMeshGateway_Partitions,
 		},
 		{
 			// this test ensures that the cluster names
 			// get created with the given namespaces instead of "default"
-			name:   "enterprise-proxy-namespaced",
+			name:   "proxy-namespaced",
 			create: proxycfg.TestConfigSnapshot_Enterprise,
 		},
 		{
 			// this test ensures that clusters are created with
 			// endpoints for partitioned gateways
-			name: "enterprise-proxy-cross-partition-mgw",
+			name: "proxy-cross-partition-mgw",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshot_Partitions(t, true, nil, nil)
 			},
@@ -61,16 +57,18 @@ func Test_endpointsFromSnapshot_Enterprise(t *testing.T) {
 		{
 			// this test ensures that clusters are created using WAN
 			// address of the upstream's endpoints
-			name: "enterprise-proxy-cross-partition-without-mgw",
+			name: "proxy-cross-partition-without-mgw",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshot_Partitions(t, false, nil, nil)
 			},
 		},
 		{
-			name:   "enterprise-ingress-partitioned",
+			name:   "ingress-partitioned",
 			create: proxycfg.TestConfigSnapshotIngress_Enterprise,
 		},
 	}
+
+	tests = append(tests, makeEndpointDiscoChainTests(true)...)
 
 	latestEnvoyVersion := xdscommon.EnvoyVersions[0]
 	for _, envoyVersion := range xdscommon.EnvoyVersions {
@@ -103,7 +101,7 @@ func Test_endpointsFromSnapshot_Enterprise(t *testing.T) {
 					t.Run("current", func(t *testing.T) {
 						gotJSON := protoToJSON(t, r)
 
-						gName := tt.name
+						gName := "enterprise-" + tt.name
 						if tt.overrideGoldenName != "" {
 							gName = tt.overrideGoldenName
 						}
