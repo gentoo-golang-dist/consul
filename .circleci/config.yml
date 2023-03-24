@@ -9,10 +9,6 @@ parameters:
     type: string
     default: ""
     description: "Commit to run load tests against"
-  trigger-load-test:
-    type: boolean
-    default: false
-    description: "Boolean whether to run the load test workflow"
 
 references:
   envoy-versions: &supported_envoy_versions
@@ -1359,7 +1355,6 @@ workflows:
     jobs: [noop]
 
   go-tests:
-    unless: << pipeline.parameters.trigger-load-test >>
     jobs:
       - check-go-mod: &filter-ignore-non-go-branches
           filters:
@@ -1439,7 +1434,6 @@ workflows:
           <<: *filter-ignore-non-go-branches
       - noop
   build-distros:
-    unless: << pipeline.parameters.trigger-load-test >>
     jobs:
       - check-go-mod: &filter-ignore-non-go-and-oss-merge-branches
           filters:
@@ -1478,7 +1472,6 @@ workflows:
           context: consul-ci
       - noop
   test-integrations:
-    unless: << pipeline.parameters.trigger-load-test >>
     jobs:
       - dev-build: *filter-ignore-non-go-and-oss-merge-branches
       - dev-upload-s3: &dev-upload
@@ -1526,7 +1519,6 @@ workflows:
             parameters:
               consul-version: *consul_versions
   frontend:
-    unless: << pipeline.parameters.trigger-load-test >>
     jobs:
       - frontend-cache:
           filters:
@@ -1559,16 +1551,13 @@ workflows:
           requires:
             - ember-build-ent
       - noop
+
   docker-build-and-publish:
     jobs:
       - dockerfile-lint:
           filters:
             tags:
               only: /^v\d+\.\d+\.\d+\+ent(-[a-z1-9]+)?$/
-  load-test:
-    when: << pipeline.parameters.trigger-load-test >>
-    jobs:
-      - load-test
 
   nightly-jobs:
     triggers:
@@ -1579,7 +1568,6 @@ workflows:
               only:
                 - main
     jobs:
-      - load-test
       - dev-build
       - dev-upload-docker:
           requires:

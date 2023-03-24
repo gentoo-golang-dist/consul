@@ -120,6 +120,7 @@ event "promote-production-packaging" {
     on = "always"
   }
 }
+
 event "bump-version" {
   depends = ["promote-production-packaging"]
   action "bump-version" {
@@ -134,7 +135,7 @@ event "bump-version" {
 }
 
 event "update-ironbank" {
-  depends = ["bump-version"]
+  depends = ["post-publish-website"]
   action "update-ironbank" {
     organization = "hashicorp"
     repository = "crt-workflows-common"
