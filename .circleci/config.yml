@@ -1,3 +1,6 @@
+# Copyright (c) HashiCorp, Inc.
+# SPDX-License-Identifier: MPL-2.0
+
 ---
 version: 2.1
 
@@ -6,10 +9,6 @@ parameters:
     type: string
     default: ""
     description: "Commit to run load tests against"
-  trigger-load-test:
-    type: boolean
-    default: false
-    description: "Boolean whether to run the load test workflow"
 
 references:
   envoy-versions: &supported_envoy_versions
@@ -26,11 +25,14 @@ references:
     - "1.11.6"
     - "1.10.9"
     - "1.9.10"
+  consul-versions: &consul_versions
+    - "1.15"
+    - "1.14"
   images:
     # When updating the Go version, remember to also update the versions in the
     # workflows section for go-test-lib jobs.
     go: &GOLANG_IMAGE docker.mirror.hashicorp.services/cimg/go:1.20.1
-    ember: &EMBER_IMAGE docker.mirror.hashicorp.services/circleci/node:14-browsers
+    ember: &EMBER_IMAGE docker.mirror.hashicorp.services/circleci/node:16-browsers
     ubuntu: &UBUNTU_CI_IMAGE ubuntu-2004:202201-02
 
   paths:
@@ -308,6 +310,8 @@ jobs:
       - run:
           name: lint container tests
           working_directory: test/integration/consul-container
+          environment:
+            GOTAGS: "consulent"
           command: *lintcmd
       - run: *notify-slack-failure
 
@@ -984,7 +988,7 @@ jobs:
               -tags "${GOTAGS}" \
               -timeout=30m \
               -json \
-              ./... \
+              `go list ./... | grep -v upgrade` \
               --target-image hashicorp/consul-enterprise \
               --target-version local \
               --latest-image hashicorp/consul-enterprise \
@@ -1003,6 +1007,71 @@ jobs:
       - store_artifacts:
           path: *TEST_RESULTS_DIR
       - run: *notify-slack-failure
+
+  upgrade-integration-test:
+        machine:
+          image: *UBUNTU_CI_IMAGE
+          docker_layer_caching: true
+        resource_class: 2xlarge
+        parameters:
+          consul-version:
+            type: enum
+            enum: *consul_versions
+        environment:
+          CONSUL_VERSION: << parameters.consul-version >>
+        steps:
+          - *add-private-ssh-key
+          - checkout
+          # Get go binary from workspace
+          - attach_workspace:
+              at: .
+          # Build the consul:local image from the already built binary
+          - run:
+              command: |
+                sudo rm -rf /usr/local/go
+                wget https://dl.google.com/go/go${GO_VERSION}.linux-amd64.tar.gz
+                sudo tar -C /usr/local -xzvf go${GO_VERSION}.linux-amd64.tar.gz
+              environment:
+                <<: *ENVIRONMENT
+          - run: *install-gotestsum
+          - run: docker build -t hashicorp/consul-enterprise:local -f ./build-support/docker/Consul-Dev.dockerfile .
+          - run:
+              name: Upgrade Integration Tests
+              command: |
+                mkdir -p /tmp/test-results/
+                cd ./test/integration/consul-container/test/upgrade
+                docker run --rm hashicorp/consul-enterprise:local consul version
+                PACKAGE_NAMES=$(go list -tags "$GOTAGS" ./...)
+                gotestsum \
+                  --raw-command \
+                  --format=short-verbose \
+                  --debug \
+                  --packages="${PACKAGE_NAMES}" \
+                  -- \
+                  go test \
+                  -p=8 \
+                  -tags "${GOTAGS}" \
+                  -timeout=30m \
+                  -json \
+                  ./... \
+                  --target-image hashicorp/consul-enterprise \
+                  --target-version local \
+                  --latest-image hashicorp/consul-enterprise \
+                  --latest-version $CONSUL_VERSION
+                ls -lrt
+              environment:
+                # this is needed because of incompatibility between RYUK container and circleci
+                GOTESTSUM_JUNITFILE: /tmp/test-results/results.xml
+                GOTESTSUM_FORMAT: standard-verbose
+                COMPOSE_INTERACTIVE_NO_CLI: 1
+                # tput complains if this isn't set to something.
+                TERM: ansi
+                GOTAGS: "consulent" #GO TAGS for enterprise integration tests
+          - store_test_results:
+              path: *TEST_RESULTS_DIR
+          - store_artifacts:
+              path: *TEST_RESULTS_DIR
+          - run: *notify-slack-failure
 
   # Lints all *.dockerfile but don't fail at this time
   dockerfile-lint:
@@ -1286,7 +1355,6 @@ workflows:
     jobs: [noop]
 
   go-tests:
-    unless: << pipeline.parameters.trigger-load-test >>
     jobs:
       - check-go-mod: &filter-ignore-non-go-branches
           filters:
@@ -1366,7 +1434,6 @@ workflows:
           <<: *filter-ignore-non-go-branches
       - noop
   build-distros:
-    unless: << pipeline.parameters.trigger-load-test >>
     jobs:
       - check-go-mod: &filter-ignore-non-go-and-oss-merge-branches
           filters:
@@ -1405,7 +1472,6 @@ workflows:
           context: consul-ci
       - noop
   test-integrations:
-    unless: << pipeline.parameters.trigger-load-test >>
     jobs:
       - dev-build: *filter-ignore-non-go-and-oss-merge-branches
       - dev-upload-s3: &dev-upload
@@ -1445,8 +1511,14 @@ workflows:
           requires:
             - dev-build
       - noop
+      - upgrade-integration-test:
+          context: *consul_exec_contexts
+          requires:
+            - dev-build
+          matrix:
+            parameters:
+              consul-version: *consul_versions
   frontend:
-    unless: << pipeline.parameters.trigger-load-test >>
     jobs:
       - frontend-cache:
           filters:
@@ -1479,16 +1551,13 @@ workflows:
           requires:
             - ember-build-ent
       - noop
+
   docker-build-and-publish:
     jobs:
       - dockerfile-lint:
           filters:
             tags:
               only: /^v\d+\.\d+\.\d+\+ent(-[a-z1-9]+)?$/
-  load-test:
-    when: << pipeline.parameters.trigger-load-test >>
-    jobs:
-      - load-test
 
   nightly-jobs:
     triggers:
@@ -1499,7 +1568,6 @@ workflows:
               only:
                 - main
     jobs:
-      - load-test
       - dev-build
       - dev-upload-docker:
           requires:

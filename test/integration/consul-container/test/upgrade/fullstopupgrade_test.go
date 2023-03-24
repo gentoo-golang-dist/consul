@@ -39,13 +39,11 @@ func TestStandardUpgradeToTarget_fromLatest(t *testing.T) {
 		},
 	)
 
-	for _, oldVersion := range UpgradeFromVersions {
-		tcs = append(tcs, testcase{
-			oldVersion:    oldVersion,
-			targetVersion: utils.TargetVersion,
-		},
-		)
-	}
+	tcs = append(tcs, testcase{
+		oldVersion:    utils.LatestVersion,
+		targetVersion: utils.TargetVersion,
+	},
+	)
 
 	run := func(t *testing.T, tc testcase) {
 		configCtx := libcluster.NewBuildContext(t, libcluster.BuildOptions{
@@ -75,22 +73,10 @@ func TestStandardUpgradeToTarget_fromLatest(t *testing.T) {
 		const serviceName = "api"
 		index := libservice.ServiceCreate(t, client, serviceName)
 
-		ch, errCh := libservice.ServiceHealthBlockingQuery(client, serviceName, index)
 		require.NoError(t, client.Agent().ServiceRegister(
 			&api.AgentServiceRegistration{Name: serviceName, Port: 9998},
 		))
-
-		timer := time.NewTimer(3 * time.Second)
-		select {
-		case err := <-errCh:
-			require.NoError(t, err)
-		case service := <-ch:
-			require.Len(t, service, 1)
-			require.Equal(t, serviceName, service[0].Service.Service)
-			require.Equal(t, 9998, service[0].Service.Port)
-		case <-timer.C:
-			t.Fatalf("test timeout")
-		}
+		checkServiceHealth(t, client, "api", index)
 
 		// upgrade the cluster to the Target version
 		t.Logf("initiating standard upgrade to version=%q", tc.targetVersion)
@@ -120,4 +106,23 @@ func TestStandardUpgradeToTarget_fromLatest(t *testing.T) {
 			})
 		time.Sleep(1 * time.Second)
 	}
+}
+
+func checkServiceHealth(t *testing.T, client *api.Client, serviceName string, index uint64) {
+	failer := func() *retry.Timer {
+		return &retry.Timer{Timeout: time.Second * 10, Wait: time.Second}
+	}
+	retry.RunWith(failer(), t, func(r *retry.R) {
+		ch, errCh := libservice.ServiceHealthBlockingQuery(client, serviceName, index)
+		select {
+		case err := <-errCh:
+			require.NoError(t, err)
+		case service := <-ch:
+			require.Equal(r, 1, len(service))
+
+			index = service[0].Service.ModifyIndex
+			require.Equal(r, serviceName, service[0].Service.Service)
+			require.Equal(r, 9998, service[0].Service.Port)
+		}
+	})
 }

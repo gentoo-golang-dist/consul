@@ -220,7 +220,7 @@ func TestGatewayServiceGroupWebDC1_Enterprise(t testing.T) structs.CheckServiceN
 				},
 				Proxy: structs.ConnectProxyConfig{
 					DestinationServiceName: "web",
-					Upstreams:              structs.TestUpstreams(t),
+					Upstreams:              structs.TestUpstreams(t, false),
 				},
 				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
@@ -242,7 +242,7 @@ func TestGatewayServiceGroupWebDC1_Enterprise(t testing.T) structs.CheckServiceN
 				},
 				Proxy: structs.ConnectProxyConfig{
 					DestinationServiceName: "web",
-					Upstreams:              structs.TestUpstreams(t),
+					Upstreams:              structs.TestUpstreams(t, false),
 				},
 				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
@@ -264,7 +264,7 @@ func TestGatewayServiceGroupWebDC1_Enterprise(t testing.T) structs.CheckServiceN
 				},
 				Proxy: structs.ConnectProxyConfig{
 					DestinationServiceName: "web",
-					Upstreams:              structs.TestUpstreams(t),
+					Upstreams:              structs.TestUpstreams(t, false),
 				},
 				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
@@ -286,7 +286,7 @@ func TestGatewayServiceGroupWebDC1_Enterprise(t testing.T) structs.CheckServiceN
 				},
 				Proxy: structs.ConnectProxyConfig{
 					DestinationServiceName: "web",
-					Upstreams:              structs.TestUpstreams(t),
+					Upstreams:              structs.TestUpstreams(t, false),
 				},
 				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 			},
@@ -322,7 +322,7 @@ func TestGatewayServiceGroupApiDC1_Enterprise(t testing.T) structs.CheckServiceN
 				},
 				Proxy: structs.ConnectProxyConfig{
 					DestinationServiceName: "bar",
-					Upstreams:              structs.TestUpstreams(t),
+					Upstreams:              structs.TestUpstreams(t, false),
 				},
 				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 			},
@@ -344,7 +344,7 @@ func TestGatewayServiceGroupApiDC1_Enterprise(t testing.T) structs.CheckServiceN
 				},
 				Proxy: structs.ConnectProxyConfig{
 					DestinationServiceName: "bar",
-					Upstreams:              structs.TestUpstreams(t),
+					Upstreams:              structs.TestUpstreams(t, false),
 				},
 				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 			},
@@ -366,7 +366,7 @@ func TestGatewayServiceGroupApiDC1_Enterprise(t testing.T) structs.CheckServiceN
 				},
 				Proxy: structs.ConnectProxyConfig{
 					DestinationServiceName: "bar",
-					Upstreams:              structs.TestUpstreams(t),
+					Upstreams:              structs.TestUpstreams(t, false),
 				},
 				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 			},

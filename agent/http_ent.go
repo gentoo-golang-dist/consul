@@ -63,6 +63,16 @@ func (e *EnterpriseResponseWriter) WriteHeader(statusCode int) {
 	return
 }
 
+// Flush implements the http.Flusher interface.
+func (e *EnterpriseResponseWriter) Flush() {
+	flusher, ok := e.writer.(http.Flusher)
+	if !ok {
+		return
+	}
+
+	flusher.Flush()
+}
+
 // enterpriseHandler adds enterprise-only functionality to the set of http handlers
 func (s *HTTPHandlers) enterpriseHandler(next http.Handler) http.Handler {
 	if !s.canUseAuditLogging() {

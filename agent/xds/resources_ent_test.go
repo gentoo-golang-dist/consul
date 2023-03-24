@@ -10,7 +10,7 @@ import (
 )
 
 func getEnterpriseGoldenTestCases() []goldenTestCase {
-	return []goldenTestCase{
+	cases := []goldenTestCase{
 		{
 			name:   "enterprise-mesh-gateway-partitioned",
 			create: proxycfg.TestConfigSnapshotMeshGateway_Partitions,
@@ -22,4 +22,8 @@ func getEnterpriseGoldenTestCases() []goldenTestCase {
 			},
 		},
 	}
+
+	cases = append(cases, getTrafficControlPeeringGoldenTestCases(true)...)
+
+	return cases
 }

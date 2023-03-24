@@ -16,6 +16,8 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/private/pbnamespace"
 	"github.com/hashicorp/consul/proto/private/pbpartition"
+	"github.com/hashicorp/consul/proto/private/pbpeering"
+	"github.com/hashicorp/consul/proto/private/prototest"
 	"github.com/hashicorp/consul/sdk/testutil"
 )
 
@@ -1539,6 +1541,84 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 				}},
 			},
 		},
+		"can't redirect to a missing sameness group": {
+			opAdd: &structs.ServiceResolverConfigEntry{
+				Name: "test",
+				Redirect: &structs.ServiceResolverRedirect{
+					SamenessGroup: "group-1",
+				},
+			},
+			expectGraphErr: true,
+			expectErr:      `sameness group missing for service "test"`,
+		},
+		"can redirect to a sameness group": {
+			entries: []structs.ConfigEntry{
+				&structs.SamenessGroupConfigEntry{
+					Name: "group-1",
+				},
+			},
+			opAdd: &structs.ServiceResolverConfigEntry{
+				Name: "test",
+				Redirect: &structs.ServiceResolverRedirect{
+					SamenessGroup: "group-1",
+				},
+			},
+		},
+		"can't remove a sameness group referenced by a redirect": {
+			entries: []structs.ConfigEntry{
+				&structs.SamenessGroupConfigEntry{
+					Name: "group-1",
+				},
+				&structs.ServiceResolverConfigEntry{
+					Name: "test",
+					Redirect: &structs.ServiceResolverRedirect{
+						SamenessGroup: "group-1",
+					},
+				},
+			},
+			opDelete:       configentry.NewKindName(structs.SamenessGroup, "group-1", nil),
+			expectGraphErr: true,
+			expectErr:      `sameness group missing for service "test"`,
+		},
+		"can't failover to a missing sameness group": {
+			opAdd: &structs.ServiceResolverConfigEntry{
+				Name: "test",
+				Failover: map[string]structs.ServiceResolverFailover{
+					"*": {SamenessGroup: "group-1"},
+				},
+			},
+			expectGraphErr: true,
+			expectErr:      `sameness group missing for service "test"`,
+		},
+		"can failover to a sameness group": {
+			entries: []structs.ConfigEntry{
+				&structs.SamenessGroupConfigEntry{
+					Name: "group-1",
+				},
+			},
+			opAdd: &structs.ServiceResolverConfigEntry{
+				Name: "test",
+				Failover: map[string]structs.ServiceResolverFailover{
+					"*": {SamenessGroup: "group-1"},
+				},
+			},
+		},
+		"can't remove a sameness group referenced by a failover": {
+			entries: []structs.ConfigEntry{
+				&structs.SamenessGroupConfigEntry{
+					Name: "group-1",
+				},
+				&structs.ServiceResolverConfigEntry{
+					Name: "test",
+					Failover: map[string]structs.ServiceResolverFailover{
+						"*": {SamenessGroup: "group-1"},
+					},
+				},
+			},
+			opDelete:       configentry.NewKindName(structs.SamenessGroup, "group-1", nil),
+			expectGraphErr: true,
+			expectErr:      `sameness group missing for service "test"`,
+		},
 	}
 
 	for name, tc := range cases {
@@ -2153,4 +2233,56 @@ func TestStore_peersForService(t *testing.T) {
 			require.Equal(t, tc.expect, peers)
 		})
 	}
+}
+
+func TestStore_ReadDiscoveryChainConfigEntries_SamenessGroupAndPeers(t *testing.T) {
+	s := testConfigStateStore(t)
+
+	samenessGroup := &structs.SamenessGroupConfigEntry{
+		Name: "group-1",
+		Members: []structs.SamenessGroupMember{
+			{Peer: "cluster-01"},
+			{Peer: "cluster-02"},
+			{Partition: "ap1"},
+		},
+	}
+
+	entries := []structs.ConfigEntry{
+		samenessGroup,
+		&structs.ServiceResolverConfigEntry{
+			Kind: structs.ServiceResolver,
+			Name: "main",
+			Failover: map[string]structs.ServiceResolverFailover{
+				"*": {
+					SamenessGroup: "group-1",
+				},
+			},
+		},
+	}
+
+	for _, entry := range entries {
+		require.NoError(t, s.EnsureConfigEntry(0, entry))
+	}
+
+	cluster01Peering := &pbpeering.Peering{
+		ID:   testFooPeerID,
+		Name: "cluster-01",
+	}
+	err := s.PeeringWrite(0, &pbpeering.PeeringWriteRequest{Peering: cluster01Peering})
+	require.NoError(t, err)
+
+	_, entrySet, err := s.readDiscoveryChainConfigEntries(nil, "main", nil, nil)
+	require.NoError(t, err)
+
+	require.Len(t, entrySet.Routers, 0)
+	require.Len(t, entrySet.Splitters, 0)
+	require.Len(t, entrySet.Resolvers, 1)
+	require.Len(t, entrySet.Services, 0)
+	prototest.AssertDeepEqual(t, entrySet.SamenessGroups, map[string]*structs.SamenessGroupConfigEntry{
+		"group-1": samenessGroup,
+	})
+	prototest.AssertDeepEqual(t, entrySet.Peers, map[string]*pbpeering.Peering{
+		"cluster-01": cluster01Peering,
+		"cluster-02": nil,
+	})
 }

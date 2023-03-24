@@ -1019,6 +1019,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 				structs.ServiceIntentions:  0,
 				structs.ProxyDefaults:      0,
 				structs.ExportedServices:   0,
+				structs.SamenessGroup:      0,
 			}, usage.ConfigByKind)
 			require.Equal(t, dropKeys(!tc.createAnyPartitions, map[string]map[string]map[string]int{
 				"default": {
@@ -1038,6 +1039,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.ServiceIntentions:  0,
 						structs.ProxyDefaults:      0,
 						structs.ExportedServices:   0,
+						structs.SamenessGroup:      0,
 					},
 					"bar": {
 						structs.APIGateway:         0,
@@ -1055,6 +1057,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.ServiceIntentions:  0,
 						structs.ProxyDefaults:      0,
 						structs.ExportedServices:   0,
+						structs.SamenessGroup:      0,
 					},
 					"default": {
 						structs.APIGateway:         0,
@@ -1072,6 +1075,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.ServiceIntentions:  0,
 						structs.ProxyDefaults:      0,
 						structs.ExportedServices:   0,
+						structs.SamenessGroup:      0,
 					},
 				},
 				"foo-part": {
@@ -1091,6 +1095,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.ServiceIntentions:  0,
 						structs.ProxyDefaults:      0,
 						structs.ExportedServices:   0,
+						structs.SamenessGroup:      0,
 					},
 					"default": {
 						structs.APIGateway:         0,
@@ -1108,6 +1113,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.ServiceIntentions:  0,
 						structs.ProxyDefaults:      0,
 						structs.ExportedServices:   0,
+						structs.SamenessGroup:      0,
 					},
 				},
 			}), usage.PartitionNamespaceConfigByKind)
@@ -1168,6 +1174,9 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 			require.NoError(t, s.EnsureConfigEntry(12, &structs.ExportedServicesConfigEntry{
 				Name: "default",
 			}))
+			require.NoError(t, s.EnsureConfigEntry(11, &structs.SamenessGroupConfigEntry{
+				Name: "sameness1",
+			}))
 
 			idx, usage, err := s.ConfigEntryUsage()
 			require.NoError(t, err)
@@ -1188,6 +1197,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 				structs.ProxyDefaults:      2,
 				structs.ServiceIntentions:  0,
 				structs.ExportedServices:   1,
+				structs.SamenessGroup:      1,
 			}, usage.ConfigByKind)
 			require.Equal(t, dropKeys(!tc.createAnyPartitions, map[string]map[string]map[string]int{
 				"default": {
@@ -1207,6 +1217,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.TerminatingGateway: 0,
 						structs.ServiceIntentions:  0,
 						structs.ExportedServices:   0,
+						structs.SamenessGroup:      0,
 					},
 					"bar": {
 						structs.APIGateway:         0,
@@ -1224,6 +1235,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.TerminatingGateway: 4,
 						structs.ServiceIntentions:  0,
 						structs.ExportedServices:   0,
+						structs.SamenessGroup:      0,
 					},
 					"default": {
 						structs.APIGateway:         0,
@@ -1241,6 +1253,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.TerminatingGateway: 0,
 						structs.ServiceIntentions:  0,
 						structs.ExportedServices:   1,
+						structs.SamenessGroup:      1,
 					},
 				},
 
@@ -1261,6 +1274,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.ServiceIntentions:  0,
 						structs.ProxyDefaults:      0,
 						structs.ExportedServices:   0,
+						structs.SamenessGroup:      0,
 					},
 					"default": {
 						structs.APIGateway:         0,
@@ -1278,6 +1292,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.ServiceIntentions:  0,
 						structs.ProxyDefaults:      0,
 						structs.ExportedServices:   0,
+						structs.SamenessGroup:      0,
 					},
 				},
 			}), usage.PartitionNamespaceConfigByKind)

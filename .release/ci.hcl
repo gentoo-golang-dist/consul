@@ -1,3 +1,6 @@
+# Copyright (c) HashiCorp, Inc.
+# SPDX-License-Identifier: MPL-2.0
+
 schema = "1"
 
 project "consul-enterprise" {
@@ -117,6 +120,7 @@ event "promote-production-packaging" {
     on = "always"
   }
 }
+
 event "bump-version" {
   depends = ["promote-production-packaging"]
   action "bump-version" {
@@ -131,7 +135,7 @@ event "bump-version" {
 }
 
 event "update-ironbank" {
-  depends = ["promote-production-packaging"]
+  depends = ["post-publish-website"]
   action "update-ironbank" {
     organization = "hashicorp"
     repository = "crt-workflows-common"

@@ -29,13 +29,9 @@ func TestRoutesFromSnapshot_Enterprise(t *testing.T) {
 		t.Skip("too slow for testing.Short")
 	}
 
-	tests := []struct {
-		name               string
-		create             func(t testinf.T) *proxycfg.ConfigSnapshot
-		overrideGoldenName string
-	}{
+	tests := []routeTestCase{
 		{
-			name: "enterprise-ingress-with-sds-service-level-mixed-tls",
+			name: "ingress-with-sds-service-level-mixed-tls",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotIngressGatewayWithChain(t, "sds-service-level-mixed-tls",
 					&acl.EnterpriseMeta{Namespace: "ns1"}, // web
@@ -44,10 +40,12 @@ func TestRoutesFromSnapshot_Enterprise(t *testing.T) {
 			},
 		},
 		{
-			name:   "enterprise-ingress-partitioned",
+			name:   "ingress-partitioned",
 			create: proxycfg.TestConfigSnapshotIngress_Enterprise,
 		},
 	}
+
+	tests = append(tests, makeRouteDiscoChainTests(true)...)
 
 	latestEnvoyVersion := xdscommon.EnvoyVersions[0]
 	for _, envoyVersion := range xdscommon.EnvoyVersions {
@@ -79,7 +77,7 @@ func TestRoutesFromSnapshot_Enterprise(t *testing.T) {
 					t.Run("current", func(t *testing.T) {
 						gotJSON := protoToJSON(t, r)
 
-						gName := tt.name
+						gName := "enterprise-" + tt.name
 						if tt.overrideGoldenName != "" {
 							gName = tt.overrideGoldenName
 						}

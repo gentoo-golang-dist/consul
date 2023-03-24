@@ -830,6 +830,55 @@ func TestValidateWithPartition(t *testing.T) {
 		config := ServiceResolverConfigEntry{
 			Kind:           ServiceResolver,
 			Name:           "test",
+			EnterpriseMeta: partMeta,
+			Redirect: &ServiceResolverRedirect{
+				ServiceSubset: "subset",
+				SamenessGroup: "group",
+			},
+		}
+		require.Error(t, config.Validate(), "redirecting to a subset on a sameness group isn't allowed")
+	}
+	{
+		config := ServiceResolverConfigEntry{
+			Kind:           ServiceResolver,
+			Name:           "test",
+			EnterpriseMeta: partMeta,
+			Redirect: &ServiceResolverRedirect{
+				Partition:     "ap1",
+				SamenessGroup: "group",
+			},
+		}
+		require.Error(t, config.Validate(), "sameness group and partition isn't allowed")
+	}
+	{
+		config := ServiceResolverConfigEntry{
+			Kind:           ServiceResolver,
+			Name:           "test",
+			EnterpriseMeta: partMeta,
+			Redirect: &ServiceResolverRedirect{
+				Datacenter:    "dc2",
+				SamenessGroup: "group",
+			},
+		}
+		require.Error(t, config.Validate(), "sameness group and datacenter isn't allowed")
+	}
+	{
+		config := ServiceResolverConfigEntry{
+			Kind:           ServiceResolver,
+			Name:           "test",
+			EnterpriseMeta: partMeta,
+			Redirect: &ServiceResolverRedirect{
+				Service:       "another-service",
+				Namespace:     "ns1",
+				SamenessGroup: "group",
+			},
+		}
+		require.NoError(t, config.Validate())
+	}
+	{
+		config := ServiceResolverConfigEntry{
+			Kind:           ServiceResolver,
+			Name:           "test",
 			EnterpriseMeta: *partDefault,
 			Failover: map[string]ServiceResolverFailover{
 				"*": {
@@ -926,6 +975,61 @@ func TestValidateWithPartition(t *testing.T) {
 			},
 		}
 		require.Error(t, config.Validate(), "Partition is not allowed with Peer")
+	}
+	{
+		config := ServiceResolverConfigEntry{
+			Kind: ServiceResolver,
+			Name: "test",
+			Failover: map[string]ServiceResolverFailover{
+				"*": {
+					SamenessGroup: "group",
+					Namespace:     "ns1",
+					Service:       "another-service",
+				},
+			},
+		}
+		require.NoError(t, config.Validate())
+	}
+	{
+		config := ServiceResolverConfigEntry{
+			Kind: ServiceResolver,
+			Name: "test",
+			Failover: map[string]ServiceResolverFailover{
+				"*": {
+					SamenessGroup: "group",
+					ServiceSubset: "subset",
+				},
+			},
+		}
+		require.Error(t, config.Validate(), "sameness isn't allowed with service subsets")
+	}
+	{
+		config := ServiceResolverConfigEntry{
+			Kind: ServiceResolver,
+			Name: "test",
+			Failover: map[string]ServiceResolverFailover{
+				"*": {
+					SamenessGroup: "group",
+					Targets: []ServiceResolverFailoverTarget{
+						{Service: "another-service"},
+					},
+				},
+			},
+		}
+		require.Error(t, config.Validate(), "sameness isn't allowed with targets")
+	}
+	{
+		config := ServiceResolverConfigEntry{
+			Kind: ServiceResolver,
+			Name: "test",
+			Failover: map[string]ServiceResolverFailover{
+				"*": {
+					SamenessGroup: "group",
+					Datacenters:   []string{"dc1", "dc2"},
+				},
+			},
+		}
+		require.Error(t, config.Validate(), "sameness isn't allowed with datacenters")
 	}
 	{
 		config := ServiceRouterConfigEntry{

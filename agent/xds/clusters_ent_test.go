@@ -27,38 +27,36 @@ func TestClustersFromSnapshot_Enterprise(t *testing.T) {
 		t.Skip("too slow for testing.Short")
 	}
 
-	tests := []struct {
-		name               string
-		create             func(t testinf.T) *proxycfg.ConfigSnapshot
-		overrideGoldenName string
-	}{
+	tests := []clusterTestCase{
 		{
-			name:   "enterprise-mesh-gateway-namespaced",
+			name:   "mesh-gateway-namespaced",
 			create: proxycfg.TestConfigSnapshotMeshGateway_Namespaces,
 		},
 		{
-			name:   "enterprise-mesh-gateway-partitioned",
+			name:   "mesh-gateway-partitioned",
 			create: proxycfg.TestConfigSnapshotMeshGateway_Partitions,
 		},
 		{
-			name:   "enterprise-simple-namespaced",
+			name:   "simple-namespaced",
 			create: proxycfg.TestConfigSnapshot_Enterprise,
 		},
 		{
-			name: "enterprise-proxy-cross-partition-mgw",
+			name: "proxy-cross-partition-mgw",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshot_Partitions(t, true, nil, nil)
 			},
 		},
 		{
-			name:   "enterprise-ingress-partitioned",
+			name:   "ingress-partitioned",
 			create: proxycfg.TestConfigSnapshotIngress_Enterprise,
 		},
 		{
-			name:   "enterprise-terminating-gateway-destination-partitioned",
+			name:   "terminating-gateway-destination-partitioned",
 			create: proxycfg.TestConfigSnapshotTerminatingGatewayEnterpriseWithDestinations,
 		},
 	}
+
+	tests = append(tests, makeClusterDiscoChainTests(true)...)
 
 	latestEnvoyVersion := xdscommon.EnvoyVersions[0]
 	for _, envoyVersion := range xdscommon.EnvoyVersions {
@@ -92,7 +90,7 @@ func TestClustersFromSnapshot_Enterprise(t *testing.T) {
 					t.Run("current", func(t *testing.T) {
 						gotJSON := protoToJSON(t, r)
 
-						gName := tt.name
+						gName := "enterprise-" + tt.name
 						if tt.overrideGoldenName != "" {
 							gName = tt.overrideGoldenName
 						}

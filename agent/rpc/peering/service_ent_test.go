@@ -19,6 +19,7 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/private/pbcommon"
 	"github.com/hashicorp/consul/proto/private/pbnamespace"
 	"github.com/hashicorp/consul/proto/private/pbpeering"
 	"github.com/hashicorp/consul/proto/private/prototest"
@@ -288,6 +289,93 @@ func TestPeeringService_List_AclFilteredPartitions(t *testing.T) {
 	}
 }
 
+func TestPeeringService_Enterprise_TrustBundleRead_ACLEnforcement(t *testing.T) {
+	// TODO(peering): see note on newTestServer, refactor to not use this
+	s := newTestServer(t, func(conf *consul.Config) {
+		conf.ACLsEnabled = true
+		conf.ACLResolverSettings.ACLDefaultPolicy = acl.PolicyDeny
+	})
+	store := s.Server.FSM().State()
+
+	var (
+		serviceWriteNamespacedPolicy = "dfa74c26-93ab-417e-8911-060c6e7e2376"
+		serviceWriteNamespacedToken  = "726d5f8c-2e94-49e5-8acc-21854ca7e8e9"
+
+		policies = structs.ACLPolicies{
+			{
+				ID:    serviceWriteNamespacedPolicy,
+				Name:  "service-write-ns",
+				Rules: `namespace "ns" { service "api" { policy = "write" } }`,
+			},
+		}
+
+		tokens = structs.ACLTokens{
+			&structs.ACLToken{
+				AccessorID:  "2992fcd7-3bc8-4fa1-a8d2-1a7aca75f5b6",
+				SecretID:    serviceWriteNamespacedToken,
+				Description: "service write in a non-default namespace",
+				Policies: []structs.ACLTokenPolicyLink{
+					{
+						ID: serviceWriteNamespacedPolicy,
+					},
+				},
+			},
+		}
+	)
+	require.NoError(t, store.ACLPolicyBatchSet(100, policies))
+	require.NoError(t, store.ACLTokenBatchSet(101, tokens, state.ACLTokenSetOptions{}))
+
+	// Insert peering and trust bundle directly to state store.
+	_ = setupTestPeering(t, store, "my-peering", 10)
+
+	bundle := &pbpeering.PeeringTrustBundle{
+		TrustDomain: "peer1.com",
+		PeerName:    "my-peering",
+		RootPEMs:    []string{"peer1-root-1"},
+	}
+	require.NoError(t, store.PeeringTrustBundleWrite(11, bundle))
+
+	client := pbpeering.NewPeeringServiceClient(s.ClientConn(t))
+
+	type testcase struct {
+		name      string
+		req       *pbpeering.TrustBundleReadRequest
+		token     string
+		expect    *pbpeering.PeeringTrustBundle
+		expectErr string
+	}
+	run := func(t *testing.T, tc testcase) {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		t.Cleanup(cancel)
+
+		options := structs.QueryOptions{Token: tc.token}
+		ctx, err := external.ContextWithQueryOptions(ctx, options)
+		require.NoError(t, err)
+		resp, err := client.TrustBundleRead(ctx, tc.req)
+		if tc.expectErr != "" {
+			require.Contains(t, err.Error(), tc.expectErr)
+			return
+		}
+		require.NoError(t, err)
+		prototest.AssertDeepEqual(t, tc.expect, resp.Bundle)
+	}
+	tcs := []testcase{
+		{
+			name: "with service write token non-default namespace",
+			req: &pbpeering.TrustBundleReadRequest{
+				Name: "my-peering",
+			},
+			token:  serviceWriteNamespacedToken,
+			expect: bundle,
+		},
+	}
+	for _, tc := range tcs {
+		t.Run(tc.name, func(t *testing.T) {
+			run(t, tc)
+		})
+	}
+}
+
 // This test ensures we can handle requests for a service in a non-default namespace.
 func TestPeeringService_TrustBundleListByService_Namespaced(t *testing.T) {
 	s := newTestServer(t, nil)
@@ -406,17 +494,27 @@ func upsertPartitionACLs(t *testing.T, store *state.Store) {
 }
 
 func TestPeeringService_RemoteInfo(t *testing.T) {
+	s1Locality := &structs.Locality{
+		Region: "us-west-1",
+		Zone:   "us-west-1a",
+	}
 	s1 := newTestServer(t, func(c *consul.Config) {
 		c.Datacenter = "dc1"
 		c.PrimaryDatacenter = "dc1"
 		c.GRPCTLSPort = freeport.GetOne(t)
+		c.Locality = s1Locality
 	})
 	client1 := pbpeering.NewPeeringServiceClient(s1.ClientConn(t))
 
+	s2Locality := &structs.Locality{
+		Region: "us-west-2",
+		Zone:   "us-west-2a",
+	}
 	s2 := newTestServer(t, func(c *consul.Config) {
 		c.Datacenter = "dc2"
 		c.PrimaryDatacenter = "dc2"
 		c.GRPCTLSPort = freeport.GetOne(t)
+		c.Locality = s2Locality
 	})
 	client2 := pbpeering.NewPeeringServiceClient(s2.ClientConn(t))
 
@@ -441,6 +539,7 @@ func TestPeeringService_RemoteInfo(t *testing.T) {
 
 		require.Equal(t, "dc1", token.Remote.Datacenter)
 		require.Equal(t, "test-part1", token.Remote.Partition)
+		require.Equal(t, s1Locality, token.Remote.Locality)
 	})
 
 	testutil.RunStep(t, "peering dialer has the correct remote info", func(t *testing.T) {
@@ -467,6 +566,7 @@ func TestPeeringService_RemoteInfo(t *testing.T) {
 		require.Equal(t, "my-peer-s1", resp.Peering.Name)
 		require.Equal(t, "dc1", resp.Peering.Remote.Datacenter)
 		require.Equal(t, "test-part1", resp.Peering.Remote.Partition)
+		require.Equal(t, pbcommon.LocalityToProto(s1Locality), resp.Peering.Remote.Locality)
 	})
 
 	testutil.RunStep(t, "peering acceptor has the correct remote info", func(t *testing.T) {
@@ -487,5 +587,6 @@ func TestPeeringService_RemoteInfo(t *testing.T) {
 		require.NotNil(t, p)
 		require.Equal(t, "dc2", p.Peering.Remote.Datacenter)
 		require.Equal(t, "test-part2", p.Peering.Remote.Partition)
+		require.Equal(t, pbcommon.LocalityToProto(s2Locality), p.Peering.Remote.Locality)
 	})
 }

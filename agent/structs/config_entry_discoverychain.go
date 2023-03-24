@@ -18,6 +18,7 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/cache"
 	"github.com/hashicorp/consul/lib"
+	"github.com/hashicorp/consul/lib/maps"
 )
 
 const (
@@ -871,6 +872,26 @@ type ServiceResolverConfigEntry struct {
 	RaftIndex
 }
 
+func (e *ServiceResolverConfigEntry) RelatedPeers() []string {
+	peers := make(map[string]struct{})
+
+	if r := e.Redirect; r != nil && r.Peer != "" {
+		peers[r.Peer] = struct{}{}
+	}
+
+	if e.Failover != nil {
+		for _, f := range e.Failover {
+			for _, t := range f.Targets {
+				if t.Peer != "" {
+					peers[t.Peer] = struct{}{}
+				}
+			}
+		}
+	}
+
+	return maps.SliceOfKeys(peers)
+}
+
 func (e *ServiceResolverConfigEntry) MarshalJSON() ([]byte, error) {
 	type Alias ServiceResolverConfigEntry
 	exported := &struct {
@@ -1032,6 +1053,12 @@ func (e *ServiceResolverConfigEntry) Validate() error {
 		}
 
 		switch {
+		case r.SamenessGroup != "" && r.ServiceSubset != "":
+			return fmt.Errorf("Redirect.SamenessGroup cannot be set with Redirect.ServiceSubset")
+		case r.SamenessGroup != "" && r.Partition != "":
+			return fmt.Errorf("Redirect.Partition cannot be set with Redirect.SamenessGroup")
+		case r.SamenessGroup != "" && r.Datacenter != "":
+			return fmt.Errorf("Redirect.SamenessGroup cannot be set with Redirect.Datacenter")
 		case r.Peer != "" && r.ServiceSubset != "":
 			return fmt.Errorf("Redirect.Peer cannot be set with Redirect.ServiceSubset")
 		case r.Peer != "" && r.Partition != "":
@@ -1076,7 +1103,7 @@ func (e *ServiceResolverConfigEntry) Validate() error {
 			}
 
 			if f.isEmpty() {
-				return fmt.Errorf(errorPrefix + "one of Service, ServiceSubset, Namespace, Targets, or Datacenters is required")
+				return fmt.Errorf(errorPrefix + "one of Service, ServiceSubset, Namespace, Targets, SamenessGroup, or Datacenters is required")
 			}
 
 			if err := f.Policy.ValidateEnterprise(); err != nil {
@@ -1092,6 +1119,17 @@ func (e *ServiceResolverConfigEntry) Validate() error {
 					if !isSubset(f.ServiceSubset) {
 						return fmt.Errorf("%sServiceSubset %q is not a valid subset of %q", errorPrefix, f.ServiceSubset, f.Service)
 					}
+				}
+			}
+
+			if f.SamenessGroup != "" {
+				switch {
+				case len(f.Datacenters) > 0:
+					return fmt.Errorf("Bad Failover[%q]: SamenessGroup cannot be set with Datacenters", subset)
+				case f.ServiceSubset != "":
+					return fmt.Errorf("Bad Failover[%q]: SamenessGroup cannot be set with ServiceSubset", subset)
+				case len(f.Targets) > 0:
+					return fmt.Errorf("Bad Failover[%q]: SamenessGroup cannot be set with Targets", subset)
 				}
 			}
 
@@ -1320,6 +1358,10 @@ type ServiceResolverRedirect struct {
 	// Peer is the name of the cluster peer to resolve the service from instead
 	// of the current one (optional).
 	Peer string `json:",omitempty"`
+
+	// SamenessGroup is the name of the sameness group to resolve the service from instead
+	// of the local partition.
+	SamenessGroup string `json:",omitempty"`
 }
 
 func (r *ServiceResolverRedirect) ToDiscoveryTargetOpts() DiscoveryTargetOpts {
@@ -1334,7 +1376,13 @@ func (r *ServiceResolverRedirect) ToDiscoveryTargetOpts() DiscoveryTargetOpts {
 }
 
 func (r *ServiceResolverRedirect) isEmpty() bool {
-	return r.Service == "" && r.ServiceSubset == "" && r.Namespace == "" && r.Partition == "" && r.Datacenter == "" && r.Peer == ""
+	return r.Service == "" &&
+		r.ServiceSubset == "" &&
+		r.Namespace == "" &&
+		r.Partition == "" &&
+		r.Datacenter == "" &&
+		r.Peer == "" &&
+		r.SamenessGroup == ""
 }
 
 // There are some restrictions on what is allowed in here:
@@ -1379,6 +1427,9 @@ type ServiceResolverFailover struct {
 
 	// Policy specifies the exact mechanism used for failover.
 	Policy *ServiceResolverFailoverPolicy `json:",omitempty"`
+
+	// SamenessGroup specifies the sameness group to failover to.
+	SamenessGroup string `json:",omitempty"`
 }
 
 type ServiceResolverFailoverPolicy struct {
@@ -1396,7 +1447,12 @@ func (f *ServiceResolverFailover) ToDiscoveryTargetOpts() DiscoveryTargetOpts {
 }
 
 func (f *ServiceResolverFailover) isEmpty() bool {
-	return f.Service == "" && f.ServiceSubset == "" && f.Namespace == "" && len(f.Datacenters) == 0 && len(f.Targets) == 0
+	return f.Service == "" &&
+		f.ServiceSubset == "" &&
+		f.Namespace == "" &&
+		len(f.Datacenters) == 0 &&
+		len(f.Targets) == 0 &&
+		f.SamenessGroup == ""
 }
 
 func (fp *ServiceResolverFailoverPolicy) isValid() bool {

@@ -58,3 +58,12 @@ func validateExportedServicesName(name string) error {
 	}
 	return nil
 }
+
+func makeEnterpriseConfigEntry(kind, name string) ConfigEntry {
+	switch kind {
+	case RateLimitIPConfig:
+		return &RateLimitIPConfigEntry{Name: name}
+	default:
+		return nil
+	}
+}
