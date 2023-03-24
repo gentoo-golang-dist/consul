@@ -18,7 +18,7 @@
               "typedConfig":  {
                 "@type":  "type.googleapis.com/envoy.extensions.filters.network.tcp_proxy.v3.TcpProxy",
                 "statPrefix":  "upstream.db.foo.bar.dc1",
-                "cluster":  "db.default.cluster-01.external.peer1.domain"
+                "cluster":  "db.ns9.cluster-01.external.peer1.domain"
               }
             }
           ]

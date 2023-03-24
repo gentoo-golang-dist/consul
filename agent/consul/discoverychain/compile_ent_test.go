@@ -167,8 +167,8 @@ func testcase_Failover_ProxyDefaultsPolicy_TargetsEnterprise() compileTestCase {
 						Targets: []string{
 							"main.foo.ap1.dc1",
 							"main.ns1.zip.dc1",
-							"main.ns1.default.external.cluster-01",
-							"main.default.default.external.cluster-02",
+							"main.ns1.zip.external.cluster-01",
+							"main.default.zip.external.cluster-02",
 						},
 						Policy: &structs.ServiceResolverFailoverPolicy{Mode: "order-by-locality"},
 					},
@@ -194,18 +194,20 @@ func testcase_Failover_ProxyDefaultsPolicy_TargetsEnterprise() compileTestCase {
 				Partition:  "zip",
 				Datacenter: "dc1",
 			}, nil),
-			"main.ns1.default.external.cluster-01": newTarget(structs.DiscoveryTargetOpts{
+			"main.ns1.zip.external.cluster-01": newTarget(structs.DiscoveryTargetOpts{
 				Service:   "main",
 				Namespace: "ns1",
 				Peer:      "cluster-01",
+				Partition: "zip",
 			}, func(t *structs.DiscoveryTarget) {
 				t.SNI = ""
 				t.Name = ""
 				t.Datacenter = ""
 			}),
-			"main.default.default.external.cluster-02": newTarget(structs.DiscoveryTargetOpts{
-				Service: "main",
-				Peer:    "cluster-02",
+			"main.default.zip.external.cluster-02": newTarget(structs.DiscoveryTargetOpts{
+				Service:   "main",
+				Peer:      "cluster-02",
+				Partition: "zip",
 			}, func(t *structs.DiscoveryTarget) {
 				t.SNI = ""
 				t.Name = ""
@@ -250,7 +252,7 @@ func testcase_Redirect_ToSamenessGroup() compileTestCase {
 					Target:         "main.foo.zip.dc1",
 					Failover: &structs.DiscoveryFailover{
 						Targets: []string{
-							"main.default.default.external.cluster-01",
+							"main.default.zip.external.cluster-01",
 							"main.foo.ap1.dc1",
 						},
 					},
@@ -270,10 +272,11 @@ func testcase_Redirect_ToSamenessGroup() compileTestCase {
 				Partition:  "ap1",
 				Datacenter: "dc1",
 			}, nil),
-			"main.default.default.external.cluster-01": newTarget(structs.DiscoveryTargetOpts{
+			"main.default.zip.external.cluster-01": newTarget(structs.DiscoveryTargetOpts{
 				Service:   "main",
 				Namespace: "default",
 				Peer:      "cluster-01",
+				Partition: "zip",
 			}, func(t *structs.DiscoveryTarget) {
 				t.SNI = ""
 				t.Name = ""
@@ -322,7 +325,7 @@ func testcase_Failover_ToSamenessGroup() compileTestCase {
 					Target:         "main.foo.zip.dc1",
 					Failover: &structs.DiscoveryFailover{
 						Targets: []string{
-							"main-v2.ns1.default.external.cluster-01",
+							"main-v2.ns1.zip.external.cluster-01",
 							"main-v2.ns1.ap1.dc1",
 						},
 					},
@@ -342,10 +345,11 @@ func testcase_Failover_ToSamenessGroup() compileTestCase {
 				Partition:  "ap1",
 				Datacenter: "dc1",
 			}, nil),
-			"main-v2.ns1.default.external.cluster-01": newTarget(structs.DiscoveryTargetOpts{
+			"main-v2.ns1.zip.external.cluster-01": newTarget(structs.DiscoveryTargetOpts{
 				Service:   "main-v2",
 				Namespace: "ns1",
 				Peer:      "cluster-01",
+				Partition: "zip",
 			}, func(t *structs.DiscoveryTarget) {
 				t.SNI = ""
 				t.Name = ""
@@ -393,8 +397,8 @@ func testcase_Failover_TargetsEnterprise() compileTestCase {
 						Targets: []string{
 							"main.foo.ap1.dc1",
 							"main.ns1.zip.dc1",
-							"main.ns1.default.external.cluster-01",
-							"main.default.default.external.cluster-02",
+							"main.ns1.zip.external.cluster-01",
+							"main.default.zip.external.cluster-02",
 						},
 						Policy: &structs.ServiceResolverFailoverPolicy{Mode: "order-by-locality"},
 					},
@@ -420,18 +424,20 @@ func testcase_Failover_TargetsEnterprise() compileTestCase {
 				Partition:  "zip",
 				Datacenter: "dc1",
 			}, nil),
-			"main.ns1.default.external.cluster-01": newTarget(structs.DiscoveryTargetOpts{
+			"main.ns1.zip.external.cluster-01": newTarget(structs.DiscoveryTargetOpts{
 				Service:   "main",
 				Namespace: "ns1",
+				Partition: "zip",
 				Peer:      "cluster-01",
 			}, func(t *structs.DiscoveryTarget) {
 				t.SNI = ""
 				t.Name = ""
 				t.Datacenter = ""
 			}),
-			"main.default.default.external.cluster-02": newTarget(structs.DiscoveryTargetOpts{
-				Service: "main",
-				Peer:    "cluster-02",
+			"main.default.zip.external.cluster-02": newTarget(structs.DiscoveryTargetOpts{
+				Service:   "main",
+				Partition: "zip",
+				Peer:      "cluster-02",
 			}, func(t *structs.DiscoveryTarget) {
 				t.SNI = ""
 				t.Name = ""
@@ -789,23 +795,24 @@ func testcase_Redirect_ClusterPeerEnterprise() compileTestCase {
 
 	expect := &structs.CompiledDiscoveryChain{
 		Protocol:  "tcp",
-		StartNode: "resolver:blah.ns1.default.external.cluster-01",
+		StartNode: "resolver:blah.ns1.zip.external.cluster-01",
 		Nodes: map[string]*structs.DiscoveryGraphNode{
-			"resolver:blah.ns1.default.external.cluster-01": {
+			"resolver:blah.ns1.zip.external.cluster-01": {
 				Type: structs.DiscoveryGraphNodeTypeResolver,
-				Name: "blah.ns1.default.external.cluster-01",
+				Name: "blah.ns1.zip.external.cluster-01",
 				Resolver: &structs.DiscoveryResolver{
 					Default:        true,
 					ConnectTimeout: 5 * time.Second,
-					Target:         "blah.ns1.default.external.cluster-01",
+					Target:         "blah.ns1.zip.external.cluster-01",
 				},
 			},
 		},
 		Targets: map[string]*structs.DiscoveryTarget{
-			"blah.ns1.default.external.cluster-01": newTarget(structs.DiscoveryTargetOpts{
+			"blah.ns1.zip.external.cluster-01": newTarget(structs.DiscoveryTargetOpts{
 				Service:   "blah",
 				Namespace: "ns1",
 				Peer:      "cluster-01",
+				Partition: "zip",
 			}, func(t *structs.DiscoveryTarget) {
 				t.SNI = ""
 				t.Name = ""
