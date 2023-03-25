@@ -1073,20 +1073,6 @@ jobs:
               path: *TEST_RESULTS_DIR
           - run: *notify-slack-failure
 
-  # Lints all *.dockerfile but don't fail at this time
-  dockerfile-lint:
-    docker:
-      - image: docker.mirror.hashicorp.services/hadolint/hadolint:latest-debian
-    steps:
-      - run: apt-get -qq update; apt-get -y install git # the hadolint container doesn't have git
-      - checkout
-      - run:
-          name: Dockefile lint
-          command: |
-            for file in $(find . -type f -name *.dockerfile); do
-              hadolint $file || true
-            done
-
   envoy-integration-test: &ENVOY_TESTS
     machine:
       image: *UBUNTU_CI_IMAGE
@@ -1551,13 +1537,6 @@ workflows:
           requires:
             - ember-build-ent
       - noop
-
-  docker-build-and-publish:
-    jobs:
-      - dockerfile-lint:
-          filters:
-            tags:
-              only: /^v\d+\.\d+\.\d+\+ent(-[a-z1-9]+)?$/
 
   nightly-jobs:
     triggers:
