@@ -5,11 +5,8 @@ name: dockerfile-lint
 
 on:
   push:
-    # Sequence of patterns matched against refs/heads
-    # branches:
-    #   # Push events on the main branch
-    #   - main
-    #   - release/**
+    tags:
+    - v[0-9].[0-9]*ent #glob meant to match on pattern like v1.7.14+ent
 jobs:
   workspace-tests:
     runs-on: ubuntu-20.04
