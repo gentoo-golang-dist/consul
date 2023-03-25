@@ -1,0 +1,25 @@
+# Copyright (c) HashiCorp, Inc.
+# SPDX-License-Identifier: MPL-2.0
+
+name: dockerfile-lint
+
+on:
+  push:
+    # Sequence of patterns matched against refs/heads
+    branches:
+      # Push events on the main branch
+      - main
+      - release/**
+jobs:
+  workspace-tests:
+    runs-on: ubuntu-20.04
+    container:
+      image: docker.mirror.hashicorp.services/hadolint/hadolint:latest-debian
+    steps:
+      - run: apt-get -qq update; apt-get -y install git # the hadolint container doesn't have git
+      - uses: actions/checkout@ac593985615ec2ede58e132d2e21d2b1cbd6127c # pin@v3.3.0
+      - name: Dockefile lint
+        run: |
+          for file in $(find . -type f -name *.dockerfile); do
+            hadolint $file || true
+          done
