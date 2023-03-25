@@ -6,10 +6,10 @@ name: dockerfile-lint
 on:
   push:
     # Sequence of patterns matched against refs/heads
-    branches:
-      # Push events on the main branch
-      - main
-      - release/**
+    # branches:
+    #   # Push events on the main branch
+    #   - main
+    #   - release/**
 jobs:
   workspace-tests:
     runs-on: ubuntu-20.04
