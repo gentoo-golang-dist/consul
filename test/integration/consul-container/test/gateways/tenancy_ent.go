@@ -4,7 +4,7 @@
 package gateways
 
 func getNamespace() string {
-	return ""
+	return randomName("ns", 16)
 }
 
 func getPartition() string {
