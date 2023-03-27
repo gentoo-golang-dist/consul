@@ -155,7 +155,7 @@ func TestRoutingToServiceInDifferentNamespaceWithoutSpecifyingNamepsaceFails(t *
 
 	// make sure config entries have been properly created
 	checkGatewayConfigEntry(t, client, gatewayName, gwNamespace)
-	checkHTTPRouteConfigEntryWithoutBindStatus(t, client, routeName, "")
+	checkHTTPRouteConfigEntryExists(t, client, routeName, "")
 
 	// gateway resolves routes
 	gatewayPort, err := gatewayService.GetPort(listenerPort)
