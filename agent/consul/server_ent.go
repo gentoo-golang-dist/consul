@@ -4,10 +4,13 @@
 package consul
 
 import (
+	"context"
 	"fmt"
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/hashicorp/consul/agent/consul/rate"
 
 	"github.com/armon/go-metrics"
 	"github.com/hashicorp/go-multierror"
@@ -25,6 +28,21 @@ import (
 
 func init() {
 	registerEndpoint(func(s *Server) interface{} { return &Namespace{s} })
+}
+
+// runEnterpriseRateLimiterConfigEntryController start the rate limiter config controller
+func (s *Server) runEnterpriseRateLimiterConfigEntryController() error {
+	agentCtx := &lib.StopChannelContext{StopCh: s.shutdownCh}
+	err := s.routineManager.Start(agentCtx, "rate limit controller", s.RunRateLimiterController)
+	if err != nil {
+		return fmt.Errorf("failed to start rate limit controller: %w", err)
+	}
+	return nil
+}
+
+func (s *Server) RunRateLimiterController(ctx context.Context) error {
+	logger := s.logger.Named("rate-limiter")
+	return rate.NewRateLimiterController(s.fsm, s.publisher, logger).Run(ctx)
 }
 
 func (s *Server) registerEnterpriseGRPCServices(deps Deps, srv *grpc.Server) {

@@ -1019,6 +1019,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 				structs.ServiceIntentions:  0,
 				structs.ProxyDefaults:      0,
 				structs.ExportedServices:   0,
+				structs.RateLimitIPConfig:  0,
 				structs.SamenessGroup:      0,
 			}, usage.ConfigByKind)
 			require.Equal(t, dropKeys(!tc.createAnyPartitions, map[string]map[string]map[string]int{
@@ -1039,6 +1040,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.ServiceIntentions:  0,
 						structs.ProxyDefaults:      0,
 						structs.ExportedServices:   0,
+						structs.RateLimitIPConfig:  0,
 						structs.SamenessGroup:      0,
 					},
 					"bar": {
@@ -1057,6 +1059,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.ServiceIntentions:  0,
 						structs.ProxyDefaults:      0,
 						structs.ExportedServices:   0,
+						structs.RateLimitIPConfig:  0,
 						structs.SamenessGroup:      0,
 					},
 					"default": {
@@ -1075,6 +1078,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.ServiceIntentions:  0,
 						structs.ProxyDefaults:      0,
 						structs.ExportedServices:   0,
+						structs.RateLimitIPConfig:  0,
 						structs.SamenessGroup:      0,
 					},
 				},
@@ -1095,6 +1099,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.ServiceIntentions:  0,
 						structs.ProxyDefaults:      0,
 						structs.ExportedServices:   0,
+						structs.RateLimitIPConfig:  0,
 						structs.SamenessGroup:      0,
 					},
 					"default": {
@@ -1113,6 +1118,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.ServiceIntentions:  0,
 						structs.ProxyDefaults:      0,
 						structs.ExportedServices:   0,
+						structs.RateLimitIPConfig:  0,
 						structs.SamenessGroup:      0,
 					},
 				},
@@ -1197,6 +1203,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 				structs.ProxyDefaults:      2,
 				structs.ServiceIntentions:  0,
 				structs.ExportedServices:   1,
+				structs.RateLimitIPConfig:  0,
 				structs.SamenessGroup:      1,
 			}, usage.ConfigByKind)
 			require.Equal(t, dropKeys(!tc.createAnyPartitions, map[string]map[string]map[string]int{
@@ -1217,6 +1224,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.TerminatingGateway: 0,
 						structs.ServiceIntentions:  0,
 						structs.ExportedServices:   0,
+						structs.RateLimitIPConfig:  0,
 						structs.SamenessGroup:      0,
 					},
 					"bar": {
@@ -1235,6 +1243,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.TerminatingGateway: 4,
 						structs.ServiceIntentions:  0,
 						structs.ExportedServices:   0,
+						structs.RateLimitIPConfig:  0,
 						structs.SamenessGroup:      0,
 					},
 					"default": {
@@ -1253,6 +1262,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.TerminatingGateway: 0,
 						structs.ServiceIntentions:  0,
 						structs.ExportedServices:   1,
+						structs.RateLimitIPConfig:  0,
 						structs.SamenessGroup:      1,
 					},
 				},
@@ -1274,6 +1284,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.ServiceIntentions:  0,
 						structs.ProxyDefaults:      0,
 						structs.ExportedServices:   0,
+						structs.RateLimitIPConfig:  0,
 						structs.SamenessGroup:      0,
 					},
 					"default": {
@@ -1292,6 +1303,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.ServiceIntentions:  0,
 						structs.ProxyDefaults:      0,
 						structs.ExportedServices:   0,
+						structs.RateLimitIPConfig:  0,
 						structs.SamenessGroup:      0,
 					},
 				},
