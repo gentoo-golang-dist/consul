@@ -7,6 +7,10 @@ on:
   push:
     tags:
     - v[0-9].[0-9]*ent #glob meant to match on pattern like v1.7.14+ent
+    
+permissions:
+  contents: read
+
 jobs:
   workspace-tests:
     runs-on: ubuntu-20.04
