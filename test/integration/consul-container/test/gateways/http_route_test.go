@@ -237,6 +237,7 @@ func TestHTTPRouteFlattening(t *testing.T) {
 		Namespace: gwNamespace,
 	}
 	gatewayService, err := libservice.NewGatewayService(context.Background(), gwCfg, cluster.Agents[0], listenerPort)
+
 	require.NoError(t, err)
 	libassert.CatalogServiceExists(t, client, gatewayName, &api.QueryOptions{Namespace: gwNamespace})
 
@@ -479,6 +480,7 @@ func TestHTTPRoutePathRewrite(t *testing.T) {
 		Namespace: namespace,
 	}
 	gatewayService, err := libservice.NewGatewayService(context.Background(), gwCfg, cluster.Agents[0], listenerPort)
+
 	require.NoError(t, err)
 	libassert.CatalogServiceExists(t, client, gatewayName, &api.QueryOptions{Namespace: namespace})
 
