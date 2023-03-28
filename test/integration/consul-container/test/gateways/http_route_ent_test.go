@@ -168,7 +168,6 @@ func TestRoutingToServiceInDifferentNamespaceWithoutSpecifyingNamepsaceFails(t *
 }
 
 func TestHTTPRouteNormalizingNamespaces(t *testing.T) {
-	t.Skip("TODO: NET-3410 will fix this as it currently fails")
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
 	}
