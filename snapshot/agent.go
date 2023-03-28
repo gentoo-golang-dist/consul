@@ -46,6 +46,9 @@ const (
 	// requests for an auto-retrieved license while the previous request
 	// was erroring.
 	defaultLicensePollIntervalErr = time.Minute
+
+	// raftReplicationTimeout is the maximum amount of time we expect raft replication to take.
+	raftReplicationTimeout = 2 * time.Second
 )
 
 // AgentConfig configures a snapshot agent.
@@ -238,21 +241,49 @@ func (a *Agent) Run(ctx context.Context) error {
 		// to establish leadership and become healthy.
 		loginTimeoutCtx, cancel := context.WithTimeout(selfShutdownCtx, 5*time.Minute)
 		defer cancel()
+		var token *api.ACLToken
 		err := waiter.RetryLoop(loginTimeoutCtx, func() error {
 			loginParams, err := a.config.Login.LoginParams()
 			if err != nil {
 				return err
 			}
-			token, _, err := a.client.ACL().Login(loginParams, nil)
+			token, _, err = a.client.ACL().Login(loginParams, nil)
 			if err != nil {
-				a.logger.Error("error logging in to Consul; retrying", "err", err)
+				a.logger.Error("Error logging in to Consul; retrying", "err", err)
 				return err
 			}
 			a.clientConfig.Token = token.SecretID
+
 			return nil
 		})
 		if err != nil {
 			a.logger.Error("error logging in to Consul", "err", err)
+			return err
+		}
+		// A workaround to check that the ACL token is replicated to other Consul servers.
+		//
+		// If this snapshot agent is talking to a follower instead of a leader, the follower may not yet have the token
+		// we obtained above to talk to the API. If that is the case, we will see ACL not found errors trying to register
+		// the snapshot agent as a service in consul.
+		//
+		// To help with that, we try to first read the token in the stale consistency mode until we
+		// get a successful response. This should not take more than 100ms because raft replication
+		// should in most cases take less than that (see https://www.consul.io/docs/install/performance#read-write-tuning)
+		// but we set the timeout to 2s to be sure.
+		a.logger.Debug("Checking that the ACL token exists when reading it in the stale consistency mode")
+		tokenReadCtx, cancel := context.WithTimeout(selfShutdownCtx, raftReplicationTimeout)
+		defer cancel()
+		err = waiter.RetryLoop(tokenReadCtx, func() error {
+			_, _, err = a.client.ACL().TokenReadSelf(&api.QueryOptions{AllowStale: true, Token: token.SecretID})
+			if err != nil {
+				a.logger.Error("Unable to read ACL token; retrying", "err", err)
+				return err
+			}
+			return nil
+		})
+		if err != nil {
+			a.logger.Error("Unable to read ACL token from a Consul server; "+
+				"please check that your server cluster is healthy", "err", err)
 			return err
 		}
 
@@ -698,25 +729,25 @@ func (a *Agent) snapshotAndRotate() error {
 	}
 	defer os.Remove(tmpFile.Name())
 
-	if _, err := io.Copy(tmpFile, snap); err != nil {
+	if _, err = io.Copy(tmpFile, snap); err != nil {
 		return fmt.Errorf("could not write local unverified snapshot: %v", err)
 	}
 
 	// Rewind file for verification.
-	if _, err := tmpFile.Seek(0, io.SeekStart); err != nil {
+	if _, err = tmpFile.Seek(0, io.SeekStart); err != nil {
 		return err
 	}
-	if _, err := Verify(tmpFile); err != nil {
+	if _, err = Verify(tmpFile); err != nil {
 		return fmt.Errorf("snapshot verification failed: %v", err)
 	}
 
 	// Rewind file again, now to stream to the librarian.
-	if _, err := tmpFile.Seek(0, io.SeekStart); err != nil {
+	if _, err = tmpFile.Seek(0, io.SeekStart); err != nil {
 		return err
 	}
 
 	id := SnapshotID(time.Now().UTC().UnixNano())
-	if err := a.librarian.Create(id, tmpFile); err != nil {
+	if err = a.librarian.Create(id, tmpFile); err != nil {
 		return err
 	}
 	if a.librarian.RotationEnabled() {
