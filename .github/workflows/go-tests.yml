@@ -42,6 +42,7 @@ jobs:
     uses: ./.github/workflows/reusable-check-go-mod.yml
     with:
       runs-on: ${{ needs.setup.outputs.compute-small }}
+    secrets:
       elevated-github-token: ${{ secrets.ELEVATED_GITHUB_TOKEN }}
     
   check-generated-protobuf:
@@ -151,7 +152,9 @@ jobs:
     uses: ./.github/workflows/reusable-lint.yml
     with:
       runs-on: ${{ needs.setup.outputs.compute-xl }}
+    secrets:
       elevated-github-token: ${{ secrets.ELEVATED_GITHUB_TOKEN }}
+
 
   lint-32bit:
     needs: 
@@ -160,7 +163,9 @@ jobs:
     with:
       go-arch: "386"
       runs-on: ${{ needs.setup.outputs.compute-xl }}
+    secrets:
       elevated-github-token: ${{ secrets.ELEVATED_GITHUB_TOKEN }}
+
     
 
   # create a development build
@@ -170,7 +175,9 @@ jobs:
     uses: ./.github/workflows/reusable-dev-build.yml
     with: 
       runs-on: ${{ needs.setup.outputs.compute-xl }}
+    secrets:
       elevated-github-token: ${{ secrets.ELEVATED_GITHUB_TOKEN }}
+
     
   # TODO(JM): - linux arm64 is not available in our self-hosted runners
   #             they are currently on the roadmap.
@@ -237,7 +244,9 @@ jobs:
     with:
       directory: envoyextensions
       runs-on: ${{ needs.setup.outputs.compute-xl }}
+    secrets:
       elevated-github-token: ${{ secrets.ELEVATED_GITHUB_TOKEN }}
+
 
   go-test-troubleshoot:
     needs: 
@@ -247,7 +256,9 @@ jobs:
     with:
       directory: troubleshoot
       runs-on: ${{ needs.setup.outputs.compute-xl }}
+    secrets:
       elevated-github-token: ${{ secrets.ELEVATED_GITHUB_TOKEN }}
+
 
   go-test-api-1-19:
     needs: 
@@ -257,7 +268,9 @@ jobs:
     with:
       directory: api
       runs-on: ${{ needs.setup.outputs.compute-xl }}
+    secrets:
       elevated-github-token: ${{ secrets.ELEVATED_GITHUB_TOKEN }}
+
 
   go-test-api-1-20:
     needs: 
@@ -267,7 +280,9 @@ jobs:
     with:
       directory: api
       runs-on: ${{ needs.setup.outputs.compute-xl }}
+    secrets:
       elevated-github-token: ${{ secrets.ELEVATED_GITHUB_TOKEN }}
+
 
   go-test-sdk-1-19:
     needs: 
@@ -277,7 +292,9 @@ jobs:
     with:
       directory: sdk
       runs-on: ${{ needs.setup.outputs.compute-xl }}
+    secrets:
       elevated-github-token: ${{ secrets.ELEVATED_GITHUB_TOKEN }}
+
 
   go-test-sdk-1-20:
     needs: 
@@ -287,7 +304,9 @@ jobs:
     with:
       directory: sdk
       runs-on: ${{ needs.setup.outputs.compute-xl }}
+    secrets:
       elevated-github-token: ${{ secrets.ELEVATED_GITHUB_TOKEN }}
+
 
   noop:
     runs-on: ubuntu-latest

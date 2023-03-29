@@ -26,7 +26,8 @@ jobs:
     needs: 
     - setup
     runs-on: ${{ needs.setup.outputs.compute-medium }}
-    elevated-github-token: ${{ secrets.ELEVATED_GITHUB_TOKEN }}
+    secrets:
+      elevated-github-token: ${{ secrets.ELEVATED_GITHUB_TOKEN }}
 
   build-386:
     needs: 
