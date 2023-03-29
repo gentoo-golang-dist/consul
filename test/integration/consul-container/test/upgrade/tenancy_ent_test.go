@@ -163,6 +163,7 @@ func testLatestGAServersWithCurrentClients_TenancyCRUD(
 		require.NoError(t, err)
 	})
 
+	// TODO: why doesn't this use cluster.StandardUpgrade? maybe this predates it?
 	testutil.RunStep(t, "Check "+tenancyName+" after upgrade", func(t *testing.T) {
 		// Upgrade nodes
 		leader, err := cluster.Leader()
@@ -272,179 +273,124 @@ func testLatestGAServersWithCurrentClients_TenancyCRUD(
 	})
 }
 
-func TestPartition_Discovery_Chain(t *testing.T) {
-	t.Parallel()
-	type testcase struct {
-		name   string
-		create func(*libcluster.Cluster) (libservice.Service, func(), func(), error)
+func TestPartition_DiscoveryChain(t *testing.T) {
+	cluster, _, _ := libtopology.BasicClusterWithPartitionSetup(t, utils.LatestVersion)
+
+	require.NoError(t, cluster.ConfigEntryWrite(&api.ProxyConfigEntry{
+		Kind: api.ProxyDefaults,
+		Name: "global",
+		Config: map[string]interface{}{
+			"protocol": "http",
+		},
+	}))
+
+	require.NoError(t, cluster.ConfigEntryWrite(&api.ProxyConfigEntry{
+		Kind:      api.ProxyDefaults,
+		Name:      "global",
+		Partition: "ap1",
+		Config: map[string]interface{}{
+			"protocol": "http",
+		},
+	}))
+
+	clientConnectProxy, err := createAndRegisterStaticClientSidecarWith2Upstreams(cluster,
+		[]string{"static-server-ap1", "static-server-2"}, false,
+	)
+	require.NoErrorf(t, err, "error creating client connect proxy in cluster %s", cluster.NetworkName)
+
+	require.GreaterOrEqual(t, len(cluster.ClientsInPartition("ap1")), 1, "no client agent found in ap1")
+	clientInAp1 := cluster.ClientsInPartition("ap1")[0]
+
+	serviceOpts := &libservice.ServiceOpts{
+		Name:     libservice.StaticServerServiceName,
+		ID:       "static-server-ap1",
+		HTTPPort: 8080,
+		GRPCPort: 8079,
 	}
-	tcs := []testcase{
-		{
-			name: "partition discovery chain",
-			// On ap1 client agent: static-server-ap1 and static-server-2-ap1
-			// On server[0]: static-client with 2 upstreams and static-server-2
-			// one service-resolver:
-			// one service-router:
-			create: func(cluster *libcluster.Cluster) (libservice.Service, func(), func(), error) {
-				err := cluster.ConfigEntryWrite(&api.ProxyConfigEntry{
-					Kind: api.ProxyDefaults,
-					Name: "global",
-					Config: map[string]interface{}{
-						"protocol": "http",
+	_, serverConnectProxyAP1, err := libservice.CreateAndRegisterStaticServerAndSidecar(
+		clientInAp1, serviceOpts)
+	require.NoError(t, err, "creating static-server-api1")
+
+	serviceOpts = &libservice.ServiceOpts{
+		Name:     libservice.StaticServer2ServiceName,
+		ID:       "static-server-2-ap1",
+		HTTPPort: 8081,
+		GRPCPort: 8078,
+	}
+	_, server2ConnectProxyAP1, err := libservice.CreateAndRegisterStaticServerAndSidecar(
+		clientInAp1, serviceOpts)
+	require.NoError(t, err)
+
+	serviceOpts = &libservice.ServiceOpts{
+		Name:     libservice.StaticServer2ServiceName,
+		ID:       "static-server-2-default",
+		HTTPPort: 8081,
+		GRPCPort: 8078,
+	}
+	_, server2ConnectProxy, err := libservice.CreateAndRegisterStaticServerAndSidecar(
+		cluster.Clients()[0], serviceOpts)
+	require.NoError(t, err)
+
+	// resolver
+	serviceResolver := &api.ServiceResolverConfigEntry{
+		Kind:      api.ServiceResolver,
+		Name:      "static-server-ap1",
+		Partition: "default",
+		Redirect: &api.ServiceResolverRedirect{
+			Service:   libservice.StaticServerServiceName,
+			Partition: "ap1",
+		},
+	}
+	require.NoError(t, cluster.ConfigEntryWrite(serviceResolver))
+
+	routerConfigEntry := &api.ServiceRouterConfigEntry{
+		Kind:      api.ServiceRouter,
+		Name:      libservice.StaticServer2ServiceName,
+		Partition: "default",
+		Routes: []api.ServiceRoute{
+			{
+				Match: &api.ServiceRouteMatch{
+					HTTP: &api.ServiceRouteHTTPMatch{
+						PathPrefix: "/ap1/",
 					},
-				})
-				if err != nil {
-					return nil, nil, nil, err
-				}
-
-				err = cluster.ConfigEntryWrite(&api.ProxyConfigEntry{
-					Kind:      api.ProxyDefaults,
-					Name:      "global",
-					Partition: "ap1",
-					Config: map[string]interface{}{
-						"protocol": "http",
-					},
-				})
-				if err != nil {
-					return nil, nil, nil, err
-				}
-
-				clientConnectProxy, err := createAndRegisterStaticClientSidecarWith2Upstreams(cluster,
-					[]string{"static-server-ap1", "static-server-2"}, false,
-				)
-				if err != nil {
-					return nil, nil, nil, fmt.Errorf("error creating client connect proxy in cluster %s", cluster.NetworkName)
-				}
-
-				if len(cluster.ClientsInPartition("ap1")) < 1 {
-					return nil, nil, nil, fmt.Errorf("no client agent found in ap1")
-				}
-				clientInAp1 := cluster.ClientsInPartition("ap1")[0]
-
-				serviceOpts := &libservice.ServiceOpts{
-					Name:     libservice.StaticServerServiceName,
-					ID:       "static-server-ap1",
-					HTTPPort: 8080,
-					GRPCPort: 8079,
-				}
-				_, serverConnectProxyAP1, err := libservice.CreateAndRegisterStaticServerAndSidecar(
-					clientInAp1, serviceOpts)
-				if err != nil {
-					return nil, nil, nil, fmt.Errorf("error creating static-server-ap1: %s", err)
-				}
-
-				serviceOpts = &libservice.ServiceOpts{
-					Name:     libservice.StaticServer2ServiceName,
-					ID:       "static-server-2-ap1",
-					HTTPPort: 8081,
-					GRPCPort: 8078,
-				}
-				_, server2ConnectProxyAP1, err := libservice.CreateAndRegisterStaticServerAndSidecar(
-					clientInAp1, serviceOpts)
-				if err != nil {
-					return nil, nil, nil, err
-				}
-
-				serviceOpts = &libservice.ServiceOpts{
-					Name:     libservice.StaticServer2ServiceName,
-					ID:       "static-server-2-default",
-					HTTPPort: 8081,
-					GRPCPort: 8078,
-				}
-				_, server2ConnectProxy, err := libservice.CreateAndRegisterStaticServerAndSidecar(
-					cluster.Clients()[0], serviceOpts)
-				if err != nil {
-					return nil, nil, nil, err
-				}
-
-				// resolver
-				serviceResolver := &api.ServiceResolverConfigEntry{
-					Kind:      api.ServiceResolver,
-					Name:      "static-server-ap1",
-					Partition: "default",
-					Redirect: &api.ServiceResolverRedirect{
-						Service:   libservice.StaticServerServiceName,
-						Partition: "ap1",
-					},
-				}
-				err = cluster.ConfigEntryWrite(serviceResolver)
-				if err != nil {
-					return nil, nil, nil, fmt.Errorf("error writing config entry %s", err)
-				}
-
-				routerConfigEntry := &api.ServiceRouterConfigEntry{
-					Kind:      api.ServiceRouter,
-					Name:      libservice.StaticServer2ServiceName,
-					Partition: "default",
-					Routes: []api.ServiceRoute{
-						{
-							Match: &api.ServiceRouteMatch{
-								HTTP: &api.ServiceRouteHTTPMatch{
-									PathPrefix: "/ap1/",
-								},
-							},
-							Destination: &api.ServiceRouteDestination{
-								Service:       libservice.StaticServer2ServiceName,
-								PrefixRewrite: "/",
-								Partition:     "ap1",
-							},
-						},
-					},
-				}
-				err = cluster.ConfigEntryWrite(routerConfigEntry)
-				if err != nil {
-					return nil, nil, nil, fmt.Errorf("error writing config entry %s", err)
-				}
-
-				restartFn := func() {
-					require.NoErrorf(t, clientConnectProxy.Restart(), fmt.Sprintf("error restart proxy %s", clientConnectProxy.GetName()))
-					require.NoError(t, serverConnectProxyAP1.Restart(), fmt.Sprintf("error restart proxy %s", serverConnectProxyAP1.GetName()))
-					require.NoError(t, server2ConnectProxyAP1.Restart(), fmt.Sprintf("error restart proxy %s", server2ConnectProxyAP1.GetName()))
-					require.NoError(t, server2ConnectProxy.Restart(), fmt.Sprintf("error restart proxy %s", server2ConnectProxy.GetName()))
-					t.Log("all proxy containers restarted")
-				}
-
-				_, appPorts := clientConnectProxy.GetAddrs()
-				_, server2AdminPort := server2ConnectProxy.GetAdminAddr()
-				_, serverAP1AdminPort := serverConnectProxyAP1.GetAdminAddr()
-				_, server2AP1AdminPort := server2ConnectProxy.GetAdminAddr()
-				assertionFn := func() {
-					libassert.AssertEnvoyRunning(t, server2AdminPort)
-					libassert.AssertEnvoyRunning(t, serverAP1AdminPort)
-					libassert.AssertEnvoyRunning(t, server2AP1AdminPort)
-
-					libassert.AssertFortioName(t, fmt.Sprintf("http://localhost:%d", appPorts[0]), "static-server-ap1", "")
-					libassert.AssertFortioName(t, fmt.Sprintf("http://localhost:%d", appPorts[1]), "static-server-2-default", "")
-					libassert.AssertFortioName(t, fmt.Sprintf("http://localhost:%d/ap1", appPorts[1]), "static-server-2-ap1", "")
-				}
-				return clientConnectProxy, assertionFn, restartFn, nil
+				},
+				Destination: &api.ServiceRouteDestination{
+					Service:       libservice.StaticServer2ServiceName,
+					PrefixRewrite: "/",
+					Partition:     "ap1",
+				},
 			},
 		},
-		// {
-		// TODO
-		// name: "partition ingress gateway",
-		//},
+	}
+	require.NoError(t, cluster.ConfigEntryWrite(routerConfigEntry))
+
+	assertionFn := func() {
+		_, appPorts := clientConnectProxy.GetAddrs()
+		_, server2AdminPort := server2ConnectProxy.GetAdminAddr()
+		_, serverAP1AdminPort := serverConnectProxyAP1.GetAdminAddr()
+		_, server2AP1AdminPort := server2ConnectProxy.GetAdminAddr()
+		libassert.AssertEnvoyRunning(t, server2AdminPort)
+		libassert.AssertEnvoyRunning(t, serverAP1AdminPort)
+		libassert.AssertEnvoyRunning(t, server2AP1AdminPort)
+
+		libassert.AssertFortioName(t, fmt.Sprintf("http://localhost:%d", appPorts[0]), "static-server-ap1", "")
+		libassert.AssertFortioName(t, fmt.Sprintf("http://localhost:%d", appPorts[1]), "static-server-2-default", "")
+		libassert.AssertFortioName(t, fmt.Sprintf("http://localhost:%d/ap1", appPorts[1]), "static-server-2-ap1", "")
 	}
 
-	run := func(t *testing.T, tc testcase, oldVersion, targetVersion string) {
-		cluster, _, _ := libtopology.BasicClusterWithPartitionSetup(t, oldVersion)
+	require.NoError(t, err)
 
-		_, assertionAdditionalResources, restartFn, err := tc.create(cluster)
-		require.NoError(t, err)
+	assertionFn()
 
-		assertionAdditionalResources()
+	// upgrade
+	require.NoError(t, cluster.StandardUpgrade(t, context.Background(), utils.TargetVersion))
+	require.NoErrorf(t, clientConnectProxy.Restart(), fmt.Sprintf("error restart proxy %s", clientConnectProxy.GetName()))
+	require.NoError(t, serverConnectProxyAP1.Restart(), fmt.Sprintf("error restart proxy %s", serverConnectProxyAP1.GetName()))
+	require.NoError(t, server2ConnectProxyAP1.Restart(), fmt.Sprintf("error restart proxy %s", server2ConnectProxyAP1.GetName()))
+	require.NoError(t, server2ConnectProxy.Restart(), fmt.Sprintf("error restart proxy %s", server2ConnectProxy.GetName()))
+	t.Log("all proxy containers restarted")
 
-		// upgrade
-		require.NoError(t, cluster.StandardUpgrade(t, context.Background(), targetVersion))
-		restartFn()
-
-		assertionAdditionalResources()
-	}
-
-	for _, tc := range tcs {
-		t.Run(fmt.Sprintf("%s upgrade from %s to %s", tc.name, utils.LatestVersion, utils.TargetVersion),
-			func(t *testing.T) {
-				run(t, tc, utils.LatestVersion, utils.TargetVersion)
-			})
-	}
+	assertionFn()
 }
+
+// TODO: partition ingress gateway

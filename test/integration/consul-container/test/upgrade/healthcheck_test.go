@@ -16,13 +16,15 @@ import (
 )
 
 // Test health check GRPC call using Target Servers and Latest GA Clients
+// Note: this upgrade test doesn't use StandardUpgrade since it requires
+// a cluster with clients and servers with mixed versions
 func TestTargetServersWithLatestGAClients(t *testing.T) {
 	t.Parallel()
 
 	fromVersion, err := version.NewVersion(utils.LatestVersion)
 	require.NoError(t, err)
 	if fromVersion.LessThan(utils.Version_1_14) {
-		return
+		t.Skip("TODO: why are we skipping this?")
 	}
 
 	const (
