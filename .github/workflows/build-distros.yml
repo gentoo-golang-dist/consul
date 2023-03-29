@@ -25,9 +25,12 @@ jobs:
   check-go-mod:
     needs: 
     - setup
-    runs-on: ${{ needs.setup.outputs.compute-medium }}
+    uses: ./.github/workflows/reusable-check-go-mod.yml
+    with:
+      runs-on: ${{ needs.setup.outputs.compute-medium }}
     secrets:
       elevated-github-token: ${{ secrets.ELEVATED_GITHUB_TOKEN }}
+
 
   build-386:
     needs: 
