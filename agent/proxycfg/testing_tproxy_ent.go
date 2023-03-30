@@ -15,11 +15,11 @@ func TestConfigSnapshotTransparentProxyCrossPartition(t testing.T) *ConfigSnapsh
 	var (
 		mysql      = structs.NewServiceName("mysql", nil)
 		mysqlUID   = NewUpstreamIDFromServiceName(mysql)
-		mysqlChain = discoverychain.TestCompileConfigEntries(t, "mysql", "default", "east-partition", "dc1", connect.TestClusterID+".consul", nil)
+		mysqlChain = discoverychain.TestCompileConfigEntries(t, "mysql", "default", "east-partition", "dc1", connect.TestClusterID+".consul", nil, nil)
 
 		redis      = structs.NewServiceName("redis", nil)
 		redisUID   = NewUpstreamIDFromServiceName(redis)
-		redisChain = discoverychain.TestCompileConfigEntries(t, "redis", "default", "default", "dc1", connect.TestClusterID+".consul", nil)
+		redisChain = discoverychain.TestCompileConfigEntries(t, "redis", "default", "default", "dc1", connect.TestClusterID+".consul", nil, nil)
 
 		db = structs.NewServiceName("db", nil)
 	)

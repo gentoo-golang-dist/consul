@@ -17,7 +17,7 @@ func TestConfigSnapshotIngress_Enterprise(t testing.T) *ConfigSnapshot {
 		dbMeta  = acl.EnterpriseMeta{Partition: "ap2", Namespace: "ns3"}
 		db      = structs.NewServiceName("db", &dbMeta)
 		dbUID   = NewUpstreamIDFromServiceName(db)
-		dbChain = discoverychain.TestCompileConfigEntries(t, "db", dbMeta.Namespace, dbMeta.Partition, "dc1", connect.TestClusterID+".consul", nil)
+		dbChain = discoverychain.TestCompileConfigEntries(t, "db", dbMeta.Namespace, dbMeta.Partition, "dc1", connect.TestClusterID+".consul", nil, nil)
 	)
 
 	return TestConfigSnapshotIngressGateway(t, false, "http", "default", nil, func(entry *structs.IngressGatewayConfigEntry) {
@@ -68,16 +68,16 @@ func TestConfigSnapshotIngressGatewaySDS_NamespaceKitchenSink_Enterprise(t testi
 		ns1Meta    = &acl.EnterpriseMeta{Partition: "default", Namespace: "ns1"}
 		s1ns1      = structs.NewServiceName("s1", ns1Meta)
 		s1ns1UID   = NewUpstreamIDFromServiceName(s1ns1)
-		s1ns1Chain = discoverychain.TestCompileConfigEntries(t, "s1", "ns1", "default", "dc1", connect.TestClusterID+".consul", nil)
+		s1ns1Chain = discoverychain.TestCompileConfigEntries(t, "s1", "ns1", "default", "dc1", connect.TestClusterID+".consul", nil, nil)
 
 		s1      = structs.NewServiceName("s1", nil)
 		s1UID   = NewUpstreamIDFromServiceName(s1)
-		s1Chain = discoverychain.TestCompileConfigEntries(t, "s1", "default", "default", "dc1", connect.TestClusterID+".consul", nil)
+		s1Chain = discoverychain.TestCompileConfigEntries(t, "s1", "default", "default", "dc1", connect.TestClusterID+".consul", nil, nil)
 
 		ns2Meta    = &acl.EnterpriseMeta{Partition: "default", Namespace: "ns2"}
 		s2ns2      = structs.NewServiceName("s2", ns2Meta)
 		s2ns2UID   = NewUpstreamIDFromServiceName(s2ns2)
-		s2ns2Chain = discoverychain.TestCompileConfigEntries(t, "s2", "ns2", "default", "dc1", connect.TestClusterID+".consul", nil)
+		s2ns2Chain = discoverychain.TestCompileConfigEntries(t, "s2", "ns2", "default", "dc1", connect.TestClusterID+".consul", nil, nil)
 	)
 
 	return TestConfigSnapshotIngressGateway(t, true, "tcp", "default", nil, func(entry *structs.IngressGatewayConfigEntry) {

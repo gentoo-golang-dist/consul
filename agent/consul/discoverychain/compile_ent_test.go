@@ -377,7 +377,10 @@ func testcase_Failover_TargetsEnterprise() compileTestCase {
 						{Peer: "cluster-01", Namespace: "ns1"},
 						{Peer: "cluster-02"},
 					},
-					Policy: &structs.ServiceResolverFailoverPolicy{Mode: "order-by-locality"},
+					Policy: &structs.ServiceResolverFailoverPolicy{
+						Mode:    "order-by-locality",
+						Regions: []string{"us-west-1", "us-west-2"},
+					},
 				},
 			},
 		},
@@ -400,7 +403,10 @@ func testcase_Failover_TargetsEnterprise() compileTestCase {
 							"main.ns1.zip.external.cluster-01",
 							"main.default.zip.external.cluster-02",
 						},
-						Policy: &structs.ServiceResolverFailoverPolicy{Mode: "order-by-locality"},
+						Policy: &structs.ServiceResolverFailoverPolicy{
+							Mode:    "order-by-locality",
+							Regions: []string{"us-west-1", "us-west-2"},
+						},
 					},
 				},
 			},

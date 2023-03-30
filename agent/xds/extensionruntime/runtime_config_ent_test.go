@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/configentry"
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/consul/discoverychain"
 	"github.com/hashicorp/consul/agent/proxycfg"
@@ -141,7 +142,9 @@ func TestGetRuntimeConfigurations_ConnectProxy(t *testing.T) {
 		DestinationPartition: "zip",
 		LocalBindPort:        9191,
 	})
-	dbChain := discoverychain.TestCompileConfigEntries(t, "db", "bar", "zip", "dc1", connect.TestClusterID+".consul", nil, serviceDefaults)
+	set := configentry.NewDiscoveryChainSet()
+	set.AddEntries(serviceDefaults)
+	dbChain := discoverychain.TestCompileConfigEntries(t, "db", "bar", "zip", "dc1", connect.TestClusterID+".consul", nil, set)
 
 	// Setup a snapshot where the db upstream is on a connect proxy.
 	snapConnect := proxycfg.TestConfigSnapshot_Partitions(t, false, func(ns *structs.NodeService) {

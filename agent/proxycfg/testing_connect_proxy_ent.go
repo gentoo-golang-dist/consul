@@ -7,6 +7,7 @@ import (
 	"github.com/mitchellh/go-testing-interface"
 
 	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/configentry"
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/consul/discoverychain"
 	"github.com/hashicorp/consul/agent/structs"
@@ -51,6 +52,12 @@ func TestConfigSnapshot_Partitions(
 		cacheConfigEntry.MeshGateway.Mode = structs.MeshGatewayModeNone
 	}
 
+	dbSet := configentry.NewDiscoveryChainSet()
+	dbSet.AddEntries(dbConfigEntry)
+
+	cacheSet := configentry.NewDiscoveryChainSet()
+	cacheSet.AddEntries(cacheConfigEntry)
+
 	var (
 		upstreams = structs.Upstreams{
 			{
@@ -74,8 +81,8 @@ func TestConfigSnapshot_Partitions(
 
 		webSN = structs.ServiceIDString("web", nil)
 
-		dbChain    = discoverychain.TestCompileConfigEntries(t, "db", "bar", "zip", "dc1", connect.TestClusterID+".consul", nil, dbConfigEntry)
-		cacheChain = discoverychain.TestCompileConfigEntries(t, "cache", "foo", "zap", "dc1", connect.TestClusterID+".consul", nil, cacheConfigEntry)
+		dbChain    = discoverychain.TestCompileConfigEntries(t, "db", "bar", "zip", "dc1", connect.TestClusterID+".consul", nil, dbSet)
+		cacheChain = discoverychain.TestCompileConfigEntries(t, "cache", "foo", "zap", "dc1", connect.TestClusterID+".consul", nil, cacheSet)
 	)
 
 	baseEvents := []UpdateEvent{
@@ -173,6 +180,19 @@ func TestConfigSnapshot_Partitions(
 func TestConfigSnapshot_Enterprise(t testing.T) *ConfigSnapshot {
 	roots, leaf := TestCerts_Enterprise(t)
 
+	set := configentry.NewDiscoveryChainSet()
+	set.AddEntries(&structs.ServiceConfigEntry{
+		Kind: structs.ServiceDefaults,
+		EnterpriseMeta: acl.EnterpriseMeta{
+			Partition: "default",
+			Namespace: "bar",
+		},
+		Name: "db",
+		MeshGateway: structs.MeshGatewayConfig{
+			Mode: structs.MeshGatewayModeLocal,
+		},
+	})
+
 	var (
 		upstreams  = structs.TestUpstreams_Enterprise(t)
 		dbUpstream = upstreams[0]
@@ -182,18 +202,7 @@ func TestConfigSnapshot_Enterprise(t testing.T) *ConfigSnapshot {
 		webSN = structs.ServiceIDString("web", nil)
 
 		// no entries implies we'll get a default chain
-		dbChain = discoverychain.TestCompileConfigEntries(t, "db", "bar", "default", "dc1", connect.TestClusterID+".consul", nil,
-			&structs.ServiceConfigEntry{
-				Kind: structs.ServiceDefaults,
-				EnterpriseMeta: acl.EnterpriseMeta{
-					Partition: "default",
-					Namespace: "bar",
-				},
-				Name: "db",
-				MeshGateway: structs.MeshGatewayConfig{
-					Mode: structs.MeshGatewayModeLocal,
-				},
-			})
+		dbChain = discoverychain.TestCompileConfigEntries(t, "db", "bar", "default", "dc1", connect.TestClusterID+".consul", nil, set)
 	)
 
 	baseEvents := []UpdateEvent{

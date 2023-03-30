@@ -354,7 +354,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					Result: &structs.DiscoveryChainResponse{
 						Chain: discoverychain.TestCompileConfigEntries(t, "api", "bar", partition, "dc1", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
 							req.OverrideMeshGateway.Mode = meshGatewayProxyConfigValue
-						}),
+						}, nil),
 					},
 					Err: nil,
 				},
@@ -363,7 +363,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					Result: &structs.DiscoveryChainResponse{
 						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-remote", "bar", partition, "dc2", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
 							req.OverrideMeshGateway.Mode = structs.MeshGatewayModeRemote
-						}),
+						}, nil),
 					},
 					Err: nil,
 				},
@@ -372,7 +372,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					Result: &structs.DiscoveryChainResponse{
 						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-local", "bar", partition, "dc2", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
 							req.OverrideMeshGateway.Mode = structs.MeshGatewayModeLocal
-						}),
+						}, nil),
 					},
 					Err: nil,
 				},
@@ -381,7 +381,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					Result: &structs.DiscoveryChainResponse{
 						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-direct", "bar", partition, "dc2", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
 							req.OverrideMeshGateway.Mode = structs.MeshGatewayModeNone
-						}),
+						}, nil),
 					},
 					Err: nil,
 				},
@@ -390,7 +390,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					Result: &structs.DiscoveryChainResponse{
 						Chain: discoverychain.TestCompileConfigEntries(t, "api-dc2", "bar", partition, "dc1", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
 							req.OverrideMeshGateway.Mode = meshGatewayProxyConfigValue
-						}, &structs.ServiceResolverConfigEntry{
+						}, discoChainSetWithEntries(&structs.ServiceResolverConfigEntry{
 							Kind: structs.ServiceResolver,
 							Name: "api-dc2",
 							Redirect: &structs.ServiceResolverRedirect{
@@ -399,7 +399,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 								Datacenter: "dc2",
 							},
 							EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar", Partition: partition},
-						}),
+						})),
 					},
 					Err: nil,
 				},
@@ -408,7 +408,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					Result: &structs.DiscoveryChainResponse{
 						Chain: discoverychain.TestCompileConfigEntries(t, "api-west", "default", "west", "dc1", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
 							req.OverrideMeshGateway.Mode = meshGatewayProxyConfigValue
-						}),
+						}, nil),
 					},
 					Err: nil,
 				},
@@ -417,7 +417,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 					Result: &structs.DiscoveryChainResponse{
 						Chain: discoverychain.TestCompileConfigEntries(t, "api-east", "default", "east", "dc1", "trustdomain.consul", func(req *discoverychain.CompileRequest) {
 							req.OverrideMeshGateway.Mode = meshGatewayProxyConfigValue
-						}),
+						}, nil),
 					},
 					Err: nil,
 				},
@@ -427,7 +427,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 						Chain: discoverychain.TestCompileConfigEntries(t, "api-failover-to-peer", "bar", partition, "dc1", "trustdomain.consul",
 							func(req *discoverychain.CompileRequest) {
 								req.OverrideMeshGateway.Mode = meshGatewayProxyConfigValue
-							}, &structs.ServiceResolverConfigEntry{
+							}, discoChainSetWithEntries(&structs.ServiceResolverConfigEntry{
 								Kind: structs.ServiceResolver,
 								Name: "api-failover-to-peer",
 								Failover: map[string]structs.ServiceResolverFailover{
@@ -438,7 +438,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 									},
 								},
 								EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar", Partition: partition},
-							}),
+							})),
 					},
 					Err: nil,
 				},
@@ -869,7 +869,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 						{
 							CorrelationID: "discovery-chain:ap1/default/db",
 							Result: &structs.DiscoveryChainResponse{
-								Chain: discoverychain.TestCompileConfigEntries(t, "db", "default", "ap1", "dc1", "trustdomain.consul", nil),
+								Chain: discoverychain.TestCompileConfigEntries(t, "db", "default", "ap1", "dc1", "trustdomain.consul", nil, nil),
 							},
 							Err: nil,
 						},
@@ -1024,16 +1024,17 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 						{
 							CorrelationID: "discovery-chain:ap1/default/db",
 							Result: &structs.DiscoveryChainResponse{
-								Chain: discoverychain.TestCompileConfigEntries(t, "db", "default", "ap1", "dc1", "trustdomain.consul", nil, &structs.ServiceResolverConfigEntry{
-									Kind: structs.ServiceResolver,
-									Name: "db",
-									EnterpriseMeta: acl.EnterpriseMeta{
-										Partition: "ap1",
-									},
-									Redirect: &structs.ServiceResolverRedirect{
-										Service: "mysql",
-									},
-								}),
+								Chain: discoverychain.TestCompileConfigEntries(t, "db", "default", "ap1", "dc1", "trustdomain.consul", nil,
+									discoChainSetWithEntries(&structs.ServiceResolverConfigEntry{
+										Kind: structs.ServiceResolver,
+										Name: "db",
+										EnterpriseMeta: acl.EnterpriseMeta{
+											Partition: "ap1",
+										},
+										Redirect: &structs.ServiceResolverRedirect{
+											Service: "mysql",
+										},
+									})),
 							},
 							Err: nil,
 						},
@@ -1674,14 +1675,14 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 						{
 							CorrelationID: "discovery-chain:ap2/baz/db",
 							Result: &structs.DiscoveryChainResponse{
-								Chain: discoverychain.TestCompileConfigEntries(t, "db", "baz", "ap2", "dc1", "trustdomain.consul", nil),
+								Chain: discoverychain.TestCompileConfigEntries(t, "db", "baz", "ap2", "dc1", "trustdomain.consul", nil, nil),
 							},
 							Err: nil,
 						},
 						{
 							CorrelationID: "discovery-chain:ap1/bar/db",
 							Result: &structs.DiscoveryChainResponse{
-								Chain: discoverychain.TestCompileConfigEntries(t, "db", "bar", "ap1", "dc1", "trustdomain.consul", nil),
+								Chain: discoverychain.TestCompileConfigEntries(t, "db", "bar", "ap1", "dc1", "trustdomain.consul", nil, nil),
 							},
 							Err: nil,
 						},

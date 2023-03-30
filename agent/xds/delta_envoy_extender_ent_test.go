@@ -12,7 +12,9 @@ import (
 	envoy_endpoint_v3 "github.com/envoyproxy/go-control-plane/envoy/config/endpoint/v3"
 	envoy_listener_v3 "github.com/envoyproxy/go-control-plane/envoy/config/listener/v3"
 	envoy_route_v3 "github.com/envoyproxy/go-control-plane/envoy/config/route/v3"
+
 	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/configentry"
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/consul/discoverychain"
 	"github.com/hashicorp/consul/agent/envoyextensions"
@@ -208,8 +210,12 @@ func TestEnvoyExtenderWithSnapshot(t *testing.T) {
 		DestinationPartition: "zip",
 		LocalBindPort:        9191,
 	})
-	dbChain1 := discoverychain.TestCompileConfigEntries(t, "db", "bar", "zip", "dc1", connect.TestClusterID+".consul", nil, makeServiceDefaults(false))
-	dbChain2 := discoverychain.TestCompileConfigEntries(t, "db", "bar", "zip", "dc1", connect.TestClusterID+".consul", nil, makeServiceDefaults(true))
+	db1Set := configentry.NewDiscoveryChainSet()
+	db1Set.AddEntries(makeServiceDefaults(false))
+	db2Set := configentry.NewDiscoveryChainSet()
+	db2Set.AddEntries(makeServiceDefaults(true))
+	dbChain1 := discoverychain.TestCompileConfigEntries(t, "db", "bar", "zip", "dc1", connect.TestClusterID+".consul", nil, db1Set)
+	dbChain2 := discoverychain.TestCompileConfigEntries(t, "db", "bar", "zip", "dc1", connect.TestClusterID+".consul", nil, db2Set)
 	upstreamNodes := proxycfg.TestUpstreamNodes_Enterprise(t, "zip")
 	for _, node := range upstreamNodes {
 		node.Service.Kind = structs.ServiceKindTerminatingGateway

@@ -66,6 +66,18 @@ func Test_endpointsFromSnapshot_Enterprise(t *testing.T) {
 			name:   "ingress-partitioned",
 			create: proxycfg.TestConfigSnapshotIngress_Enterprise,
 		},
+		{
+			name: "connect-proxy-with-chain-and-order-by-locality-failover",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "order-by-locality-failover", false, nil, nil)
+			},
+		},
+		{
+			name: "connect-proxy-with-chain-and-order-by-locality-failover-non-default-ap-ns",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "order-by-locality-failover", true, nil, nil)
+			},
+		},
 	}
 
 	tests = append(tests, makeEndpointDiscoChainTests(true)...)
