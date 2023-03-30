@@ -1,0 +1,386 @@
+//go:build consulent
+// +build consulent
+
+package xds
+
+import (
+	"path/filepath"
+	"sort"
+	"testing"
+
+	envoy_cluster_v3 "github.com/envoyproxy/go-control-plane/envoy/config/cluster/v3"
+	envoy_endpoint_v3 "github.com/envoyproxy/go-control-plane/envoy/config/endpoint/v3"
+	envoy_listener_v3 "github.com/envoyproxy/go-control-plane/envoy/config/listener/v3"
+	envoy_route_v3 "github.com/envoyproxy/go-control-plane/envoy/config/route/v3"
+
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/configentry"
+	"github.com/hashicorp/consul/agent/connect"
+	"github.com/hashicorp/consul/agent/consul/discoverychain"
+	"github.com/hashicorp/consul/agent/envoyextensions"
+	"github.com/hashicorp/consul/agent/proxycfg"
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/agent/xds/extensionruntime"
+	"github.com/hashicorp/consul/agent/xds/testcommon"
+	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/envoyextensions/xdscommon"
+	"github.com/hashicorp/consul/sdk/testutil"
+	testinf "github.com/mitchellh/go-testing-interface"
+	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/proto"
+)
+
+func TestEnvoyExtenderWithSnapshot_HTTP_LocalRatelimit(t *testing.T) {
+	tests := []struct {
+		name         string
+		ratelimitExt *structs.EnvoyExtension
+		create       func(t testinf.T) *proxycfg.ConfigSnapshot
+	}{
+		{
+			name: "local-ratelimit-connect-proxy",
+			ratelimitExt: &structs.EnvoyExtension{
+				Name: "builtin/http/localratelimit",
+				Arguments: map[string]interface{}{
+					"ProxyType":      "connect-proxy",
+					"MaxTokens":      10,
+					"TokensPerFill":  3,
+					"fillInterval":   6,
+					"filterEnabled":  100,
+					"filterEnforced": 100,
+				},
+			},
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot_Partitions(t, false, nil, nil)
+			},
+		},
+	}
+
+	latestEnvoyVersion := xdscommon.EnvoyVersions[0]
+	for _, envoyVersion := range xdscommon.EnvoyVersions {
+		sf, err := xdscommon.DetermineSupportedProxyFeaturesFromString(envoyVersion)
+		require.NoError(t, err)
+		t.Run("envoy-"+envoyVersion, func(t *testing.T) {
+			for _, tt := range tests {
+				t.Run(tt.name, func(t *testing.T) {
+					// Sanity check default with no overrides first
+					snap := tt.create(t)
+
+					// http local rate limit applies to http only
+					if snap.Proxy.Config == nil {
+						snap.Proxy.Config = map[string]interface{}{
+							"protocol": "http",
+						}
+					} else {
+						snap.Proxy.Config["protocol"] = "http"
+					}
+
+					snap.Proxy.EnvoyExtensions = append(snap.Proxy.EnvoyExtensions, *tt.ratelimitExt)
+
+					// We need to replace the TLS certs with deterministic ones to make golden
+					// files workable. Note we don't update these otherwise they'd change
+					// golden files for every test case and so not be any use!
+					testcommon.SetupTLSRootsAndLeaf(t, snap)
+
+					g := NewResourceGenerator(testutil.Logger(t), nil, false)
+					g.ProxyFeatures = sf
+
+					res, err := g.AllResourcesFromSnapshot(snap)
+					require.NoError(t, err)
+
+					indexedResources := xdscommon.IndexResources(g.Logger, res)
+
+					cfgs := extensionruntime.GetRuntimeConfigurations(snap)
+					for _, extensions := range cfgs {
+						for _, ext := range extensions {
+							extender, err := envoyextensions.ConstructExtension(ext.EnvoyExtension)
+							require.NoError(t, err)
+							err = extender.Validate(&ext)
+							require.NoError(t, err)
+							indexedResources, err = extender.Extend(indexedResources, &ext)
+							require.NoError(t, err)
+						}
+					}
+
+					entities := []struct {
+						name   string
+						key    string
+						sorter func([]proto.Message) func(int, int) bool
+					}{
+						{
+							name: "clusters",
+							key:  xdscommon.ClusterType,
+							sorter: func(msgs []proto.Message) func(int, int) bool {
+								return func(i, j int) bool {
+									return msgs[i].(*envoy_cluster_v3.Cluster).Name < msgs[j].(*envoy_cluster_v3.Cluster).Name
+								}
+							},
+						},
+						{
+							name: "listeners",
+							key:  xdscommon.ListenerType,
+							sorter: func(msgs []proto.Message) func(int, int) bool {
+								return func(i, j int) bool {
+									return msgs[i].(*envoy_listener_v3.Listener).Name < msgs[j].(*envoy_listener_v3.Listener).Name
+								}
+							},
+						},
+						{
+							name: "routes",
+							key:  xdscommon.RouteType,
+							sorter: func(msgs []proto.Message) func(int, int) bool {
+								return func(i, j int) bool {
+									return msgs[i].(*envoy_route_v3.RouteConfiguration).Name < msgs[j].(*envoy_route_v3.RouteConfiguration).Name
+								}
+							},
+						},
+						{
+							name: "endpoints",
+							key:  xdscommon.EndpointType,
+							sorter: func(msgs []proto.Message) func(int, int) bool {
+								return func(i, j int) bool {
+									return msgs[i].(*envoy_endpoint_v3.ClusterLoadAssignment).ClusterName < msgs[j].(*envoy_endpoint_v3.ClusterLoadAssignment).ClusterName
+								}
+							},
+						},
+					}
+
+					for _, entity := range entities {
+						var msgs []proto.Message
+						for _, e := range indexedResources.Index[entity.key] {
+							msgs = append(msgs, e)
+						}
+
+						sort.Slice(msgs, entity.sorter(msgs))
+						r, err := createResponse(entity.key, "00000001", "00000001", msgs)
+						require.NoError(t, err)
+
+						t.Run(entity.name, func(t *testing.T) {
+							gotJSON := protoToJSON(t, r)
+
+							require.JSONEq(t, goldenEnvoy(t,
+								filepath.Join("builtin_extension", entity.name, "enterprise-"+tt.name),
+								envoyVersion, latestEnvoyVersion, gotJSON), gotJSON)
+						})
+					}
+				})
+			}
+		})
+	}
+}
+
+func TestEnvoyExtenderWithSnapshot(t *testing.T) {
+	// If opposite is true, the returned service defaults config entry will have
+	// payload-passthrough=true and invocation-mode=asynchronous.
+	// Otherwise payload-passthrough=false and invocation-mode=synchronous.
+	// This is used to test all the permutations.
+	makeServiceDefaults := func(opposite bool) *structs.ServiceConfigEntry {
+		payloadPassthrough := true
+		if opposite {
+			payloadPassthrough = false
+		}
+
+		invocationMode := "synchronous"
+		if opposite {
+			invocationMode = "asynchronous"
+		}
+
+		return &structs.ServiceConfigEntry{
+			Kind:     structs.ServiceDefaults,
+			Name:     "db",
+			Protocol: "http",
+			EnvoyExtensions: []structs.EnvoyExtension{
+				{
+					Name: api.BuiltinAWSLambdaExtension,
+					Arguments: map[string]interface{}{
+						"ARN":                "arn:aws:lambda:us-east-1:111111111111:function:lambda-1234",
+						"PayloadPassthrough": payloadPassthrough,
+						"InvocationMode":     invocationMode,
+					},
+				},
+			},
+			EnterpriseMeta: acl.EnterpriseMeta{
+				Partition: "zip",
+				Namespace: "bar",
+			},
+		}
+	}
+	dbUID := proxycfg.NewUpstreamID(&structs.Upstream{
+		DestinationName:      "db",
+		DestinationNamespace: "bar",
+		DestinationPartition: "zip",
+		LocalBindPort:        9191,
+	})
+	db1Set := configentry.NewDiscoveryChainSet()
+	db1Set.AddEntries(makeServiceDefaults(false))
+	db2Set := configentry.NewDiscoveryChainSet()
+	db2Set.AddEntries(makeServiceDefaults(true))
+	dbChain1 := discoverychain.TestCompileConfigEntries(t, "db", "bar", "zip", "dc1", connect.TestClusterID+".consul", nil, db1Set)
+	dbChain2 := discoverychain.TestCompileConfigEntries(t, "db", "bar", "zip", "dc1", connect.TestClusterID+".consul", nil, db2Set)
+	upstreamNodes := proxycfg.TestUpstreamNodes_Enterprise(t, "zip")
+	for _, node := range upstreamNodes {
+		node.Service.Kind = structs.ServiceKindTerminatingGateway
+	}
+
+	tests := []struct {
+		name   string
+		create func(t testinf.T) *proxycfg.ConfigSnapshot
+	}{
+		{
+			name: "lambda-connect-proxy",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot_Partitions(t, false, nil, []proxycfg.UpdateEvent{
+					{
+						CorrelationID: "discovery-chain:" + dbUID.String(),
+						Result: &structs.DiscoveryChainResponse{
+							Chain: dbChain1,
+						},
+					},
+				})
+			},
+		},
+		{
+			name: "lambda-connect-proxy-with-terminating-gateway-upstream",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot_Partitions(t, false, nil, []proxycfg.UpdateEvent{
+					{
+						CorrelationID: "discovery-chain:" + dbUID.String(),
+						Result: &structs.DiscoveryChainResponse{
+							Chain: dbChain1,
+						},
+					},
+					{
+						CorrelationID: "upstream-target:" + dbChain1.ID() + ":" + dbUID.String(),
+						Result: &structs.IndexedCheckServiceNodes{
+							// upstreamNodes is set up with service kind terminating gateway, so this upstream should not be patched.
+							Nodes: upstreamNodes,
+						},
+					},
+				})
+			},
+		},
+		{
+			name: "lambda-connect-proxy-opposite-meta",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot_Partitions(t, false, nil, []proxycfg.UpdateEvent{
+					{
+						CorrelationID: "discovery-chain:" + dbUID.String(),
+						Result: &structs.DiscoveryChainResponse{
+							Chain: dbChain2,
+						},
+					},
+				})
+			},
+		},
+		{
+			name: "lambda-terminating-gateway",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaService(t, nil)
+			},
+		},
+		{
+			name:   "lambda-terminating-gateway-with-service-resolvers",
+			create: proxycfg.TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaServiceAndServiceResolvers,
+		},
+	}
+
+	latestEnvoyVersion := xdscommon.EnvoyVersions[0]
+	for _, envoyVersion := range xdscommon.EnvoyVersions {
+		sf, err := xdscommon.DetermineSupportedProxyFeaturesFromString(envoyVersion)
+		require.NoError(t, err)
+		t.Run("envoy-"+envoyVersion, func(t *testing.T) {
+			for _, tt := range tests {
+				t.Run(tt.name, func(t *testing.T) {
+					// Sanity check default with no overrides first
+					snap := tt.create(t)
+
+					// We need to replace the TLS certs with deterministic ones to make golden
+					// files workable. Note we don't update these otherwise they'd change
+					// golden files for every test case and so not be any use!
+					testcommon.SetupTLSRootsAndLeaf(t, snap)
+
+					g := NewResourceGenerator(testutil.Logger(t), nil, false)
+					g.ProxyFeatures = sf
+
+					res, err := g.AllResourcesFromSnapshot(snap)
+					require.NoError(t, err)
+
+					indexedResources := xdscommon.IndexResources(g.Logger, res)
+
+					cfgs := extensionruntime.GetRuntimeConfigurations(snap)
+					for _, extensions := range cfgs {
+						for _, ext := range extensions {
+							extender, err := envoyextensions.ConstructExtension(ext.EnvoyExtension)
+							require.NoError(t, err)
+							err = extender.Validate(&ext)
+							require.NoError(t, err)
+							indexedResources, err = extender.Extend(indexedResources, &ext)
+							require.NoError(t, err)
+						}
+					}
+
+					entities := []struct {
+						name   string
+						key    string
+						sorter func([]proto.Message) func(int, int) bool
+					}{
+						{
+							name: "clusters",
+							key:  xdscommon.ClusterType,
+							sorter: func(msgs []proto.Message) func(int, int) bool {
+								return func(i, j int) bool {
+									return msgs[i].(*envoy_cluster_v3.Cluster).Name < msgs[j].(*envoy_cluster_v3.Cluster).Name
+								}
+							},
+						},
+						{
+							name: "listeners",
+							key:  xdscommon.ListenerType,
+							sorter: func(msgs []proto.Message) func(int, int) bool {
+								return func(i, j int) bool {
+									return msgs[i].(*envoy_listener_v3.Listener).Name < msgs[j].(*envoy_listener_v3.Listener).Name
+								}
+							},
+						},
+						{
+							name: "routes",
+							key:  xdscommon.RouteType,
+							sorter: func(msgs []proto.Message) func(int, int) bool {
+								return func(i, j int) bool {
+									return msgs[i].(*envoy_route_v3.RouteConfiguration).Name < msgs[j].(*envoy_route_v3.RouteConfiguration).Name
+								}
+							},
+						},
+						{
+							name: "endpoints",
+							key:  xdscommon.EndpointType,
+							sorter: func(msgs []proto.Message) func(int, int) bool {
+								return func(i, j int) bool {
+									return msgs[i].(*envoy_endpoint_v3.ClusterLoadAssignment).ClusterName < msgs[j].(*envoy_endpoint_v3.ClusterLoadAssignment).ClusterName
+								}
+							},
+						},
+					}
+
+					for _, entity := range entities {
+						var msgs []proto.Message
+						for _, e := range indexedResources.Index[entity.key] {
+							msgs = append(msgs, e)
+						}
+
+						sort.Slice(msgs, entity.sorter(msgs))
+						r, err := createResponse(entity.key, "00000001", "00000001", msgs)
+						require.NoError(t, err)
+
+						t.Run(entity.name, func(t *testing.T) {
+							gotJSON := protoToJSON(t, r)
+
+							require.JSONEq(t, goldenEnvoy(t,
+								filepath.Join("builtin_extension", entity.name, "enterprise-"+tt.name),
+								envoyVersion, latestEnvoyVersion, gotJSON), gotJSON)
+						})
+					}
+				})
+			}
+		})
+	}
+}
