@@ -2010,7 +2010,7 @@ func TestStore_ExportingPartitions(t *testing.T) {
 		{
 			partition: "ap2",
 			expect:    []string{"ap1"},
-			idx:       2,
+			idx:       4,
 		},
 		{
 			partition: "default",

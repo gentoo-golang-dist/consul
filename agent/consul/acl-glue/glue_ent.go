@@ -24,11 +24,11 @@ type exportFetcher struct {
 // are returned.
 func (f *exportFetcher) ExportsForPartition(partition string) acl.ExportedServices {
 	entMeta := structs.DefaultEnterpriseMetaInPartition(partition)
-	_, conf, err := f.storeFn().ConfigEntry(nil, structs.ExportedServices, partition, entMeta)
-	if err != nil || conf == nil {
+	// Get the simplified version of the exports so that sameness-groups are removed.
+	_, exports, err := f.storeFn().GetSimplifiedExportedServices(nil, *entMeta)
+	if err != nil || exports == nil {
 		return acl.ExportedServices{}
 	}
-	exports := conf.(*structs.ExportedServicesConfigEntry)
 
 	// sidecarMappings will hold a list of all services registered as connect sidecars
 	// for each exported namespace/service combination
@@ -55,7 +55,7 @@ func (f *exportFetcher) ExportsForPartition(partition string) acl.ExportedServic
 	}
 
 	// Copy the list of consumers to any service that is a connect destination for another service
-	consumers := exports.ToMap()
+	consumers := exports.ToPartitionMap()
 	for namespace, services := range consumers {
 		for service, consumerList := range services {
 			if sidecars, ok := sidecarMappings[namespace][service]; ok {

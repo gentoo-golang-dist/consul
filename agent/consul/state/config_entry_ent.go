@@ -261,24 +261,23 @@ func exportingPartitionsTxn(tx ReadTxn, ws memdb.WatchSet, partition string) (ui
 		}
 
 		entMeta := acl.EnterpriseMeta{Partition: part.Name}
-		_, raw, err := configEntryTxn(tx, ws, structs.ExportedServices, part.Name, &entMeta)
+		_, exports, err := getSimplifiedExportedServices(tx, ws, nil, entMeta)
 		if err != nil {
-			return 0, nil, fmt.Errorf("failed to get service exports for partition %q: %v", part.Name, err)
+			return 0, nil, err
 		}
-		if raw == nil {
+		if exports == nil {
 			continue
 		}
-		entry := raw.(*structs.ExportedServicesConfigEntry)
 
 	EntryLoop:
 
-		for _, svc := range entry.Services {
+		for _, svc := range exports.Services {
 			for _, consumer := range svc.Consumers {
 				if consumer.Partition == partition {
-					if entry.ModifyIndex > maxIdx {
-						maxIdx = entry.ModifyIndex
+					if exports.ModifyIndex > maxIdx {
+						maxIdx = exports.ModifyIndex
 					}
-					resp = append(resp, entry.Partition)
+					resp = append(resp, exports.Partition)
 					break EntryLoop
 				}
 			}

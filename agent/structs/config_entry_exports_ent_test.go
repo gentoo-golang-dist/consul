@@ -96,6 +96,40 @@ func TestExportedServicesConfigEntry_Enterprise(t *testing.T) {
 			},
 			validateErr: `exported-services Name must be the name of a partition, and not a wildcard`,
 		},
+		"validate: cannot specify consumer with sameness group and peername": {
+			entry: &ExportedServicesConfigEntry{
+				Name: "default",
+				Services: []ExportedService{
+					{
+						Name: "web",
+						Consumers: []ServiceConsumer{
+							{
+								SamenessGroup: "sg",
+								Peer:          "bar",
+							},
+						},
+					},
+				},
+			},
+			validateErr: `Services[0].Consumers[0]: must define at most one of Peer, Partition, or SamenessGroup`,
+		},
+		"validate: cannot specify consumer with sameness group and partition": {
+			entry: &ExportedServicesConfigEntry{
+				Name: "default",
+				Services: []ExportedService{
+					{
+						Name: "web",
+						Consumers: []ServiceConsumer{
+							{
+								SamenessGroup: "sg",
+								Partition:     "foo",
+							},
+						},
+					},
+				},
+			},
+			validateErr: `Services[0].Consumers[0]: must define at most one of Peer, Partition, or SamenessGroup`,
+		},
 	}
 
 	testConfigEntryNormalizeAndValidate(t, cases)

@@ -69,12 +69,14 @@ func getSamenessGroupConfigEntryTxn(
 	ws memdb.WatchSet,
 	name string,
 	overrides map[configentry.KindName]structs.ConfigEntry,
-	entMeta *acl.EnterpriseMeta,
+	partition string,
 ) (uint64, *structs.SamenessGroupConfigEntry, error) {
-	idx, entry, err := configEntryWithOverridesTxn(tx, ws, structs.SamenessGroup, name, overrides, entMeta)
+	entMeta := acl.NewEnterpriseMetaWithPartition(partition, acl.DefaultNamespaceName)
+	idx, entry, err := configEntryWithOverridesTxn(tx, ws, structs.SamenessGroup, name, overrides, &entMeta)
 	if err != nil {
 		return 0, nil, err
-	} else if entry == nil {
+	}
+	if entry == nil {
 		return idx, nil, nil
 	}
 

@@ -12,6 +12,30 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestStore_Enterprise_SamenessGroup_Write(t *testing.T) {
+	sg1 := &structs.SamenessGroupConfigEntry{
+		Name:           "sg1",
+		EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("p2", ""),
+	}
+	sg2 := &structs.SamenessGroupConfigEntry{
+		Name:           "sg2",
+		EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("p2", ""),
+	}
+	s := testStateStore(t)
+	require.NoError(t, s.PartitionWrite(0, &pbpartition.Partition{Name: "p2"}))
+
+	require.NoError(t, s.EnsureConfigEntry(1, sg1))
+	require.NoError(t, s.EnsureConfigEntry(2, sg2))
+
+	_, entry, err := s.ConfigEntry(nil, structs.SamenessGroup, sg1.Name, &sg1.EnterpriseMeta)
+	require.NoError(t, err)
+	require.Equal(t, sg1, entry)
+
+	_, entry, err = s.ConfigEntry(nil, structs.SamenessGroup, sg2.Name, &sg2.EnterpriseMeta)
+	require.NoError(t, err)
+	require.Equal(t, sg2, entry)
+}
+
 func TestStore_Enterprise_SamenessGroup_checkSamenessGroup(t *testing.T) {
 	sg := func(name, partition string, isDefault, hasMembers bool) *structs.SamenessGroupConfigEntry {
 		c := &structs.SamenessGroupConfigEntry{
