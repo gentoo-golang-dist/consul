@@ -111,7 +111,7 @@ func TestStore_Enterprise_GetSimplifiedServiceExports(t *testing.T) {
 				},
 			},
 		},
-		"multiple sameness groups with overlapping members in non-default partition": {
+		"multiple sameness groups in non-default partition": {
 			partition: "foo",
 			exports: &structs.ExportedServicesConfigEntry{
 				Name:           "foo",
@@ -138,6 +138,7 @@ func TestStore_Enterprise_GetSimplifiedServiceExports(t *testing.T) {
 				{
 					Name:           "sg1",
 					EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("foo", ""),
+					IncludeLocal:   true,
 					Members: []structs.SamenessGroupMember{
 						{Peer: "pe1"},
 						{Partition: "pa1"},
@@ -148,7 +149,6 @@ func TestStore_Enterprise_GetSimplifiedServiceExports(t *testing.T) {
 					EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("foo", ""),
 					Members: []structs.SamenessGroupMember{
 						{Peer: "pe2"},
-						{Peer: "pe1"},
 						{Partition: "pa2"},
 					},
 				},
@@ -162,6 +162,7 @@ func TestStore_Enterprise_GetSimplifiedServiceExports(t *testing.T) {
 						Name:      "s1",
 						Namespace: "ns1",
 						Consumers: []structs.ServiceConsumer{
+							{Partition: "foo"},
 							{Peer: "pe1"},
 							{Partition: "pa1"},
 							{Peer: "pe2"},
@@ -173,7 +174,6 @@ func TestStore_Enterprise_GetSimplifiedServiceExports(t *testing.T) {
 						Namespace: "ns2",
 						Consumers: []structs.ServiceConsumer{
 							{Peer: "pe2"},
-							{Peer: "pe1"},
 							{Partition: "pa2"},
 						},
 					},

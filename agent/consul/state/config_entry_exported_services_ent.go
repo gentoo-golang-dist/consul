@@ -69,7 +69,7 @@ func getSimplifiedExportedServices(
 			if sg == nil {
 				continue
 			}
-			for _, m := range sg.Members {
+			for _, m := range sg.AllMembers() {
 				out := structs.ServiceConsumer{
 					Partition: m.Partition,
 					Peer:      m.Peer,
