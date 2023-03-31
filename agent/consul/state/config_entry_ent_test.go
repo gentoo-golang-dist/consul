@@ -1554,7 +1554,8 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 		"can redirect to a sameness group": {
 			entries: []structs.ConfigEntry{
 				&structs.SamenessGroupConfigEntry{
-					Name: "group-1",
+					Name:         "group-1",
+					IncludeLocal: true,
 				},
 			},
 			opAdd: &structs.ServiceResolverConfigEntry{
@@ -1567,7 +1568,8 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 		"can't remove a sameness group referenced by a redirect": {
 			entries: []structs.ConfigEntry{
 				&structs.SamenessGroupConfigEntry{
-					Name: "group-1",
+					Name:         "group-1",
+					IncludeLocal: true,
 				},
 				&structs.ServiceResolverConfigEntry{
 					Name: "test",
@@ -1593,7 +1595,8 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 		"can failover to a sameness group": {
 			entries: []structs.ConfigEntry{
 				&structs.SamenessGroupConfigEntry{
-					Name: "group-1",
+					Name:         "group-1",
+					IncludeLocal: true,
 				},
 			},
 			opAdd: &structs.ServiceResolverConfigEntry{
@@ -1606,7 +1609,8 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 		"can't remove a sameness group referenced by a failover": {
 			entries: []structs.ConfigEntry{
 				&structs.SamenessGroupConfigEntry{
-					Name: "group-1",
+					Name:         "group-1",
+					IncludeLocal: true,
 				},
 				&structs.ServiceResolverConfigEntry{
 					Name: "test",
@@ -1618,6 +1622,19 @@ func TestStore_ConfigEntry_Enterprise_GraphValidation(t *testing.T) {
 			opDelete:       configentry.NewKindName(structs.SamenessGroup, "group-1", nil),
 			expectGraphErr: true,
 			expectErr:      `sameness group missing for service "test"`,
+		},
+		"can't add a sameness group with duplicate partitions": {
+			entries: []structs.ConfigEntry{
+				&structs.SamenessGroupConfigEntry{
+					Name:         "group-1",
+					IncludeLocal: true,
+				},
+			},
+			opAdd: &structs.SamenessGroupConfigEntry{
+				Name:         "group-2",
+				IncludeLocal: true,
+			},
+			expectErr: `members can only belong to a single sameness group, but partition "default" is shared between groups "group-1" and "group-2"`,
 		},
 	}
 
@@ -2281,6 +2298,44 @@ func TestStore_ReadDiscoveryChainConfigEntries_SamenessGroupAndPeers(t *testing.
 	prototest.AssertDeepEqual(t, entrySet.SamenessGroups, map[string]*structs.SamenessGroupConfigEntry{
 		"group-1": samenessGroup,
 	})
+	prototest.AssertDeepEqual(t, entrySet.Peers, map[string]*pbpeering.Peering{
+		"cluster-01": cluster01Peering,
+		"cluster-02": nil,
+	})
+}
+
+func TestStore_ReadDiscoveryChainConfigEntries_DefaultSamenessGroup(t *testing.T) {
+	s := testConfigStateStore(t)
+
+	samenessGroup := &structs.SamenessGroupConfigEntry{
+		Name:               "group-1",
+		DefaultForFailover: true,
+		IncludeLocal:       true,
+		Members: []structs.SamenessGroupMember{
+			{Peer: "cluster-01"},
+			{Peer: "cluster-02"},
+			{Partition: "ap1"},
+		},
+	}
+
+	require.NoError(t, s.EnsureConfigEntry(0, samenessGroup))
+
+	cluster01Peering := &pbpeering.Peering{
+		ID:   testFooPeerID,
+		Name: "cluster-01",
+	}
+	err := s.PeeringWrite(0, &pbpeering.PeeringWriteRequest{Peering: cluster01Peering})
+	require.NoError(t, err)
+
+	_, entrySet, err := s.readDiscoveryChainConfigEntries(nil, "main", nil, nil)
+	require.NoError(t, err)
+
+	require.Len(t, entrySet.Routers, 0)
+	require.Len(t, entrySet.Splitters, 0)
+	require.Len(t, entrySet.Resolvers, 0)
+	require.Len(t, entrySet.Services, 0)
+	require.Len(t, entrySet.SamenessGroups, 1)
+	prototest.AssertDeepEqual(t, entrySet.DefaultSamenessGroup, samenessGroup)
 	prototest.AssertDeepEqual(t, entrySet.Peers, map[string]*pbpeering.Peering{
 		"cluster-01": cluster01Peering,
 		"cluster-02": nil,

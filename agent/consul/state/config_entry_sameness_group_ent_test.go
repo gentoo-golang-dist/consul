@@ -37,16 +37,17 @@ func TestStore_Enterprise_SamenessGroup_Write(t *testing.T) {
 }
 
 func TestStore_Enterprise_SamenessGroup_checkSamenessGroup(t *testing.T) {
-	sg := func(name, partition string, isDefault, hasMembers bool) *structs.SamenessGroupConfigEntry {
-		c := &structs.SamenessGroupConfigEntry{
-			Name:           name,
-			IsDefault:      isDefault,
-			EnterpriseMeta: acl.NewEnterpriseMetaWithPartition(partition, ""),
+	sg := func(name, partition string, isDefault bool, memberNames ...string) *structs.SamenessGroupConfigEntry {
+		var members []structs.SamenessGroupMember
+		for _, n := range memberNames {
+			members = append(members, structs.SamenessGroupMember{Peer: n})
 		}
-		if hasMembers {
-			c.Members = []structs.SamenessGroupMember{
-				{Peer: "p1"},
-			}
+
+		c := &structs.SamenessGroupConfigEntry{
+			Name:               name,
+			DefaultForFailover: isDefault,
+			EnterpriseMeta:     acl.NewEnterpriseMetaWithPartition(partition, ""),
+			Members:            members,
 		}
 		return c
 	}
@@ -58,24 +59,24 @@ func TestStore_Enterprise_SamenessGroup_checkSamenessGroup(t *testing.T) {
 	}
 
 	tests := map[string][]op{
-		"sameness group isDefault allows updates": {
-			{conf: sg("sg1", "", false, false)},
-			{conf: sg("sg1", "", true, false)},
-			{conf: sg("sg1", "", true, true)},
-			{conf: sg("sg1", "", false, true)},
-			{conf: sg("sg1", "", true, true)},
-			{conf: sg("sg1", "", true, true), delete: true},
+		"sameness group default for failover allows updates": {
+			{conf: sg("sg1", "", false)},
+			{conf: sg("sg1", "", true)},
+			{conf: sg("sg1", "", true, "a")},
+			{conf: sg("sg1", "", false, "a")},
+			{conf: sg("sg1", "", true, "a")},
+			{conf: sg("sg1", "", true, "a"), delete: true},
 		},
-		"multiple isDefault sameness groups not allowed": {
-			{conf: sg("sg1", "", true, true)},
-			{conf: sg("sg2", "", true, true), expectErr: "there cannot be multiple default sameness-groups in the same partition"},
-			{conf: sg("sg1", "", true, true), delete: true},
-			{conf: sg("sg2", "", true, true)},
-			{conf: sg("sg1", "", true, true), expectErr: "there cannot be multiple default sameness-groups in the same partition"},
+		"multiple default for failover sameness groups not allowed": {
+			{conf: sg("sg1", "", true, "a")},
+			{conf: sg("sg2", "", true, "b"), expectErr: "there cannot be multiple default sameness-groups in the same partition"},
+			{conf: sg("sg1", "", true, "a"), delete: true},
+			{conf: sg("sg2", "", true, "b")},
+			{conf: sg("sg1", "", true, "a"), expectErr: "there cannot be multiple default sameness-groups in the same partition"},
 		},
-		"different partition isDefault sameness groups are allowed": {
-			{conf: sg("sg1", "default", true, true)},
-			{conf: sg("sg2", "p2", true, true)},
+		"different partition default for failover sameness groups are allowed": {
+			{conf: sg("sg1", "default", true, "a")},
+			{conf: sg("sg2", "p2", true, "a")},
 		},
 	}
 	for name, ops := range tests {
@@ -143,25 +144,25 @@ func TestStore_Enterprise_SamenessGroup_getDefaultSamenessGroup(t *testing.T) {
 
 	t.Run("default sameness-group is returned", func(t *testing.T) {
 		require.NoError(t, s.EnsureConfigEntry(0, &structs.SamenessGroupConfigEntry{
-			Name:      "sg1",
-			IsDefault: true,
+			Name:               "sg1",
+			DefaultForFailover: true,
 		}))
 		doTxn(func(txn WriteTxn) {
 			idx, sg, err := getDefaultSamenessGroup(txn, nil, "")
 			require.NoError(t, err)
 			require.Equal(t, uint64(0), idx)
 			require.Equal(t, &structs.SamenessGroupConfigEntry{
-				Name:      "sg1",
-				IsDefault: true,
+				Name:               "sg1",
+				DefaultForFailover: true,
 			}, sg)
 		})
 	})
 
 	t.Run("default sameness-group is returned for a non-default-partition", func(t *testing.T) {
 		require.NoError(t, s.EnsureConfigEntry(0, &structs.SamenessGroupConfigEntry{
-			Name:           "sg2",
-			IsDefault:      true,
-			EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("p2", ""),
+			Name:               "sg2",
+			DefaultForFailover: true,
+			EnterpriseMeta:     acl.NewEnterpriseMetaWithPartition("p2", ""),
 		}))
 		doTxn(func(txn WriteTxn) {
 			// Check non-default partition.
@@ -169,9 +170,9 @@ func TestStore_Enterprise_SamenessGroup_getDefaultSamenessGroup(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, uint64(0), idx)
 			require.Equal(t, &structs.SamenessGroupConfigEntry{
-				Name:           "sg2",
-				IsDefault:      true,
-				EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("p2", ""),
+				Name:               "sg2",
+				DefaultForFailover: true,
+				EnterpriseMeta:     acl.NewEnterpriseMetaWithPartition("p2", ""),
 			}, sg)
 
 			// Check default partition.
@@ -179,8 +180,8 @@ func TestStore_Enterprise_SamenessGroup_getDefaultSamenessGroup(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, uint64(0), idx)
 			require.Equal(t, &structs.SamenessGroupConfigEntry{
-				Name:      "sg1",
-				IsDefault: true,
+				Name:               "sg1",
+				DefaultForFailover: true,
 			}, sg)
 		})
 	})

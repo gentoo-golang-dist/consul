@@ -35,6 +35,13 @@ func TestSamenessGroupConfigEntry_Validate_Enterprise(t *testing.T) {
 			expectErr: `must have a name defined`,
 		},
 		{
+			name: "must have at least one member",
+			entry: SamenessGroupConfigEntry{
+				Name: "Blah",
+			},
+			expectErr: `sameness groups must have at least one member`,
+		},
+		{
 			name: "namespace must be default",
 			entry: SamenessGroupConfigEntry{
 				Name:           "sg1",
@@ -49,6 +56,71 @@ func TestSamenessGroupConfigEntry_Validate_Enterprise(t *testing.T) {
 				Members: []SamenessGroupMember{{Peer: "peer1", Partition: "dc1"}},
 			},
 			expectErr: `cannot specify both partition and peer`,
+		},
+		{
+			name: "the local partition can be include in members",
+			entry: SamenessGroupConfigEntry{
+				Name:           "sg1",
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: "blah"},
+				Members:        []SamenessGroupMember{{Partition: "blah"}},
+			},
+		},
+		{
+			name: "the local partition can be include with include local",
+			entry: SamenessGroupConfigEntry{
+				Name:           "sg1",
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: "blah"},
+				IncludeLocal:   true,
+				Members:        []SamenessGroupMember{},
+			},
+		},
+		{
+			name: "the local partition isn't included",
+			entry: SamenessGroupConfigEntry{
+				Name:           "sg1",
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: "blah"},
+				Members: []SamenessGroupMember{
+					{Peer: "test"},
+					{Partition: "thingy"},
+				},
+			},
+			expectErr: "the local partition must be a member of sameness groups",
+		},
+		{
+			name: "repeated members aren't allowed",
+			entry: SamenessGroupConfigEntry{
+				Name:           "sg1",
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: "blah"},
+				Members: []SamenessGroupMember{
+					{Peer: "test"},
+					{Peer: "thingy"},
+				},
+			},
+			expectErr: "the local partition must be a member of sameness groups",
+		},
+		{
+			name: "include local and member isn't allowed",
+			entry: SamenessGroupConfigEntry{
+				Name:           "sg1",
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: "blah"},
+				IncludeLocal:   true,
+				Members: []SamenessGroupMember{
+					{Partition: "blah"},
+				},
+			},
+			expectErr: "sameness group members must be unique",
+		},
+		{
+			name: "peer and partition cannot be unset",
+			entry: SamenessGroupConfigEntry{
+				Name:           "sg1",
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: "blah"},
+				IncludeLocal:   true,
+				Members: []SamenessGroupMember{
+					{},
+				},
+			},
+			expectErr: "sameness group members must specify either partition or peer",
 		},
 	}
 

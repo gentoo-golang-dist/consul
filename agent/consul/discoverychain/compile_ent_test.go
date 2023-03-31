@@ -28,6 +28,7 @@ func TestCompile_Enterprise(t *testing.T) {
 		"redirect to cluster peer":                   testcase_Redirect_ClusterPeerEnterprise(),
 		"redirect to sameness group":                 testcase_Redirect_ToSamenessGroup(),
 		"failover to sameness group":                 testcase_Failover_ToSamenessGroup(),
+		"default sameness group":                     testcase_DefaultSamenessGroup(),
 	}
 
 	for name, tc := range cases {
@@ -218,6 +219,69 @@ func testcase_Failover_ProxyDefaultsPolicy_TargetsEnterprise() compileTestCase {
 	return compileTestCase{entries: entries, expect: expect}
 }
 
+func testcase_DefaultSamenessGroup() compileTestCase {
+	entries := newEntries()
+
+	entries.AddEntries(
+		&structs.SamenessGroupConfigEntry{
+			Name:               "group-1",
+			IncludeLocal:       true,
+			DefaultForFailover: true,
+			Members: []structs.SamenessGroupMember{
+				{Peer: "cluster-01"},
+				{Partition: "ap1"},
+			},
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "zip"},
+		},
+	)
+
+	expect := &structs.CompiledDiscoveryChain{
+		Protocol:  "tcp",
+		StartNode: "resolver:main.foo.zip.dc1",
+		Nodes: map[string]*structs.DiscoveryGraphNode{
+			"resolver:main.foo.zip.dc1": {
+				Type: structs.DiscoveryGraphNodeTypeResolver,
+				Name: "main.foo.zip.dc1",
+				Resolver: &structs.DiscoveryResolver{
+					ConnectTimeout: 5 * time.Second,
+					Target:         "main.foo.zip.dc1",
+					Failover: &structs.DiscoveryFailover{
+						Targets: []string{
+							"main.foo.zip.external.cluster-01",
+							"main.foo.ap1.dc1",
+						},
+					},
+				},
+			},
+		},
+		Targets: map[string]*structs.DiscoveryTarget{
+			"main.foo.zip.dc1": newTarget(structs.DiscoveryTargetOpts{
+				Service:    "main",
+				Namespace:  "foo",
+				Partition:  "zip",
+				Datacenter: "dc1",
+			}, nil),
+			"main.foo.ap1.dc1": newTarget(structs.DiscoveryTargetOpts{
+				Service:    "main",
+				Namespace:  "foo",
+				Partition:  "ap1",
+				Datacenter: "dc1",
+			}, nil),
+			"main.foo.zip.external.cluster-01": newTarget(structs.DiscoveryTargetOpts{
+				Service:   "main",
+				Namespace: "foo",
+				Partition: "zip",
+				Peer:      "cluster-01",
+			}, func(t *structs.DiscoveryTarget) {
+				t.SNI = ""
+				t.Name = ""
+				t.Datacenter = ""
+			}),
+		},
+	}
+	return compileTestCase{entries: entries, expect: expect}
+}
+
 func testcase_Redirect_ToSamenessGroup() compileTestCase {
 	fooZipMeta := acl.EnterpriseMeta{Namespace: "foo", Partition: "zip"}
 	entries := newEntries()
@@ -252,7 +316,7 @@ func testcase_Redirect_ToSamenessGroup() compileTestCase {
 					Target:         "main.foo.zip.dc1",
 					Failover: &structs.DiscoveryFailover{
 						Targets: []string{
-							"main.default.zip.external.cluster-01",
+							"main.foo.zip.external.cluster-01",
 							"main.foo.ap1.dc1",
 						},
 					},
@@ -272,9 +336,9 @@ func testcase_Redirect_ToSamenessGroup() compileTestCase {
 				Partition:  "ap1",
 				Datacenter: "dc1",
 			}, nil),
-			"main.default.zip.external.cluster-01": newTarget(structs.DiscoveryTargetOpts{
+			"main.foo.zip.external.cluster-01": newTarget(structs.DiscoveryTargetOpts{
 				Service:   "main",
-				Namespace: "default",
+				Namespace: "foo",
 				Peer:      "cluster-01",
 				Partition: "zip",
 			}, func(t *structs.DiscoveryTarget) {

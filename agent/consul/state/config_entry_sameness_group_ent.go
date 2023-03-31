@@ -33,7 +33,7 @@ func (*SamenessGroupDefaultIndex) FromObject(obj interface{}) (bool, [][]byte, e
 		return false, nil, nil
 	}
 
-	if !samenessGroup.IsDefault {
+	if !samenessGroup.DefaultForFailover {
 		return false, nil, nil
 	}
 	partition := samenessGroup.PartitionOrDefault()
@@ -109,7 +109,7 @@ func getDefaultSamenessGroup(tx ReadTxn, ws memdb.WatchSet, partition string) (u
 	return idx, samenessGroup, nil
 }
 
-// checkSamenessGroup ensures that only one default sameness group can exist for a given partition.
+// checkSamenessGroup ensures that only one DefaultForFailover sameness group can exist for a given partition.
 // Returns an error if a conflicting sameness group config exists.
 func checkSamenessGroup(tx ReadTxn, newConfig structs.ConfigEntry) error {
 	newGroup, ok := newConfig.(*structs.SamenessGroupConfigEntry)
@@ -117,7 +117,7 @@ func checkSamenessGroup(tx ReadTxn, newConfig structs.ConfigEntry) error {
 		return fmt.Errorf("invalid type for sameness-group")
 	}
 	// Ignore non-default entries.
-	if !newGroup.IsDefault {
+	if !newGroup.DefaultForFailover {
 		return nil
 	}
 	// Ensure that only one default entry can exist within a partition.
