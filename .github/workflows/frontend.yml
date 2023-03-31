@@ -4,6 +4,7 @@
 name: frontend
 
 on:
+  pull_request:
   push:
     branches:
       - main
@@ -41,6 +42,9 @@ jobs:
       with:
         node-version: '16'
 
+    - name: Install Yarn
+      run: npm install -g yarn
+
     # Install dependencies.
     - name: install yarn packages
       working-directory: ui
@@ -57,6 +61,9 @@ jobs:
     - uses: actions/setup-node@64ed1c7eab4cce3362f8c340dee64e5eaeef8f7c # pin@v3.6.0
       with:
         node-version: '16'
+
+    - name: Install Yarn
+      run: npm install -g yarn
 
     # Install dependencies.
     - name: install yarn packages
@@ -79,6 +86,9 @@ jobs:
     - uses: actions/setup-node@64ed1c7eab4cce3362f8c340dee64e5eaeef8f7c # pin@v3.6.0
       with:
         node-version: '16'
+
+    - name: Install Yarn
+      run: npm install -g yarn
 
     # Install dependencies.
     - name: install yarn packages
