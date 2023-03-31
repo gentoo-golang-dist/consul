@@ -39,7 +39,7 @@ env:
   GOTESTSUM_VERSION: 1.8.2
   GOARCH: ${{inputs.go-arch}}
   CONSUL_LICENSE: ${{secrets.consul-license}}
-  GOTAGS: "${{ endsWith(inputs.repository-name, 'consul-enterprise') && 'consulent consulprem consuldev' || '' }}"
+  GOTAGS: "${{ github.event.repository.name == 'consul-enterprise' && 'consulent consulprem consuldev' || '' }}"
   
 jobs:
   go-test:
@@ -83,25 +83,18 @@ jobs:
 
             ${{inputs.go-test-flags}}
 
-            # go run gotest.tools/gotestsum@v${{env.GOTESTSUM_VERSION}} \
-            #   --format=short-verbose \
-            #   --jsonfile /tmp/jsonfile/go-test.log \
-            #   --debug \
-            #   --rerun-fails=3 \
-            #   --rerun-fails-max-failures=40 \
-            #   --rerun-fails-report=/tmp/gotestsum-rerun-fails \
-            #   --packages="$PACKAGE_NAMES" \
-            #   --junitfile ${{env.TEST_RESULTS}}/gotestsum-report.xml -- \
-            #   -tags="${{env.GOTAGS}}" \
-            #   ${GO_TEST_FLAGS-} \
-            #   -cover -coverprofile=coverage.txt
-            
             go run gotest.tools/gotestsum@v${{env.GOTESTSUM_VERSION}} \
-              --jsonfile /tmp/jsonfile/go-test-race.log \
+              --format=short-verbose \
+              --jsonfile /tmp/jsonfile/go-test.log \
+              --debug \
+              --rerun-fails=3 \
+              --rerun-fails-max-failures=40 \
+              --rerun-fails-report=/tmp/gotestsum-rerun-fails \
+              --packages="$PACKAGE_NAMES" \
               --junitfile ${{env.TEST_RESULTS}}/gotestsum-report.xml -- \
-              -tags="$${{env.GOTAGS}}" -p 2 \
-              -race -gcflags=all=-d=checkptr=0 \
-              $PACKAGE_NAMES
+              -tags="${{env.GOTAGS}}" \
+              ${GO_TEST_FLAGS-} \
+              -cover -coverprofile=coverage.txt
       - uses: actions/upload-artifact@0b7f8abb1508181956e8e162db84b466c27e18ce # pin@v3.1.2
         with:
           name: test-results
