@@ -1043,7 +1043,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.ExportedServices:   0,
 						structs.RateLimitIPConfig:  0,
 						structs.SamenessGroup:      0,
-						Structs.JWTProvider:        0,
+						structs.JWTProvider:        0,
 					},
 					"bar": {
 						structs.APIGateway:         0,
