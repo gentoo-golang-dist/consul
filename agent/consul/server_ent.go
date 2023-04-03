@@ -500,3 +500,7 @@ func addSerfMetricsLabels(conf *serf.Config, wan bool, segment string, partition
 		}...)
 	}
 }
+
+func (s *Server) updateReportingConfig(config ReloadableConfig) {
+	s.config.Reporting = config.Reporting
+}
