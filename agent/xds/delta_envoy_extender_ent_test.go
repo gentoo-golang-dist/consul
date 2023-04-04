@@ -173,7 +173,7 @@ func TestEnvoyExtenderWithSnapshot(t *testing.T) {
 	// payload-passthrough=true and invocation-mode=asynchronous.
 	// Otherwise payload-passthrough=false and invocation-mode=synchronous.
 	// This is used to test all the permutations.
-	makeServiceDefaults := func(opposite bool) *structs.ServiceConfigEntry {
+	makeLambdaServiceDefaults := func(opposite bool) *structs.ServiceConfigEntry {
 		payloadPassthrough := true
 		if opposite {
 			payloadPassthrough = false
@@ -204,6 +204,7 @@ func TestEnvoyExtenderWithSnapshot(t *testing.T) {
 			},
 		}
 	}
+
 	dbUID := proxycfg.NewUpstreamID(&structs.Upstream{
 		DestinationName:      "db",
 		DestinationNamespace: "bar",
@@ -211,14 +212,54 @@ func TestEnvoyExtenderWithSnapshot(t *testing.T) {
 		LocalBindPort:        9191,
 	})
 	db1Set := configentry.NewDiscoveryChainSet()
-	db1Set.AddEntries(makeServiceDefaults(false))
+	db1Set.AddEntries(makeLambdaServiceDefaults(false))
 	db2Set := configentry.NewDiscoveryChainSet()
-	db2Set.AddEntries(makeServiceDefaults(true))
+	db2Set.AddEntries(makeLambdaServiceDefaults(true))
 	dbChain1 := discoverychain.TestCompileConfigEntries(t, "db", "bar", "zip", "dc1", connect.TestClusterID+".consul", nil, db1Set)
 	dbChain2 := discoverychain.TestCompileConfigEntries(t, "db", "bar", "zip", "dc1", connect.TestClusterID+".consul", nil, db2Set)
 	upstreamNodes := proxycfg.TestUpstreamNodes_Enterprise(t, "zip")
 	for _, node := range upstreamNodes {
 		node.Service.Kind = structs.ServiceKindTerminatingGateway
+	}
+
+	makeWasmEnvoyExtension := func(proto, listener string, local bool) []structs.EnvoyExtension {
+		var code map[string]interface{}
+		if local {
+			code = map[string]interface{}{
+				"Local": map[string]interface{}{
+					"Filename": "/path/to/extension.wasm",
+				},
+			}
+		} else {
+			code = map[string]interface{}{
+				"Remote": map[string]interface{}{
+					"HttpURI": map[string]interface{}{
+						"Service": map[string]interface{}{
+							"Name":      "db",
+							"Namespace": "bar",
+							"Partition": "zip",
+						},
+						"URI": "https://db/plugin.wasm",
+					},
+					"SHA256": "d05d88b0ce8a8f1d5176481e0af3ae5c65ed82cbfb8c61506c5354b076078545",
+				},
+			}
+		}
+		return []structs.EnvoyExtension{
+			{
+				Name: api.BuiltinWasmExtension,
+				Arguments: map[string]interface{}{
+					"Protocol":     proto,
+					"ListenerType": listener,
+					"PluginConfig": map[string]interface{}{
+						"VmConfig": map[string]interface{}{
+							"Code": code,
+						},
+						"Configuration": `{"foo": "bar"}`,
+					},
+				},
+			},
+		}
 	}
 
 	tests := []struct {
@@ -280,6 +321,24 @@ func TestEnvoyExtenderWithSnapshot(t *testing.T) {
 		{
 			name:   "lambda-terminating-gateway-with-service-resolvers",
 			create: proxycfg.TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaServiceAndServiceResolvers,
+		},
+		{
+			name: "wasm-http-local-file",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot_Partitions(t, false, func(ns *structs.NodeService) {
+					ns.Proxy.Config = map[string]interface{}{"protocol": "http"}
+					ns.Proxy.EnvoyExtensions = makeWasmEnvoyExtension("http", "inbound", true)
+				}, nil)
+			},
+		},
+		{
+			name: "wasm-http-remote-file",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot_Partitions(t, false, func(ns *structs.NodeService) {
+					ns.Proxy.Config = map[string]interface{}{"protocol": "http"}
+					ns.Proxy.EnvoyExtensions = makeWasmEnvoyExtension("http", "inbound", false)
+				}, nil)
+			},
 		},
 	}
 
