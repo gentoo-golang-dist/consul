@@ -1,16 +1,18 @@
 //go:build consulent
 // +build consulent
 
-package rate
+package controller
 
 import (
+	"testing"
+	"time"
+
+	"github.com/hashicorp/go-hclog"
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/agent/consul/fsm"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/consul/stream"
-	"github.com/hashicorp/go-hclog"
-	"github.com/stretchr/testify/require"
-	"testing"
-	"time"
 )
 
 func TestNewRateLimitController(t *testing.T) {
@@ -22,7 +24,8 @@ func TestNewRateLimitController(t *testing.T) {
 		NewStateStore: func() *state.Store {
 			return state.NewStateStoreWithEventPublisher(nil, publisher)
 		},
-		Publisher: publisher,
+		Publisher:      publisher,
+		StorageBackend: fsm.NullStorageBackend,
 	})
 
 	controller := NewRateLimiterController(fsm, publisher, hclog.Default())
