@@ -282,8 +282,23 @@ func TestGetRuntimeConfigurations_ConnectProxy(t *testing.T) {
 							},
 						},
 						ServiceName: webService,
-						Upstreams:   nil,
-						Kind:        api.ServiceKindConnectProxy,
+						LocalUpstreams: map[api.CompoundServiceName]*extensioncommon.UpstreamData{
+							cacheService: {
+								SNI: map[string]struct{}{
+									"cache.foo.zap.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul": {},
+								},
+								EnvoyID:           "zap/foo/cache",
+								OutgoingProxyKind: "connect-proxy",
+							},
+							dbService: {
+								SNI: map[string]struct{}{
+									"db.bar.zip.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul": {},
+								},
+								EnvoyID:           "zip/bar/db",
+								OutgoingProxyKind: "connect-proxy",
+							},
+						},
+						Kind: api.ServiceKindConnectProxy,
 					},
 				},
 			},

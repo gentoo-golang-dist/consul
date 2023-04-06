@@ -10,8 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hashicorp/consul/agent/consul/rate"
-
 	"github.com/armon/go-metrics"
 	"github.com/hashicorp/go-multierror"
 	"github.com/hashicorp/serf/coordinate"
@@ -19,6 +17,7 @@ import (
 	"google.golang.org/grpc"
 
 	"github.com/hashicorp/consul/acl"
+	ratectrl "github.com/hashicorp/consul/agent/consul/rate/controller"
 	"github.com/hashicorp/consul/agent/grpc-internal/services/partition"
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/consul/agent/structs"
@@ -42,7 +41,7 @@ func (s *Server) runEnterpriseRateLimiterConfigEntryController() error {
 
 func (s *Server) RunRateLimiterController(ctx context.Context) error {
 	logger := s.logger.Named("rate-limiter")
-	return rate.NewRateLimiterController(s.fsm, s.publisher, logger).Run(ctx)
+	return ratectrl.NewRateLimiterController(s.fsm, s.publisher, logger).Run(ctx)
 }
 
 func (s *Server) registerEnterpriseGRPCServices(deps Deps, srv *grpc.Server) {

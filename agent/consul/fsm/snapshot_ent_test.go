@@ -27,8 +27,14 @@ import (
 
 func TestFSM_RestoreDataFromDeletedNamespace(t *testing.T) {
 	logger := testutil.Logger(t)
-	fsm, err := New(nil, logger)
-	require.NoError(t, err)
+
+	fsm := NewFromDeps(Deps{
+		Logger: logger,
+		NewStateStore: func() *state.Store {
+			return state.NewStateStore(nil)
+		},
+		StorageBackend: newStorageBackend(t, &testRaftHandle{}),
+	})
 
 	// insert 2 namespaces
 	require.NoError(t, fsm.state.NamespaceWrite(25, &pbnamespace.Namespace{
@@ -218,8 +224,13 @@ func TestFSM_RestoreDataFromDeletedNamespace(t *testing.T) {
 	require.NoError(t, snap.Persist(sink))
 
 	// Try to restore on a new FSM
-	fsm2, err := New(nil, logger)
-	require.NoError(t, err)
+	fsm2 := NewFromDeps(Deps{
+		Logger: logger,
+		NewStateStore: func() *state.Store {
+			return state.NewStateStore(nil)
+		},
+		StorageBackend: newStorageBackend(t, &testRaftHandle{}),
+	})
 
 	// Do a restore - we should not get errors about restoring the data
 	require.NoError(t, fsm2.Restore(sink))
@@ -327,8 +338,14 @@ func testFSM_SnapshotRestore_Ent(t *testing.T, partitionsInsteadOfAreas bool) {
 	// TODO(partitions): actually test restoring partitioned and namespaced data
 
 	logger := testutil.Logger(t)
-	fsm, err := New(nil, logger)
-	require.NoError(t, err)
+
+	fsm := NewFromDeps(Deps{
+		Logger: logger,
+		NewStateStore: func() *state.Store {
+			return state.NewStateStore(nil)
+		},
+		StorageBackend: newStorageBackend(t, &testRaftHandle{}),
+	})
 
 	// Add some state
 	var area structs.Area
@@ -401,8 +418,13 @@ func testFSM_SnapshotRestore_Ent(t *testing.T, partitionsInsteadOfAreas bool) {
 	persisters = persisters[0 : len(persisters)-1]
 
 	// Try to restore on a new FSM
-	fsm2, err := New(nil, logger)
-	require.NoError(t, err)
+	fsm2 := NewFromDeps(Deps{
+		Logger: logger,
+		NewStateStore: func() *state.Store {
+			return state.NewStateStore(nil)
+		},
+		StorageBackend: newStorageBackend(t, &testRaftHandle{}),
+	})
 
 	// Do a restore
 	require.NoError(t, fsm2.Restore(sink))
@@ -503,8 +525,14 @@ func Test_restoreServiceVirtualIP_EnterpriseMeta(t *testing.T) {
 		dec := codec.NewDecoder(buf, structs.MsgpackHandle)
 
 		logger := testutil.Logger(t)
-		fsm, err := New(nil, logger)
-		require.NoError(t, err)
+
+		fsm := NewFromDeps(Deps{
+			Logger: logger,
+			NewStateStore: func() *state.Store {
+				return state.NewStateStore(nil)
+			},
+			StorageBackend: newStorageBackend(t, &testRaftHandle{}),
+		})
 
 		restore := fsm.State().Restore()
 
