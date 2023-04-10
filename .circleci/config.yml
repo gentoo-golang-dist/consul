@@ -890,7 +890,14 @@ workflows:
       - noop
   test-integrations:
     jobs:
-      - dev-build: *filter-ignore-non-go-and-oss-merge-branches
+      - dev-build: 
+          filters:
+            branches:
+              ignore:
+                - stable-website
+                - /^docs\/.*/
+                - /^ui\/.*/
+                - /ci\/oss-merge-.*/ # ignore oss-merge branches
       - dev-upload-s3: &dev-upload
           requires:
             - dev-build
