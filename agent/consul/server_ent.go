@@ -18,6 +18,7 @@ import (
 
 	"github.com/hashicorp/consul/acl"
 	ratectrl "github.com/hashicorp/consul/agent/consul/rate/controller"
+	"github.com/hashicorp/consul/agent/consul/reporting"
 	"github.com/hashicorp/consul/agent/grpc-internal/services/partition"
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/consul/agent/structs"
@@ -506,4 +507,16 @@ func addSerfMetricsLabels(conf *serf.Config, wan bool, segment string, partition
 
 func (s *Server) updateReportingConfig(config ReloadableConfig) {
 	s.config.Reporting = config.Reporting
+	// ensure we toggle reporting agent state on config change
+	if s.reportingManager != nil {
+		if s.config.Reporting.License.Enabled {
+			s.reportingManager.StartReportingAgent()
+		} else {
+			s.reportingManager.StopReportingAgent()
+		}
+	}
+}
+
+func getEnterpriseReportingDeps(deps Deps) reporting.EntDeps {
+	return reporting.EntDeps{LicenseManager: deps.EnterpriseDeps.LicenseManager}
 }

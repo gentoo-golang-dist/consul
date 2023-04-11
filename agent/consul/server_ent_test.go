@@ -13,12 +13,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/memberlist"
 	"github.com/hashicorp/serf/serf"
 
 	"github.com/hashicorp/consul-net-rpc/net/rpc"
 
 	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/consul/reporting"
 	"github.com/hashicorp/consul/proto/private/pbcommon"
 	"github.com/hashicorp/consul/proto/private/pbpartition"
 	"github.com/hashicorp/consul/sdk/freeport"
@@ -1212,4 +1214,102 @@ func TestAgent_ReloadConfig_Reporting(t *testing.T) {
 
 	// Check config is updated after reload
 	require.Equal(t, false, s.config.Reporting.License.Enabled)
+}
+
+func TestAgent_ReloadConfig_Reporting_SetCAgent(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+	t.Parallel()
+
+	dir1, s := testServerWithConfig(t, func(c *Config) {
+		c.Reporting.License.Enabled = true
+	})
+	defer os.RemoveAll(dir1)
+	defer s.Shutdown()
+
+	testrpc.WaitForTestAgent(t, s.RPC, "dc1")
+
+	testCases := []struct {
+		name                  string
+		cAgentIsNil           bool
+		reportingBeforeReload bool
+		isLeader              bool
+		rc                    ReloadableConfig
+	}{
+		{
+			name:                  "reporting disabled on Leader",
+			reportingBeforeReload: false,
+			isLeader:              true,
+			cAgentIsNil:           true,
+			rc: ReloadableConfig{
+				Reporting: Reporting{
+					License: License{
+						Enabled: false,
+					},
+				},
+			},
+		},
+		{
+			name:                  "reporting enabled on Leader",
+			reportingBeforeReload: true,
+			isLeader:              true,
+			cAgentIsNil:           false,
+			rc: ReloadableConfig{
+				Reporting: Reporting{
+					License: License{
+						Enabled: true,
+					},
+				},
+			},
+		},
+		{
+			name:                  "reporting disabled on non-Leader",
+			reportingBeforeReload: false,
+			isLeader:              false,
+			cAgentIsNil:           true,
+			rc: ReloadableConfig{
+				Reporting: Reporting{
+					License: License{
+						Enabled: false,
+					},
+				},
+			},
+		},
+		{
+			name:                  "reporting enabled on non-Leader",
+			reportingBeforeReload: true,
+			isLeader:              false,
+			cAgentIsNil:           true,
+			rc: ReloadableConfig{
+				Reporting: Reporting{
+					License: License{
+						Enabled: true,
+					},
+				},
+			},
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			mockServer := &reporting.MockServerDelegate{}
+			if tc.rc.Reporting.License.Enabled {
+				mockServer.On("IsLeader").
+					Return(tc.isLeader).
+					Once()
+				if tc.isLeader {
+					mockServer.On("GetSystemMetadata", reporting.SystemMetadataReportingProcessID).
+						Return("01GY641JC86Z5AS62CRRYXE8NB", nil).
+						Once()
+				}
+			}
+
+			s.reportingManager = reporting.NewReportingManager(hclog.NewNullLogger(), reporting.EntDeps{LicenseManager: s.licenseManager}, mockServer)
+			s.config = &Config{Reporting: Reporting{License: License{Enabled: tc.reportingBeforeReload}}}
+
+			s.updateReportingConfig(tc.rc)
+			require.Equal(t, tc.cAgentIsNil, s.reportingManager.EntDeps.CAgent == nil)
+			mockServer.AssertExpectations(t)
+		})
+	}
 }
