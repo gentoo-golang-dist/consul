@@ -274,3 +274,85 @@ func TestLoad_AuditLoggingConfig(t *testing.T) {
 		require.Contains(t, result.Warnings[0], "audit.sink[].name is deprecated")
 	})
 }
+
+func TestLoad_ReportingConfig(t *testing.T) {
+	dir := testutil.TempDir(t, t.Name())
+
+	t.Run("load from JSON", func(t *testing.T) {
+		content := `{
+			"reporting": {
+				"license": {
+					"enabled": false
+				}
+			}
+		}`
+
+		opts := LoadOpts{
+			FlagValues: FlagValuesTarget{Config: Config{
+				DataDir: &dir,
+			}},
+			Overrides: []Source{
+				FileSource{
+					Name:   "reporting.json",
+					Format: "json",
+					Data:   content,
+				},
+			},
+		}
+		patchLoadOptsShims(&opts)
+		result, err := Load(opts)
+		require.NoError(t, err)
+		require.Len(t, result.Warnings, 0)
+		require.Equal(t, false, result.RuntimeConfig.Reporting.License.Enabled)
+	})
+
+	t.Run("load from HCL", func(t *testing.T) {
+		content := `
+		  reporting {
+		    license {
+			  enabled = false
+			}
+		}`
+
+		opts := LoadOpts{
+			FlagValues: FlagValuesTarget{Config: Config{
+				DataDir: &dir,
+			}},
+			Overrides: []Source{
+				FileSource{
+					Name:   "reporting.hcl",
+					Format: "hcl",
+					Data:   content,
+				},
+			},
+		}
+		patchLoadOptsShims(&opts)
+		result, err := Load(opts)
+		require.NoError(t, err)
+		require.Len(t, result.Warnings, 0)
+		require.Equal(t, false, result.RuntimeConfig.Reporting.License.Enabled)
+	})
+
+	t.Run("with no value set true is default", func(t *testing.T) {
+		content := `{
+		}`
+
+		opts := LoadOpts{
+			FlagValues: FlagValuesTarget{Config: Config{
+				DataDir: &dir,
+			}},
+			Overrides: []Source{
+				FileSource{
+					Name:   "reporting.hcl",
+					Format: "hcl",
+					Data:   content,
+				},
+			},
+		}
+		patchLoadOptsShims(&opts)
+		result, err := Load(opts)
+		require.NoError(t, err)
+		require.Len(t, result.Warnings, 0)
+		require.Equal(t, true, result.RuntimeConfig.Reporting.License.Enabled)
+	})
+}

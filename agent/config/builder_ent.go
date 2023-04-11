@@ -33,6 +33,8 @@ func (b *builder) BuildEnterpriseRuntimeConfig(rt *RuntimeConfig, c *Config) err
 		Partition:              partition,
 	}
 
+	rt.Reporting.License.Enabled = boolValWithDefault(c.Reporting.License.Enabled, true)
+
 	rt.ACLResolverSettings.EnterpriseMeta = *structs.NodeEnterpriseMetaInPartition(acl.PartitionOrDefault(partition))
 
 	for k, v := range c.Audit.Sinks {
