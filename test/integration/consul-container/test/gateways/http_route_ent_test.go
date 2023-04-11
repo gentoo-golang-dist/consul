@@ -57,19 +57,8 @@ func TestRoutingToServiceInDifferentNamespaceWithoutSpecifyingNamepsaceFails(t *
 	cluster, _, _ := libtopology.NewCluster(t, clusterConfig)
 	client := cluster.Agents[0].GetClient()
 
-	gwNamespace := getNamespace()
-	if gwNamespace != "" {
-		ns := &api.Namespace{Name: gwNamespace}
-		_, _, err := client.Namespaces().Create(ns, nil)
-		require.NoError(t, err)
-	}
-
-	svcNamespace := getNamespace()
-	if svcNamespace != "" {
-		ns := &api.Namespace{Name: svcNamespace}
-		_, _, err := client.Namespaces().Create(ns, nil)
-		require.NoError(t, err)
-	}
+	gwNamespace := createNamespace(t, client)
+	svcNamespace := createNamespace(t, client)
 	_, _, err := libservice.CreateAndRegisterStaticServerAndSidecar(cluster.Agents[0], &libservice.ServiceOpts{
 		Name:      serviceOneName,
 		ID:        serviceOneName,
@@ -154,7 +143,7 @@ func TestRoutingToServiceInDifferentNamespaceWithoutSpecifyingNamepsaceFails(t *
 	libassert.CatalogServiceExists(t, client, gatewayName, &api.QueryOptions{Namespace: gwNamespace})
 
 	// make sure config entries have been properly created
-	checkGatewayConfigEntry(t, client, gatewayName, gwNamespace)
+	checkGatewayConfigEntry(t, client, gatewayName, &api.QueryOptions{Namespace: gwNamespace})
 	checkHTTPRouteConfigEntryExists(t, client, routeName, "")
 
 	// gateway resolves routes
@@ -205,12 +194,7 @@ func TestHTTPRouteNormalizingNamespaces(t *testing.T) {
 	cluster, _, _ := libtopology.NewCluster(t, clusterConfig)
 	client := cluster.Agents[0].GetClient()
 
-	namespace := getNamespace()
-	if namespace != "" {
-		ns := &api.Namespace{Name: namespace}
-		_, _, err := client.Namespaces().Create(ns, nil)
-		require.NoError(t, err)
-	}
+	namespace := createNamespace(t, client)
 
 	_, _, err := libservice.CreateAndRegisterStaticServerAndSidecar(cluster.Agents[0], &libservice.ServiceOpts{
 		Name:      serviceName,
@@ -296,8 +280,8 @@ func TestHTTPRouteNormalizingNamespaces(t *testing.T) {
 	libassert.CatalogServiceExists(t, client, gatewayName, &api.QueryOptions{Namespace: namespace})
 
 	// make sure config entries have been properly created
-	checkGatewayConfigEntry(t, client, gatewayName, namespace)
-	checkHTTPRouteConfigEntry(t, client, routeName, namespace)
+	checkGatewayConfigEntry(t, client, gatewayName, &api.QueryOptions{Namespace: namespace})
+	checkHTTPRouteConfigEntry(t, client, routeName, &api.QueryOptions{Namespace: namespace})
 
 	// gateway resolves routes
 	gatewayPort, err := gatewayService.GetPort(listenerPort)
@@ -360,26 +344,9 @@ func TestHTTPRoutePathRewriteWithMultipleNamespaces(t *testing.T) {
 	fooUnrewritten := "/foo"
 	barUnrewritten := "/bar"
 
-	gwNamespace := getNamespace()
-	if gwNamespace != "" {
-		ns := &api.Namespace{Name: gwNamespace}
-		_, _, err := client.Namespaces().Create(ns, nil)
-		require.NoError(t, err)
-	}
-
-	barNamespace := getNamespace()
-	if barNamespace != "" {
-		ns := &api.Namespace{Name: barNamespace}
-		_, _, err := client.Namespaces().Create(ns, nil)
-		require.NoError(t, err)
-	}
-
-	fooNamespace := getNamespace()
-	if fooNamespace != "" {
-		ns := &api.Namespace{Name: fooNamespace}
-		_, _, err := client.Namespaces().Create(ns, nil)
-		require.NoError(t, err)
-	}
+	gwNamespace := createNamespace(t, client)
+	barNamespace := createNamespace(t, client)
+	fooNamespace := createNamespace(t, client)
 
 	_, _, err := libservice.CreateAndRegisterStaticServerAndSidecar(cluster.Agents[0], &libservice.ServiceOpts{
 		Name:      fooName,
@@ -527,9 +494,9 @@ func TestHTTPRoutePathRewriteWithMultipleNamespaces(t *testing.T) {
 	libassert.CatalogServiceExists(t, client, gatewayName, &api.QueryOptions{Namespace: gwNamespace})
 
 	// make sure config entries have been properly created
-	checkGatewayConfigEntry(t, client, gatewayName, gwNamespace)
-	// checkHTTPRouteConfigEntry(t, client, invalidRouteName, gwNamespace)
-	checkHTTPRouteConfigEntry(t, client, validRouteName, gwNamespace)
+	checkGatewayConfigEntry(t, client, gatewayName, &api.QueryOptions{Namespace: gwNamespace})
+	checkHTTPRouteConfigEntry(t, client, invalidRouteName, &api.QueryOptions{Namespace: gwNamespace})
+	checkHTTPRouteConfigEntry(t, client, validRouteName, &api.QueryOptions{Namespace: gwNamespace})
 
 	gatewayPort, err := gatewayService.GetPort(listenerPort)
 	require.NoError(t, err)
@@ -603,33 +570,10 @@ func TestHTTPRouteParentRefChangeWithMultipleNamespaces(t *testing.T) {
 	client := cluster.Agents[0].GetClient()
 
 	// create a namespace for each gateway and one for the service
-	gwOneNamespace := getNamespace()
-	if gwOneNamespace != "" {
-		ns := &api.Namespace{Name: gwOneNamespace}
-		_, _, err := client.Namespaces().Create(ns, nil)
-		require.NoError(t, err)
-	}
-
-	routeNS := getNamespace()
-	if routeNS != "" {
-		ns := &api.Namespace{Name: routeNS}
-		_, _, err := client.Namespaces().Create(ns, nil)
-		require.NoError(t, err)
-	}
-
-	gwTwoNamespace := getNamespace()
-	if gwTwoNamespace != "" {
-		ns := &api.Namespace{Name: gwTwoNamespace}
-		_, _, err := client.Namespaces().Create(ns, nil)
-		require.NoError(t, err)
-	}
-
-	serviceNamespace := getNamespace()
-	if serviceNamespace != "" {
-		ns := &api.Namespace{Name: serviceNamespace}
-		_, _, err := client.Namespaces().Create(ns, nil)
-		require.NoError(t, err)
-	}
+	gwOneNamespace := createNamespace(t, client)
+	routeNS := createNamespace(t, client)
+	gwTwoNamespace := createNamespace(t, client)
+	serviceNamespace := createNamespace(t, client)
 
 	_, _, err := libservice.CreateAndRegisterStaticServerAndSidecar(cluster.Agents[0], &libservice.ServiceOpts{
 		Name:      serviceName,

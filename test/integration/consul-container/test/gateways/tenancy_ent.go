@@ -3,10 +3,10 @@
 
 package gateways
 
-func getNamespace() string {
+func generateNamespaceName() string {
 	return randomName("ns", 16)
 }
 
-func getPartition() string {
-	return ""
+func generatePartitionName() string {
+	return randomName("part", 16)
 }
