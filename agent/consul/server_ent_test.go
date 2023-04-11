@@ -1183,3 +1183,33 @@ type entTestEndpointServer struct {
 	codec rpc.ClientCodec
 	dir   string
 }
+
+func TestAgent_ReloadConfig_Reporting(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+	t.Parallel()
+
+	dir1, s := testServerWithConfig(t, func(c *Config) {
+		c.Reporting.License.Enabled = true
+	})
+	defer os.RemoveAll(dir1)
+	defer s.Shutdown()
+
+	testrpc.WaitForTestAgent(t, s.RPC, "dc1")
+
+	require.Equal(t, true, s.config.Reporting.License.Enabled)
+
+	rc := ReloadableConfig{
+		Reporting: Reporting{
+			License: License{
+				Enabled: false,
+			},
+		},
+	}
+
+	require.NoError(t, s.ReloadConfig(rc))
+
+	// Check config is updated after reload
+	require.Equal(t, false, s.config.Reporting.License.Enabled)
+}
