@@ -34,6 +34,12 @@ func TestWrite_InputValidation(t *testing.T) {
 			req.Resource.Data, err = anypb.New(&pbdemov2.Album{})
 			require.NoError(t, err)
 		},
+		"fail validation hook": func(req *pbresource.WriteRequest) {
+			artist := &pbdemov2.Artist{}
+			require.NoError(t, req.Resource.Data.UnmarshalTo(artist))
+			artist.Name = "" // name cannot be empty
+			require.NoError(t, req.Resource.Data.MarshalFrom(artist))
+		},
 	}
 	for desc, modFn := range testCases {
 		t.Run(desc, func(t *testing.T) {
@@ -60,7 +66,7 @@ func TestWrite_TypeNotFound(t *testing.T) {
 	_, err = client.Write(testContext(t), &pbresource.WriteRequest{Resource: res})
 	require.Error(t, err)
 	require.Equal(t, codes.InvalidArgument.String(), status.Code(err).String())
-	require.Contains(t, err.Error(), "resource type demo/v2/artist not registered")
+	require.Contains(t, err.Error(), "resource type demo.v2.artist not registered")
 }
 
 func TestWrite_ResourceCreation(t *testing.T) {
