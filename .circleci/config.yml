@@ -11,16 +11,6 @@ parameters:
     description: "Commit to run load tests against"
 
 references:
-  paths:
-    test-results: &TEST_RESULTS_DIR /tmp/test-results
-  environment: &ENVIRONMENT
-    TEST_RESULTS_DIR: *TEST_RESULTS_DIR
-    EMAIL: noreply@hashicorp.com
-    GIT_AUTHOR_NAME: circleci-consul
-    GIT_COMMITTER_NAME: circleci-consul
-    S3_ARTIFACT_BUCKET: consul-dev-artifacts-v2
-    BASH_ENV: .circleci/bash_env.sh
-    GO_VERSION: 1.20.1
   envoy-versions: &supported_envoy_versions
     - &default_envoy_version "1.22.11"
     - "1.23.8"
@@ -36,16 +26,35 @@ references:
     - "1.10.9"
     - "1.9.10"
   consul-versions: &consul_versions
-    - "1.14"
     - "1.15"
+    - "1.14"
   images:
     # When updating the Go version, remember to also update the versions in the
     # workflows section for go-test-lib jobs.
     go: &GOLANG_IMAGE docker.mirror.hashicorp.services/cimg/go:1.20.1
     ember: &EMBER_IMAGE docker.mirror.hashicorp.services/circleci/node:16-browsers
     ubuntu: &UBUNTU_CI_IMAGE ubuntu-2004:202201-02
+
+  paths:
+    test-results: &TEST_RESULTS_DIR /tmp/test-results
+
   cache:
     yarn: &YARN_CACHE_KEY consul-ui-v9-{{ checksum "ui/yarn.lock" }}
+
+  consul_exec_contexts: &consul_exec_contexts
+    - team-consul
+    - consul-enterprise-licensing
+
+  environment: &ENVIRONMENT
+    TEST_RESULTS_DIR: *TEST_RESULTS_DIR
+    EMAIL: noreply@hashicorp.com
+    GIT_AUTHOR_NAME: circleci-consul
+    GIT_COMMITTER_NAME: circleci-consul
+    S3_ARTIFACT_BUCKET: consul-dev-artifacts-v2
+    S3_ARTIFACT_BUCKET_CLOUD: consul-enterprise-dev-artifacts-v2
+    BASH_ENV: .circleci/bash_env.sh
+    GOPRIVATE: github.com/hashicorp
+    GO_VERSION: 1.20.1
 
 steps:
   install-gotestsum: &install-gotestsum
@@ -62,6 +71,17 @@ steps:
       url=https://github.com/gotestyourself/gotestsum/releases/download
       curl -sSL "${url}/v${GOTESTSUM_RELEASE}/gotestsum_${GOTESTSUM_RELEASE}_linux_${ARCH}.tar.gz" | \
       sudo tar -xz --overwrite -C /usr/local/bin gotestsum
+  steps:
+    get-aws-cli: &get-aws-cli
+      run:
+        name: download and install AWS CLI
+        command: |
+          curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
+          echo -e "${AWS_CLI_GPG_KEY}" | gpg --import
+          curl -o awscliv2.sig https://d1vvhvl2y92vvt.cloudfront.net/awscli-exe-linux-x86_64.zip.sig
+          gpg --verify awscliv2.sig awscliv2.zip
+          unzip awscliv2.zip
+          sudo ./aws/install
 
   get-aws-cli: &get-aws-cli
     run:
@@ -75,11 +95,13 @@ steps:
         sudo ./aws/install
 
   # This step MUST be at the end of any set of steps due to the 'when' condition
+  # TODO (@alvin): When consul-enterprise tests are less flaky, we can enable this notification by removing the
+  # REPONAME conditional and modifying the $CIRCLE_ENDPOINT. Right now this step only notifies in consul OSS.
   notify-slack-failure: &notify-slack-failure
     name: notify-slack-failure
     when: on_fail
     command: |
-      if [[ $CIRCLE_BRANCH == "main" ]]; then
+      if [[ $CIRCLE_PROJECT_REPONAME == "consul" ]] && [[ $CIRCLE_BRANCH == "main" ]]; then
         CIRCLE_ENDPOINT="https://app.circleci.com/pipelines/github/${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}?branch=${CIRCLE_BRANCH}"
         GITHUB_ENDPOINT="https://github.com/${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}/commit/${CIRCLE_SHA1}"
         COMMIT_MESSAGE=$(git log -1 --pretty=%B | head -n1)
@@ -98,8 +120,18 @@ steps:
         ] \
         }" "${FEED_CONSUL_GH_URL}"
       else
-        echo "Not posting slack failure notifications for non-main branch"
+        echo "Not posting slack failure notifications for repos that are not hashicorp/consul and non-main branches"
       fi
+
+  add-private-ssh-key: &add-private-ssh-key
+    add_ssh_keys:
+      fingerprints:
+        - "94:03:9e:8b:24:7f:36:60:00:30:b8:32:ed:e7:59:10" # circleci-key of hc-github-team-consul-core user in GitHub
+
+  add-private-rw-ssh-key: &add-private-rw-ssh-key
+    add_ssh_keys:
+      fingerprints:
+        - "4d:c3:f0:fb:2b:a2:25:ac:7d:32:ed:36:c7:e8:54:91" # rw deploy key of hc-github-team-consul-core user in GitHub
 
 commands:
   assume-role:
@@ -181,6 +213,7 @@ jobs:
     environment:
       <<: *ENVIRONMENT
     steps:
+      - *add-private-ssh-key
       - checkout
       - run: go mod tidy
       - run: |
@@ -197,9 +230,10 @@ jobs:
       - image: *GOLANG_IMAGE
     resource_class: large
     environment: &build-env
-      <<: *ENVIRONMENT
+      GOTAGS: consulent # default distro builds 'ent'
     steps:
       - checkout
+      - *add-private-ssh-key
       - run:
           name: Build
           command: |
@@ -221,6 +255,8 @@ jobs:
     environment:
       <<: *ENVIRONMENT
     steps:
+      - *add-private-ssh-key
+
       - checkout
       - attach_workspace: # this normally runs as the first job and has nothing to attach; only used in main branch after rebuilding UI
           at: .
@@ -317,8 +353,11 @@ jobs:
             mkdir -p $TEST_RESULTS_DIR
             gotestsum \
               --format=short-verbose \
+              --rerun-fails \
+              --rerun-fails-report=/tmp/gotestsum-rerun-fails \
+              --packages="./command/agent/consul" \
               --junitfile $TEST_RESULTS_DIR/results.xml -- \
-              ./command/agent/consul -run TestConsul
+              -run TestConsul
           working_directory: *NOMAD_WORKING_DIR
 
       # store test results for CircleCI
@@ -334,6 +373,7 @@ jobs:
       docker_layer_caching: true
     parallelism: 1
     steps:
+      - *add-private-ssh-key
       - checkout
       # Get go binary from workspace
       - attach_workspace:
@@ -347,13 +387,13 @@ jobs:
           environment:
             <<: *ENVIRONMENT
       - run: *install-gotestsum
-      - run: docker build -t consul:local -f ./build-support/docker/Consul-Dev.dockerfile .
+      - run: docker build -t hashicorp/consul-enterprise:local -f ./build-support/docker/Consul-Dev.dockerfile .
       - run:
           name: Compatibility Integration Tests
           command: |
             mkdir -p /tmp/test-results/
             cd ./test/integration/consul-container
-            docker run --rm consul:local consul version
+            docker run --rm hashicorp/consul-enterprise:local consul version
             gotestsum \
               --raw-command \
               --format=short-verbose \
@@ -363,12 +403,13 @@ jobs:
               -- \
               go test \
               -p=4 \
+              -tags "${GOTAGS}" \
               -timeout=30m \
               -json \
               `go list ./... | grep -v upgrade` \
-              --target-image consul \
+              --target-image hashicorp/consul-enterprise \
               --target-version local \
-              --latest-image consul \
+              --latest-image hashicorp/consul-enterprise \
               --latest-version latest
             ls -lrt
           environment:
@@ -378,6 +419,7 @@ jobs:
             COMPOSE_INTERACTIVE_NO_CLI: 1
             # tput complains if this isn't set to something.
             TERM: ansi
+            GOTAGS: "consulent" #GO TAGS for enterprise integration tests
       - store_test_results:
           path: *TEST_RESULTS_DIR
       - store_artifacts:
@@ -385,68 +427,69 @@ jobs:
       - run: *notify-slack-failure
 
   upgrade-integration-test:
-      machine:
-        image: *UBUNTU_CI_IMAGE
-        docker_layer_caching: true
-      parallelism: 3
-      resource_class: large
-      parameters:
-        consul-version:
-          type: enum
-          enum: *consul_versions
-      environment:
-        CONSUL_VERSION: << parameters.consul-version >>
-      steps:
-        - checkout
-        # Get go binary from workspace
-        - attach_workspace:
-            at: .
-        # Build the consul:local image from the already built binary
-        - run:
-            command: |
-              sudo rm -rf /usr/local/go
-              wget https://dl.google.com/go/go${GO_VERSION}.linux-amd64.tar.gz
-              sudo tar -C /usr/local -xzvf go${GO_VERSION}.linux-amd64.tar.gz
-            environment:
-              <<: *ENVIRONMENT
-        - run: *install-gotestsum
-        - run: docker build -t consul:local -f ./build-support/docker/Consul-Dev.dockerfile .
-        - run:
-            name: Upgrade Integration Tests
-            command: |
-              mkdir -p /tmp/test-results/
-              cd ./test/integration/consul-container
-              docker run --rm consul:local consul version
-              gotestsum \
-                --raw-command \
-                --format=short-verbose \
-                --debug \
-                --rerun-fails=3 \
-                --packages="./..." \
-                -- \
-                go test \
-                -p=4 \
-                -tags "${GOTAGS}" \
-                -timeout=30m \
-                -json \
-                ./.../upgrade/ \
-                --target-image consul \
-                --target-version local \
-                --latest-image consul \
-                --latest-version $CONSUL_VERSION
-              ls -lrt
-            environment:
-              # this is needed because of incompatibility between RYUK container and circleci
-              GOTESTSUM_JUNITFILE: /tmp/test-results/results.xml
-              GOTESTSUM_FORMAT: standard-verbose
-              COMPOSE_INTERACTIVE_NO_CLI: 1
-              # tput complains if this isn't set to something.
-              TERM: ansi
-        - store_test_results:
-            path: *TEST_RESULTS_DIR
-        - store_artifacts:
-            path: *TEST_RESULTS_DIR
-        - run: *notify-slack-failure
+        machine:
+          image: *UBUNTU_CI_IMAGE
+          docker_layer_caching: true
+        resource_class: 2xlarge
+        parameters:
+          consul-version:
+            type: enum
+            enum: *consul_versions
+        environment:
+          CONSUL_VERSION: << parameters.consul-version >>
+        steps:
+          - *add-private-ssh-key
+          - checkout
+          # Get go binary from workspace
+          - attach_workspace:
+              at: .
+          # Build the consul:local image from the already built binary
+          - run:
+              command: |
+                sudo rm -rf /usr/local/go
+                wget https://dl.google.com/go/go${GO_VERSION}.linux-amd64.tar.gz
+                sudo tar -C /usr/local -xzvf go${GO_VERSION}.linux-amd64.tar.gz
+              environment:
+                <<: *ENVIRONMENT
+          - run: *install-gotestsum
+          - run: docker build -t hashicorp/consul-enterprise:local -f ./build-support/docker/Consul-Dev.dockerfile .
+          - run:
+              name: Upgrade Integration Tests
+              command: |
+                mkdir -p /tmp/test-results/
+                cd ./test/integration/consul-container/test/upgrade
+                docker run --rm hashicorp/consul-enterprise:local consul version
+                PACKAGE_NAMES=$(go list -tags "$GOTAGS" ./...)
+                gotestsum \
+                  --raw-command \
+                  --format=short-verbose \
+                  --debug \
+                  --packages="${PACKAGE_NAMES}" \
+                  -- \
+                  go test \
+                  -p=8 \
+                  -tags "${GOTAGS}" \
+                  -timeout=30m \
+                  -json \
+                  ./... \
+                  --target-image hashicorp/consul-enterprise \
+                  --target-version local \
+                  --latest-image hashicorp/consul-enterprise \
+                  --latest-version $CONSUL_VERSION
+                ls -lrt
+              environment:
+                # this is needed because of incompatibility between RYUK container and circleci
+                GOTESTSUM_JUNITFILE: /tmp/test-results/results.xml
+                GOTESTSUM_FORMAT: standard-verbose
+                COMPOSE_INTERACTIVE_NO_CLI: 1
+                # tput complains if this isn't set to something.
+                TERM: ansi
+                GOTAGS: "consulent" #GO TAGS for enterprise integration tests
+          - store_test_results:
+              path: *TEST_RESULTS_DIR
+          - store_artifacts:
+              path: *TEST_RESULTS_DIR
+          - run: *notify-slack-failure
 
   envoy-integration-test: &ENVOY_TESTS
     machine:
@@ -466,7 +509,8 @@ jobs:
       ENVOY_VERSION: << parameters.envoy-version >>
       XDS_TARGET: << parameters.xds-target >>
       AWS_LAMBDA_REGION: us-west-2
-    steps: &ENVOY_INTEGRATION_TEST_STEPS
+    steps:
+      - *add-private-ssh-key
       - checkout
       - assume-role:
           access-key: AWS_ACCESS_KEY_ID_LAMBDA
@@ -485,8 +529,14 @@ jobs:
             echo "Running $(echo $subtests | wc -w) subtests"
             echo "$subtests"
             subtests_pipe_sepr=$(echo "$subtests" | xargs | sed 's/ /|/g')
-            mkdir -p /tmp/test-results/
-            gotestsum -- -timeout=30m -tags integration ./test/integration/connect/envoy -run="TestEnvoy/($subtests_pipe_sepr)"
+            mkdir -p /tmp/test-results/ /tmp/jsonfile
+            gotestsum \
+              --debug \
+              --rerun-fails \
+              --rerun-fails-report=/tmp/gotestsum-rerun-fails \
+              --jsonfile /tmp/jsonfile/go-test-${CIRCLE_NODE_INDEX}.log \
+              --packages=./test/integration/connect/envoy \
+              -- -timeout=30m -tags integration -run="TestEnvoy/($subtests_pipe_sepr)"
           environment:
             GOTESTSUM_JUNITFILE: /tmp/test-results/results.xml
             GOTESTSUM_FORMAT: standard-verbose
@@ -501,6 +551,9 @@ jobs:
           path: *TEST_RESULTS_DIR
       - store_artifacts:
           path: *TEST_RESULTS_DIR
+      - store_artifacts:
+          path: /tmp/jsonfile
+      - run: *rerun-fails-report
       - run: *notify-slack-failure
 
   # run integration tests for the connect ca providers with vault
@@ -516,6 +569,7 @@ jobs:
       <<: *ENVIRONMENT
       VAULT_BINARY_VERSION: << parameters.vault-version >>
     steps: &VAULT_INTEGRATION_TEST_STEPS
+      - *add-private-ssh-key
       - run:
           name: Install vault
           command: |
@@ -568,17 +622,20 @@ workflows:
           <<: *dev-upload
           context: consul-ci
       - nomad-integration-test:
+          context: *consul_exec_contexts
           requires:
             - dev-build
           matrix:
             parameters:
               nomad-version: *supported_nomad_versions
       - vault-integration-test:
+          context: *consul_exec_contexts
           matrix:
             parameters:
               vault-version: *supported_vault_versions
           <<: *filter-ignore-non-go-branches
       - envoy-integration-test:
+          context: *consul_exec_contexts
           requires:
             - dev-build
           matrix:
@@ -586,9 +643,12 @@ workflows:
               envoy-version: *supported_envoy_versions
               xds-target: ["server", "client"]
       - compatibility-integration-test:
+          context: *consul_exec_contexts
           requires:
             - dev-build
+      - noop
       - upgrade-integration-test:
+          context: *consul_exec_contexts
           requires:
             - dev-build
           matrix:
