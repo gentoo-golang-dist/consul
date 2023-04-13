@@ -1,0 +1,151 @@
+//go:build consulent
+// +build consulent
+
+syntax = "proto3";
+
+// TODO: ideally we would have prefixed this package as
+// "hashicorp.consul.internal.partition" before releasing but now correcting this will
+// require a grpc passthrough service shim since the package name is part of
+// the rpc method dispatch and editing it naively would break backwards
+// compatibility.
+package partition;
+
+import "annotations/ratelimit/ratelimit.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+import "private/pbcommon/common.proto";
+
+// TODO(partitions): add docs
+// buf:lint:ignore RPC_REQUEST_STANDARD_NAME
+// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+service PartitionService {
+  rpc Read(PartitionReadRequest) returns (PartitionResponse) {
+    option (hashicorp.consul.internal.ratelimit.spec) = {
+      operation_type: OPERATION_TYPE_READ,
+      operation_category: OPERATION_CATEGORY_PARTITION
+    };
+  }
+
+  rpc Write(PartitionWriteRequest) returns (Partition) {
+    option (hashicorp.consul.internal.ratelimit.spec) = {
+      operation_type: OPERATION_TYPE_WRITE,
+      operation_category: OPERATION_CATEGORY_PARTITION
+    };
+  }
+
+  rpc Delete(PartitionDeleteRequest) returns (google.protobuf.Empty) {
+    option (hashicorp.consul.internal.ratelimit.spec) = {
+      operation_type: OPERATION_TYPE_WRITE,
+      operation_category: OPERATION_CATEGORY_PARTITION
+    };
+  }
+
+  rpc List(PartitionListRequest) returns (PartitionListResponse) {
+    option (hashicorp.consul.internal.ratelimit.spec) = {
+      operation_type: OPERATION_TYPE_READ,
+      operation_category: OPERATION_CATEGORY_PARTITION
+    };
+  }
+}
+
+// Partition is the definition of a Partition
+message Partition {
+  // Name is the name of the Partition. It must be unique and
+  // must be a DNS hostname. There are also other reserved names
+  // that may not be used.
+  string Name = 1;
+
+  // Description is where the user puts any information they want
+  // about the partition. It is not used internally.
+  string Description = 2;
+
+  // DeletedAt is the time when the Partition was marked for deletion
+  // This is nullable so that we can omit if empty when encoding in JSON
+  // mog: func-to=structs.TimeFromProto func-from=structs.TimeToProto
+  google.protobuf.Timestamp DeletedAt = 3;
+
+  // CreateIndex is the Raft index at which the Partition was created
+  // @gotags: bexpr:"-"
+  uint64 CreateIndex = 4;
+
+  // ModifyIndex is the latest Raft index at which the Partition was modified.
+  // @gotags: bexpr:"-"
+  uint64 ModifyIndex = 5;
+}
+
+// PartitionWriteRequest is the RPC request structure to be passed to the
+// Write method. It is used to both create or update a Partition.
+//
+// @consul-rpc-glue: WriteRequest,TargetDatacenter
+message PartitionWriteRequest {
+  // Partition definition
+  Partition Partition = 1;
+
+  // WriteRequest is a container for fields used to perform write operations.
+  hashicorp.consul.internal.common.WriteRequest WriteRequest = 2;
+
+  // TargetDatacenter represents the datacenter where the RPC should be performed.
+  hashicorp.consul.internal.common.TargetDatacenter TargetDatacenter = 3;
+}
+
+// PartitionReadRequest is the RPC request struct to be passed to the
+// Read method.
+//
+// @consul-rpc-glue: ReadRequest,TargetDatacenter
+message PartitionReadRequest {
+  // Name of the Partition to read
+  string Name = 1;
+
+  // ReadRequest is a container for fields used to perform read operations.
+  hashicorp.consul.internal.common.ReadRequest ReadRequest = 2;
+
+  // TargetDatacenter represents the datacenter where the RPC should be performed.
+  hashicorp.consul.internal.common.TargetDatacenter TargetDatacenter = 3;
+}
+
+// PartitionDeleteRequest is the RPC request struct to be passed to the
+// Delete method.
+//
+// @consul-rpc-glue: WriteRequest,TargetDatacenter
+message PartitionDeleteRequest {
+  // Name of the Partition to delete
+  string Name = 1;
+
+  // WriteRequest is a container for fields used to perform write operations.
+  hashicorp.consul.internal.common.WriteRequest WriteRequest = 2;
+
+  // TargetDatacenter represents the datacenter where the RPC should be performed.
+  hashicorp.consul.internal.common.TargetDatacenter TargetDatacenter = 3;
+}
+
+// PartitionListRequest is the RPC request struct to be passed to the
+// List method.
+//
+// @consul-rpc-glue: ReadRequest,TargetDatacenter
+message PartitionListRequest {
+  // ReadRequest is a container for fields used to perform read operations.
+  hashicorp.consul.internal.common.ReadRequest ReadRequest = 1;
+
+  // TargetDatacenter represents the datacenter where the RPC should be performed.
+  hashicorp.consul.internal.common.TargetDatacenter TargetDatacenter = 2;
+}
+
+// PartitionResponse is the type to return from the Read RPC.
+message PartitionResponse {
+  // Partition is the definition of the Partition.
+  Partition Partition = 1;
+
+  // QueryMeta is a container for information about how the query
+  // was serviced including the a Raft index, staleness etc.
+  hashicorp.consul.internal.common.QueryMeta QueryMeta = 2;
+}
+
+// PartitionListResponse is the response to a PartitionListRequest.
+message PartitionListResponse {
+  // Partitions is a list of Partition definitions.
+  repeated Partition Partitions = 1;
+
+  // QueryMeta is a container for information about how the query
+  // was serviced including the a Raft index, staleness etc.
+  hashicorp.consul.internal.common.QueryMeta QueryMeta = 2;
+}
