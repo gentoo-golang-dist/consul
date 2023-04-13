@@ -654,5 +654,4 @@ workflows:
           matrix:
             parameters:
               consul-version: *consul_versions
-              
       - noop
