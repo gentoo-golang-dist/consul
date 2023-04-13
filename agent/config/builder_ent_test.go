@@ -144,6 +144,19 @@ func TestBuilder_validateEnterpriseConfigKeys(t *testing.T) {
 				require.Equal(t, &stringVal, c.LicensePath)
 			},
 		},
+		"reporting.license.enabled": {
+			config: Config{
+				Reporting: Reporting{
+					License{
+						Enabled: &boolVal,
+					},
+				},
+			},
+			keys: []string{"reporting.license.enabled"},
+			check: func(t *testing.T, c *Config) {
+				require.Equal(t, &boolVal, c.Reporting.License.Enabled)
+			},
+		},
 	}
 
 	for name, tcase := range cases {

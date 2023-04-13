@@ -5,6 +5,9 @@ package structs
 
 import (
 	"errors"
+	"fmt"
+	"strings"
+
 	"github.com/hashicorp/consul/acl"
 	"golang.org/x/time/rate"
 )
@@ -14,7 +17,67 @@ const (
 	DefaultNamespaceName = "default"
 )
 
-type readWriteRatesConfig struct {
+type OperationCategory string
+
+const (
+	OperationCategoryACL             OperationCategory = "ACL"
+	OperationCategoryCatalog         OperationCategory = "Catalog"
+	OperationCategoryConfigEntry     OperationCategory = "ConfigEntry"
+	OperationCategoryConnectCA       OperationCategory = "ConnectCA"
+	OperationCategoryCoordinate      OperationCategory = "Coordinate"
+	OperationCategoryDiscoveryChain  OperationCategory = "DiscoveryChain"
+	OperationCategoryServerDiscovery OperationCategory = "ServerDiscovery"
+	OperationCategoryHealth          OperationCategory = "Health"
+	OperationCategoryIntention       OperationCategory = "Intention"
+	OperationCategoryKV              OperationCategory = "KV"
+	OperationCategoryTenancy         OperationCategory = "Tenancy"
+	OperationCategoryPreparedQuery   OperationCategory = "PreparedQuery"
+	OperationCategorySession         OperationCategory = "Session"
+	OperationCategoryStatus          OperationCategory = "Status"
+	OperationCategoryTxn             OperationCategory = "Txn"
+	OperationCategoryAutoConfig      OperationCategory = "AutoConfig"
+	OperationCategoryFederationState OperationCategory = "FederationState"
+	OperationCategoryInternal        OperationCategory = "Internal"
+	OperationCategoryOperator        OperationCategory = "Operator"
+	OperationCategoryPeerStream      OperationCategory = "PeerStream"
+	OperationCategoryPeering         OperationCategory = "Peering"
+	OperationCategoryPartition       OperationCategory = "Partition"
+	OperationCategoryDataPlane       OperationCategory = "DataPlane"
+	OperationCategoryDNS             OperationCategory = "DNS"
+	OperationCategorySubscribe       OperationCategory = "Subscribe"
+	OperationCategoryResource        OperationCategory = "Resource"
+)
+
+var OperationCategoryList = []OperationCategory{
+	OperationCategoryACL,
+	OperationCategoryCatalog,
+	OperationCategoryConfigEntry,
+	OperationCategoryConnectCA,
+	OperationCategoryCoordinate,
+	OperationCategoryDiscoveryChain,
+	OperationCategoryServerDiscovery,
+	OperationCategoryHealth,
+	OperationCategoryIntention,
+	OperationCategoryKV,
+	OperationCategoryTenancy,
+	OperationCategoryPreparedQuery,
+	OperationCategorySession,
+	OperationCategoryStatus,
+	OperationCategoryTxn,
+	OperationCategoryAutoConfig,
+	OperationCategoryFederationState,
+	OperationCategoryInternal,
+	OperationCategoryOperator,
+	OperationCategoryPeerStream,
+	OperationCategoryPeering,
+	OperationCategoryPartition,
+	OperationCategoryDataPlane,
+	OperationCategoryDNS,
+	OperationCategorySubscribe,
+	OperationCategoryResource,
+}
+
+type ReadWriteRatesConfig struct {
 	ReadRate  rate.Limit
 	WriteRate rate.Limit
 }
@@ -34,19 +97,7 @@ type RateLimitIPConfigEntry struct {
 	WriteRate rate.Limit
 
 	//limits specific to a type of call
-	ACL            *readWriteRatesConfig `json:",omitempty"`
-	Catalog        *readWriteRatesConfig `json:",omitempty"`
-	ConfigEntry    *readWriteRatesConfig `json:",omitempty"`
-	ConnectCA      *readWriteRatesConfig `json:",omitempty"`
-	Coordinate     *readWriteRatesConfig `json:",omitempty"`
-	DiscoveryChain *readWriteRatesConfig `json:",omitempty"`
-	Health         *readWriteRatesConfig `json:",omitempty"`
-	Intention      *readWriteRatesConfig `json:",omitempty"`
-	KV             *readWriteRatesConfig `json:",omitempty"`
-	Tenancy        *readWriteRatesConfig `json:",omitempty"`
-	PreparedQuery  *readWriteRatesConfig `json:",omitempty"`
-	Session        *readWriteRatesConfig `json:",omitempty"`
-	Txn            *readWriteRatesConfig `json:",omitempty"`
+	PerCategoryLimits map[OperationCategory]*ReadWriteRatesConfig
 }
 
 func (r *RateLimitIPConfigEntry) GetKind() string {
@@ -89,6 +140,19 @@ func (r *RateLimitIPConfigEntry) Normalize() error {
 	if r.EnterpriseMeta.Partition == "" {
 		r.EnterpriseMeta.Partition = DefaultPartitionName
 	}
+	m := make(map[OperationCategory]*ReadWriteRatesConfig)
+	for k, v := range r.PerCategoryLimits {
+		for _, o := range OperationCategoryList {
+			if strings.EqualFold(string(o), string(k)) {
+				m[o] = v
+				break
+			}
+		}
+	}
+	if len(m) != len(r.PerCategoryLimits) {
+		return fmt.Errorf("invalid IP rate limiter category")
+	}
+	r.PerCategoryLimits = m
 	return nil
 }
 
@@ -134,108 +198,15 @@ func validateNonNegativeFieldVals(r *RateLimitIPConfigEntry) error {
 	if r.WriteRate < 0 {
 		return errors.New("Write rate can not be negative")
 	}
-	if r.ACL != nil {
-		if r.ACL.ReadRate < 0 {
-			return errors.New("Read rate in ACL can not be negative")
-		}
-		if r.ACL.WriteRate < 0 {
-			return errors.New("Write rate in ACL can not be negative")
-		}
-	}
-	if r.Catalog != nil {
-		if r.Catalog.ReadRate < 0 {
-			return errors.New("Read rate in Catalog can not be negative")
-		}
-		if r.Catalog.WriteRate < 0 {
-			return errors.New("Write rate in Catalog can not be negative")
-		}
-	}
-	if r.ConfigEntry != nil {
-		if r.ConfigEntry.ReadRate < 0 {
-			return errors.New("Read rate in ConfigEntry can not be negative")
-		}
-		if r.ConfigEntry.WriteRate < 0 {
-			return errors.New("Write rate in ConfigEntry can not be negative")
-		}
-	}
-	if r.ConnectCA != nil {
-		if r.ConnectCA.ReadRate < 0 {
-			return errors.New("Read rate in ConnectCA can not be negative")
-		}
-		if r.ConnectCA.WriteRate < 0 {
-			return errors.New("Write rate in ConnectCA can not be negative")
-		}
-	}
-	if r.Coordinate != nil {
-		if r.Coordinate.ReadRate < 0 {
-			return errors.New("Read rate in Coordinate can not be negative")
-		}
-		if r.Coordinate.WriteRate < 0 {
-			return errors.New("Write rate in Coordinate can not be negative")
-		}
-	}
-	if r.DiscoveryChain != nil {
-		if r.DiscoveryChain.ReadRate < 0 {
-			return errors.New("Read rate in DiscoveryChain can not be negative")
-		}
-		if r.DiscoveryChain.WriteRate < 0 {
-			return errors.New("Write rate in DiscoveryChain can not be negative")
-		}
-	}
-	if r.Health != nil {
-		if r.Health.ReadRate < 0 {
-			return errors.New("Read rate in Health can not be negative")
-		}
-		if r.Health.WriteRate < 0 {
-			return errors.New("Write rate in Health can not be negative")
-		}
-	}
-	if r.Intention != nil {
-		if r.Intention.ReadRate < 0 {
-			return errors.New("Read rate in Intention can not be negative")
-		}
-		if r.Intention.WriteRate < 0 {
-			return errors.New("Write rate in Intention can not be negative")
-		}
-	}
-	if r.KV != nil {
-		if r.KV.ReadRate < 0 {
-			return errors.New("Read rate in KV can not be negative")
-		}
-		if r.KV.WriteRate < 0 {
-			return errors.New("Write rate in KV can not be negative")
-		}
-	}
-	if r.Tenancy != nil {
-		if r.Tenancy.ReadRate < 0 {
-			return errors.New("Read rate in Tenancy can not be negative")
-		}
-		if r.Tenancy.WriteRate < 0 {
-			return errors.New("Write rate in Tenancy can not be negative")
-		}
-	}
-	if r.PreparedQuery != nil {
-		if r.PreparedQuery.ReadRate < 0 {
-			return errors.New("Read rate in PreparedQuery can not be negative")
-		}
-		if r.PreparedQuery.WriteRate < 0 {
-			return errors.New("Write rate in PreparedQuery can not be negative")
-		}
-	}
-	if r.Session != nil {
-		if r.Session.ReadRate < 0 {
-			return errors.New("Read rate in Session can not be negative")
-		}
-		if r.Session.WriteRate < 0 {
-			return errors.New("Write rate in Session can not be negative")
-		}
-	}
-	if r.Txn != nil {
-		if r.Txn.ReadRate < 0 {
-			return errors.New("Read rate in Txn can not be negative")
-		}
-		if r.Txn.WriteRate < 0 {
-			return errors.New("Write rate in Txn can not be negative")
+
+	for c, v := range r.PerCategoryLimits {
+		if v != nil {
+			if v.ReadRate < 0 {
+				return errors.New(fmt.Sprintf("Read rate in %s can not be negative", c))
+			}
+			if v.WriteRate < 0 {
+				return errors.New(fmt.Sprintf("Write rate in %s can not be negative", c))
+			}
 		}
 	}
 

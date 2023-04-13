@@ -1,61 +1,114 @@
 //go:build consulent
-// +build consulent
 
 package controller
 
 import (
 	"context"
+	"github.com/hashicorp/consul/agent/consul/rate"
+	trate "golang.org/x/time/rate"
+
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/consul/multilimiter"
 
 	"github.com/hashicorp/go-hclog"
 
 	"github.com/hashicorp/consul/agent/consul/controller"
-	"github.com/hashicorp/consul/agent/consul/fsm"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/consul/stream"
 	"github.com/hashicorp/consul/agent/structs"
 )
 
+//go:generate mockery --tags consulent --name readEntryFunc --inpackage --filename mock_readEntry.go
+type readEntryFunc func(k string, n string, m *acl.EnterpriseMeta) (uint64, structs.ConfigEntry, error)
+
+//go:generate mockery --tags consulent --name updater --inpackage --filename mock_updater.go
+type updater interface {
+	UpdateIPConfig(cfg rate.IPLimitConfig)
+}
+
+const requestLimitsBurstMultiplier = 10
+
+func limiterConfig(rate trate.Limit) multilimiter.LimiterConfig {
+	return multilimiter.LimiterConfig{
+		Rate:  rate,
+		Burst: int(rate) * requestLimitsBurstMultiplier,
+	}
+}
+
 type rateLimiterReconciler struct {
-	fsm        *fsm.FSM
+	readEntry  func(k string, n string, m *acl.EnterpriseMeta) (uint64, structs.ConfigEntry, error)
 	logger     hclog.Logger
 	controller controller.Controller
+	updater    updater
 }
 
 func (r rateLimiterReconciler) Reconcile(ctx context.Context, req controller.Request) error {
 	switch req.Kind {
 	case structs.RateLimitIPConfig:
-		return reconcileEntry(r.fsm.State(), requestLogger(r.logger, req), ctx, req)
+		return reconcileEntry(r.readEntry, requestLogger(r.logger, req), ctx, req, r.updater)
 	default:
 		return nil
 	}
 }
 
-func reconcileEntry(store *state.Store, logger hclog.Logger, ctx context.Context, req controller.Request) error {
-	_, entry, err := store.ConfigEntry(nil, req.Kind, req.Name, req.Meta)
+func reconcileEntry(readEntry readEntryFunc, logger hclog.Logger, _ context.Context, req controller.Request, updater updater) error {
+	_, entry, err := readEntry(req.Kind, req.Name, req.Meta)
 	if err != nil {
 		logger.Warn("error fetching config entry for reconciliation request", "error", err)
 		return err
 	}
 
-	// Entry is deleted
+	// Entry is deleted, pass an empty struct to clear all the limiter configs
 	if entry == nil {
-		//TODO (ip-ratelimit): update rate-limiter config
+		updater.UpdateIPConfig(rate.IPLimitConfig{})
 		return nil
 	}
 
-	// Entry is updated
+	// Entry is updated, apply the new config
 	switch entry.(type) {
 	case *structs.RateLimitIPConfigEntry:
-		//TODO (ip-ratelimit): update rate-limiter config
+		updater.UpdateIPConfig(configEntryToIPLimitConfig(entry.(*structs.RateLimitIPConfigEntry)))
 	}
 	return nil
 }
 
+func configEntryToIPLimitConfig(entry *structs.RateLimitIPConfigEntry) rate.IPLimitConfig {
+	// This should never happen but just to be safe.
+	if entry == nil {
+		return rate.IPLimitConfig{}
+	}
+	ic := rate.IPLimitConfig{
+		Mode: rate.ModeFromName[entry.Mode],
+		GlobalConfig: rate.ReadWriteConfig{
+			ReadConfig:  limiterConfig(entry.ReadRate),
+			WriteConfig: limiterConfig(entry.WriteRate),
+		},
+	}
+	if entry.PerCategoryLimits != nil {
+		ic.PerCategoryConfig = make(map[rate.OperationCategory]rate.ReadWriteConfig)
+	}
+	for c, v := range entry.PerCategoryLimits {
+		cfg := rate.ReadWriteConfig{
+			ReadConfig:  multilimiter.LimiterConfig{Rate: trate.Inf},
+			WriteConfig: multilimiter.LimiterConfig{Rate: trate.Inf},
+		}
+		if v != nil {
+			cfg.ReadConfig = limiterConfig(v.ReadRate)
+			cfg.WriteConfig = limiterConfig(v.WriteRate)
+		}
+
+		ic.PerCategoryConfig[rate.OperationCategory(c)] = cfg
+	}
+
+	return ic
+}
+
 // NewRateLimiterController initializes a controller that reconciles rate limiter config
-func NewRateLimiterController(fsm *fsm.FSM, publisher state.EventPublisher, logger hclog.Logger) controller.Controller {
+func NewRateLimiterController(readEntry readEntryFunc, publisher state.EventPublisher, logger hclog.Logger, updater updater) controller.Controller {
 	reconciler := &rateLimiterReconciler{
-		fsm:    fsm,
-		logger: logger,
+		readEntry: readEntry,
+		logger:    logger,
+		updater:   updater,
 	}
 	reconciler.controller = controller.New(publisher, reconciler)
 	return reconciler.controller.Subscribe(

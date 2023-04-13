@@ -62,7 +62,8 @@ func validateExportedServicesName(name string) error {
 func makeEnterpriseConfigEntry(kind, name string) ConfigEntry {
 	switch kind {
 	case RateLimitIPConfig:
-		return &RateLimitIPConfigEntry{Name: name}
+		m := make(map[OperationCategory]*ReadWriteRatesConfig)
+		return &RateLimitIPConfigEntry{Name: name, PerCategoryLimits: m}
 	default:
 		return nil
 	}
