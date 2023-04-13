@@ -1021,6 +1021,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 				structs.ExportedServices:   0,
 				structs.RateLimitIPConfig:  0,
 				structs.SamenessGroup:      0,
+				structs.JWTProvider:        0,
 			}, usage.ConfigByKind)
 			require.Equal(t, dropKeys(!tc.createAnyPartitions, map[string]map[string]map[string]int{
 				"default": {
@@ -1042,6 +1043,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.ExportedServices:   0,
 						structs.RateLimitIPConfig:  0,
 						structs.SamenessGroup:      0,
+						structs.JWTProvider:        0,
 					},
 					"bar": {
 						structs.APIGateway:         0,
@@ -1061,6 +1063,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.ExportedServices:   0,
 						structs.RateLimitIPConfig:  0,
 						structs.SamenessGroup:      0,
+						structs.JWTProvider:        0,
 					},
 					"default": {
 						structs.APIGateway:         0,
@@ -1080,6 +1083,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.ExportedServices:   0,
 						structs.RateLimitIPConfig:  0,
 						structs.SamenessGroup:      0,
+						structs.JWTProvider:        0,
 					},
 				},
 				"foo-part": {
@@ -1101,6 +1105,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.ExportedServices:   0,
 						structs.RateLimitIPConfig:  0,
 						structs.SamenessGroup:      0,
+						structs.JWTProvider:        0,
 					},
 					"default": {
 						structs.APIGateway:         0,
@@ -1120,6 +1125,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.ExportedServices:   0,
 						structs.RateLimitIPConfig:  0,
 						structs.SamenessGroup:      0,
+						structs.JWTProvider:        0,
 					},
 				},
 			}), usage.PartitionNamespaceConfigByKind)
@@ -1205,6 +1211,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 				structs.ExportedServices:   1,
 				structs.RateLimitIPConfig:  0,
 				structs.SamenessGroup:      1,
+				structs.JWTProvider:        0,
 			}, usage.ConfigByKind)
 			require.Equal(t, dropKeys(!tc.createAnyPartitions, map[string]map[string]map[string]int{
 				"default": {
@@ -1226,6 +1233,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.ExportedServices:   0,
 						structs.RateLimitIPConfig:  0,
 						structs.SamenessGroup:      0,
+						structs.JWTProvider:        0,
 					},
 					"bar": {
 						structs.APIGateway:         0,
@@ -1245,6 +1253,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.ExportedServices:   0,
 						structs.RateLimitIPConfig:  0,
 						structs.SamenessGroup:      0,
+						structs.JWTProvider:        0,
 					},
 					"default": {
 						structs.APIGateway:         0,
@@ -1264,6 +1273,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.ExportedServices:   1,
 						structs.RateLimitIPConfig:  0,
 						structs.SamenessGroup:      1,
+						structs.JWTProvider:        0,
 					},
 				},
 
@@ -1286,6 +1296,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.ExportedServices:   0,
 						structs.RateLimitIPConfig:  0,
 						structs.SamenessGroup:      0,
+						structs.JWTProvider:        0,
 					},
 					"default": {
 						structs.APIGateway:         0,
@@ -1305,6 +1316,7 @@ func TestStateStore_Usage_ConfigEntryUsage_Enterprise(t *testing.T) {
 						structs.ExportedServices:   0,
 						structs.RateLimitIPConfig:  0,
 						structs.SamenessGroup:      0,
+						structs.JWTProvider:        0,
 					},
 				},
 			}), usage.PartitionNamespaceConfigByKind)
