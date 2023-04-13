@@ -41,7 +41,11 @@ func (s *Server) runEnterpriseRateLimiterConfigEntryController() error {
 
 func (s *Server) RunRateLimiterController(ctx context.Context) error {
 	logger := s.logger.Named("rate-limiter")
-	return ratectrl.NewRateLimiterController(s.fsm, s.publisher, logger).Run(ctx)
+	return ratectrl.NewRateLimiterController(func(k string, n string, m *acl.EnterpriseMeta) (uint64, structs.ConfigEntry, error) {
+		i, entry, err := s.fsm.State().ConfigEntry(nil, k, n, m)
+		return i, entry, err
+	},
+		s.publisher, logger, s.incomingRPCLimiter).Run(ctx)
 }
 
 func (s *Server) registerEnterpriseGRPCServices(deps Deps, srv *grpc.Server) {
