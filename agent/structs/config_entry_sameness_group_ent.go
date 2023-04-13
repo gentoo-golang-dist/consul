@@ -72,7 +72,7 @@ func (m *SamenessGroupMember) isEmpty() bool {
 	return m.Peer == "" && m.Partition == ""
 }
 
-// AllMembers adds the local partition to Members when it is set.
+// AllMembers returns the ordered list of sameness group members including the default partition if IncludeLocal is set
 func (s *SamenessGroupConfigEntry) AllMembers() []SamenessGroupMember {
 	if s == nil {
 		return nil

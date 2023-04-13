@@ -9,8 +9,10 @@ import (
 	"testing"
 
 	"github.com/hashicorp/consul/agent/consul"
+	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/miekg/dns"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/acl"
@@ -64,37 +66,79 @@ func TestDNS_Enterprise_NamespacedServices(t *testing.T) {
 		require.NoError(t, a.RPC(context.Background(), "Catalog.Register", args, &out))
 	}
 
-	t.Run("default-namespace", func(t *testing.T) {
-		m := new(dns.Msg)
-		m.SetQuestion("db.service.consul.", dns.TypeSRV)
+	// Register a sameness group in the same partition as the peer
+	sg := structs.SamenessGroupConfigEntry{
+		Name:         "sg1",
+		IncludeLocal: true,
+	}
 
-		c := new(dns.Client)
-		in, _, err := c.Exchange(m, a.DNSAddr())
-		require.NoError(t, err)
+	sgReq := structs.ConfigEntryRequest{
+		Op:    structs.ConfigEntryUpsert,
+		Entry: &sg,
+	}
 
-		require.Len(t, in.Answer, 1)
+	out := false
+	require.NoError(t, a.RPC(context.Background(), "ConfigEntry.Apply", &sgReq, &out))
 
-		srvRec, ok := in.Answer[0].(*dns.SRV)
-		require.True(t, ok, "Answer is not a SRV record: %T", in.Answer[0])
-		require.Equal(t, uint16(12345), srvRec.Port)
-		require.Equal(t, srvRec.Target, "foo.node.dc1.consul.")
+	testCases := []struct {
+		name string
+		dns  string
+	}{
+		{
+			name: "default-namespace",
+			dns:  "db.service.consul.",
+		},
+		{
+			name: "default-namespace-sg",
+			dns:  "db.service.sg1.sg.consul.",
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			m := new(dns.Msg)
+			m.SetQuestion(tc.dns, dns.TypeSRV)
 
-		require.Len(t, in.Extra, 1)
-		aRec, ok := in.Extra[0].(*dns.A)
-		require.True(t, ok, "Extra is not an A record: %T", in.Extra[0])
-		require.Equal(t, "foo.node.dc1.consul.", aRec.Hdr.Name)
-		require.Equal(t, "198.18.1.1", aRec.A.String())
-	})
+			c := new(dns.Client)
+			in, _, err := c.Exchange(m, a.DNSAddr())
+			require.NoError(t, err)
 
-	t.Run("foo-namespace", func(t *testing.T) {
-		questions := []string{
-			"db.service.foo.dc1.consul.",
-			"db.service.foo.ns.consul.",
-		}
-		for _, question := range questions {
+			require.Len(t, in.Answer, 1)
+
+			srvRec, ok := in.Answer[0].(*dns.SRV)
+			require.True(t, ok, "Answer is not a SRV record: %T", in.Answer[0])
+			require.Equal(t, uint16(12345), srvRec.Port)
+			require.Equal(t, srvRec.Target, "foo.node.dc1.consul.")
+
+			require.Len(t, in.Extra, 1)
+			aRec, ok := in.Extra[0].(*dns.A)
+			require.True(t, ok, "Extra is not an A record: %T", in.Extra[0])
+			require.Equal(t, "foo.node.dc1.consul.", aRec.Hdr.Name)
+			require.Equal(t, "198.18.1.1", aRec.A.String())
+		})
+	}
+
+	testCases = []struct {
+		name string
+		dns  string
+	}{
+		{
+			name: "foo-dc1",
+			dns:  "db.service.foo.dc1.consul.",
+		},
+		{
+			name: "foo-namespace",
+			dns:  "db.service.foo.ns.consul.",
+		},
+		{
+			name: "foo-namespace-sg",
+			dns:  "db.service.sg1.sg.foo.ns.consul.",
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
 			m := new(dns.Msg)
 
-			m.SetQuestion(question, dns.TypeSRV)
+			m.SetQuestion(tc.dns, dns.TypeSRV)
 
 			c := new(dns.Client)
 			in, _, err := c.Exchange(m, a.DNSAddr())
@@ -112,8 +156,8 @@ func TestDNS_Enterprise_NamespacedServices(t *testing.T) {
 			require.True(t, ok, "Extra is not an A record: %T", in.Extra[0])
 			require.Equal(t, "c6120103.addr.dc1.consul.", aRec.Hdr.Name)
 			require.Equal(t, "198.18.1.3", aRec.A.String())
-		}
-	})
+		})
+	}
 
 	t.Run("foo-ns-ptr", func(t *testing.T) {
 		m := new(dns.Msg)
@@ -199,42 +243,95 @@ func TestDNS_Enterprise_PartitionedServices(t *testing.T) {
 		require.NoError(t, a.RPC(context.Background(), "Catalog.Register", args, &out))
 	}
 
-	t.Run("default-partition", func(t *testing.T) {
-		m := new(dns.Msg)
-		m.SetQuestion("db.service.consul.", dns.TypeSRV)
+	// Register a sameness group in the default partition
+	sg := structs.SamenessGroupConfigEntry{
+		Name:         "sg1",
+		IncludeLocal: true,
+	}
 
-		c := new(dns.Client)
-		in, _, err := c.Exchange(m, a.DNSAddr())
-		require.NoError(t, err)
+	sgReq := structs.ConfigEntryRequest{
+		Op:    structs.ConfigEntryUpsert,
+		Entry: &sg,
+	}
 
-		require.Len(t, in.Answer, 1)
+	out := false
+	require.NoError(t, a.RPC(context.Background(), "ConfigEntry.Apply", &sgReq, &out))
 
-		srvRec, ok := in.Answer[0].(*dns.SRV)
-		require.True(t, ok, "Answer is not a SRV record: %T", in.Answer[0])
-		require.Equal(t, uint16(12345), srvRec.Port)
-		require.Equal(t, srvRec.Target, "foo.node.dc1.consul.")
+	// Register a sameness group in the alpha partition
+	sgAlpha := structs.SamenessGroupConfigEntry{
+		Name:         "sg1",
+		IncludeLocal: true,
+		EnterpriseMeta: acl.EnterpriseMeta{
+			Partition: "alpha",
+		},
+	}
+	sgReq.Entry = &sgAlpha
+	require.NoError(t, a.RPC(context.Background(), "ConfigEntry.Apply", &sgReq, &out))
 
-		require.Len(t, in.Extra, 1)
-		aRec, ok := in.Extra[0].(*dns.A)
-		require.True(t, ok, "Extra is not an A record: %T", in.Extra[0])
-		require.Equal(t, "foo.node.dc1.consul.", aRec.Hdr.Name)
-		require.Equal(t, "198.18.1.1", aRec.A.String())
-	})
-
-	t.Run("alpha-partition-foo-ns", func(t *testing.T) {
-		questions := []string{
-			"db.service.foo.ns.alpha.ap.dc1.dc.consul.",
-			"db.service.foo.ns.alpha.ap.consul.",
-		}
-		for _, question := range questions {
+	testCases := []struct {
+		name string
+		dns  string
+	}{
+		{
+			name: "default-partition",
+			dns:  "db.service.consul.",
+		},
+		{
+			name: "default-partition-sg",
+			dns:  "db.service.sg1.sg.consul.",
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
 			m := new(dns.Msg)
-			m.SetQuestion(question, dns.TypeSRV)
+			m.SetQuestion(tc.dns, dns.TypeSRV)
 
 			c := new(dns.Client)
 			in, _, err := c.Exchange(m, a.DNSAddr())
 			require.NoError(t, err)
 
-			require.Len(t, in.Answer, 1, "zero valid records found for %q", question)
+			require.Len(t, in.Answer, 1)
+
+			srvRec, ok := in.Answer[0].(*dns.SRV)
+			require.True(t, ok, "Answer is not a SRV record: %T", in.Answer[0])
+			require.Equal(t, uint16(12345), srvRec.Port)
+			require.Equal(t, srvRec.Target, "foo.node.dc1.consul.")
+
+			require.Len(t, in.Extra, 1)
+			aRec, ok := in.Extra[0].(*dns.A)
+			require.True(t, ok, "Extra is not an A record: %T", in.Extra[0])
+			require.Equal(t, "foo.node.dc1.consul.", aRec.Hdr.Name)
+			require.Equal(t, "198.18.1.1", aRec.A.String())
+		})
+	}
+
+	testCases = []struct {
+		name string
+		dns  string
+	}{
+		{
+			name: "alpha-partition-foo-ns-dc1",
+			dns:  "db.service.foo.ns.alpha.ap.dc1.dc.consul.",
+		},
+		{
+			name: "alpha-partition-foo-ns",
+			dns:  "db.service.foo.ns.alpha.ap.consul.",
+		},
+		{
+			name: "alpha-partition-foo-ns-sg",
+			dns:  "db.service.foo.ns.alpha.ap.sg1.sg.consul.",
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			m := new(dns.Msg)
+			m.SetQuestion(tc.dns, dns.TypeSRV)
+
+			c := new(dns.Client)
+			in, _, err := c.Exchange(m, a.DNSAddr())
+			require.NoError(t, err)
+
+			require.Len(t, in.Answer, 1, "zero valid records found for %q", tc.dns)
 
 			srvRec, ok := in.Answer[0].(*dns.SRV)
 			require.True(t, ok, "Answer is not a SRV record: %T", in.Answer[0])
@@ -246,22 +343,38 @@ func TestDNS_Enterprise_PartitionedServices(t *testing.T) {
 			require.True(t, ok, "Extra is not an A record: %T", in.Extra[0])
 			require.Equal(t, "c6120103.addr.dc1.consul.", aRec.Hdr.Name)
 			require.Equal(t, "198.18.1.3", aRec.A.String())
-		}
-	})
+		})
+	}
 
-	t.Run("alpha-partition-default-ns", func(t *testing.T) {
-		questions := []string{
-			"db.service.default.ns.alpha.ap.dc1.dc.consul.",
-			"db.service.default.ns.alpha.ap.consul.",
-			"db.service.alpha.ap.consul.",
-		}
-		invalidQuestions := []string{
-			// Queries with both peer and dc are not supported.
-			"db.service.alpha.ap.dc1.dc.ignore.peer.consul.",
-		}
-		for _, question := range questions {
+	testCases = []struct {
+		name string
+		dns  string
+	}{
+		{
+			name: "alpha-partition-default-ns-dc1",
+			dns:  "db.service.default.ns.alpha.ap.dc1.dc.consul.",
+		},
+		{
+			name: "alpha-partition-default-ns",
+			dns:  "db.service.default.ns.alpha.ap.consul.",
+		},
+		{
+			name: "alpha-partition",
+			dns:  "db.service.alpha.ap.consul.",
+		},
+		{
+			name: "alpha-partition-default-ns-sg",
+			dns:  "db.service.sg1.sg.default.ns.alpha.ap.consul.",
+		},
+		{
+			name: "alpha-partition-sg",
+			dns:  "db.service.sg1.sg.alpha.ap.consul.",
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
 			m := new(dns.Msg)
-			m.SetQuestion(question, dns.TypeSRV)
+			m.SetQuestion(tc.dns, dns.TypeSRV)
 
 			c := new(dns.Client)
 			in, _, err := c.Exchange(m, a.DNSAddr())
@@ -279,17 +392,19 @@ func TestDNS_Enterprise_PartitionedServices(t *testing.T) {
 			require.True(t, ok, "Extra is not an A record: %T", in.Extra[0])
 			require.Equal(t, "c6120105.addr.dc1.consul.", aRec.Hdr.Name)
 			require.Equal(t, "198.18.1.5", aRec.A.String())
-		}
-		for _, question := range invalidQuestions {
-			m := new(dns.Msg)
-			m.SetQuestion(question, dns.TypeA)
+		})
+	}
 
-			c := new(dns.Client)
-			in, _, err := c.Exchange(m, a.DNSAddr())
-			require.Nil(t, err)
-			require.Len(t, in.Answer, 0)
-			require.Equal(t, dns.RcodeNameError, in.Rcode)
-		}
+	t.Run("invalid-dns", func(t *testing.T) {
+		// Queries with both peer and dc are not supported.
+		m := new(dns.Msg)
+		m.SetQuestion("db.service.alpha.ap.dc1.dc.ignore.peer.consul.", dns.TypeA)
+
+		c := new(dns.Client)
+		in, _, err := c.Exchange(m, a.DNSAddr())
+		require.Nil(t, err)
+		require.Len(t, in.Answer, 0)
+		require.Equal(t, dns.RcodeNameError, in.Rcode)
 	})
 }
 
@@ -722,60 +837,439 @@ func TestDNS_Enterprise_PeeredServices(t *testing.T) {
 		require.Equal(t, expectPort, srvRec.Port)
 	}
 
-	t.Run("srv-with-addr-reply", func(t *testing.T) {
-		require.NoError(t, a.RPC(context.Background(), "Catalog.Register", makeReq(), &struct{}{}))
-		q := dnsQuery(t, "web-proxy.service.foo.ns.peer1.peer.alpha.ap.consul.", dns.TypeSRV)
-		require.Len(t, q.Answer, 1)
-		require.Len(t, q.Extra, 1)
+	// Register a sameness group in the same partition as the peer
+	sg := structs.SamenessGroupConfigEntry{
+		Name:         "sg1",
+		IncludeLocal: true,
+		Members: []structs.SamenessGroupMember{
+			{
+				Peer: "peer1",
+			},
+		},
+		EnterpriseMeta: acl.EnterpriseMeta{
+			Partition: "alpha",
+		},
+	}
 
-		addr := "c7000001.addr.consul."
-		assertSRVRec(t, q.Answer[0], addr, 12345)
-		assertARec(t, q.Extra[0], addr, "199.0.0.1")
+	sgReq := structs.ConfigEntryRequest{
+		Op:    structs.ConfigEntryUpsert,
+		Entry: &sg,
+	}
 
-		// Query the addr to make sure it's also valid.
-		q = dnsQuery(t, addr, dns.TypeA)
-		require.Len(t, q.Answer, 1)
-		require.Len(t, q.Extra, 0)
-		assertARec(t, q.Answer[0], addr, "199.0.0.1")
-	})
+	out := false
+	require.NoError(t, a.RPC(context.Background(), "ConfigEntry.Apply", &sgReq, &out))
 
-	t.Run("srv-with-node-reply", func(t *testing.T) {
-		req := makeReq()
-		// Clear service address to trigger node response
-		req.Service.Address = ""
-		require.NoError(t, a.RPC(context.Background(), "Catalog.Register", req, &struct{}{}))
-		q := dnsQuery(t, "web-proxy.service.foo.ns.peer1.peer.alpha.ap.consul.", dns.TypeSRV)
-		require.Len(t, q.Answer, 1)
-		require.Len(t, q.Extra, 1)
+	dnsPath := "web-proxy.service.foo.ns.peer1.peer.alpha.ap.consul."
+	dnsPathSg := "web-proxy.service.foo.ns.sg1.sg.alpha.ap.consul."
+	testCases := []struct {
+		name string
+		dns  string
+	}{
+		{
+			name: "srv-with-addr-reply",
+			dns:  dnsPath,
+		},
+		{
+			name: "srv-with-addr-reply-sg",
+			dns:  dnsPathSg,
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			require.NoError(t, a.RPC(context.Background(), "Catalog.Register", makeReq(), &struct{}{}))
+			q := dnsQuery(t, tc.dns, dns.TypeSRV)
+			require.Len(t, q.Answer, 1)
+			require.Len(t, q.Extra, 1)
 
-		nodeName := "peernode1.node.peer1.peer.alpha.ap.consul."
-		assertSRVRec(t, q.Answer[0], nodeName, 12345)
-		assertARec(t, q.Extra[0], nodeName, "198.18.1.1")
+			addr := "c7000001.addr.consul."
+			assertSRVRec(t, q.Answer[0], addr, 12345)
+			assertARec(t, q.Extra[0], addr, "199.0.0.1")
 
-		// Query the node to make sure it's also valid.
-		q = dnsQuery(t, nodeName, dns.TypeA)
-		require.Len(t, q.Answer, 1)
-		require.Len(t, q.Extra, 0)
-		assertARec(t, q.Answer[0], nodeName, "198.18.1.1")
-	})
+			// Query the addr to make sure it's also valid.
+			q = dnsQuery(t, addr, dns.TypeA)
+			require.Len(t, q.Answer, 1)
+			require.Len(t, q.Extra, 0)
+			assertARec(t, q.Answer[0], addr, "199.0.0.1")
+		})
+	}
 
-	t.Run("srv-with-fqdn-reply", func(t *testing.T) {
-		req := makeReq()
-		// Set non-ip address to trigger external response
-		req.Address = "localhost"
-		req.Service.Address = ""
-		require.NoError(t, a.RPC(context.Background(), "Catalog.Register", req, &struct{}{}))
-		q := dnsQuery(t, "web-proxy.service.foo.ns.peer1.peer.alpha.ap.consul.", dns.TypeSRV)
-		require.Len(t, q.Answer, 1)
-		require.Len(t, q.Extra, 0)
-		assertSRVRec(t, q.Answer[0], "localhost.", 12345)
-	})
+	testCases = []struct {
+		name string
+		dns  string
+	}{
+		{
+			name: "srv-with-node-reply",
+			dns:  dnsPath,
+		},
+		{
+			name: "srv-with-node-reply-sg",
+			dns:  dnsPathSg,
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := makeReq()
+			// Clear service address to trigger node response
+			req.Service.Address = ""
+			require.NoError(t, a.RPC(context.Background(), "Catalog.Register", req, &struct{}{}))
+			q := dnsQuery(t, tc.dns, dns.TypeSRV)
+			require.Len(t, q.Answer, 1)
+			require.Len(t, q.Extra, 1)
 
-	t.Run("a-reply", func(t *testing.T) {
-		require.NoError(t, a.RPC(context.Background(), "Catalog.Register", makeReq(), &struct{}{}))
-		q := dnsQuery(t, "web-proxy.service.foo.ns.peer1.peer.alpha.ap.consul.", dns.TypeA)
-		require.Len(t, q.Answer, 1)
-		require.Len(t, q.Extra, 0)
-		assertARec(t, q.Answer[0], "web-proxy.service.foo.ns.peer1.peer.alpha.ap.consul.", "199.0.0.1")
+			nodeName := "peernode1.node.peer1.peer.alpha.ap.consul."
+			assertSRVRec(t, q.Answer[0], nodeName, 12345)
+			assertARec(t, q.Extra[0], nodeName, "198.18.1.1")
+
+			// Query the node to make sure it's also valid.
+			q = dnsQuery(t, nodeName, dns.TypeA)
+			require.Len(t, q.Answer, 1)
+			require.Len(t, q.Extra, 0)
+			assertARec(t, q.Answer[0], nodeName, "198.18.1.1")
+		})
+	}
+
+	testCases = []struct {
+		name string
+		dns  string
+	}{
+		{
+			name: "srv-with-fqdn-reply",
+			dns:  dnsPath,
+		},
+		{
+			name: "srv-with-fqdn-reply-sg",
+			dns:  dnsPathSg,
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := makeReq()
+			// Set non-ip address to trigger external response
+			req.Address = "localhost"
+			req.Service.Address = ""
+			require.NoError(t, a.RPC(context.Background(), "Catalog.Register", req, &struct{}{}))
+			q := dnsQuery(t, tc.dns, dns.TypeSRV)
+			require.Len(t, q.Answer, 1)
+			require.Len(t, q.Extra, 0)
+			assertSRVRec(t, q.Answer[0], "localhost.", 12345)
+		})
+	}
+
+	testCases = []struct {
+		name string
+		dns  string
+	}{
+		{
+			name: "a-reply",
+			dns:  dnsPath,
+		},
+		{
+			name: "a-reply-sg",
+			dns:  dnsPathSg,
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			require.NoError(t, a.RPC(context.Background(), "Catalog.Register", makeReq(), &struct{}{}))
+			q := dnsQuery(t, tc.dns, dns.TypeA)
+			require.Len(t, q.Answer, 1)
+			require.Len(t, q.Extra, 0)
+			assertARec(t, q.Answer[0], tc.dns, "199.0.0.1")
+		})
+	}
+}
+
+func TestDNS_SamenessFailover(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	a := StartTestAgent(t, TestAgent{HCL: ``, Overrides: `peering = { test_allow_peer_registrations = true }`})
+	defer a.Shutdown()
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
+
+	_, err := upsertTestPartition(a.RPCClientPartitions(), "", "alpha", nil)
+	require.NoError(t, err)
+
+	// Register a peer service in partition "alpha"
+	defaultServiceIP := "199.0.0.1"
+	defaultPort := 54321
+	defaultReq := &structs.RegisterRequest{
+		Datacenter: "dc1",
+		Node:       "foo",
+		Address:    "198.18.1.1",
+		Service: &structs.NodeService{
+			Service: "web-proxy",
+			Address: defaultServiceIP,
+			Port:    defaultPort,
+		},
+		Check: &structs.HealthCheck{
+			Name:      "manual-health-check",
+			Status:    api.HealthPassing,
+			ServiceID: "web-proxy",
+		},
+	}
+
+	peerServiceIP := "199.0.0.2"
+	peerPort := 12345
+	peerReq := &structs.RegisterRequest{
+		PeerName:   "peer1",
+		Datacenter: "dc1",
+		Node:       "peernode1",
+		Address:    "198.18.1.2",
+		Service: &structs.NodeService{
+			PeerName: "peer1",
+			Kind:     structs.ServiceKindConnectProxy,
+			Service:  "web-proxy",
+			Address:  peerServiceIP,
+			Port:     peerPort,
+			Proxy: structs.ConnectProxyConfig{
+				DestinationServiceName: "peer-web",
+			},
+		},
+		Check: &structs.HealthCheck{
+			Name:      "manual-health-check",
+			Status:    api.HealthPassing,
+			ServiceID: "web-proxy",
+		},
+	}
+
+	partitionServiceIP := "199.0.0.3"
+	partitionPort := 54322
+	partitionReq := &structs.RegisterRequest{
+		Datacenter: "dc1",
+		Node:       "foo",
+		Address:    "198.18.1.3",
+		Service: &structs.NodeService{
+			Service:        "web-proxy",
+			Address:        partitionServiceIP,
+			Port:           partitionPort,
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "alpha"},
+		},
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: "alpha"},
+		Check: &structs.HealthCheck{
+			Name:           "manual-health-check",
+			Status:         api.HealthPassing,
+			ServiceID:      "web-proxy",
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "alpha"},
+		},
+	}
+
+	dnsQuery := func(t *testing.T, question string, typ uint16) *dns.Msg {
+		m := new(dns.Msg)
+		m.SetQuestion(question, typ)
+
+		c := new(dns.Client)
+		reply, _, err := c.Exchange(m, a.DNSAddr())
+		require.NoError(t, err)
+		require.Len(t, reply.Answer, 1, "zero valid records found for %q", question)
+		return reply
+	}
+
+	assertARec := func(t *testing.T, rec dns.RR, expectName, expectIP string) {
+		aRec, ok := rec.(*dns.A)
+		assert.True(t, ok, "Extra is not an A record: %T", rec)
+		assert.Equal(t, expectName, aRec.Hdr.Name)
+		assert.Equal(t, expectIP, aRec.A.String())
+	}
+
+	assertSRVRec := func(t *testing.T, rec dns.RR, expectName string, expectPort uint16) {
+		srvRec, ok := rec.(*dns.SRV)
+		assert.True(t, ok, "Answer is not a SRV record: %T", rec)
+		assert.Equal(t, expectName, srvRec.Target)
+		assert.Equal(t, expectPort, srvRec.Port)
+	}
+
+	// Register a sameness group in the same partition as the peer
+	sg := structs.SamenessGroupConfigEntry{
+		Name:         "sg1",
+		IncludeLocal: true,
+		Members: []structs.SamenessGroupMember{
+			{
+				Peer: "peer1",
+			},
+			{
+				Partition: "alpha",
+			},
+		},
+	}
+
+	sgReq := structs.ConfigEntryRequest{
+		Op:    structs.ConfigEntryUpsert,
+		Entry: &sg,
+	}
+	out := false
+	dnsPathSg := "web-proxy.service.sg1.sg.consul."
+
+	// Register everything
+	require.NoError(t, a.RPC(context.Background(), "ConfigEntry.Apply", &sgReq, &out))
+	require.NoError(t, a.RPC(context.Background(), "Catalog.Register", &peerReq, &struct{}{}))
+	require.NoError(t, a.RPC(context.Background(), "Catalog.Register", &defaultReq, &struct{}{}))
+	require.NoError(t, a.RPC(context.Background(), "Catalog.Register", &partitionReq, &struct{}{}))
+
+	// Tests need to be run in order since they will cause a failure each time
+	// so that a subsequent service is returned instead by the DNS lookup
+	testCases := []struct {
+		name         string
+		req          *structs.RegisterRequest
+		peerName     string
+		expectedIP   string
+		expectedPort int
+		addr         string
+	}{
+		{
+			name:         "default-service",
+			req:          defaultReq,
+			expectedIP:   defaultServiceIP,
+			expectedPort: defaultPort,
+			addr:         "c7000001.addr.dc1.consul.",
+		},
+		{
+			name:         "failover-to-peer-service",
+			req:          peerReq,
+			peerName:     "peer1",
+			expectedIP:   peerServiceIP,
+			expectedPort: peerPort,
+			addr:         "c7000002.addr.consul.",
+		},
+		{
+			name:         "failover-to-partition",
+			req:          partitionReq,
+			expectedIP:   partitionServiceIP,
+			expectedPort: partitionPort,
+			addr:         "c7000003.addr.dc1.consul.",
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			q := dnsQuery(t, dnsPathSg, dns.TypeSRV)
+			require.Len(t, q.Answer, 1)
+			require.Len(t, q.Extra, 1)
+
+			assertSRVRec(t, q.Answer[0], tc.addr, uint16(tc.expectedPort))
+			assertARec(t, q.Extra[0], tc.addr, tc.expectedIP)
+
+			// Query the addr to make sure it's also valid.
+			q = dnsQuery(t, tc.addr, dns.TypeA)
+			require.Len(t, q.Answer, 1)
+			require.Len(t, q.Extra, 0)
+			assertARec(t, q.Answer[0], tc.addr, tc.expectedIP)
+
+			// Set the health to critical so we fail over
+			setHealthEnt(t, a, *tc.req, api.HealthCritical)
+			checkHealthStatus(t, a, *tc.req, tc.peerName, api.HealthCritical)
+		})
+	}
+}
+
+func TestDNS_parseSameness(t *testing.T) {
+	testCases := []struct {
+		name                  string
+		labels                []string
+		isOk                  bool
+		expectedQuerySameness querySameness
+	}{
+		{
+			name:   "sg only",
+			labels: []string{"group1", "sg"},
+			isOk:   true,
+			expectedQuerySameness: querySameness{
+				sg: "group1",
+			},
+		},
+		{
+			name:   "sg and ns",
+			labels: []string{"group1", "sg", "ns1", "ns"},
+			isOk:   true,
+			expectedQuerySameness: querySameness{
+				sg: "group1",
+				ns: "ns1",
+			},
+		},
+		{
+			name:   "sg ns and ap",
+			labels: []string{"group1", "sg", "ns1", "ns", "ap1", "ap"},
+			isOk:   true,
+			expectedQuerySameness: querySameness{
+				sg: "group1",
+				ns: "ns1",
+				ap: "ap1",
+			},
+		},
+		{
+			name:                  "no sg",
+			labels:                []string{"ns1", "ns", "ap1", "ap"},
+			isOk:                  true,
+			expectedQuerySameness: querySameness{},
+		},
+		{
+			name:                  "two params",
+			labels:                []string{"ns1", "ap1"},
+			isOk:                  true,
+			expectedQuerySameness: querySameness{},
+		},
+		{
+			name:                  "invalid sg wrong field",
+			labels:                []string{"group1", "sg", "fake", "fake"},
+			isOk:                  false,
+			expectedQuerySameness: querySameness{},
+		},
+		{
+			name:                  "invalid sg with dc",
+			labels:                []string{"group1", "sg", "dc1", "dc"},
+			isOk:                  false,
+			expectedQuerySameness: querySameness{},
+		},
+		{
+			name:                  "invalid sg with peer",
+			labels:                []string{"group1", "sg", "peer1", "peer"},
+			isOk:                  false,
+			expectedQuerySameness: querySameness{},
+		},
+		{
+			name:                  "not an sg case if greater than 6 fields",
+			labels:                []string{"group1", "sg", "peer1", "peer", "ns1", "ns", "ap1", "ap"},
+			isOk:                  true,
+			expectedQuerySameness: querySameness{},
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			d := DNSServer{}
+			sg, ok := d.parseSameness(tc.labels)
+			assert.Equal(t, tc.isOk, ok)
+			assert.EqualValues(t, tc.expectedQuerySameness, sg)
+		})
+	}
+}
+
+func setHealthEnt(t *testing.T, agent *TestAgent, originalReq structs.RegisterRequest, healthStatus string) {
+	originalReq.Check = &structs.HealthCheck{
+		Name:           "manual-health-check",
+		Status:         healthStatus,
+		ServiceID:      originalReq.Service.Service,
+		EnterpriseMeta: originalReq.Service.EnterpriseMeta,
+	}
+
+	require.NoError(t, agent.RPC(context.Background(), "Catalog.Register", &originalReq, &struct{}{}))
+}
+
+func checkHealthStatus(t *testing.T, agent *TestAgent, originalReq structs.RegisterRequest, peerName string, expectedHealthStatus string) {
+	chkReq := structs.ServiceSpecificRequest{
+		ServiceName:    originalReq.Service.Service,
+		EnterpriseMeta: originalReq.Service.EnterpriseMeta,
+		PeerName:       peerName,
+	}
+
+	var checks structs.IndexedCheckServiceNodes
+	retry.Run(t, func(r *retry.R) {
+		require.NoError(r, agent.RPC(context.Background(), "Health.ServiceNodes", &chkReq, &checks))
+
+		if len(checks.Nodes) != 0 && len(checks.Nodes[0].Checks) != 0 {
+			require.Equal(r, expectedHealthStatus, checks.Nodes[0].Checks[0].Status)
+		} else {
+			r.FailNow()
+		}
 	})
 }

@@ -1,7 +1,7 @@
 //go:build consulent
 // +build consulent
 
-package proxycfgglue
+package configentry
 
 import (
 	"testing"
@@ -79,7 +79,7 @@ func TestConfigEntryListView_Enterprise(t *testing.T) {
 	}
 
 	t.Run("wildcard", func(t *testing.T) {
-		view := newConfigEntryListView(structs.ServiceResolver, *structs.WildcardEnterpriseMetaInPartition(structs.WildcardSpecifier))
+		view := NewConfigEntryListView(structs.ServiceResolver, *structs.WildcardEnterpriseMetaInPartition(structs.WildcardSpecifier))
 		require.NoError(t, view.Update(events))
 
 		result := view.Result(index)
@@ -89,7 +89,7 @@ func TestConfigEntryListView_Enterprise(t *testing.T) {
 	})
 
 	t.Run("partition filter", func(t *testing.T) {
-		view := newConfigEntryListView(structs.ServiceResolver, *structs.WildcardEnterpriseMetaInPartition("partition-a"))
+		view := NewConfigEntryListView(structs.ServiceResolver, *structs.WildcardEnterpriseMetaInPartition("partition-a"))
 		require.NoError(t, view.Update(events))
 
 		result := view.Result(index)
@@ -99,7 +99,7 @@ func TestConfigEntryListView_Enterprise(t *testing.T) {
 	})
 
 	t.Run("namespace filter", func(t *testing.T) {
-		view := newConfigEntryListView(structs.ServiceResolver, acl.EnterpriseMeta{Partition: structs.WildcardSpecifier, Namespace: "namespace-a"})
+		view := NewConfigEntryListView(structs.ServiceResolver, acl.EnterpriseMeta{Partition: structs.WildcardSpecifier, Namespace: "namespace-a"})
 		require.NoError(t, view.Update(events))
 
 		result := view.Result(index)
@@ -109,7 +109,7 @@ func TestConfigEntryListView_Enterprise(t *testing.T) {
 	})
 
 	t.Run("partition + namespace filter", func(t *testing.T) {
-		view := newConfigEntryListView(structs.ServiceResolver, acl.EnterpriseMeta{Partition: "partition-a", Namespace: "namespace-a"})
+		view := NewConfigEntryListView(structs.ServiceResolver, acl.EnterpriseMeta{Partition: "partition-a", Namespace: "namespace-a"})
 		require.NoError(t, view.Update(events))
 
 		result := view.Result(index)
