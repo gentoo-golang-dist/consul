@@ -4,6 +4,7 @@
 package xds
 
 import (
+	"fmt"
 	"path/filepath"
 	"sort"
 	"testing"
@@ -66,18 +67,46 @@ func Test_endpointsFromSnapshot_Enterprise(t *testing.T) {
 			name:   "ingress-partitioned",
 			create: proxycfg.TestConfigSnapshotIngress_Enterprise,
 		},
+	}
+
+	type entOnlyCase struct {
+		name      string
+		variation string
+	}
+	tcs := []entOnlyCase{
 		{
-			name: "connect-proxy-with-chain-and-order-by-locality-failover",
-			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "order-by-locality-failover", false, nil, nil)
-			},
+			name:      "connect-proxy-with-chain-and-order-by-locality-failover",
+			variation: "order-by-locality-failover",
 		},
 		{
-			name: "connect-proxy-with-chain-and-order-by-locality-failover-non-default-ap-ns",
-			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "order-by-locality-failover", true, nil, nil)
-			},
+			name:      "connect-proxy-failover-to-sameness-group",
+			variation: "failover-to-sameness-group",
 		},
+		{
+			name:      "connect-proxy-default-for-failover-sameness-group",
+			variation: "failover-to-default-for-failover-sameness-group",
+		},
+		{
+			name:      "connect-proxy-redirect-to-sameness-group",
+			variation: "redirect-to-sameness-group",
+		},
+	}
+
+	for _, c := range tcs {
+		variation := c.variation
+		tests = append(tests,
+			endpointTestCase{
+				name: c.name,
+				create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+					return proxycfg.TestConfigSnapshotDiscoveryChain(t, variation, false, nil, nil)
+				},
+			},
+			endpointTestCase{
+				name: fmt.Sprintf("%s-non-default-ap-ns", c.name),
+				create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+					return proxycfg.TestConfigSnapshotDiscoveryChain(t, variation, true, nil, nil)
+				},
+			})
 	}
 
 	tests = append(tests, makeEndpointDiscoChainTests(true)...)
