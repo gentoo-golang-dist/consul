@@ -4,13 +4,39 @@
 package structs
 
 import (
-	"github.com/hashicorp/hcl"
-	"github.com/stretchr/testify/require"
 	"testing"
 	"time"
 
+	"github.com/hashicorp/hcl"
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/acl"
 )
+
+func TestConfigEntry_Enterprise(t *testing.T) {
+	cases := map[string]configEntryTestcase{
+		"proxy config has invalid PrioritizeByLocality": {
+			entry: &ProxyConfigEntry{
+				Name:                 "global",
+				PrioritizeByLocality: &ServiceResolverPrioritizeByLocality{Mode: "bad"},
+			},
+			validateErr: `Prioritize-by-locality mode must be one of '', 'none', or 'failover'`,
+		},
+		"proxy config has valid PrioritizeByLocality": {
+			entry: &ProxyConfigEntry{
+				Name:                 "global",
+				PrioritizeByLocality: &ServiceResolverPrioritizeByLocality{Mode: "failover"},
+			},
+			expected: &ProxyConfigEntry{
+				Name:                 ProxyConfigGlobal,
+				Kind:                 ProxyDefaults,
+				PrioritizeByLocality: &ServiceResolverPrioritizeByLocality{Mode: "failover"},
+				EnterpriseMeta:       *acl.DefaultEnterpriseMeta(),
+			},
+		},
+	}
+	testConfigEntryNormalizeAndValidate(t, cases)
+}
 
 func TestEnterprise_ServiceConfigEntry(t *testing.T) {
 	defaultMeta := DefaultEnterpriseMetaInDefaultPartition()
@@ -1232,6 +1258,9 @@ func TestDecodeConfigEntry_Enterprise(t *testing.T) {
 			snake: `
 				kind = "service-resolver"
 				name = "main"
+				prioritize_by_locality {
+					mode = "failover"
+				}
 				redirect {
 					service = "other"
 					service_subset = "backup"
@@ -1243,6 +1272,9 @@ func TestDecodeConfigEntry_Enterprise(t *testing.T) {
 			camel: `
 				Kind = "service-resolver"
 				Name = "main"
+				PrioritizeByLocality {
+					Mode = "failover"
+				}
 				Redirect {
 					Service = "other"
 					ServiceSubset = "backup"
@@ -1254,6 +1286,9 @@ func TestDecodeConfigEntry_Enterprise(t *testing.T) {
 			expect: &ServiceResolverConfigEntry{
 				Kind: "service-resolver",
 				Name: "main",
+				PrioritizeByLocality: &ServiceResolverPrioritizeByLocality{
+					Mode: "failover",
+				},
 				Redirect: &ServiceResolverRedirect{
 					Service:       "other",
 					ServiceSubset: "backup",

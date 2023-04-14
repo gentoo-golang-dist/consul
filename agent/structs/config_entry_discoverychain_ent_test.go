@@ -949,7 +949,7 @@ func TestValidateWithPartition(t *testing.T) {
 				},
 			},
 		}
-		require.EqualError(t, config.Validate(), `Bad Failover["*"]: Policy must be one of '', 'sequential', or 'order-by-locality'`)
+		require.EqualError(t, config.Validate(), `Bad Failover["*"]: Failover-policy mode must be one of '', 'sequential', or 'order-by-locality'`)
 	}
 	for _, mode := range []string{"order-by-locality", "sequential", ""} {
 		config := &ServiceResolverConfigEntry{
@@ -963,6 +963,14 @@ func TestValidateWithPartition(t *testing.T) {
 			},
 		}
 		require.NoError(t, config.Validate())
+	}
+	{
+		config := &ServiceResolverConfigEntry{
+			Kind:                 ServiceResolver,
+			Name:                 "test",
+			PrioritizeByLocality: &ServiceResolverPrioritizeByLocality{Mode: "bad"},
+		}
+		require.EqualError(t, config.Validate(), `Prioritize-by-locality mode must be one of '', 'none', or 'failover'`)
 	}
 	{
 		config := ServiceResolverConfigEntry{
