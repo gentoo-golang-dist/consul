@@ -4,6 +4,8 @@
 package structs
 
 import (
+	"fmt"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/lib/maps"
 )
@@ -133,4 +135,19 @@ func (e *ServiceResolverConfigEntry) RelatedSamenessGroups() []string {
 	}
 
 	return maps.SliceOfKeys(samenessGroups)
+}
+
+func (pbl *ServiceResolverPrioritizeByLocality) validate() error {
+	if pbl == nil {
+		return nil
+	}
+
+	switch pbl.Mode {
+	case "":
+	case "none":
+	case "failover":
+	default:
+		return fmt.Errorf("Prioritize-by-locality mode must be one of '', 'none', or 'failover'")
+	}
+	return nil
 }

@@ -29,6 +29,10 @@ func TestCompile_Enterprise(t *testing.T) {
 		"redirect to sameness group":                 testcase_Redirect_ToSamenessGroup(),
 		"failover to sameness group":                 testcase_Failover_ToSamenessGroup(),
 		"default sameness group":                     testcase_DefaultSamenessGroup(),
+
+		// locality
+		"prioritize-by-locality inherts from proxy-defaults":                    testcase_ProxyDefaultsPrioritizeByLocality(),
+		"prioritize-by-locality from service resolver overrides proxy-defaults": testcase_ResolverPrioritizeByLocality(),
 	}
 
 	for name, tc := range cases {
@@ -1263,4 +1267,89 @@ func setServiceProtocol_Enterprise(entries *configentry.DiscoveryChainSet, name,
 		Protocol:       protocol,
 		EnterpriseMeta: acl.EnterpriseMeta{Namespace: namespace, Partition: partition},
 	})
+}
+
+func testcase_ProxyDefaultsPrioritizeByLocality() compileTestCase {
+	fooZipMeta := acl.EnterpriseMeta{Namespace: "foo", Partition: "zip"}
+	entries := newEntries()
+	entries.AddProxyDefaults(&structs.ProxyConfigEntry{
+		Kind:                 structs.ProxyDefaults,
+		Name:                 structs.ProxyConfigGlobal,
+		EnterpriseMeta:       fooZipMeta,
+		PrioritizeByLocality: &structs.ServiceResolverPrioritizeByLocality{Mode: "failover"},
+	})
+
+	expect := &structs.CompiledDiscoveryChain{
+		Namespace: fooZipMeta.Namespace,
+		Partition: fooZipMeta.Partition,
+		Protocol:  "tcp",
+		Default:   true,
+		StartNode: "resolver:main.foo.zip.dc1",
+		Nodes: map[string]*structs.DiscoveryGraphNode{
+			"resolver:main.foo.zip.dc1": {
+				Type: structs.DiscoveryGraphNodeTypeResolver,
+				Name: "main.foo.zip.dc1",
+				Resolver: &structs.DiscoveryResolver{
+					Default:              true,
+					ConnectTimeout:       5 * time.Second,
+					Target:               "main.foo.zip.dc1",
+					PrioritizeByLocality: &structs.DiscoveryPrioritizeByLocality{Mode: "failover"},
+				},
+			},
+		},
+		Targets: map[string]*structs.DiscoveryTarget{
+			"main.foo.zip.dc1": newTarget(structs.DiscoveryTargetOpts{
+				Service:   "main",
+				Namespace: fooZipMeta.Namespace,
+				Partition: fooZipMeta.Partition,
+			}, nil),
+		},
+	}
+	return compileTestCase{entries: entries, expect: expect}
+}
+
+func testcase_ResolverPrioritizeByLocality() compileTestCase {
+	fooZipMeta := acl.EnterpriseMeta{Namespace: "foo", Partition: "zip"}
+	entries := newEntries()
+	entries.AddProxyDefaults(&structs.ProxyConfigEntry{
+		Kind:           structs.ProxyDefaults,
+		Name:           structs.ProxyConfigGlobal,
+		EnterpriseMeta: fooZipMeta,
+		// This should be overridden by the resolver value.
+		PrioritizeByLocality: &structs.ServiceResolverPrioritizeByLocality{Mode: "none"},
+	})
+	entries.AddResolvers(
+		&structs.ServiceResolverConfigEntry{
+			Kind:                 "service-resolver",
+			Name:                 "main",
+			EnterpriseMeta:       fooZipMeta,
+			PrioritizeByLocality: &structs.ServiceResolverPrioritizeByLocality{Mode: "failover"},
+		},
+	)
+
+	expect := &structs.CompiledDiscoveryChain{
+		Protocol:  "tcp",
+		Default:   false,
+		StartNode: "resolver:main.foo.zip.dc1",
+		Nodes: map[string]*structs.DiscoveryGraphNode{
+			"resolver:main.foo.zip.dc1": {
+				Type: structs.DiscoveryGraphNodeTypeResolver,
+				Name: "main.foo.zip.dc1",
+				Resolver: &structs.DiscoveryResolver{
+					Default:              false,
+					ConnectTimeout:       5 * time.Second,
+					Target:               "main.foo.zip.dc1",
+					PrioritizeByLocality: &structs.DiscoveryPrioritizeByLocality{Mode: "failover"},
+				},
+			},
+		},
+		Targets: map[string]*structs.DiscoveryTarget{
+			"main.foo.zip.dc1": newTarget(structs.DiscoveryTargetOpts{
+				Service:   "main",
+				Namespace: fooZipMeta.Namespace,
+				Partition: fooZipMeta.Partition,
+			}, nil),
+		},
+	}
+	return compileTestCase{entries: entries, expect: expect}
 }
