@@ -569,7 +569,6 @@ func validateProposedConfigEntryInGraph(
 		}
 	case structs.SamenessGroup:
 	case structs.ServiceIntentions:
-		// Only validates JWT Provider exist on creation of service intentions
 		if newEntry != nil {
 			err := validateJWTProvidersExist(tx, kindName, newEntry)
 			if err != nil {
