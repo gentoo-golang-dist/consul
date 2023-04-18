@@ -1,3 +1,6 @@
+// Copyright (c) HashiCorp, Inc.
+// SPDX-License-Identifier: MPL-2.0
+
 //go:build consulent
 // +build consulent
 
@@ -2340,4 +2343,53 @@ func TestStore_ReadDiscoveryChainConfigEntries_DefaultSamenessGroup(t *testing.T
 		"cluster-01": cluster01Peering,
 		"cluster-02": nil,
 	})
+}
+
+// TestStore_MutualTLSMode_Validation_Ent checks that MutualTLSMode
+// validates against the mesh config entry in the correct partition.
+func TestStore_MutualTLSMode_Validation_Ent(t *testing.T) {
+	meshDefault := &structs.MeshConfigEntry{
+		// Disallow in the default partition.
+		AllowEnablingPermissiveMutualTLS: false,
+		EnterpriseMeta:                   acl.EnterpriseMeta{Partition: "default"},
+	}
+	meshPart1 := &structs.MeshConfigEntry{
+		// Allow in "part1" partition.
+		AllowEnablingPermissiveMutualTLS: true,
+		EnterpriseMeta:                   acl.EnterpriseMeta{Partition: "part1"},
+	}
+
+	svcDefault := &structs.ServiceConfigEntry{
+		Kind:           structs.ServiceDefaults,
+		Name:           "web",
+		MutualTLSMode:  structs.MutualTLSModePermissive,
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: "default"},
+	}
+
+	svcNs1Part1 := &structs.ServiceConfigEntry{
+		Kind:           structs.ServiceDefaults,
+		Name:           "web",
+		MutualTLSMode:  structs.MutualTLSModePermissive,
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: "part1", Namespace: "ns1"},
+	}
+
+	s := testConfigStateStore(t)
+
+	var idx uint64
+	var err error
+	require.NoError(t, s.PartitionWrite(idx, &pbpartition.Partition{Name: "part1"}))
+	idx++
+	require.NoError(t, s.NamespaceWrite(idx, &pbnamespace.Namespace{Name: "ns1", Partition: "part1"}, false))
+	idx++
+
+	idx, err = writeConfigAndBumpIndexForTest(s, idx, meshDefault)
+	require.NoError(t, err)
+	idx, err = writeConfigAndBumpIndexForTest(s, idx, meshPart1)
+	require.NoError(t, err)
+
+	idx, err = writeConfigAndBumpIndexForTest(s, idx, svcDefault)
+	require.Equal(t, permissiveModeNotAllowedError, err)
+	_, err = writeConfigAndBumpIndexForTest(s, idx, svcNs1Part1)
+	require.NoError(t, err)
+
 }
