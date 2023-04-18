@@ -1195,7 +1195,7 @@ func (s *Server) runWANSerfMembershipSync(ctx context.Context) error {
 			}
 		}
 
-		currentVal, err := s.getSystemMetadata(structs.SystemMetadataHasWANSerfDatacentersKey)
+		currentVal, err := s.GetSystemMetadata(structs.SystemMetadataHasWANSerfDatacentersKey)
 		if err != nil {
 			return err
 		}
@@ -1211,7 +1211,7 @@ func (s *Server) runWANSerfMembershipSync(ctx context.Context) error {
 			// partitions exist due to racy behavior. Instead this data will be
 			// corrected after the force-leave-prune of data has evicted the
 			// members that caused it to be set to "1".
-			if err := s.setSystemMetadataKey(structs.SystemMetadataHasWANSerfDatacentersKey, updatedValue); err != nil {
+			if err := s.SetSystemMetadataKey(structs.SystemMetadataHasWANSerfDatacentersKey, updatedValue); err != nil {
 				return err
 			}
 		}

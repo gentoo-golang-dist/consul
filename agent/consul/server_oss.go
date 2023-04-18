@@ -20,6 +20,7 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib"
+	"github.com/hashicorp/consul/agent/consul/reporting"
 )
 
 // runEnterpriseRateLimiterConfigEntryController start the rate limiter config controller
@@ -185,4 +186,9 @@ func addSerfMetricsLabels(conf *serf.Config, wan bool, segment string, partition
 
 func (s *Server) updateReportingConfig(config ReloadableConfig) {
 	// no-op
+}
+
+func getEnterpriseReportingDeps(deps Deps) reporting.EntDeps {
+	// no-op
+	return reporting.EntDeps{}
 }
