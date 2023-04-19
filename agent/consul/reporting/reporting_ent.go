@@ -5,6 +5,8 @@ package reporting
 
 import (
 	"fmt"
+	"os"
+	"strconv"
 	"time"
 
 	"github.com/hashicorp/consul-licensing/license"
@@ -14,6 +16,10 @@ import (
 	cexporter "github.com/hashicorp/go-census/exporter"
 	"github.com/hashicorp/go-hclog"
 	clex "github.com/hashicorp/licensingexporter"
+)
+
+const (
+	OptOutLicenseReportingEnvVar = "OPTOUT_LICENSE_REPORTING"
 )
 
 type EntDeps struct {
@@ -129,4 +135,21 @@ func (rm *ReportingManager) StopReportingAgent() error {
 	rm.logger.Info("reporting agent was shut down")
 
 	return nil
+}
+
+func ParseReportingConfigEnvVar() *bool {
+	if os.Getenv(OptOutLicenseReportingEnvVar) == "" {
+		return nil
+	}
+
+	envVar, err := strconv.ParseBool(os.Getenv(OptOutLicenseReportingEnvVar))
+
+	if err != nil {
+		return nil
+	}
+
+	// when opted out of reporting return false
+	enabled := !envVar
+
+	return &enabled
 }

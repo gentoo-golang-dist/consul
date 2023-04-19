@@ -7,6 +7,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"errors"
+	"os"
 	"testing"
 	"time"
 
@@ -188,4 +189,51 @@ func Test_StartReportingAgent_Use_Existing_ProcessID(t *testing.T) {
 
 	mockServer.AssertNumberOfCalls(t, "SetSystemMetadataKey", 0)
 	mockServer.AssertExpectations(t)
+}
+
+func Test_ParseReportingConfigEnvVar(t *testing.T) {
+	type testCase struct {
+		envVar   string
+		expected *bool
+	}
+
+	cases := map[string]testCase{
+		"env_var_not_set": {
+			expected: nil,
+		},
+		"env_var_set_true": {
+			envVar:   "true",
+			expected: new(bool),
+		},
+		"env_var_set_false": {
+			envVar: "false",
+			expected: func() *bool {
+				v := true
+				return &v
+			}(),
+		},
+		"env_var_invalid_defaults_to_false": {
+			envVar:   "test",
+			expected: nil,
+		},
+		"env_var_set_0_treated_as_false": {
+			envVar: "0",
+			expected: func() *bool {
+				v := true
+				return &v
+			}(),
+		},
+		"env_var_set_1_treated_as_true": {
+			envVar:   "1",
+			expected: new(bool),
+		},
+	}
+
+	for name, tcase := range cases {
+		t.Run(name, func(t *testing.T) {
+			require.NoError(t, os.Setenv(OptOutLicenseReportingEnvVar, tcase.envVar))
+			actual := ParseReportingConfigEnvVar()
+			require.Equal(t, tcase.expected, actual)
+		})
+	}
 }

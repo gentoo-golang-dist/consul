@@ -4,8 +4,10 @@
 package config
 
 import (
+	"os"
 	"testing"
 
+	"github.com/hashicorp/consul/agent/consul/reporting"
 	"github.com/stretchr/testify/require"
 )
 
@@ -166,6 +168,70 @@ func TestBuilder_validateEnterpriseConfigKeys(t *testing.T) {
 			if tcase.check != nil {
 				tcase.check(t, &tcase.config)
 			}
+		})
+	}
+}
+
+func TestBuilder_BuildEnterpriseRuntimeConfig_Reporting(t *testing.T) {
+	type testCase struct {
+		expected *RuntimeConfig
+		input    *RuntimeConfig
+		config   *Config
+		envVar   string
+	}
+
+	trueVal := true
+
+	cases := map[string]testCase{
+		"reporting_env_var_true": {
+			envVar: "true",
+			config: &Config{
+				Reporting: Reporting{License: License{Enabled: &trueVal}},
+			},
+			input: &RuntimeConfig{},
+			expected: &RuntimeConfig{
+				Reporting: ReportingConfig{License: LicenseConfig{Enabled: false}},
+			},
+		},
+		"reporting_env_var_false": {
+			envVar: "false",
+			config: &Config{
+				Reporting: Reporting{License: License{Enabled: new(bool)}},
+			},
+			input: &RuntimeConfig{},
+			expected: &RuntimeConfig{
+				Reporting: ReportingConfig{License: LicenseConfig{Enabled: true}},
+			},
+		},
+		"reporting_env_var_not_set": {
+			config: &Config{
+				Reporting: Reporting{License: License{Enabled: new(bool)}},
+			},
+			input: &RuntimeConfig{},
+			expected: &RuntimeConfig{
+				Reporting: ReportingConfig{License: LicenseConfig{Enabled: false}},
+			},
+		},
+		"reporting_default_true": {
+			config: &Config{
+				Reporting: Reporting{License: License{Enabled: nil}},
+			},
+			input: &RuntimeConfig{},
+			expected: &RuntimeConfig{
+				Reporting: ReportingConfig{License: LicenseConfig{Enabled: true}},
+			},
+		},
+	}
+
+	for name, tcase := range cases {
+		b, err := newBuilder(LoadOpts{})
+		require.NoError(t, err)
+
+		t.Run(name, func(t *testing.T) {
+			require.NoError(t, os.Setenv(reporting.OptOutLicenseReportingEnvVar, tcase.envVar))
+			err = b.BuildEnterpriseRuntimeConfig(tcase.input, tcase.config)
+			require.NoError(t, err)
+			require.Equal(t, tcase.expected.Reporting.License.Enabled, tcase.input.Reporting.License.Enabled)
 		})
 	}
 }

@@ -506,7 +506,14 @@ func addSerfMetricsLabels(conf *serf.Config, wan bool, segment string, partition
 }
 
 func (s *Server) updateReportingConfig(config ReloadableConfig) {
-	s.config.Reporting = config.Reporting
+	reportingEnvVar := reporting.ParseReportingConfigEnvVar()
+	// env var takes precedence
+	if reportingEnvVar == nil {
+		s.config.Reporting = config.Reporting
+	} else {
+		s.config.Reporting.License.Enabled = *reportingEnvVar
+	}
+
 	// ensure we toggle reporting agent state on config change
 	if s.reportingManager != nil {
 		if s.config.Reporting.License.Enabled {

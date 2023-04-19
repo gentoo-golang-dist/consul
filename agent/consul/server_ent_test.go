@@ -1313,3 +1313,120 @@ func TestAgent_ReloadConfig_Reporting_SetCAgent(t *testing.T) {
 		})
 	}
 }
+
+func TestAgent_ReloadConfig_Reporting_EnvVar(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+	t.Parallel()
+
+	dir1, s := testServerWithConfig(t, func(c *Config) {
+		c.Reporting.License.Enabled = true
+	})
+	defer os.RemoveAll(dir1)
+	defer s.Shutdown()
+
+	testrpc.WaitForTestAgent(t, s.RPC, "dc1")
+
+	testCases := map[string]struct {
+		envVar                string
+		reportingBeforeReload bool
+		rc                    ReloadableConfig
+		expected              bool
+	}{
+		"env_var_not_set": {
+			reportingBeforeReload: true,
+			expected:              false,
+			rc: ReloadableConfig{
+				Reporting: Reporting{
+					License: License{
+						Enabled: false,
+					},
+				},
+			},
+		},
+		"env_var_empty": {
+			envVar:                "",
+			reportingBeforeReload: true,
+			expected:              false,
+			rc: ReloadableConfig{
+				Reporting: Reporting{
+					License: License{
+						Enabled: false,
+					},
+				},
+			},
+		},
+		"env_var_invalid_defaults_to_false": {
+			envVar:                "test",
+			reportingBeforeReload: true,
+			expected:              true,
+			rc: ReloadableConfig{
+				Reporting: Reporting{
+					License: License{
+						Enabled: true,
+					},
+				},
+			},
+		},
+		"env_var_set_0_treated_as_false": {
+			envVar:                "0",
+			reportingBeforeReload: true,
+			expected:              true,
+			rc: ReloadableConfig{
+				Reporting: Reporting{
+					License: License{
+						Enabled: true,
+					},
+				},
+			},
+		},
+		"env_var_set_1_treated_as_true": {
+			envVar:                "1",
+			reportingBeforeReload: true,
+			expected:              false,
+			rc: ReloadableConfig{
+				Reporting: Reporting{
+					License: License{
+						Enabled: false,
+					},
+				},
+			},
+		},
+		"env_var_set_true": {
+			envVar:                "true",
+			reportingBeforeReload: false,
+			expected:              false,
+			rc: ReloadableConfig{
+				Reporting: Reporting{
+					License: License{
+						Enabled: true,
+					},
+				},
+			},
+		},
+		"env_var_set_false": {
+			envVar:                "false",
+			reportingBeforeReload: false,
+			expected:              true,
+			rc: ReloadableConfig{
+				Reporting: Reporting{
+					License: License{
+						Enabled: true,
+					},
+				},
+			},
+		},
+	}
+	for name, tc := range testCases {
+		t.Run(name, func(t *testing.T) {
+			require.NoError(t, os.Setenv(reporting.OptOutLicenseReportingEnvVar, tc.envVar))
+
+			s.config = &Config{Reporting: Reporting{License: License{Enabled: tc.reportingBeforeReload}}}
+
+			s.updateReportingConfig(tc.rc)
+
+			require.Equal(t, tc.expected, s.config.Reporting.License.Enabled)
+		})
+	}
+}

@@ -13,6 +13,7 @@ import (
 	"github.com/hashicorp/go-uuid"
 
 	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/consul/reporting"
 	"github.com/hashicorp/consul/agent/event"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/agent/token"
@@ -33,7 +34,12 @@ func (b *builder) BuildEnterpriseRuntimeConfig(rt *RuntimeConfig, c *Config) err
 		Partition:              partition,
 	}
 
-	rt.Reporting.License.Enabled = boolValWithDefault(c.Reporting.License.Enabled, true)
+	reportingEnvVar := reporting.ParseReportingConfigEnvVar()
+	if reportingEnvVar == nil {
+		rt.Reporting.License.Enabled = boolValWithDefault(c.Reporting.License.Enabled, true)
+	} else {
+		rt.Reporting.License.Enabled = boolVal(reportingEnvVar)
+	}
 
 	rt.ACLResolverSettings.EnterpriseMeta = *structs.NodeEnterpriseMetaInPartition(acl.PartitionOrDefault(partition))
 
