@@ -1341,11 +1341,9 @@ func TestDecodeConfigEntry_Enterprise(t *testing.T) {
 				},
 				ReadRate:  500.0,
 				WriteRate: 500.0,
-				PerCategoryLimits: map[OperationCategory]*ReadWriteRatesConfig{
-					OperationCategoryACL: {
-						ReadRate:  50.0,
-						WriteRate: 10.0,
-					},
+				ACL: &ReadWriteRatesConfig{
+					ReadRate:  50.0,
+					WriteRate: 10.0,
 				},
 			},
 		},

@@ -4,17 +4,16 @@ package controller
 
 import (
 	"context"
-	"github.com/hashicorp/consul/agent/consul/rate"
-	trate "golang.org/x/time/rate"
-
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/multilimiter"
+	"github.com/hashicorp/consul/agent/consul/rate"
+	"github.com/hashicorp/consul/agent/consul/stream"
+	trate "golang.org/x/time/rate"
 
 	"github.com/hashicorp/go-hclog"
 
 	"github.com/hashicorp/consul/agent/consul/controller"
 	"github.com/hashicorp/consul/agent/consul/state"
-	"github.com/hashicorp/consul/agent/consul/stream"
 	"github.com/hashicorp/consul/agent/structs"
 )
 
@@ -67,7 +66,8 @@ func reconcileEntry(readEntry readEntryFunc, logger hclog.Logger, _ context.Cont
 	// Entry is updated, apply the new config
 	switch entry.(type) {
 	case *structs.RateLimitIPConfigEntry:
-		updater.UpdateIPConfig(configEntryToIPLimitConfig(entry.(*structs.RateLimitIPConfigEntry)))
+		config := configEntryToIPLimitConfig(entry.(*structs.RateLimitIPConfigEntry))
+		updater.UpdateIPConfig(config)
 	}
 	return nil
 }
@@ -84,22 +84,22 @@ func configEntryToIPLimitConfig(entry *structs.RateLimitIPConfigEntry) rate.IPLi
 			WriteConfig: limiterConfig(entry.WriteRate),
 		},
 	}
-	if entry.PerCategoryLimits != nil {
-		ic.PerCategoryConfig = make(map[rate.OperationCategory]rate.ReadWriteConfig)
-	}
-	for c, v := range entry.PerCategoryLimits {
+
+	_ = entry.ForEachCategory(func(name string, v *structs.ReadWriteRatesConfig) error {
 		cfg := rate.ReadWriteConfig{
 			ReadConfig:  multilimiter.LimiterConfig{Rate: trate.Inf},
 			WriteConfig: multilimiter.LimiterConfig{Rate: trate.Inf},
 		}
 		if v != nil {
+			if ic.PerCategoryConfig == nil {
+				ic.PerCategoryConfig = make(map[rate.OperationCategory]rate.ReadWriteConfig)
+			}
 			cfg.ReadConfig = limiterConfig(v.ReadRate)
 			cfg.WriteConfig = limiterConfig(v.WriteRate)
+			ic.PerCategoryConfig[rate.OperationCategory(name)] = cfg
 		}
-
-		ic.PerCategoryConfig[rate.OperationCategory(c)] = cfg
-	}
-
+		return nil
+	})
 	return ic
 }
 

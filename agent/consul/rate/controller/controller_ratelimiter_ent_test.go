@@ -4,7 +4,6 @@ package controller
 
 import (
 	"context"
-	"github.com/hashicorp/consul/agent/consul/multilimiter"
 	"github.com/hashicorp/consul/agent/consul/rate"
 	trate "golang.org/x/time/rate"
 	"reflect"
@@ -88,11 +87,9 @@ func Test_configEntryToIPLimitConfig(t *testing.T) {
 				Mode:      "enforcing",
 				ReadRate:  trate.Limit(20),
 				WriteRate: trate.Limit(10),
-				PerCategoryLimits: map[structs.OperationCategory]*structs.ReadWriteRatesConfig{
-					structs.OperationCategoryACL: {
-						ReadRate:  trate.Limit(14),
-						WriteRate: trate.Limit(13),
-					},
+				ACL: &structs.ReadWriteRatesConfig{
+					ReadRate:  trate.Limit(14),
+					WriteRate: trate.Limit(13),
 				},
 			},
 			want: rate.IPLimitConfig{Mode: rate.ModeEnforcing, GlobalConfig: rate.ReadWriteConfig{
@@ -108,16 +105,17 @@ func Test_configEntryToIPLimitConfig(t *testing.T) {
 			},
 		},
 		{
-			name: "with nil PerCategoryConfig", entry: &structs.RateLimitIPConfigEntry{
+			name: "with multiple categories", entry: &structs.RateLimitIPConfigEntry{
 				Mode:      "enforcing",
 				ReadRate:  trate.Limit(20),
 				WriteRate: trate.Limit(10),
-				PerCategoryLimits: map[structs.OperationCategory]*structs.ReadWriteRatesConfig{
-					structs.OperationCategoryACL: {
-						ReadRate:  trate.Limit(14),
-						WriteRate: trate.Limit(13),
-					},
-					structs.OperationCategoryAutoConfig: nil,
+				ACL: &structs.ReadWriteRatesConfig{
+					ReadRate:  trate.Limit(14),
+					WriteRate: trate.Limit(13),
+				},
+				AutoConfig: &structs.ReadWriteRatesConfig{
+					ReadRate:  trate.Limit(20),
+					WriteRate: trate.Limit(30),
 				},
 			},
 			want: rate.IPLimitConfig{Mode: rate.ModeEnforcing, GlobalConfig: rate.ReadWriteConfig{
@@ -130,8 +128,8 @@ func Test_configEntryToIPLimitConfig(t *testing.T) {
 						WriteConfig: limiterConfig(13),
 					},
 					rate.OperationCategoryAutoConfig: {
-						ReadConfig:  multilimiter.LimiterConfig{Rate: trate.Inf},
-						WriteConfig: multilimiter.LimiterConfig{Rate: trate.Inf},
+						ReadConfig:  limiterConfig(20),
+						WriteConfig: limiterConfig(30),
 					},
 				},
 			},
