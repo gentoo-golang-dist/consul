@@ -1,15 +1,13 @@
 //go:build consulent
-// +build consulent
 
 package structs
 
 import (
 	"errors"
 	"fmt"
-	"strings"
-
 	"github.com/hashicorp/consul/acl"
 	"golang.org/x/time/rate"
+	"reflect"
 )
 
 const (
@@ -33,12 +31,10 @@ const (
 	OperationCategoryTenancy         OperationCategory = "Tenancy"
 	OperationCategoryPreparedQuery   OperationCategory = "PreparedQuery"
 	OperationCategorySession         OperationCategory = "Session"
-	OperationCategoryStatus          OperationCategory = "Status"
 	OperationCategoryTxn             OperationCategory = "Txn"
 	OperationCategoryAutoConfig      OperationCategory = "AutoConfig"
 	OperationCategoryFederationState OperationCategory = "FederationState"
 	OperationCategoryInternal        OperationCategory = "Internal"
-	OperationCategoryOperator        OperationCategory = "Operator"
 	OperationCategoryPeerStream      OperationCategory = "PeerStream"
 	OperationCategoryPeering         OperationCategory = "Peering"
 	OperationCategoryPartition       OperationCategory = "Partition"
@@ -62,12 +58,10 @@ var OperationCategoryList = []OperationCategory{
 	OperationCategoryTenancy,
 	OperationCategoryPreparedQuery,
 	OperationCategorySession,
-	OperationCategoryStatus,
 	OperationCategoryTxn,
 	OperationCategoryAutoConfig,
 	OperationCategoryFederationState,
 	OperationCategoryInternal,
-	OperationCategoryOperator,
 	OperationCategoryPeerStream,
 	OperationCategoryPeering,
 	OperationCategoryPartition,
@@ -97,7 +91,31 @@ type RateLimitIPConfigEntry struct {
 	WriteRate rate.Limit
 
 	//limits specific to a type of call
-	PerCategoryLimits map[OperationCategory]*ReadWriteRatesConfig
+	//limits specific to a type of call
+	ACL             *ReadWriteRatesConfig `json:",omitempty"`
+	Catalog         *ReadWriteRatesConfig `json:",omitempty"`
+	ConfigEntry     *ReadWriteRatesConfig `json:",omitempty"`
+	ConnectCA       *ReadWriteRatesConfig `json:",omitempty"`
+	Coordinate      *ReadWriteRatesConfig `json:",omitempty"`
+	DiscoveryChain  *ReadWriteRatesConfig `json:",omitempty"`
+	Health          *ReadWriteRatesConfig `json:",omitempty"`
+	Intention       *ReadWriteRatesConfig `json:",omitempty"`
+	KV              *ReadWriteRatesConfig `json:",omitempty"`
+	Tenancy         *ReadWriteRatesConfig `json:",omitempty"`
+	PreparedQuery   *ReadWriteRatesConfig `json:",omitempty"`
+	Session         *ReadWriteRatesConfig `json:",omitempty"`
+	Txn             *ReadWriteRatesConfig `json:",omitempty"`
+	ServerDiscovery *ReadWriteRatesConfig `json:",omitempty"`
+	AutoConfig      *ReadWriteRatesConfig `json:",omitempty"`
+	FederationState *ReadWriteRatesConfig `json:",omitempty"`
+	Internal        *ReadWriteRatesConfig `json:",omitempty"`
+	PeerStream      *ReadWriteRatesConfig `json:",omitempty"`
+	Peering         *ReadWriteRatesConfig `json:",omitempty"`
+	Partition       *ReadWriteRatesConfig `json:",omitempty"`
+	DataPlane       *ReadWriteRatesConfig `json:",omitempty"`
+	DNS             *ReadWriteRatesConfig `json:",omitempty"`
+	Subscribe       *ReadWriteRatesConfig `json:",omitempty"`
+	Resource        *ReadWriteRatesConfig `json:",omitempty"`
 }
 
 func (r *RateLimitIPConfigEntry) GetKind() string {
@@ -140,19 +158,6 @@ func (r *RateLimitIPConfigEntry) Normalize() error {
 	if r.EnterpriseMeta.Partition == "" {
 		r.EnterpriseMeta.Partition = DefaultPartitionName
 	}
-	m := make(map[OperationCategory]*ReadWriteRatesConfig)
-	for k, v := range r.PerCategoryLimits {
-		for _, o := range OperationCategoryList {
-			if strings.EqualFold(string(o), string(k)) {
-				m[o] = v
-				break
-			}
-		}
-	}
-	if len(m) != len(r.PerCategoryLimits) {
-		return fmt.Errorf("invalid IP rate limiter category")
-	}
-	r.PerCategoryLimits = m
 	return nil
 }
 
@@ -191,6 +196,23 @@ func validateEnterpriseConfigEntryMeta(meta acl.EnterpriseMeta) error {
 	return nil
 }
 
+func (r *RateLimitIPConfigEntry) ForEachCategory(f func(name string, v *ReadWriteRatesConfig) error) error {
+	v := reflect.ValueOf(*r)
+	typeOfS := v.Type()
+
+	for i := 0; i < v.NumField(); i++ {
+		name := typeOfS.Field(i).Name
+		val, ok := v.Field(i).Interface().(*ReadWriteRatesConfig)
+		if ok {
+			err := f(name, val)
+			if err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func validateNonNegativeFieldVals(r *RateLimitIPConfigEntry) error {
 	if r.ReadRate < 0 {
 		return errors.New("Read rate can not be negative")
@@ -199,16 +221,15 @@ func validateNonNegativeFieldVals(r *RateLimitIPConfigEntry) error {
 		return errors.New("Write rate can not be negative")
 	}
 
-	for c, v := range r.PerCategoryLimits {
+	return r.ForEachCategory(func(name string, v *ReadWriteRatesConfig) error {
 		if v != nil {
 			if v.ReadRate < 0 {
-				return errors.New(fmt.Sprintf("Read rate in %s can not be negative", c))
+				return errors.New(fmt.Sprintf("Read rate in %s can not be negative", name))
 			}
 			if v.WriteRate < 0 {
-				return errors.New(fmt.Sprintf("Write rate in %s can not be negative", c))
+				return errors.New(fmt.Sprintf("Write rate in %s can not be negative", name))
 			}
 		}
-	}
-
-	return nil
+		return nil
+	})
 }
