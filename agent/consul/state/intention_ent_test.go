@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/private/pbnamespace"
+	"github.com/hashicorp/consul/proto/private/pbpartition"
 	memdb "github.com/hashicorp/go-memdb"
 	"github.com/stretchr/testify/require"
 )
@@ -731,6 +732,153 @@ func TestStore_Enterprise_IntentionMatch_table(t *testing.T) {
 	}
 }
 
+func TestStore_Enterprise_IntentionMatch_SamenessGroupExpansion(t *testing.T) {
+	type testCase struct {
+		name          string
+		configEntries []structs.ConfigEntry
+		expected      structs.Intentions
+		expectedIdx   uint64
+		intentions    structs.Intentions
+		entMeta       acl.EnterpriseMeta
+	}
+
+	s := NewStateStore(nil)
+	idx := uint64(0)
+
+	require.NoError(t, s.SystemMetadataSet(1, &structs.SystemMetadataEntry{
+		Key:   structs.SystemMetadataIntentionFormatKey,
+		Value: structs.SystemMetadataIntentionFormatConfigValue,
+	}))
+
+	require.NoError(t, s.PartitionWrite(idx, &pbpartition.Partition{Name: "ap1"}))
+	idx++
+
+	require.NoError(t, s.NamespaceWrite(idx, &pbnamespace.Namespace{Name: "ns1", Partition: "ap1"}, false))
+	idx++
+
+	entMeta := acl.NewEnterpriseMetaWithPartition("ap1", "")
+
+	require.NoError(t, s.EnsureConfigEntry(idx, &structs.SamenessGroupConfigEntry{
+		Name:           "group-1",
+		EnterpriseMeta: entMeta,
+		Members: []structs.SamenessGroupMember{
+			{Peer: "cluster-01"},
+			{Partition: "ap4"},
+		},
+	}))
+	idx++
+
+	require.NoError(t, s.EnsureConfigEntry(idx, &structs.ServiceIntentionsConfigEntry{
+		Name:           "web",
+		EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "ns1"),
+		Sources: []*structs.SourceIntention{
+			{Name: "something-else"},
+			{
+				Name:           "api",
+				EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("", "ns1"),
+				SamenessGroup:  "group-1"},
+		},
+	}))
+
+	args := &structs.IntentionQueryMatch{
+		Type: structs.IntentionMatchDestination,
+		Entries: []structs.IntentionMatchEntry{
+			{
+				Name:      "web",
+				Partition: "ap1",
+				Namespace: "ns1",
+			},
+		},
+		WithSamenessGroups: false,
+	}
+
+	t.Run("expanded", func(t *testing.T) {
+		expected := structs.Intentions{
+			{
+				SourceName:           "something-else",
+				SourceNS:             "default",
+				SourcePartition:      "",
+				DestinationName:      "web",
+				DestinationPartition: "ap1",
+				DestinationNS:        "ns1",
+				RaftIndex: structs.RaftIndex{
+					CreateIndex: 3,
+					ModifyIndex: 3,
+				},
+			},
+			{
+				SourceName:           "api",
+				SourceNS:             "ns1",
+				SourcePartition:      "default",
+				SourcePeer:           "cluster-01",
+				DestinationName:      "web",
+				DestinationPartition: "ap1",
+				DestinationNS:        "ns1",
+				RaftIndex: structs.RaftIndex{
+					CreateIndex: 3,
+					ModifyIndex: 3,
+				},
+			},
+			{
+				SourceName:           "api",
+				SourceNS:             "ns1",
+				SourcePartition:      "ap4",
+				DestinationName:      "web",
+				DestinationPartition: "ap1",
+				DestinationNS:        "ns1",
+				RaftIndex: structs.RaftIndex{
+					CreateIndex: 3,
+					ModifyIndex: 3,
+				},
+			},
+		}
+
+		finalIdx, ixnsList, err := s.IntentionMatch(nil, args)
+		require.Equal(t, idx, finalIdx)
+		require.NoError(t, err)
+		require.Len(t, ixnsList, 1)
+		require.Equal(t, expected, ixnsList[0])
+	})
+
+	args.WithSamenessGroups = true
+
+	t.Run("not expanded", func(t *testing.T) {
+		expected := structs.Intentions{
+			{
+				SourceName:           "something-else",
+				SourceNS:             "default",
+				SourcePartition:      "",
+				DestinationName:      "web",
+				DestinationPartition: "ap1",
+				DestinationNS:        "ns1",
+				RaftIndex: structs.RaftIndex{
+					CreateIndex: 3,
+					ModifyIndex: 3,
+				},
+			},
+			{
+				SourceName:           "api",
+				SourceNS:             "ns1",
+				SourcePartition:      "",
+				SourceSamenessGroup:  "group-1",
+				DestinationName:      "web",
+				DestinationPartition: "ap1",
+				DestinationNS:        "ns1",
+				RaftIndex: structs.RaftIndex{
+					CreateIndex: 3,
+					ModifyIndex: 3,
+				},
+			},
+		}
+
+		finalIdx, ixnsList, err := s.IntentionMatch(nil, args)
+		require.Equal(t, idx, finalIdx)
+		require.NoError(t, err)
+		require.Len(t, ixnsList, 1)
+		require.Equal(t, expected, ixnsList[0])
+	})
+}
+
 // Equivalent to TestStore_Enterprise_IntentionMatch_table but for
 // IntentionMatchOne which matches a single service
 // TODO(partitions): Update for partition matching
@@ -962,6 +1110,106 @@ func TestStore_Enterprise_IntentionMatchOne_table(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestStore_Enterprise_IntentionMatchOne_SamenessGroupExpansion(t *testing.T) {
+	type testCase struct {
+		name          string
+		configEntries []structs.ConfigEntry
+		expected      structs.SimplifiedIntentions
+		expectedIdx   uint64
+		intentions    structs.Intentions
+		entMeta       acl.EnterpriseMeta
+	}
+
+	s := NewStateStore(nil)
+	idx := uint64(0)
+
+	require.NoError(t, s.SystemMetadataSet(1, &structs.SystemMetadataEntry{
+		Key:   structs.SystemMetadataIntentionFormatKey,
+		Value: structs.SystemMetadataIntentionFormatConfigValue,
+	}))
+
+	require.NoError(t, s.PartitionWrite(idx, &pbpartition.Partition{Name: "ap1"}))
+	idx++
+
+	require.NoError(t, s.NamespaceWrite(idx, &pbnamespace.Namespace{Name: "ns1", Partition: "ap1"}, false))
+	idx++
+
+	entMeta := acl.NewEnterpriseMetaWithPartition("ap1", "")
+
+	require.NoError(t, s.EnsureConfigEntry(idx, &structs.SamenessGroupConfigEntry{
+		Name:           "group-1",
+		EnterpriseMeta: entMeta,
+		Members: []structs.SamenessGroupMember{
+			{Peer: "cluster-01"},
+			{Partition: "ap4"},
+		},
+	}))
+	idx++
+
+	require.NoError(t, s.EnsureConfigEntry(idx, &structs.ServiceIntentionsConfigEntry{
+		Name:           "web",
+		EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "ns1"),
+		Sources: []*structs.SourceIntention{
+			{Name: "something-else"},
+			{
+				Name:           "api",
+				EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("", "ns1"),
+				SamenessGroup:  "group-1"},
+		},
+	}))
+
+	expected := structs.SimplifiedIntentions{
+		{
+			SourceName:           "something-else",
+			SourceNS:             "default",
+			SourcePartition:      "",
+			DestinationName:      "web",
+			DestinationPartition: "ap1",
+			DestinationNS:        "ns1",
+			RaftIndex: structs.RaftIndex{
+				CreateIndex: 3,
+				ModifyIndex: 3,
+			},
+		},
+		{
+			SourceName:           "api",
+			SourceNS:             "ns1",
+			SourcePeer:           "cluster-01",
+			SourcePartition:      "default",
+			DestinationName:      "web",
+			DestinationPartition: "ap1",
+			DestinationNS:        "ns1",
+			RaftIndex: structs.RaftIndex{
+				CreateIndex: 3,
+				ModifyIndex: 3,
+			},
+		},
+		{
+			SourceName:           "api",
+			SourceNS:             "ns1",
+			SourcePartition:      "ap4",
+			DestinationName:      "web",
+			DestinationPartition: "ap1",
+			DestinationNS:        "ns1",
+			RaftIndex: structs.RaftIndex{
+				CreateIndex: 3,
+				ModifyIndex: 3,
+			},
+		},
+	}
+
+	match := structs.IntentionMatchEntry{
+		Name:      "web",
+		Partition: "ap1",
+		Namespace: "ns1",
+	}
+
+	finalIdx, ixns, err := s.IntentionMatchOne(nil, match, structs.IntentionMatchDestination, structs.IntentionTargetService)
+	require.Equal(t, idx, finalIdx)
+	require.NoError(t, err)
+	require.Equal(t, expected, ixns)
 }
 
 func TestStore_IntentionTopology_Enterprise(t *testing.T) {
@@ -1331,6 +1579,193 @@ func TestStore_IntentionTopology_Enterprise_LegacyIntentions(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			s := testPartitionStore(t)
 			run(t, tc, s)
+		})
+	}
+}
+
+func TestStore_getSimplifiedIntentions_Enterprise(t *testing.T) {
+	type testCase struct {
+		name          string
+		configEntries []structs.ConfigEntry
+		expected      structs.SimplifiedIntentions
+		expectedIdx   uint64
+		intentions    structs.Intentions
+		entMeta       acl.EnterpriseMeta
+	}
+
+	testRunner := func(t *testing.T, s *Store, tc testCase) {
+		idx := uint64(0)
+
+		require.NoError(t, s.PartitionWrite(idx, &pbpartition.Partition{Name: "ap1"}))
+		idx++
+
+		for _, e := range tc.configEntries {
+			require.NoError(t, s.EnsureConfigEntry(idx, e))
+			idx++
+		}
+		tx := s.db.Txn(false)
+		defer tx.Abort()
+
+		finalIdx, ixns, err := getSimplifiedIntentions(tx, nil, tc.intentions, tc.entMeta)
+		require.Equal(t, finalIdx, tc.expectedIdx)
+		require.NoError(t, err)
+		require.ElementsMatch(t, tc.expected, ixns)
+	}
+
+	entMeta := acl.NewEnterpriseMetaWithPartition("ap1", "")
+
+	webToDBAP := func(name string) *structs.Intention {
+		ixn := &structs.Intention{
+			SourceName:           "web",
+			SourceNS:             "ns1",
+			SourcePartition:      name,
+			DestinationName:      "db",
+			DestinationNS:        "ns1",
+			DestinationPartition: "ap1",
+			Action:               structs.IntentionActionAllow,
+		}
+		//nolint:staticcheck
+		ixn.UpdatePrecedence()
+		return ixn
+	}
+
+	webToDBPeer := func(name string) *structs.Intention {
+		ixn := &structs.Intention{
+			SourceName:           "web",
+			SourceNS:             "ns1",
+			SourcePeer:           name,
+			SourcePartition:      acl.PartitionOrDefault(""),
+			DestinationName:      "db",
+			DestinationNS:        "ns1",
+			DestinationPartition: "ap1",
+			Action:               structs.IntentionActionAllow,
+		}
+		//nolint:staticcheck
+		ixn.UpdatePrecedence()
+		return ixn
+	}
+
+	webToDBSamenessGroup1 := &structs.Intention{
+		SourceName:           "web",
+		SourceSamenessGroup:  "group-1",
+		SourceNS:             "ns1",
+		DestinationName:      "db",
+		DestinationNS:        "ns1",
+		DestinationPartition: "ap1",
+		Action:               structs.IntentionActionAllow,
+	}
+	//nolint:staticcheck
+	webToDBSamenessGroup1.UpdatePrecedence()
+
+	webToDBSamenessGroup2 := &structs.Intention{
+		SourceName:           "web",
+		SourceSamenessGroup:  "group-2",
+		SourceNS:             "ns1",
+		DestinationName:      "db",
+		DestinationNS:        "ns1",
+		DestinationPartition: "ap1",
+		Action:               structs.IntentionActionAllow,
+	}
+	//nolint:staticcheck
+	webToDBSamenessGroup2.UpdatePrecedence()
+
+	samenessGroup1 := structs.SamenessGroupConfigEntry{
+		Name:           "group-1",
+		EnterpriseMeta: entMeta,
+		Members: []structs.SamenessGroupMember{
+			{Peer: "cluster-01"},
+			{Partition: "ap4"},
+		},
+	}
+
+	samenessGroup2 := structs.SamenessGroupConfigEntry{
+		Name:           "group-2",
+		EnterpriseMeta: entMeta,
+		Members: []structs.SamenessGroupMember{
+			{Peer: "cluster-02"},
+			{Partition: "ap5"},
+		},
+	}
+	starToDBAP4 := webToDBAP("ap4")
+	starToDBAP4.SourceName = "*"
+	//nolint:staticcheck
+	starToDBAP4.UpdatePrecedence()
+
+	cases := []testCase{
+		{
+			name:          "no sameness groups",
+			configEntries: nil,
+			expected: structs.SimplifiedIntentions{
+				webToDBAP("ap4"),
+				webToDBAP("ap5"),
+			},
+			expectedIdx: 0,
+			intentions: structs.Intentions{
+				webToDBAP("ap4"),
+				webToDBAP("ap5"),
+			},
+			entMeta: entMeta,
+		},
+		{
+			name:          "skipping missing sameness groups",
+			configEntries: nil,
+			expected: structs.SimplifiedIntentions{
+				webToDBAP("ap4"),
+				webToDBAP("ap5"),
+			},
+			expectedIdx: 0,
+			intentions: structs.Intentions{
+				webToDBAP("ap4"),
+				webToDBSamenessGroup1,
+				webToDBAP("ap5"),
+			},
+			entMeta: entMeta,
+		},
+		{
+			name: "simple sameness group expansion",
+			configEntries: []structs.ConfigEntry{
+				&samenessGroup1,
+			},
+			expected: structs.SimplifiedIntentions{
+				webToDBAP("ap5"),
+				webToDBPeer("cluster-01"),
+				webToDBAP("ap4"),
+			},
+			expectedIdx: 1,
+			intentions: structs.Intentions{
+				webToDBAP("ap5"),
+				webToDBSamenessGroup1,
+			},
+			entMeta: entMeta,
+		},
+		{
+			name: "overlapping intentions",
+			configEntries: []structs.ConfigEntry{
+				&samenessGroup1,
+				&samenessGroup2,
+			},
+			expected: structs.SimplifiedIntentions{
+				webToDBAP("ap5"),
+				starToDBAP4,
+				webToDBPeer("cluster-01"),
+				webToDBAP("ap4"),
+				webToDBPeer("cluster-02"),
+			},
+			expectedIdx: 2,
+			intentions: structs.Intentions{
+				webToDBAP("ap5"),
+				starToDBAP4,
+				webToDBSamenessGroup1,
+				webToDBSamenessGroup2,
+			},
+			entMeta: entMeta,
+		},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			s := NewStateStore(nil)
+			testRunner(t, s, c)
 		})
 	}
 }

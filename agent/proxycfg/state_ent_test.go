@@ -1168,7 +1168,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 	fooDB := structs.NewServiceName("db", &fooMeta)
 	barDB := structs.NewServiceName("db", &barMeta)
 
-	fooDBIxnMatch := structs.Intentions{
+	fooDBIxnMatch := structs.SimplifiedIntentions{
 		{
 			ID:              "abc-123",
 			SourceNS:        "default",
@@ -1179,7 +1179,7 @@ func TestState_Gateway_WatchesAndUpdates_Namespaces(t *testing.T) {
 		},
 	}
 
-	barDBIxnMatch := structs.Intentions{
+	barDBIxnMatch := structs.SimplifiedIntentions{
 		{
 			ID:              "abc-123",
 			SourceNS:        "default",

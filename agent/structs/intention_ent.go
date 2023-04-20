@@ -46,6 +46,11 @@ func (ixn *Intention) FillAuthzContext(authzContext *acl.AuthorizerContext, dest
 	} else {
 		authzContext.Namespace = ixn.SourceNS
 		authzContext.Partition = ixn.SourcePartition
+		// TODO(sameness) This assumes the local partition is a member of the sameness group.
+		// Before relaxing this assumption, we need to change this.
+		if ixn.SourceSamenessGroup != "" {
+			authzContext.Partition = ixn.DestinationPartition
+		}
 	}
 }
 

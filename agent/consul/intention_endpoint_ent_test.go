@@ -1537,11 +1537,11 @@ func TestIntentionGet_Enterprise_ACL(t *testing.T) {
 
 	t.Run("specific deny token should be error", func(t *testing.T) {
 		token, err := upsertTestTokenWithPolicyRules(codec, "root", "dc1", `
-		partition "west" { 
-			service_prefix "" { policy = "write" }		
-			namespace "bar" { 
-				service_prefix "" { policy = "deny" } 
-			} 
+		partition "west" {
+			service_prefix "" { policy = "write" }
+			namespace "bar" {
+				service_prefix "" { policy = "deny" }
+			}
 		}`)
 		require.NoError(t, err)
 		req := &structs.IntentionQueryRequest{
@@ -1565,7 +1565,7 @@ func TestIntentionGet_Enterprise_ACL(t *testing.T) {
 
 	t.Run("write policy on source should work", func(t *testing.T) {
 		token, err := upsertTestTokenWithPolicyRules(codec, "root", "dc1", `
-		partition "east" { 
+		partition "east" {
 			namespace_prefix "" {
 				service_prefix "" { policy = "write" }
 			}
@@ -1592,7 +1592,7 @@ func TestIntentionGet_Enterprise_ACL(t *testing.T) {
 	t.Run("east partition denied but west partition write should work", func(t *testing.T) {
 		// since we can still read the destination, this token should work
 		token, err := upsertTestTokenWithPolicyRules(codec, "root", "dc1", `
-		partition "east" { 
+		partition "east" {
 			namespace_prefix "" {
 				service_prefix "" { policy = "deny" }
 			}
@@ -1689,6 +1689,7 @@ func TestIntentionMatch_Enterprise_ACL(t *testing.T) {
 		deny     bool
 		expected [][]string // requested match entry is hardcoded "west/foo/bar" so this is redundant right now
 	}
+
 	run := func(t *testing.T, tc testcase) {
 		t.Helper()
 
@@ -1731,7 +1732,7 @@ func TestIntentionMatch_Enterprise_ACL(t *testing.T) {
 			// source is in default/default/api but we only authz
 			// with destination so this token should not work
 			token: makeToken(t, `
-				service_prefix "" { 
+				service_prefix "" {
 					policy = "deny"
 					intentions = "read"
 				}`),
@@ -1740,13 +1741,13 @@ func TestIntentionMatch_Enterprise_ACL(t *testing.T) {
 		{
 			name: "token with right partition and namespace",
 			token: makeToken(t, `
-				partition "west" { 
-					namespace "foo" { 
-						service_prefix "" { 
+				partition "west" {
+					namespace "foo" {
+						service_prefix "" {
 							policy = "deny"
-							intentions = "read" 
-						} 
-					} 
+							intentions = "read"
+						}
+					}
 				}`),
 			expected: [][]string{
 				{"west", "foo", "*"},
@@ -1762,39 +1763,39 @@ func TestIntentionMatch_Enterprise_ACL(t *testing.T) {
 		{
 			name: "token with right partition but wrong namespace",
 			token: makeToken(t, `
-				partition "west" { 
-					namespace "bar" { 
-						service_prefix "" { 
+				partition "west" {
+					namespace "bar" {
+						service_prefix "" {
 							policy = "deny"
-							intentions = "read" 
-						} 
-					} 
+							intentions = "read"
+						}
+					}
 				}`),
 			deny: true,
 		},
 		{
 			name: "token with wrong partition but right namespace",
 			token: makeToken(t, `
-				partition "east" { 
-					namespace "bar" { 
-						service_prefix "" { 
+				partition "east" {
+					namespace "bar" {
+						service_prefix "" {
 							policy = "deny"
-							intentions = "read" 
-						} 
-					} 
+							intentions = "read"
+						}
+					}
 				}`),
 			deny: true,
 		},
 		{
 			name: "token with matching partition_prefix and right namespace",
 			token: makeToken(t, `
-				partition_prefix "" { 
-					namespace "foo" { 
-						service_prefix "" { 
+				partition_prefix "" {
+					namespace "foo" {
+						service_prefix "" {
 							policy = "deny"
-							intentions = "read" 
-						} 
-					} 
+							intentions = "read"
+						}
+					}
 				}`),
 			expected: [][]string{
 				{"west", "foo", "*"},
@@ -1810,13 +1811,13 @@ func TestIntentionMatch_Enterprise_ACL(t *testing.T) {
 		{
 			name: "token with matching partition_prefix and namespace_prefix",
 			token: makeToken(t, `
-				partition_prefix "" { 
-					namespace_prefix "" { 
-						service_prefix "" { 
+				partition_prefix "" {
+					namespace_prefix "" {
+						service_prefix "" {
 							policy = "deny"
-							intentions = "read" 
-						} 
-					} 
+							intentions = "read"
+						}
+					}
 				}`),
 			expected: [][]string{
 				{"west", "foo", "*"},
@@ -1832,13 +1833,13 @@ func TestIntentionMatch_Enterprise_ACL(t *testing.T) {
 		{
 			name: "token with wrong partition_prefix but matching namespace_prefix",
 			token: makeToken(t, `
-				partition_prefix "east" { 
-					namespace_prefix "" { 
-						service_prefix "" { 
+				partition_prefix "east" {
+					namespace_prefix "" {
+						service_prefix "" {
 							policy = "deny"
-							intentions = "read" 
-						} 
-					} 
+							intentions = "read"
+						}
+					}
 				}`),
 			deny: true,
 		},
@@ -1847,12 +1848,12 @@ func TestIntentionMatch_Enterprise_ACL(t *testing.T) {
 			token: makeToken(t, `
 				partition_prefix "" {
 					intentions = "deny"
-					namespace "foo" { 
-						service_prefix "" { 
+					namespace "foo" {
+						service_prefix "" {
 							policy = "deny"
-							intentions = "read" 
-						} 
-					} 
+							intentions = "read"
+						}
+					}
 				}`),
 			expected: [][]string{
 				{"west", "foo", "*"},
@@ -1871,6 +1872,112 @@ func TestIntentionMatch_Enterprise_ACL(t *testing.T) {
 			run(t, tc)
 		})
 	}
+}
+
+func TestIntentionMatch_Enterprise_SamenessGroups(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+	t.Parallel()
+
+	// START SETUP
+
+	_, srv := testServerWithConfig(t, func(c *Config) {
+		c.PrimaryDatacenter = "dc1"
+	})
+	codec := rpcClient(t, srv)
+	waitForLeaderEstablishment(t, srv)
+
+	configEntries := []structs.ConfigEntry{
+		&structs.SamenessGroupConfigEntry{
+			Name:         "group-1",
+			IncludeLocal: true,
+			Members: []structs.SamenessGroupMember{
+				{Peer: "cluster-01"},
+			},
+		},
+		&structs.ServiceIntentionsConfigEntry{
+			Kind: structs.ServiceIntentions,
+			Name: "foo",
+			Sources: []*structs.SourceIntention{
+				{
+					Name:          "bar",
+					SamenessGroup: "group-1",
+					Action:        structs.IntentionActionAllow,
+				},
+			},
+		},
+	}
+
+	for _, c := range configEntries {
+		req := &structs.ConfigEntryRequest{
+			Op:         structs.ConfigEntryUpsert,
+			Datacenter: "dc1",
+			Entry:      c,
+		}
+
+		var resp bool
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &req, &resp))
+		require.True(t, resp)
+	}
+
+	t.Run("with sameness groups set to true", func(t *testing.T) {
+		// Intention.Match checks for intentions:read on the entry
+		req := &structs.IntentionQueryRequest{
+			Datacenter: "dc1",
+			Match: &structs.IntentionQueryMatch{
+				Type: structs.IntentionMatchDestination,
+				Entries: []structs.IntentionMatchEntry{
+					{
+						Name: "foo",
+					},
+				},
+				WithSamenessGroups: true,
+			},
+		}
+		var resp structs.IndexedIntentionMatches
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Intention.Match", req, &resp))
+		require.Len(t, resp.Matches, 1)
+		ixns := resp.Matches[0]
+		require.Len(t, ixns, 1)
+		ixn := ixns[0]
+
+		fmt.Printf("%#v\n", ixn)
+		require.Equal(t, "bar", ixn.SourceName)
+		require.Equal(t, "group-1", ixn.SourceSamenessGroup)
+		require.Equal(t, "", ixn.SourcePeer)
+	})
+
+	t.Run("with sameness groups set to false", func(t *testing.T) {
+		// Intention.Match checks for intentions:read on the entry
+		req := &structs.IntentionQueryRequest{
+			Datacenter: "dc1",
+			Match: &structs.IntentionQueryMatch{
+				Type: structs.IntentionMatchDestination,
+				Entries: []structs.IntentionMatchEntry{
+					{
+						Name: "foo",
+					},
+				},
+				WithSamenessGroups: false,
+			},
+		}
+		var resp structs.IndexedIntentionMatches
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Intention.Match", req, &resp))
+		require.Len(t, resp.Matches, 1)
+		ixns := resp.Matches[0]
+		require.Len(t, ixns, 2)
+
+		localIxn := ixns[0]
+		require.Equal(t, "bar", localIxn.SourceName)
+		require.Equal(t, "", localIxn.SourceSamenessGroup)
+		require.Equal(t, "", localIxn.SourcePeer)
+
+		cluster01Ixn := ixns[1]
+		require.Equal(t, "bar", cluster01Ixn.SourceName)
+		require.Equal(t, "", cluster01Ixn.SourceSamenessGroup)
+		require.Equal(t, "cluster-01", cluster01Ixn.SourcePeer)
+	})
 }
 
 // Legacy intentions: Test intention create and update with partitions

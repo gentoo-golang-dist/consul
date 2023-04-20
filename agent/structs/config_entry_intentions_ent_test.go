@@ -522,6 +522,101 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 			},
 			validateErr: `Sources[0].Permissions cannot be specified on intentions with wildcarded destinations`,
 		},
+		"local and sameness group intentions are different": {
+			entry: &ServiceIntentionsConfigEntry{
+				Kind: ServiceIntentions,
+				Name: "test",
+				Sources: []*SourceIntention{
+					{
+						Name:   "foo",
+						Action: IntentionActionAllow,
+					},
+					{
+						Name:          "foo",
+						SamenessGroup: "group",
+						Action:        IntentionActionAllow,
+					},
+				},
+			},
+		},
+		"already have a sameness group intention for source": {
+			entry: &ServiceIntentionsConfigEntry{
+				Kind: ServiceIntentions,
+				Name: "test",
+				Sources: []*SourceIntention{
+					{
+						Name:          "foo",
+						SamenessGroup: "group",
+						Action:        IntentionActionAllow,
+					},
+					{
+						Name:          "foo",
+						SamenessGroup: "group",
+						Action:        IntentionActionAllow,
+					},
+				},
+			},
+			validateErr: `Sources[1] defines sameness-group("group") "default/default/foo" more than once`,
+		},
+		"No * sameness groups": {
+			entry: &ServiceIntentionsConfigEntry{
+				Kind: ServiceIntentions,
+				Name: "test",
+				Sources: []*SourceIntention{
+					{
+						Name:          "foo",
+						SamenessGroup: "*",
+						Action:        IntentionActionAllow,
+					},
+				},
+			},
+			validateErr: `Sources[0].SamenessGroup: cannot use wildcard '*' in sameness group`,
+		},
+		"sameness groups aren't allowed for legacy writes": {
+			legacy: true,
+			entry: &ServiceIntentionsConfigEntry{
+				Kind: ServiceIntentions,
+				Name: "test",
+				Sources: []*SourceIntention{
+					{
+						Name:          "foo",
+						SamenessGroup: "group",
+						Action:        IntentionActionAllow,
+					},
+				},
+			},
+			validateErr: `Sources[0].SamenessGroup cannot be set by legacy intentions`,
+		},
+		"sameness group and peer are mutually exclusive": {
+			entry: &ServiceIntentionsConfigEntry{
+				Kind: ServiceIntentions,
+				Name: "test",
+				Sources: []*SourceIntention{
+					{
+						Name:          "foo",
+						SamenessGroup: "group",
+						Peer:          "cluster-01",
+						Action:        IntentionActionAllow,
+					},
+				},
+			},
+			validateErr: `Sources[0].SamenessGroup: cannot set SamenessGroup and Peer at the same time`,
+		},
+		"sameness group and partition are mutually exclusive": {
+			entry: &ServiceIntentionsConfigEntry{
+				Kind: ServiceIntentions,
+				Name: "test",
+				Sources: []*SourceIntention{
+					{
+						Name:           "foo",
+						SamenessGroup:  "group",
+						EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "ns1"),
+						Action:         IntentionActionAllow,
+					},
+				},
+			},
+			validateErr: `Sources[0].SamenessGroup: cannot set SamenessGroup and Partition at the same time`,
+		},
 	}
 	for name, tc := range cases {
 		tc := tc

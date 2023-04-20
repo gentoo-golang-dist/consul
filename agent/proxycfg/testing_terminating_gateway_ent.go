@@ -182,19 +182,19 @@ func TestConfigSnapshotTerminatingGatewayEnterpriseWithLambdaService(t testing.T
 		// ========
 		UpdateEvent{
 			CorrelationID: serviceIntentionsIDPrefix + web.String(),
-			Result:        structs.Intentions{},
+			Result:        structs.SimplifiedIntentions{},
 		},
 		UpdateEvent{
 			CorrelationID: serviceIntentionsIDPrefix + api.String(),
-			Result:        structs.Intentions{},
+			Result:        structs.SimplifiedIntentions{},
 		},
 		UpdateEvent{
 			CorrelationID: serviceIntentionsIDPrefix + db.String(),
-			Result:        structs.Intentions{},
+			Result:        structs.SimplifiedIntentions{},
 		},
 		UpdateEvent{
 			CorrelationID: serviceIntentionsIDPrefix + cache.String(),
-			Result:        structs.Intentions{},
+			Result:        structs.SimplifiedIntentions{},
 		},
 		// ========
 		UpdateEvent{
@@ -315,11 +315,11 @@ func TestConfigSnapshotTerminatingGatewayEnterpriseWithDestinations(t testing.T)
 		// no intentions defined for these services
 		{
 			CorrelationID: serviceIntentionsIDPrefix + externalIPTCP.String(),
-			Result:        structs.Intentions{},
+			Result:        structs.SimplifiedIntentions{},
 		},
 		{
 			CorrelationID: serviceIntentionsIDPrefix + externalHostnameTCP.String(),
-			Result:        structs.Intentions{},
+			Result:        structs.SimplifiedIntentions{},
 		},
 		// ========
 		{

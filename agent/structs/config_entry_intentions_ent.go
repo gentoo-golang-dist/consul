@@ -46,3 +46,7 @@ func validateSourceIntentionNamespace(ns string) bool {
 
 	return dns.IsValidLabel(ns)
 }
+
+func (s *SourceIntention) validateSamenessGroup() error {
+	return nil
+}

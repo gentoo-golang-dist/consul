@@ -51,11 +51,11 @@ func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
 		ixn.Permissions = perms
 		return ixn
 	}
-	sorted := func(ixns ...*structs.Intention) structs.Intentions {
+	sorted := func(ixns ...*structs.Intention) structs.SimplifiedIntentions {
 		sort.SliceStable(ixns, func(i, j int) bool {
 			return ixns[j].Precedence < ixns[i].Precedence
 		})
-		return structs.Intentions(ixns)
+		return structs.SimplifiedIntentions(ixns)
 	}
 	testPeerTrustBundle := []*pbpeering.PeeringTrustBundle{
 		{
@@ -73,7 +73,7 @@ func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
 
 	tests := map[string]struct {
 		intentionDefaultAllow bool
-		intentions            structs.Intentions
+		intentions            structs.SimplifiedIntentions
 	}{
 		"default-deny-double-wildcard-allow": {
 			intentionDefaultAllow: false,
@@ -592,15 +592,15 @@ func TestEnterprise_RemoveSameSourceIntentions(t *testing.T) {
 		ixn.UpdatePrecedence()
 		return ixn
 	}
-	sorted := func(ixns ...*structs.Intention) structs.Intentions {
+	sorted := func(ixns ...*structs.Intention) structs.SimplifiedIntentions {
 		sort.SliceStable(ixns, func(i, j int) bool {
 			return ixns[j].Precedence < ixns[i].Precedence
 		})
-		return structs.Intentions(ixns)
+		return structs.SimplifiedIntentions(ixns)
 	}
 	tests := map[string]struct {
-		in     structs.Intentions
-		expect structs.Intentions
+		in     structs.SimplifiedIntentions
+		expect structs.SimplifiedIntentions
 	}{
 		"empty": {},
 		"single intentions are not filtered": {
@@ -1407,11 +1407,11 @@ func TestEnterprise_RemoveIntentionPrecedence(t *testing.T) {
 		return testIntention(t, opts)
 	}
 	testTrustDomain := "test.consul"
-	sorted := func(ixns ...*structs.Intention) structs.Intentions {
+	sorted := func(ixns ...*structs.Intention) structs.SimplifiedIntentions {
 		sort.SliceStable(ixns, func(i, j int) bool {
 			return ixns[j].Precedence < ixns[i].Precedence
 		})
-		return structs.Intentions(ixns)
+		return structs.SimplifiedIntentions(ixns)
 	}
 
 	var (
@@ -1429,7 +1429,7 @@ func TestEnterprise_RemoveIntentionPrecedence(t *testing.T) {
 	tests := map[string]struct {
 		intentionDefaultAllow bool
 		http                  bool
-		intentions            structs.Intentions
+		intentions            structs.SimplifiedIntentions
 		expect                []*rbacIntention
 	}{
 		"default-deny-allow-three-partitioned": {
