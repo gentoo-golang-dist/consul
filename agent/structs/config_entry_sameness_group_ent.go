@@ -106,7 +106,9 @@ func (s *SamenessGroupConfigEntry) RelatedPeers() []string {
 	return maps.SliceOfKeys(peers)
 }
 
-func (s *SamenessGroupConfigEntry) ToFailoverTargets() []ServiceResolverFailoverTarget {
+// ToServiceResolverFailoverTargets converts a SamenessGroupConfigEntry into a list of ServiceResolverFailoverTargets
+// using the all the members of the SamenessGroupConfigEntry
+func (s *SamenessGroupConfigEntry) ToServiceResolverFailoverTargets() []ServiceResolverFailoverTarget {
 	if s == nil {
 		return nil
 	}
@@ -117,6 +119,30 @@ func (s *SamenessGroupConfigEntry) ToFailoverTargets() []ServiceResolverFailover
 		targets = append(targets, ServiceResolverFailoverTarget{
 			Peer:      m.Peer,
 			Partition: m.Partition,
+		})
+	}
+
+	return targets
+}
+
+// ToQueryFailoverTargets converts a SamenessGroupConfigEntry into a list of QueryFailoverTarget
+// using all the members of the SamenessGroupConfigEntry. If a non-empty namespace is provided
+// the namespace will be added to all members.
+func (s *SamenessGroupConfigEntry) ToQueryFailoverTargets(namespace string) []QueryFailoverTarget {
+	if s == nil {
+		return nil
+	}
+
+	targets := make([]QueryFailoverTarget, 0)
+
+	// If a namespace is provided, we add the namespace to each target
+	for _, m := range s.AllMembers() {
+		targets = append(targets, QueryFailoverTarget{
+			Peer: m.Peer,
+			EnterpriseMeta: acl.EnterpriseMeta{
+				Partition: m.Partition,
+				Namespace: namespace,
+			},
 		})
 	}
 
