@@ -2310,6 +2310,8 @@ func TestStore_ReadDiscoveryChainConfigEntries_SamenessGroupAndPeers(t *testing.
 func TestStore_ReadDiscoveryChainConfigEntries_DefaultSamenessGroup(t *testing.T) {
 	s := testConfigStateStore(t)
 
+	require.NoError(t, s.PartitionWrite(0, &pbpartition.Partition{Name: "ap1"}))
+
 	samenessGroup := &structs.SamenessGroupConfigEntry{
 		Name:               "group-1",
 		DefaultForFailover: true,
@@ -2321,7 +2323,32 @@ func TestStore_ReadDiscoveryChainConfigEntries_DefaultSamenessGroup(t *testing.T
 		},
 	}
 
-	require.NoError(t, s.EnsureConfigEntry(0, samenessGroup))
+	defaultServiceDefaults := &structs.ServiceConfigEntry{
+		Name:     "main",
+		Protocol: "http",
+	}
+
+	ap1ServiceDefaults := &structs.ServiceConfigEntry{
+		Name:           "main",
+		EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", ""),
+		Protocol:       "http",
+	}
+
+	ap1Resolver := &structs.ServiceResolverConfigEntry{
+		Name:           "main",
+		EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", ""),
+	}
+
+	configEntries := []structs.ConfigEntry{
+		defaultServiceDefaults,
+		ap1ServiceDefaults,
+		ap1Resolver,
+		samenessGroup,
+	}
+
+	for _, e := range configEntries {
+		require.NoError(t, s.EnsureConfigEntry(0, e))
+	}
 
 	cluster01Peering := &pbpeering.Peering{
 		ID:   testFooPeerID,
@@ -2333,11 +2360,18 @@ func TestStore_ReadDiscoveryChainConfigEntries_DefaultSamenessGroup(t *testing.T
 	_, entrySet, err := s.readDiscoveryChainConfigEntries(nil, "main", nil, nil)
 	require.NoError(t, err)
 
+	ap1SID := structs.NewServiceID("main", &acl.EnterpriseMeta{Partition: "ap1"})
+	sid := structs.NewServiceID("main", nil)
+
 	require.Len(t, entrySet.Routers, 0)
 	require.Len(t, entrySet.Splitters, 0)
-	require.Len(t, entrySet.Resolvers, 0)
-	require.Len(t, entrySet.Services, 0)
-	require.Len(t, entrySet.SamenessGroups, 1)
+	prototest.AssertDeepEqual(t, entrySet.Resolvers, map[structs.ServiceID]*structs.ServiceResolverConfigEntry{
+		ap1SID: ap1Resolver,
+	})
+	prototest.AssertDeepEqual(t, entrySet.Services, map[structs.ServiceID]*structs.ServiceConfigEntry{
+		ap1SID: ap1ServiceDefaults,
+		sid:    defaultServiceDefaults,
+	})
 	prototest.AssertDeepEqual(t, entrySet.DefaultSamenessGroup, samenessGroup)
 	prototest.AssertDeepEqual(t, entrySet.Peers, map[string]*pbpeering.Peering{
 		"cluster-01": cluster01Peering,
