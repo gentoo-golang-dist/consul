@@ -306,10 +306,22 @@ func testcase_Redirect_ToSamenessGroup() compileTestCase {
 				SamenessGroup: "group-1",
 			},
 		},
+		&structs.ServiceConfigEntry{
+			Kind:           structs.ServiceDefaults,
+			Name:           "main",
+			EnterpriseMeta: fooZipMeta,
+			Protocol:       "http",
+		},
+		&structs.ServiceConfigEntry{
+			Kind:           structs.ServiceDefaults,
+			Name:           "main",
+			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo", Partition: "ap1"},
+			Protocol:       "http",
+		},
 	)
 
 	expect := &structs.CompiledDiscoveryChain{
-		Protocol:  "tcp",
+		Protocol:  "http",
 		StartNode: "resolver:main.foo.zip.dc1",
 		Nodes: map[string]*structs.DiscoveryGraphNode{
 			"resolver:main.foo.zip.dc1": {
