@@ -249,6 +249,11 @@ RUN groupadd $BIN_NAME && \
     adduser --uid 100 --system -g $BIN_NAME $BIN_NAME
 COPY dist/$TARGETOS/$TARGETARCH/$BIN_NAME /bin/
 
+# Include EULA and Terms of Eval
+RUN mkdir -p /usr/share/doc/consul && \
+    curl -o /usr/share/doc/consul/EULA.txt https://eula.hashicorp.com/EULA.txt && \
+    curl -o /usr/share/doc/consul/TermsOfEvaluation.txt https://eula.hashicorp.com/TermsOfEvaluation.txt
+
 # The /consul/data dir is used by Consul to store state. The agent will be started
 # with /consul/config as the configuration directory so you can add additional
 # config files in that location.
