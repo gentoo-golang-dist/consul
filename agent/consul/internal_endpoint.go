@@ -741,7 +741,7 @@ func (m *Internal) PeeredUpstreams(args *structs.PartitionSpecificRequest, reply
 		})
 }
 
-func (m *Internal) AssignManualServiceVIPs(args *structs.AssignServiceManualVIPsRequest, reply *structs.AssignManualServiceVIPsResponse) error {
+func (m *Internal) AssignManualServiceVIPs(args *structs.AssignServiceManualVIPsRequest, reply *structs.AssignServiceManualVIPsResponse) error {
 	if done, err := m.srv.ForwardRPC("Internal.AssignManualServiceVIPs", args, reply); done {
 		return err
 	}
@@ -767,7 +767,7 @@ func (m *Internal) AssignManualServiceVIPs(args *structs.AssignServiceManualVIPs
 	if err != nil {
 		return err
 	}
-	typedResp, ok := resp.(structs.AssignManualServiceVIPsResponse)
+	typedResp, ok := resp.(structs.AssignServiceManualVIPsResponse)
 	if !ok {
 		return fmt.Errorf("unexpected type %T for AssignManualServiceVIPs", resp)
 	}

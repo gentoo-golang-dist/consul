@@ -60,7 +60,14 @@ func (h *HealthSummary) Add(status string) {
 	}
 }
 
-type AssignManualServiceVIPsResponse struct {
+type AssignServiceManualVIPsRequest struct {
+	Service    string
+	ManualVIPs []string
+
+	DCSpecificRequest
+}
+
+type AssignServiceManualVIPsResponse struct {
 	Found          bool
 	UnassignedFrom []PeeredServiceName
 }

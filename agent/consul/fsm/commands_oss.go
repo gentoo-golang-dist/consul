@@ -799,7 +799,7 @@ func (c *FSM) applyManualVirtualIPs(buf []byte, index uint64) interface{} {
 		c.logger.Warn("AssignManualVirtualIPs failed", "error", err)
 		return err
 	}
-	return structs.AssignManualServiceVIPsResponse{
+	return structs.AssignServiceManualVIPsResponse{
 		Found:          found,
 		UnassignedFrom: unassignedFrom,
 	}
