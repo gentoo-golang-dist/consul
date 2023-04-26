@@ -2040,23 +2040,20 @@ func TestCatalogRegister_AssignManualServiceVIPs(t *testing.T) {
 
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
-	// Register node with a service
-	args := &structs.RegisterRequest{
-		Datacenter: "dc1",
-		Node:       "foo",
-		Address:    "127.0.0.1",
-		Service: &structs.NodeService{
-			Service: "api",
-			Port:    8888,
-			Connect: structs.ServiceConnect{Native: true},
-		},
+	for _, service := range []string{"api", "web"} {
+		req := structs.ConfigEntryRequest{
+			Datacenter: "dc1",
+			Entry: &structs.ServiceResolverConfigEntry{
+				Kind: structs.ServiceResolver,
+				Name: service,
+			},
+		}
+		var out bool
+		require.NoError(t, a.RPC(context.Background(), "ConfigEntry.Apply", &req, &out))
 	}
 
-	var out struct{}
-	require.NoError(t, a.RPC(context.Background(), "Catalog.Register", args, &out))
-
 	assignVIPs := func(req structs.AssignServiceManualVIPsRequest, expect structs.AssignServiceManualVIPsResponse) {
-		httpReq, _ := http.NewRequest("PUT", "/v1/catalog/gateway-services/ingress", jsonReader(req))
+		httpReq, _ := http.NewRequest("PUT", "/v1/internal/service-virtual-ip", jsonReader(req))
 		resp := httptest.NewRecorder()
 		obj, err := a.srv.AssignManualServiceVIPs(resp, httpReq)
 		require.NoError(t, err)
@@ -2074,19 +2071,6 @@ func TestCatalogRegister_AssignManualServiceVIPs(t *testing.T) {
 		Found: true,
 	})
 
-	// Register another service
-	args = &structs.RegisterRequest{
-		Datacenter: "dc1",
-		Node:       "foo",
-		Address:    "127.0.0.1",
-		Service: &structs.NodeService{
-			Service: "web",
-			Port:    9999,
-			Connect: structs.ServiceConnect{Native: true},
-		},
-	}
-	require.NoError(t, a.RPC(context.Background(), "Catalog.Register", args, &out))
-
 	// Assign some manual IPs to the new service, reassigning one from the existing service.
 	assignVIPs(structs.AssignServiceManualVIPsRequest{
 		Service:    "web",
@@ -2095,7 +2079,7 @@ func TestCatalogRegister_AssignManualServiceVIPs(t *testing.T) {
 		Found: true,
 		UnassignedFrom: []structs.PeeredServiceName{
 			{
-				ServiceName: structs.ServiceName{Name: "api"},
+				ServiceName: structs.ServiceName{Name: "api", EnterpriseMeta: *acl.DefaultEnterpriseMeta()},
 			},
 		},
 	})

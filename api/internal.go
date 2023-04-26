@@ -22,8 +22,13 @@ type AssignServiceManualVIPsRequest struct {
 }
 
 type AssignServiceManualVIPsResponse struct {
-	ServiceFound    bool
-	ReallocatedFrom []CompoundServiceName
+	ServiceFound   bool `json:"Found"`
+	UnassignedFrom []PeeredServiceName
+}
+
+type PeeredServiceName struct {
+	ServiceName CompoundServiceName
+	Peer        string
 }
 
 func (i *Internal) AssignServiceVirtualIP(

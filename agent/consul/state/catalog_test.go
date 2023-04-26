@@ -1964,7 +1964,7 @@ func TestStateStore_AssignManualVirtualIPs(t *testing.T) {
 	setVirtualIPFlags(t, s)
 
 	// Attempt to assign manual virtual IPs to a service that doesn't exist - should be a no-op.
-	psn := structs.PeeredServiceName{ServiceName: structs.ServiceName{Name: "foo"}}
+	psn := structs.PeeredServiceName{ServiceName: structs.ServiceName{Name: "foo", EnterpriseMeta: *acl.DefaultEnterpriseMeta()}}
 	found, svcs, err := s.AssignManualServiceVIPs(0, psn, []string{"7.7.7.7", "8.8.8.8"})
 	require.NoError(t, err)
 	require.False(t, found)
@@ -2009,18 +2009,11 @@ func TestStateStore_AssignManualVirtualIPs(t *testing.T) {
 	require.Equal(t, "0.0.0.1", serviceVIP.IP.String())
 	require.Equal(t, serviceVIP.ManualIPs, []string{"7.7.7.7", "8.8.8.8"})
 
-	// Register another service
-	ns2 := &structs.NodeService{
-		ID:             "bar",
-		Service:        "bar",
-		Address:        "2.2.2.2",
-		Port:           2222,
-		Connect:        structs.ServiceConnect{Native: true},
-		EnterpriseMeta: *entMeta,
-	}
-
-	// Service successfully registers into the state store.
-	require.NoError(t, s.EnsureService(3, "node1", ns2))
+	// Register another service via config entry.
+	s.EnsureConfigEntry(3, &structs.ServiceResolverConfigEntry{
+		Kind: structs.ServiceResolver,
+		Name: "bar",
+	})
 
 	psn2 := structs.PeeredServiceName{ServiceName: structs.ServiceName{Name: "bar"}}
 	vip, err = s.VirtualIPForService(psn2)
