@@ -106,11 +106,6 @@ func doTest_Internal_AssignServiceVirtualIP(t *testing.T, writeOpts *WriteOption
 			require.NoError(t, err)
 			require.Greater(t, meta.LastIndex, 0)
 			require.Equal(t, &AssignServiceManualVIPsResponse{
-				Service:         tc.svcName,
-				Namespace:       writeOpts.Namespace,
-				Partition:       writeOpts.Partition,
-				Datacenter:      writeOpts.Datacenter, // TODO maybe not this?
-				ManualVIPs:      tc.vips,
 				ServiceFound:    tc.expectFound,
 				ReallocatedFrom: tc.expectReallocatedFrom,
 			}, resp)

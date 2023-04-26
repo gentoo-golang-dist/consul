@@ -18,18 +18,10 @@ func (c *Client) Internal() *Internal {
 
 type AssignServiceManualVIPsRequest struct {
 	Service    string
-	Namespace  string
-	Partition  string
-	Datacenter string // TODO is this needed? Should we use DCSpecificRequest?
 	ManualVIPs []string
 }
 
 type AssignServiceManualVIPsResponse struct {
-	Service         string
-	Namespace       string
-	Partition       string
-	Datacenter      string // TODO is this needed? Should we use DCSpecificRequest?
-	ManualVIPs      []string
 	ServiceFound    bool
 	ReallocatedFrom []CompoundServiceName
 }
@@ -45,9 +37,6 @@ func (i *Internal) AssignServiceVirtualIP(
 	req.ctx = ctx
 	req.obj = AssignServiceManualVIPsRequest{
 		Service:    service,
-		Namespace:  wo.Namespace,
-		Partition:  wo.Partition,
-		Datacenter: wo.Datacenter,
 		ManualVIPs: manualVIPs,
 	}
 	rtt, resp, err := i.c.doRequest(req)
