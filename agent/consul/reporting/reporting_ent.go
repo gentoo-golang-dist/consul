@@ -4,6 +4,7 @@
 package reporting
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"strconv"
@@ -20,6 +21,11 @@ import (
 
 const (
 	OptOutLicenseReportingEnvVar = "OPTOUT_LICENSE_REPORTING"
+)
+
+const (
+	BillableServiceInstances = "consul.billable.service_instances"
+	BillableNodes            = "consul.billable.nodes"
 )
 
 type EntDeps struct {
@@ -152,4 +158,49 @@ func ParseReportingConfigEnvVar() *bool {
 	enabled := !envVar
 
 	return &enabled
+}
+
+func (rm *ReportingManager) Run(ctx context.Context) {
+	rm.logger.Trace("Starting reporting background routine")
+	ticker := time.NewTicker(rm.tickerInterval)
+	for {
+		select {
+		case <-ctx.Done():
+			rm.logger.Debug("reporting background routine shutting down")
+			ticker.Stop()
+			return
+		case <-ticker.C:
+			err := rm.writeMetrics()
+			if err != nil {
+				rm.logger.Warn("failed to write metrics for reporting store", "error", err)
+			}
+		}
+	}
+}
+
+func (rm *ReportingManager) writeMetrics() error {
+	if rm.server.IsLeader() && rm.CAgent != nil {
+		rm.logger.Trace("Writing reporting usage metrics")
+
+		_, nodeUsage, err := rm.stateProvider.NodeUsage()
+		if err != nil {
+			return err
+		}
+
+		err = rm.CAgent.Write(BillableNodes, float64(nodeUsage.Nodes))
+		if err != nil {
+			return err
+		}
+
+		_, serviceUsage, err := rm.stateProvider.ServiceUsage(nil)
+		if err != nil {
+			return err
+		}
+
+		err = rm.CAgent.Write(BillableServiceInstances, float64(serviceUsage.BillableServiceInstances))
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
