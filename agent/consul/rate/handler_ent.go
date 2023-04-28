@@ -4,6 +4,7 @@
 package rate
 
 import (
+	"fmt"
 	"github.com/hashicorp/consul/agent/consul/multilimiter"
 	"reflect"
 )
@@ -15,6 +16,11 @@ type IPLimitConfig struct {
 
 	PerCategoryConfig map[OperationCategory]ReadWriteConfig
 }
+
+const (
+	IPRateLimiterReadDescLable  = "ip/read"
+	IPRateLimiterWriteDescLable = "ip/write"
+)
 
 func (h *Handler) UpdateIPConfig(cfg IPLimitConfig) {
 	existingCfg := h.ipCfg.Load()
@@ -106,4 +112,62 @@ func (h *Handler) reconcileIPConfig(cfg IPLimitConfig, existing *IPLimitConfig) 
 		}
 	}
 
+}
+
+func (h *Handler) ipGlobalLimit(op Operation) *limit {
+	if op.Type == OperationTypeExempt {
+		return nil
+	}
+
+	cfg := h.ipCfg.Load()
+	lim := &limit{}
+	if cfg != nil {
+		lim.mode = cfg.Mode
+	}
+
+	if op.SourceAddr == nil {
+		h.logger.Warn(fmt.Sprintf("unknown Source Address"))
+		return nil
+	}
+	switch op.Type {
+	case OperationTypeRead:
+		lim.desc = IPRateLimiterReadDescLable
+		lim.ent = limitedEntity(multilimiter.Key(globalIPRead, []byte(op.SourceAddr.String())))
+	case OperationTypeWrite:
+		lim.desc = IPRateLimiterWriteDescLable
+		lim.ent = limitedEntity(multilimiter.Key(globalIPWrite, []byte(op.SourceAddr.String())))
+	default:
+		h.logger.Error(fmt.Sprintf("unknown operation type %d", op.Type))
+		return nil
+	}
+	return lim
+}
+
+func (h *Handler) ipCategoryLimit(op Operation) *limit {
+	if op.Type == OperationTypeExempt || op.Category == "" {
+		return nil
+	}
+
+	cfg := h.ipCfg.Load()
+	lim := &limit{}
+	if cfg != nil {
+		lim.mode = cfg.Mode
+	}
+
+	if op.SourceAddr == nil {
+		h.logger.Warn(fmt.Sprintf("unknown Source Address"))
+		return nil
+	}
+	switch op.Type {
+	case OperationTypeRead:
+		lim.desc = IPRateLimiterReadDescLable
+		lim.ent = limitedEntity(multilimiter.Key(globalIPRead, []byte(op.Category), []byte(op.SourceAddr.String())))
+	case OperationTypeWrite:
+		lim.desc = IPRateLimiterWriteDescLable
+		lim.ent = limitedEntity(multilimiter.Key(globalIPWrite, []byte(op.Category), []byte(op.SourceAddr.String())))
+	default:
+		h.logger.Error(fmt.Sprintf("unknown operation type %d", op.Type))
+		return nil
+	}
+	return lim
 }
