@@ -602,6 +602,139 @@ func TestConfigEntry_List_Namespaced(t *testing.T) {
 	}
 }
 
+func TestConfigEntry_List_Namespaced_Filter(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+
+	dir1, s1 := testServer(t)
+	t.Cleanup(func() { os.RemoveAll(dir1) })
+	t.Cleanup(func() { s1.Shutdown() })
+	codec := rpcClient(t, s1)
+	t.Cleanup(func() { codec.Close() })
+
+	testrpc.WaitForLeader(t, s1.RPC, "dc1")
+	insertTestPartitions(t, s1)         // east, west
+	insertTestNamespaces(t, s1, "east") // east/foo east/bar
+
+	// Create services:
+	// - In the two namespaces "foo" and "bar" in the "east" partition
+	// - Total of 3 services per namespace.
+	//   One service in each permissive mTLS mode ("", "strict", "permissive")
+	state := s1.fsm.State()
+	var idx uint64 = 1
+	require.NoError(t, state.EnsureConfigEntry(idx, &structs.MeshConfigEntry{
+		// Allow MutualTLSMode=permissive.
+		AllowEnablingPermissiveMutualTLS: true,
+		EnterpriseMeta:                   acl.EnterpriseMeta{Partition: "east"},
+	}))
+	idx++
+	for _, ns := range []string{"foo", "bar"} {
+		for _, mode := range []structs.MutualTLSMode{
+			structs.MutualTLSModeDefault,
+			structs.MutualTLSModeStrict,
+			structs.MutualTLSModePermissive,
+		} {
+			e := &structs.ServiceConfigEntry{
+				Kind:           structs.ServiceDefaults,
+				Name:           fmt.Sprintf("svc-%s-%s-%s", mode, "east", ns),
+				MutualTLSMode:  mode,
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: "east", Namespace: ns},
+			}
+			require.NoError(t, state.EnsureConfigEntry(idx, e))
+			idx++
+		}
+	}
+
+	cases := []struct {
+		filter    string
+		partition string
+		namespace string
+		expected  []string
+	}{
+		{
+			filter: `MutualTLSMode != "asdfasdf"`,
+			// no entries in the default partition
+		},
+		{
+			filter:    `MutualTLSMode != "asdfasdf"`,
+			partition: "east",
+			// no entries in default namespace
+		},
+		{
+			filter:    `MutualTLSMode == ""`,
+			partition: "east",
+			namespace: "foo",
+			expected:  []string{"svc--east-foo"},
+		},
+		{
+			filter:    `MutualTLSMode == "strict"`,
+			partition: "east",
+			namespace: "bar",
+			expected:  []string{"svc-strict-east-bar"},
+		},
+		{
+			filter:    `MutualTLSMode == "permissive"`,
+			partition: "east",
+			namespace: "foo",
+			expected:  []string{"svc-permissive-east-foo"},
+		},
+		{
+			filter:    `MutualTLSMode != "permissive"`,
+			partition: "east",
+			namespace: "bar",
+			expected:  []string{"svc--east-bar", "svc-strict-east-bar"},
+		},
+		{
+			filter:    `MutualTLSMode != "asdfasadf"`,
+			partition: "east",
+			namespace: "bar",
+			expected: []string{
+				"svc--east-bar",
+				"svc-strict-east-bar",
+				"svc-permissive-east-bar",
+			},
+		},
+		{
+			filter:    `MutualTLSMode == "asdfasadf"`,
+			partition: "east",
+			namespace: "bar",
+			// no matches
+		},
+	}
+	for _, c := range cases {
+		c := c
+		name := fmt.Sprintf("ptn-%s-ns-%s-%s", c.partition, c.namespace, c.filter)
+		t.Run(name, func(t *testing.T) {
+			args := structs.ConfigEntryQuery{
+				Kind:       structs.ServiceDefaults,
+				Datacenter: "dc1",
+				QueryOptions: structs.QueryOptions{
+					Filter: c.filter,
+				},
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Partition: c.partition,
+					Namespace: c.namespace,
+				},
+			}
+
+			var out structs.IndexedConfigEntries
+			require.NoError(t, msgpackrpc.CallWithCodec(codec, "ConfigEntry.List", &args, &out))
+			require.Len(t, out.Entries, len(c.expected))
+
+			names := []string{}
+			for _, e := range out.Entries {
+				require.Equal(t, c.partition, e.GetEnterpriseMeta().Partition)
+				require.Equal(t, c.namespace, e.GetEnterpriseMeta().Namespace)
+				names = append(names, e.GetName())
+			}
+			require.ElementsMatch(t, c.expected, names)
+		})
+	}
+}
+
 func TestConfigEntry_List_ACLDeny_Partitioned(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
