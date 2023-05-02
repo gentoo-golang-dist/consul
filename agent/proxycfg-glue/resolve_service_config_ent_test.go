@@ -6,7 +6,6 @@ package proxycfgglue
 import (
 	"context"
 	"fmt"
-	"github.com/hashicorp/consul/proto/private/pbpartition"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -15,6 +14,7 @@ import (
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/proxycfg"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/private/pbpartition"
 	"github.com/hashicorp/consul/sdk/testutil"
 )
 
