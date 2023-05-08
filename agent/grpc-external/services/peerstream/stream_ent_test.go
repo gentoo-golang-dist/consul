@@ -219,8 +219,6 @@ func Test_processResponse_ExportedServiceUpdates_Enterprise(t *testing.T) {
 		},
 	}
 
-	// TODO MAKE SURE THAT MIXED NAMESPACE INSERTS ARE NOT A BUG CURRENTLY.
-
 	srv, store := newTestServer(t, func(c *Config) {
 		backend := c.Backend.(*testStreamBackend)
 		backend.leader = func() bool {
