@@ -10,7 +10,6 @@ SHELL = bash
 GOLANGCI_LINT_VERSION='v1.51.1'
 MOCKERY_VERSION='v2.20.0'
 BUF_VERSION='v1.14.0'
-
 PROTOC_GEN_GO_GRPC_VERSION="v1.2.0"
 MOG_VERSION='v0.4.0'
 PROTOC_GO_INJECT_TAG_VERSION='v1.3.0'
@@ -19,7 +18,7 @@ DEEP_COPY_VERSION='bc3f5aa5735d8a54961580a3a24422c308c831c2'
 
 MOCKED_PB_DIRS= pbdns
 
-GOTAGS ?=
+GOTAGS ?= consulent
 GOPATH=$(shell go env GOPATH)
 GOARCH?=$(shell go env GOARCH)
 MAIN_GOPATH=$(shell go env GOPATH | cut -d: -f1)
@@ -66,7 +65,7 @@ CONSUL_IMAGE_VERSION?=latest
 # CI Variables #
 ################
 CI_DEV_DOCKER_NAMESPACE?=hashicorpdev
-CI_DEV_DOCKER_IMAGE_NAME?=consul
+CI_DEV_DOCKER_IMAGE_NAME?=consul-enterprise
 CI_DEV_DOCKER_WORKDIR?=bin/
 ################
 
@@ -221,7 +220,7 @@ ci.dev-docker:
 	--label CIRCLE_BUILD_URL=$(CIRCLE_BUILD_URL) \
 	$(CI_DEV_DOCKER_WORKDIR) -f $(CURDIR)/build-support/docker/Consul-Dev.dockerfile
 	@echo $(DOCKER_PASS) | docker login -u="$(DOCKER_USER)" --password-stdin
-	@echo "Pushing dev image to: https://cloud.docker.com/u/hashicorpdev/repository/docker/hashicorpdev/consul"
+	@echo "Pushing dev image to: https://cloud.docker.com/u/hashicorpdev/repository/docker/hashicorpdev/${CI_DEV_DOCKER_IMAGE_NAME}"
 	@docker push $(CI_DEV_DOCKER_NAMESPACE)/$(CI_DEV_DOCKER_IMAGE_NAME):$(GIT_COMMIT)
 ifeq ($(CIRCLE_BRANCH), main)
 	@docker tag $(CI_DEV_DOCKER_NAMESPACE)/$(CI_DEV_DOCKER_IMAGE_NAME):$(GIT_COMMIT) $(CI_DEV_DOCKER_NAMESPACE)/$(CI_DEV_DOCKER_IMAGE_NAME):latest
@@ -244,7 +243,7 @@ cov: other-consul dev-build
 	cd api && go test -tags '$(GOTAGS)' ./... -coverprofile=../coverage.api.part
 	grep -h -v "mode: set" coverage.{sdk,api}.part >> coverage.out
 	rm -f coverage.{sdk,api}.part
-	go tool cover -html=coverage.out
+	GOFLAGS='-tags=consulent,consulprem' go tool cover -html=coverage.out
 
 test: other-consul dev-build lint test-internal
 
@@ -252,10 +251,10 @@ go-mod-tidy:
 	@echo "--> Running go mod tidy"
 	@cd sdk && go mod tidy
 	@cd api && go mod tidy
+	@cd proto-public && go mod tidy
 	@go mod tidy
 	@cd test/integration/consul-container && go mod tidy
 	@cd test/integration/connect/envoy/test-sds-server && go mod tidy
-	@cd proto-public && go mod tidy
 	@cd internal/tools/proto-gen-rpc-glue && go mod tidy
 	@cd internal/tools/proto-gen-rpc-glue/e2e && go mod tidy
 	@cd internal/tools/proto-gen-rpc-glue/e2e/consul && go mod tidy
@@ -450,7 +449,7 @@ else
 		--rerun-fails=3 \
 		--packages="./..." \
 		-- \
-		--tags $(GOTAGS) \
+		--tags "$(GOTAGS)" \
 		-timeout=30m \
 		./... \
 		--target-image $(CONSUL_COMPAT_TEST_IMAGE) \
