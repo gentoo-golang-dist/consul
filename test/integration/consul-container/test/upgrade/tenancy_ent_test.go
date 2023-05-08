@@ -383,7 +383,7 @@ func TestPartition_DiscoveryChain(t *testing.T) {
 	assertionFn()
 
 	// upgrade
-	require.NoError(t, cluster.StandardUpgrade(t, context.Background(), utils.TargetVersion))
+	require.NoError(t, cluster.StandardUpgrade(t, context.Background(), utils.GetTargetImageName(), utils.TargetVersion))
 	require.NoErrorf(t, clientConnectProxy.Restart(), fmt.Sprintf("error restart proxy %s", clientConnectProxy.GetName()))
 	require.NoError(t, serverConnectProxyAP1.Restart(), fmt.Sprintf("error restart proxy %s", serverConnectProxyAP1.GetName()))
 	require.NoError(t, server2ConnectProxyAP1.Restart(), fmt.Sprintf("error restart proxy %s", server2ConnectProxyAP1.GetName()))
