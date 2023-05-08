@@ -71,8 +71,9 @@ func createAndRegisterStaticServerAndSidecar(node libcluster.Agent, httpPort int
 	sidecarCfg := SidecarConfig{
 		Name:         fmt.Sprintf("%s-sidecar", svc.ID),
 		ServiceID:    svc.ID,
-		Namespace:    svc.Namespace,
 		EnableTProxy: svc.Proxy != nil && svc.Proxy.Mode == "transparent",
+		Namespace:    svc.Namespace,
+		Partition:    svc.Partition,
 	}
 	serverConnectProxy, err := NewConnectService(context.Background(), sidecarCfg, []int{svc.Port}, node) // bindPort not used
 	if err != nil {

@@ -42,7 +42,7 @@ func TestConfigList_Enterprise(t *testing.T) {
 	_, _, err = client.ConfigEntries().Set(&api.ServiceConfigEntry{
 		Kind:     api.ServiceDefaults,
 		Name:     "api",
-		Protocol: "tcp",
+		Protocol: "http",
 	}, &api.WriteOptions{Namespace: "foo"})
 	require.NoError(t, err)
 
@@ -53,38 +53,54 @@ func TestConfigList_Enterprise(t *testing.T) {
 	}, &api.WriteOptions{Namespace: "foo"})
 	require.NoError(t, err)
 
-	// Get the entries in the default namespace.
-	{
-		ui := cli.NewMockUi()
-		c := New(ui)
-		args := []string{
-			"-http-addr=" + a.HTTPAddr(),
-			"-kind=" + api.ServiceDefaults,
-		}
+	cases := map[string]struct {
+		args     []string
+		expected []string
+		errMsg   string
+	}{
+		"list service-defaults in default namespace": {
+			args: []string{
+				"-http-addr=" + a.HTTPAddr(),
+				"-kind=" + api.ServiceDefaults,
+			},
+			expected: []string{"web", "foo"},
+		},
+		"list service-defaults in foo namespace": {
+			args: []string{
+				"-http-addr=" + a.HTTPAddr(),
+				"-namespace=foo",
+				"-kind=" + api.ServiceDefaults,
+			},
+			expected: []string{"api", "foo"},
+		},
+		"filter service-defaults in foo namespace": {
+			args: []string{
+				"-http-addr=" + a.HTTPAddr(),
+				"-namespace=foo",
+				"-kind=" + api.ServiceDefaults,
+				"-filter=" + `Protocol == "http"`,
+			},
+			expected: []string{"api"},
+		},
+	}
+	for name, c := range cases {
+		c := c
+		t.Run(name, func(t *testing.T) {
+			ui := cli.NewMockUi()
+			cmd := New(ui)
 
-		code := c.Run(args)
-		require.Equal(t, 0, code)
+			code := cmd.Run(c.args)
 
-		services := strings.Split(strings.Trim(ui.OutputWriter.String(), "\n"), "\n")
+			if c.errMsg == "" {
+				require.Equal(t, 0, code)
+				services := strings.Split(strings.Trim(ui.OutputWriter.String(), "\n"), "\n")
+				require.ElementsMatch(t, c.expected, services)
+			} else {
+				require.NotEqual(t, 0, code)
+				require.Contains(t, ui.ErrorWriter.String(), c.errMsg)
+			}
 
-		require.ElementsMatch(t, []string{"web", "foo"}, services)
+		})
 	}
 
-	// Get the entries in the foo namespace.
-	{
-		ui := cli.NewMockUi()
-		c := New(ui)
-		args := []string{
-			"-http-addr=" + a.HTTPAddr(),
-			"-namespace=foo",
-			"-kind=" + api.ServiceDefaults,
-		}
-
-		code := c.Run(args)
-		require.Equal(t, 0, code)
-
-		services := strings.Split(strings.Trim(ui.OutputWriter.String(), "\n"), "\n")
-
-		require.ElementsMatch(t, []string{"api", "foo"}, services)
-	}
 }

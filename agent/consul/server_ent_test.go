@@ -1304,7 +1304,7 @@ func TestAgent_ReloadConfig_Reporting_SetCAgent(t *testing.T) {
 				}
 			}
 
-			s.reportingManager = reporting.NewReportingManager(hclog.NewNullLogger(), reporting.EntDeps{LicenseManager: s.licenseManager}, mockServer)
+			s.reportingManager = reporting.NewReportingManager(hclog.NewNullLogger(), reporting.EntDeps{LicenseManager: s.licenseManager}, mockServer, s.fsm.State())
 			s.config = &Config{Reporting: Reporting{License: License{Enabled: tc.reportingBeforeReload}}}
 
 			s.updateReportingConfig(tc.rc)

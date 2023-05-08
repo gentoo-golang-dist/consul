@@ -11,9 +11,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/licensemanager"
+	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-licensing/v3"
+	memdb "github.com/hashicorp/go-memdb"
 	mock "github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )
@@ -60,7 +63,7 @@ func mockLicenseManager(t *testing.T) *licensemanager.LicenseManager {
 }
 
 func Test_LicenseManager_NotSet(t *testing.T) {
-	rm := NewReportingManager(hclog.NewNullLogger(), EntDeps{}, &MockServerDelegate{})
+	rm := NewReportingManager(hclog.NewNullLogger(), EntDeps{}, &MockServerDelegate{}, &MockStateDelegate{})
 
 	require.Nil(t, rm)
 }
@@ -70,7 +73,7 @@ func Test_StartReportingAgent_NonLeader(t *testing.T) {
 	mockServer.On("IsLeader").
 		Return(false).
 		Once()
-	rm := NewReportingManager(hclog.NewNullLogger(), EntDeps{LicenseManager: mockLicenseManager(t)}, mockServer)
+	rm := NewReportingManager(hclog.NewNullLogger(), EntDeps{LicenseManager: mockLicenseManager(t)}, mockServer, &MockStateDelegate{})
 
 	err := rm.StartReportingAgent()
 	require.NoError(t, err)
@@ -86,7 +89,7 @@ func Test_StartReportingAgent_Leader(t *testing.T) {
 	mockServer.On("GetSystemMetadata", SystemMetadataReportingProcessID).
 		Return(TestProcessID, nil).
 		Once()
-	rm := NewReportingManager(hclog.NewNullLogger(), EntDeps{LicenseManager: mockLicenseManager(t)}, mockServer)
+	rm := NewReportingManager(hclog.NewNullLogger(), EntDeps{LicenseManager: mockLicenseManager(t)}, mockServer, &MockStateDelegate{})
 
 	err := rm.StartReportingAgent()
 	require.NoError(t, err)
@@ -106,7 +109,7 @@ func Test_StartReportingAgent_GetSystemMetadata_Failed(t *testing.T) {
 	logger := hclog.NewNullLogger()
 	mockLM := mockLicenseManager(t)
 
-	rm := NewReportingManager(logger, EntDeps{LicenseManager: mockLM}, mockServer)
+	rm := NewReportingManager(logger, EntDeps{LicenseManager: mockLM}, mockServer, &MockStateDelegate{})
 
 	err := rm.StartReportingAgent()
 	require.Error(t, err)
@@ -130,7 +133,7 @@ func Test_StartReportingAgent_SetSystemMetadataKey_Failed(t *testing.T) {
 	logger := hclog.NewNullLogger()
 	mockLM := mockLicenseManager(t)
 
-	rm := NewReportingManager(logger, EntDeps{LicenseManager: mockLM}, mockServer)
+	rm := NewReportingManager(logger, EntDeps{LicenseManager: mockLM}, mockServer, &MockStateDelegate{})
 
 	err := rm.StartReportingAgent()
 	require.Error(t, err)
@@ -154,7 +157,7 @@ func Test_StartReportingAgent_New_ProcessID(t *testing.T) {
 	logger := hclog.NewNullLogger()
 	mockLM := mockLicenseManager(t)
 
-	rm := NewReportingManager(logger, EntDeps{LicenseManager: mockLM}, mockServer)
+	rm := NewReportingManager(logger, EntDeps{LicenseManager: mockLM}, mockServer, &MockStateDelegate{})
 
 	err := rm.StartReportingAgent()
 	require.NoError(t, err)
@@ -179,7 +182,7 @@ func Test_StartReportingAgent_Use_Existing_ProcessID(t *testing.T) {
 	logger := hclog.NewNullLogger()
 	mockLM := mockLicenseManager(t)
 
-	rm := NewReportingManager(logger, EntDeps{LicenseManager: mockLM}, mockServer)
+	rm := NewReportingManager(logger, EntDeps{LicenseManager: mockLM}, mockServer, &MockStateDelegate{})
 
 	err := rm.StartReportingAgent()
 	require.NoError(t, err)
@@ -234,6 +237,142 @@ func Test_ParseReportingConfigEnvVar(t *testing.T) {
 			require.NoError(t, os.Setenv(OptOutLicenseReportingEnvVar, tcase.envVar))
 			actual := ParseReportingConfigEnvVar()
 			require.Equal(t, tcase.expected, actual)
+		})
+	}
+}
+
+func Test_writeMetrics(t *testing.T) {
+	testCases := []struct {
+		name             string
+		numberOfNodes    int
+		numberOfServices int
+	}{
+		{
+			name:             "integer values",
+			numberOfNodes:    1,
+			numberOfServices: 3,
+		},
+		{
+			name: "not a leader",
+		},
+		{
+			name:             "zero values",
+			numberOfNodes:    0,
+			numberOfServices: 0,
+		},
+		{
+			name:             "negative values",
+			numberOfNodes:    -1,
+			numberOfServices: -1,
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			mockServer := &MockServerDelegate{}
+			mockServer.On("IsLeader").
+				Return(true)
+			mockServer.On("GetSystemMetadata", SystemMetadataReportingProcessID).
+				Return(TestProcessID, nil)
+
+			mockStateProvider := &MockStateDelegate{}
+			mockStateProvider.On("NodeUsage").
+				Return(uint64(1), state.NodeUsage{
+					Nodes: tc.numberOfNodes,
+				}, nil).
+				Once()
+			mockStateProvider.On("ServiceUsage", memdb.WatchSet(nil)).
+				Return(uint64(1), structs.ServiceUsage{
+					BillableServiceInstances: tc.numberOfServices,
+				}, nil).
+				Once()
+
+			rm := NewReportingManager(hclog.NewNullLogger(), EntDeps{LicenseManager: mockLicenseManager(t)}, mockServer, mockStateProvider)
+
+			require.NotNil(t, rm.tickerInterval)
+
+			err := rm.StartReportingAgent()
+			require.NoError(t, err)
+			require.NotNil(t, rm.CAgent)
+			require.NotEmpty(t, rm.CAgent.ProcessID)
+
+			err = rm.writeMetrics()
+			require.NoError(t, err)
+
+			// check we get back what we wrote
+			numberOfNodes, err := rm.CAgent.Read(BillableNodes)
+			require.NoError(t, err)
+			require.Equal(t, float64(tc.numberOfNodes), numberOfNodes)
+
+			// check we get back what we wrote
+			numberOfServiceInstances, err := rm.CAgent.Read(BillableServiceInstances)
+			require.NoError(t, err)
+			require.Equal(t, float64(tc.numberOfServices), numberOfServiceInstances)
+
+			mockServer.AssertExpectations(t)
+			mockStateProvider.AssertExpectations(t)
+		})
+	}
+}
+
+func Test_writeMetrics_state_store_exception(t *testing.T) {
+	testCases := []struct {
+		name                  string
+		nodeUsageError        error
+		serviceInstancesError error
+	}{
+		{
+			name:           "node usage state store exception",
+			nodeUsageError: errors.New("cannot read data"),
+		},
+		{
+			name:                  "service instances state store exception",
+			serviceInstancesError: errors.New("cannot read data"),
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			mockServer := &MockServerDelegate{}
+			mockServer.On("IsLeader").
+				Return(true)
+			mockServer.On("GetSystemMetadata", SystemMetadataReportingProcessID).
+				Return(TestProcessID, nil)
+
+			mockStateProvider := &MockStateDelegate{}
+			if tc.nodeUsageError != nil {
+				mockStateProvider.On("NodeUsage").
+					Return(uint64(1), state.NodeUsage{
+						Nodes: 0,
+					}, tc.nodeUsageError).
+					Once()
+			} else {
+				mockStateProvider.On("NodeUsage").
+					Return(uint64(1), state.NodeUsage{
+						Nodes: 1,
+					}, nil).
+					Once()
+			}
+			if tc.serviceInstancesError != nil {
+				mockStateProvider.On("ServiceUsage", memdb.WatchSet(nil)).
+					Return(uint64(1), structs.ServiceUsage{
+						BillableServiceInstances: 0,
+					}, tc.serviceInstancesError).
+					Once()
+			}
+
+			rm := NewReportingManager(hclog.NewNullLogger(), EntDeps{LicenseManager: mockLicenseManager(t)}, mockServer, mockStateProvider)
+
+			require.NotNil(t, rm.tickerInterval)
+
+			err := rm.StartReportingAgent()
+			require.NoError(t, err)
+			require.NotNil(t, rm.CAgent)
+			require.NotEmpty(t, rm.CAgent.ProcessID)
+
+			err = rm.writeMetrics()
+			require.Error(t, err)
+
+			mockServer.AssertExpectations(t)
+			mockStateProvider.AssertExpectations(t)
 		})
 	}
 }

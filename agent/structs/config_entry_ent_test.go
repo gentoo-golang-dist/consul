@@ -1309,11 +1309,9 @@ func TestDecodeConfigEntry_Enterprise(t *testing.T) {
 				}
 				readrate = 500.0
 				writerate = 500.0
-				percategorylimits {
-					ACL {
-						readrate = 50.0
-						writerate = 10.0
-					}
+				ACL {
+					readrate = 50.0
+					writerate = 10.0
 				}
 			`,
 			camel: `
@@ -1325,11 +1323,9 @@ func TestDecodeConfigEntry_Enterprise(t *testing.T) {
 				}
 				ReadRate = 500.0
 				WriteRate = 500.0
-				PerCategoryLimits{
-					ACL {
-						ReadRate = 50.0
-						WriteRate = 10.0
-					}
+				ACL {
+					ReadRate = 50.0
+					WriteRate = 10.0
 				}
 			`,
 			expect: &RateLimitIPConfigEntry{
