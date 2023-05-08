@@ -472,7 +472,7 @@ func TestState_WatchesAndUpdates_Enterprise(t *testing.T) {
 			fmt.Sprintf("upstream-target:api-failover-local.bar.%s.dc2:%s/bar/api-failover-local?dc=dc2", partition, partition):   genVerifyServiceSpecificRequest_Enterprise("api-failover-local", "", "dc2", barMeta, true),
 			fmt.Sprintf("upstream-target:api-failover-direct.bar.%s.dc2:%s/bar/api-failover-direct?dc=dc2", partition, partition): genVerifyServiceSpecificRequest_Enterprise("api-failover-direct", "", "dc2", barMeta, true),
 			// Peering ignores the local partition and always assigns a value of "default" for discovery chain target ids, but keeps the namespace of the remote.
-			upstreamPeerWatchIDPrefix + fmt.Sprintf("%s/foo/api-failover-to-peer?peer=cluster-01", partition): genVerifyServiceSpecificRequest_Enterprise("api-failover-to-peer", "", "", fooMeta, true),
+			upstreamPeerWatchIDPrefix + fmt.Sprintf("%s/foo/api-failover-to-peer?peer=cluster-01", partition): genVerifyServiceSpecificRequest_Enterprise("api-failover-to-peer", "", "dc1", fooMeta, true),
 		}
 
 		if partition == "default" {
