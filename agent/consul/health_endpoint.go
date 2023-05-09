@@ -223,6 +223,14 @@ func (h *Health) ServiceNodes(args *structs.ServiceSpecificRequest, reply *struc
 		return err
 	}
 
+	authzContext := acl.AuthorizerContext{
+		Peer: args.PeerName,
+	}
+	authz, err := h.srv.ResolveTokenAndDefaultMeta(args.Token, &args.EnterpriseMeta, &authzContext)
+	if err != nil {
+		return err
+	}
+
 	var (
 		priorMergeHash uint64
 		ranMergeOnce   bool
@@ -235,14 +243,6 @@ func (h *Health) ServiceNodes(args *structs.ServiceSpecificRequest, reply *struc
 			var thisReply structs.IndexedCheckServiceNodes
 
 			index, nodes, err := f(ws, state, args)
-			if err != nil {
-				return err
-			}
-
-			authzContext := acl.AuthorizerContext{
-				Peer: args.PeerName,
-			}
-			authz, err := h.srv.ResolveTokenAndDefaultMeta(args.Token, &args.EnterpriseMeta, &authzContext)
 			if err != nil {
 				return err
 			}
