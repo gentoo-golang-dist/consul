@@ -59,14 +59,14 @@ func (n *AuditValidator) Process(ctx context.Context, e *eventlogger.Event) (*ev
 		n.recordFailure(true, e, err)
 		reject = true
 	}
-	stage := Stage(p.Stage)
+	stage := p.Stage
 	if stage != "" && !stageSet[stage] {
 		err := fmt.Errorf("payload.status must be one of: %+v, status=%v", stages, p.Stage)
 		result = multierror.Append(result, err)
 		n.recordFailure(false, e, err)
 	}
 
-	// TODO: RONALD - include this information or skip validation for RPCEvents
+	// TODO: validate auth & payload RPCEvent after stress tests
 	if p.Type == HTTPEvent {
 		// Validate Auth object
 		if p.Auth == nil {

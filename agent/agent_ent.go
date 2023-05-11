@@ -152,20 +152,20 @@ func (a *Agent) WriteEvent(eventType string, payload interface{}) {
 	a.eventerLock.RUnlock()
 }
 
-// TODO: enrich RPC logs with more info after testing
-func (a *Agent) auditRPCEvent(method string, stage event.Stage) event.AuditPayload {
+// TODO: enrich RPC logs with more info after stress testing
+func (a *Agent) writeAuditRPCEvent(method string, stage string) interface{} {
 	payload := event.AuditPayload{
 		Version:   event.V1,
 		Type:      event.RPCEvent,
 		Timestamp: time.Now(),
-		Stage:     stage,
+		Stage:     event.Stage(stage),
 	}
 
 	payloadID, err := uuid.GenerateUUID()
 
 	if err != nil {
-		a.logger.Error("could not audit", "error", err, "request", payload)
-		return payload
+		a.logger.Error("could not audit RPC event", "error", err, "request", payload)
+		return nil
 	}
 	payload.ID = payloadID
 

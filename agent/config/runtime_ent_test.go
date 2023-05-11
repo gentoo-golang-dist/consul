@@ -27,6 +27,7 @@ func entFullRuntimeConfig(rt *RuntimeConfig) {
 		ACLMSPDisableBootstrap: true,
 		DNSPreferNamespace:     true,
 		AuditEnabled:           true,
+		AuditRPCEnabled:        true,
 		AuditSinks:             nil,
 		LicensePath:            "/path/to/license.lic",
 		LicensePollBaseTime:    6 * time.Hour,
@@ -172,6 +173,7 @@ func TestLoad_AuditLoggingConfig(t *testing.T) {
 		content := `{
 			"audit": {
 				"enabled": true,
+				"rpc_enabled": true,
 				"sink": {
 					"sinkname": {
 						"type": "file",
@@ -210,6 +212,7 @@ func TestLoad_AuditLoggingConfig(t *testing.T) {
 		content := `
 		  audit {
 			enabled = true
+			rpc_enabled = true
 			sink "sinkname" {
 			  type   = "file"
 			  format = "json"
@@ -245,6 +248,7 @@ func TestLoad_AuditLoggingConfig(t *testing.T) {
 		content := `
           audit {
             enabled = true
+						rpc_enabled = false
             sink "sinkname" {
               name   = "ignored"
               type   = "file"

@@ -86,12 +86,12 @@ func (s *HTTPHandlers) enterpriseHandler(next http.Handler) http.Handler {
 		}
 
 		// Audit the request
-		req := s.auditReq(r, event.HTTPEvent)
+		req := s.auditReq(r)
 		// Ensure we the response after we serve the request.
 		// note(kit): We close over this with a function to get the status code of this response and not
 		//  the initial value we set on the EnterpriseResponseWriter
 		defer func() {
-			s.auditResp(req, entWriter.httpCode, event.HTTPEvent)
+			s.auditResp(req, entWriter.httpCode)
 		}()
 
 		// Pass through to our original handler
@@ -175,10 +175,10 @@ func (s *HTTPHandlers) rewordUnknownEnterpriseFieldError(err error) error {
 
 // auditReq takes an http request, builds an event payload, writes the event,
 // and returns the payload for use in downstream events.
-func (s *HTTPHandlers) auditReq(req *http.Request, eventType event.PayloadType) interface{} {
+func (s *HTTPHandlers) auditReq(req *http.Request) interface{} {
 	payload := event.AuditPayload{
 		Version:   event.V1,
-		Type:      eventType,
+		Type:      event.HTTPEvent,
 		Timestamp: time.Now(),
 		Stage:     event.StageStart,
 	}
@@ -233,7 +233,7 @@ func (s *HTTPHandlers) auditReq(req *http.Request, eventType event.PayloadType) 
 }
 
 // auditResp takes the request payload and a response code, converting it into an audit payload and writing the event
-func (s *HTTPHandlers) auditResp(reqPayload interface{}, httpCode int, eventType event.PayloadType) {
+func (s *HTTPHandlers) auditResp(reqPayload interface{}, httpCode int) {
 	// Convert the response struct because we return nil in oss
 	req, ok := reqPayload.(event.AuditPayload)
 	if !ok {
@@ -262,7 +262,7 @@ func (s *HTTPHandlers) auditResp(reqPayload interface{}, httpCode int, eventType
 	payload := event.AuditPayload{
 		ID:        uid,
 		Version:   event.V1,
-		Type:      eventType,
+		Type:      event.HTTPEvent,
 		Timestamp: time.Now(),
 		Stage:     event.StageComplete,
 		Auth:      req.Auth,
