@@ -84,7 +84,7 @@ func (s *HTTPHandlers) NamespaceList(resp http.ResponseWriter, req *http.Request
 		}
 	}
 
-	return out.Namespaces, nil
+	return out.ToAPI(), nil
 }
 
 func (s *HTTPHandlers) NamespaceCreate(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
