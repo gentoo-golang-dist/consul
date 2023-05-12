@@ -398,6 +398,7 @@ jobs:
               -- \
               go test \
               -p=4 \
+              -parallel=4 \
               -tags "${{ env.GOTAGS }}" \
               -timeout=30m \
               -json \
