@@ -359,8 +359,6 @@ jobs:
         with:
           go-version-file: 'go.mod'
       - run: go env
-
-      # Build the consul:local image from the already built binary
       - name: docker env
         run: |
           docker version
@@ -372,7 +370,7 @@ jobs:
           path: .
       - name: restore mode+x
         run: chmod +x consul
-
+      # Build the consul:local image from the already built binary
       - name: Build consul:local image
         run: docker build -t ${{ env.CONSUL_LATEST_IMAGE_NAME }}:local -f ./build-support/docker/Consul-Dev.dockerfile .
       - name: Build consul-envoy:target-version image
@@ -399,7 +397,7 @@ jobs:
               --debug \
               -- \
               go test \
-              -p=2 \
+              -p=3 \
               -tags "${{ env.GOTAGS }}" \
               -timeout=30m \
               -json \
