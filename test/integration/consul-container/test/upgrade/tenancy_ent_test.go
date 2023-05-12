@@ -293,7 +293,7 @@ func TestPartition_DiscoveryChain(t *testing.T) {
 		},
 	}))
 
-	clientConnectProxy, err := createAndRegisterStaticClientSidecarWith2Upstreams(cluster,
+	clientConnectProxy, err := CreateAndRegisterStaticClientSidecarWith2Upstreams(cluster,
 		[]string{"static-server-ap1", "static-server-2"}, false,
 	)
 	require.NoErrorf(t, err, "error creating client connect proxy in cluster %s", cluster.NetworkName)
