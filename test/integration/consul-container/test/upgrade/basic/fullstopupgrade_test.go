@@ -60,7 +60,7 @@ func TestStandardUpgradeToTarget_fromLatest(t *testing.T) {
 		}
 
 		cluster, _, _ := topology.NewCluster(t, &topology.ClusterConfig{
-			NumServers:                1,
+			NumServers:                numServers,
 			BuildOpts:                 buildOpts,
 			ApplyDefaultProxySettings: true,
 		})
