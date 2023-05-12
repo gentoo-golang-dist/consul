@@ -27,7 +27,7 @@ func entFullRuntimeConfig(rt *RuntimeConfig) {
 		ACLMSPDisableBootstrap: true,
 		DNSPreferNamespace:     true,
 		AuditEnabled:           true,
-		AuditRPCEnabled:        true,
+		AuditRPCEnabled:        false,
 		AuditSinks:             nil,
 		LicensePath:            "/path/to/license.lic",
 		LicensePollBaseTime:    6 * time.Hour,
