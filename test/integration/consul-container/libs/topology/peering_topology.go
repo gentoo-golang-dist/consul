@@ -250,7 +250,16 @@ func NewCluster(
 	clientConf := configbuiilder.ToAgentConfig(t)
 	t.Logf("%s client config: \n%s", opts.Datacenter, clientConf.JSON)
 
-	require.NoError(t, cluster.AddN(*clientConf, config.NumClients, true))
+	err = cluster.AddN(*clientConf, config.NumClients, true)
+	if err != nil {
+		t.Log("fail to restore snapshot", err)
+		err2 := utils.DockerPS()
+		if err2 != nil {
+			t.Log("fail to run docker ps", err)
+		}
+		require.NoError(t, err)
+	}
+	// require.NoError(t, cluster.AddN(*clientConf, config.NumClients, true))
 
 	// Use the client agent as the HTTP endpoint since we will not rotate it in many tests.
 	var client *api.Client

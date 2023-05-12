@@ -21,6 +21,7 @@ import (
 	libcluster "github.com/hashicorp/consul/test/integration/consul-container/libs/cluster"
 	libservice "github.com/hashicorp/consul/test/integration/consul-container/libs/service"
 	libtopology "github.com/hashicorp/consul/test/integration/consul-container/libs/topology"
+	"github.com/hashicorp/consul/test/integration/consul-container/libs/utils"
 )
 
 // Creates a gateway service and tests to see if it is routable
@@ -254,6 +255,7 @@ func checkRoute(t *testing.T, port int, path string, headers map[string]string, 
 		res, err := client.Do(req)
 		if err != nil {
 			t.Log("error sending request", err)
+			utils.DockerPS()
 			return false
 		}
 		defer res.Body.Close()

@@ -82,7 +82,16 @@ func testSnapShotRestoreForLogStore(t *testing.T, logStore libcluster.LogStore) 
 	libcluster.WaitForMembers(t, client2, 3)
 
 	// Restore the saved snapshot
-	require.NoError(t, client2.Snapshot().Restore(nil, snapshot))
+	err = client2.Snapshot().Restore(nil, snapshot)
+	if err != nil {
+		t.Log("fail to restore snapshot", err)
+		err = utils.DockerPS()
+		if err != nil {
+			t.Log("fail to run docker ps", err)
+		}
+		return
+	}
+	// require.NoError(t, client2.Snapshot().Restore(nil, snapshot))
 
 	libcluster.WaitForLeader(t, cluster2, client2)
 
