@@ -46,6 +46,7 @@ type ServiceOpts struct {
 	Checks       Checks
 	Connect      SidecarService
 	Namespace    string
+	Partition    string
 }
 
 // createAndRegisterStaticServerAndSidecar register the services and launch static-server containers
@@ -70,8 +71,9 @@ func createAndRegisterStaticServerAndSidecar(node libcluster.Agent, httpPort int
 	sidecarCfg := SidecarConfig{
 		Name:         fmt.Sprintf("%s-sidecar", svc.ID),
 		ServiceID:    svc.ID,
-		Namespace:    svc.Namespace,
 		EnableTProxy: svc.Proxy != nil && svc.Proxy.Mode == "transparent",
+		Namespace:    svc.Namespace,
+		Partition:    svc.Partition,
 	}
 	serverConnectProxy, err := NewConnectService(context.Background(), sidecarCfg, []int{svc.Port}, node) // bindPort not used
 	if err != nil {
@@ -114,6 +116,7 @@ func CreateAndRegisterStaticServerAndSidecar(node libcluster.Agent, serviceOpts 
 			},
 		},
 		Namespace: serviceOpts.Namespace,
+		Partition: serviceOpts.Partition,
 		Meta:      serviceOpts.Meta,
 		Check:     &agentCheck,
 	}
@@ -139,7 +142,9 @@ func CreateAndRegisterStaticServerAndSidecarWithChecks(node libcluster.Agent, se
 				TTL:  serviceOpts.Checks.TTL,
 			},
 		},
-		Meta: serviceOpts.Meta,
+		Meta:      serviceOpts.Meta,
+		Namespace: serviceOpts.Namespace,
+		Partition: serviceOpts.Partition,
 	}
 
 	return createAndRegisterStaticServerAndSidecar(node, serviceOpts.HTTPPort, serviceOpts.GRPCPort, req)
