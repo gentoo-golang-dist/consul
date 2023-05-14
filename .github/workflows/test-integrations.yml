@@ -4,6 +4,7 @@
 name: test-integrations
 
 on:
+  push:
   pull_request:
     branches-ignore:
       - stable-website
@@ -397,7 +398,7 @@ jobs:
               --debug \
               -- \
               go test \
-              -p=4 \
+              -p=6 \
               -parallel=4 \
               -tags "${{ env.GOTAGS }}" \
               -timeout=30m \
