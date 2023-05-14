@@ -264,7 +264,9 @@ func testLatestGAServersWithCurrentClients_TenancyCRUD(
 		libcluster.WaitForMembers(t, client2, 5)
 
 		// Restore the saved snapshot
-		require.NoError(t, client2.Snapshot().Restore(nil, snapshot))
+		retry.RunWith(libcluster.LongFailer(), t, func(r *retry.R) {
+			require.NoError(r, client2.Snapshot().Restore(nil, snapshot))
+		})
 
 		libcluster.WaitForLeader(t, cluster2, client2)
 
