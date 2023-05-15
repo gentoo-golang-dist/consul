@@ -468,3 +468,96 @@ func TestAllowIP(t *testing.T) {
 		})
 	}
 }
+
+func TestAllowAllLimits(t *testing.T) {
+	type testCase struct {
+		description string
+		hCfg        *HandlerConfig
+		ipCfg       *IPLimitConfig
+		op          Operation
+		assertFunc  func(mockRateLimiter *multilimiter.MockRateLimiter, cfg *IPLimitConfig, allow bool, throttledLimits []limit)
+	}
+	testCases := []testCase{
+		{
+			description: "For each operation, IP rate limiters should all be applied",
+			hCfg: &HandlerConfig{
+				GlobalLimitConfig: GlobalLimitConfig{
+					Mode: ModeEnforcing,
+					ReadWriteConfig: ReadWriteConfig{
+						ReadConfig:  multilimiter.LimiterConfig{Rate: 1, Burst: 1},
+						WriteConfig: multilimiter.LimiterConfig{Rate: 1, Burst: 1},
+					},
+				},
+			},
+			ipCfg: &IPLimitConfig{
+				Mode: ModeEnforcing,
+				GlobalConfig: ReadWriteConfig{
+					ReadConfig:  multilimiter.LimiterConfig{Rate: 1, Burst: 1},
+					WriteConfig: multilimiter.LimiterConfig{Rate: 1, Burst: 1},
+				},
+				PerCategoryConfig: map[OperationCategory]ReadWriteConfig{
+					"test": {
+						ReadConfig:  multilimiter.LimiterConfig{Rate: 1, Burst: 1},
+						WriteConfig: multilimiter.LimiterConfig{Rate: 1, Burst: 1},
+					},
+					"category": {
+						ReadConfig:  multilimiter.LimiterConfig{Rate: 1, Burst: 1},
+						WriteConfig: multilimiter.LimiterConfig{Rate: 1, Burst: 1},
+					},
+				},
+			},
+			op: Operation{
+				Name:       "foo/bar",
+				SourceAddr: net.TCPAddrFromAddrPort(netip.MustParseAddrPort("127.0.0.1:1234")),
+				Type:       0,
+				Category:   "test",
+			},
+			assertFunc: func(mockRateLimiter *multilimiter.MockRateLimiter, cfg *IPLimitConfig, allow bool, throttledLimits []limit) {
+				mockRateLimiter.AssertNumberOfCalls(t, "UpdateConfig", 6)
+				mockRateLimiter.AssertCalled(t, "UpdateConfig", cfg.GlobalConfig.ReadConfig, []byte("global.ip.read"))
+				mockRateLimiter.AssertCalled(t, "UpdateConfig", cfg.GlobalConfig.WriteConfig, []byte("global.ip.write"))
+				mockRateLimiter.AssertCalled(t, "UpdateConfig", cfg.PerCategoryConfig["test"].ReadConfig, []byte("global.ip.read♣test"))
+				mockRateLimiter.AssertCalled(t, "UpdateConfig", cfg.PerCategoryConfig["test"].WriteConfig, []byte("global.ip.write♣test"))
+				mockRateLimiter.AssertCalled(t, "UpdateConfig", cfg.PerCategoryConfig["category"].ReadConfig, []byte("global.ip.read♣test"))
+				mockRateLimiter.AssertCalled(t, "UpdateConfig", cfg.PerCategoryConfig["category"].WriteConfig, []byte("global.ip.write♣test"))
+				mockRateLimiter.AssertNumberOfCalls(t, "DeleteConfig", 0)
+				mockRateLimiter.AssertNumberOfCalls(t, "Allow", 3)
+				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.read"))
+				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.ip.read♣127.0.0.1:1234"))
+				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.ip.read♣test♣127.0.0.1:1234"))
+				assert.Equal(t, allow, false)
+				assert.Equal(t, string(throttledLimits[0].ent.Key()), "global.read♣")
+				assert.Equal(t, string(throttledLimits[1].ent.Key()), "global.ip.read♣test♣127.0.0.1:1234♣")
+			},
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.description, func(t *testing.T) {
+			mockRateLimiter := multilimiter.NewMockRateLimiter(t)
+			mockRateLimiter.On("UpdateConfig", mock.Anything, mock.Anything).Return()
+			mockRateLimiter.On("DeleteConfig", mock.Anything).Maybe().Return()
+			mockRateLimiter.On("Allow", mock.Anything).Return(
+				func(entity multilimiter.LimitedEntity) bool {
+					if string(entity.Key()) == "global.read♣" {
+						return false
+					}
+					if string(entity.Key()) == "global.ip.read♣test♣127.0.0.1:1234♣" {
+						return false
+					}
+					return true
+				},
+			)
+			logger := hclog.NewNullLogger()
+			delegate := NewMockLeaderStatusProvider(t)
+			delegate.On("IsLeader").Return(true).Maybe()
+			handler := NewHandlerWithLimiter(*tc.hCfg, mockRateLimiter, logger)
+			assert.EqualValues(t, *handler.ipCfg.Load(), IPLimitConfig{})
+			handler.Register(delegate)
+			mockRateLimiter.Calls = nil
+			handler.UpdateIPConfig(*tc.ipCfg)
+			allow, throttledLimits := handler.allowAllLimits(handler.limits(tc.op))
+			tc.assertFunc(mockRateLimiter, tc.ipCfg, allow, throttledLimits)
+		})
+	}
+}
