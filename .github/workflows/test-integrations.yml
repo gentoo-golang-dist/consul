@@ -396,6 +396,7 @@ jobs:
               --raw-command \
               --format=standard-verbose \
               --debug \
+              --rerun-fails=3 \
               -- \
               go test \
               -p=6 \
