@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/api"
+
 	libassert "github.com/hashicorp/consul/test/integration/consul-container/libs/assert"
 	libcluster "github.com/hashicorp/consul/test/integration/consul-container/libs/cluster"
 	libservice "github.com/hashicorp/consul/test/integration/consul-container/libs/service"
@@ -57,8 +58,8 @@ func TestRoutingToServiceInDifferentNamespaceWithoutSpecifyingNamepsaceFails(t *
 	cluster, _, _ := libtopology.NewCluster(t, clusterConfig)
 	client := cluster.Agents[0].GetClient()
 
-	gwNamespace := createNamespace(t, client)
-	svcNamespace := createNamespace(t, client)
+	gwNamespace := getOrCreateNamespace(t, client)
+	svcNamespace := getOrCreateNamespace(t, client)
 	_, _, err := libservice.CreateAndRegisterStaticServerAndSidecar(cluster.Agents[0], &libservice.ServiceOpts{
 		Name:      serviceOneName,
 		ID:        serviceOneName,
@@ -194,7 +195,7 @@ func TestHTTPRouteNormalizingNamespaces(t *testing.T) {
 	cluster, _, _ := libtopology.NewCluster(t, clusterConfig)
 	client := cluster.Agents[0].GetClient()
 
-	namespace := createNamespace(t, client)
+	namespace := getOrCreateNamespace(t, client)
 
 	_, _, err := libservice.CreateAndRegisterStaticServerAndSidecar(cluster.Agents[0], &libservice.ServiceOpts{
 		Name:      serviceName,
@@ -344,9 +345,9 @@ func TestHTTPRoutePathRewriteWithMultipleNamespaces(t *testing.T) {
 	fooUnrewritten := "/foo"
 	barUnrewritten := "/bar"
 
-	gwNamespace := createNamespace(t, client)
-	barNamespace := createNamespace(t, client)
-	fooNamespace := createNamespace(t, client)
+	gwNamespace := getOrCreateNamespace(t, client)
+	barNamespace := getOrCreateNamespace(t, client)
+	fooNamespace := getOrCreateNamespace(t, client)
 
 	_, _, err := libservice.CreateAndRegisterStaticServerAndSidecar(cluster.Agents[0], &libservice.ServiceOpts{
 		Name:      fooName,
@@ -570,10 +571,10 @@ func TestHTTPRouteParentRefChangeWithMultipleNamespaces(t *testing.T) {
 	client := cluster.Agents[0].GetClient()
 
 	// create a namespace for each gateway and one for the service
-	gwOneNamespace := createNamespace(t, client)
-	routeNS := createNamespace(t, client)
-	gwTwoNamespace := createNamespace(t, client)
-	serviceNamespace := createNamespace(t, client)
+	gwOneNamespace := getOrCreateNamespace(t, client)
+	routeNS := getOrCreateNamespace(t, client)
+	gwTwoNamespace := getOrCreateNamespace(t, client)
+	serviceNamespace := getOrCreateNamespace(t, client)
 
 	_, _, err := libservice.CreateAndRegisterStaticServerAndSidecar(cluster.Agents[0], &libservice.ServiceOpts{
 		Name:      serviceName,
