@@ -39,20 +39,3 @@ func cmdExec(name, binary string, args []string, stdout io.Writer, dir string) e
 
 	return nil
 }
-
-func DockerPS() error {
-	cmd := exec.Command("docker", "ps", "-a")
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("could not run docker ps %q", err)
-	}
-
-	cmd = exec.Command("free", "-m")
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("could not check memory %q", err)
-	}
-
-	return nil
-}

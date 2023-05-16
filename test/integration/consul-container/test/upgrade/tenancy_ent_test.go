@@ -158,7 +158,6 @@ func testLatestGAServersWithCurrentClients_TenancyCRUD(
 		require.NoError(t, err)
 	})
 
-	// TODO: why doesn't this use cluster.StandardUpgrade? maybe this predates it?
 	testutil.RunStep(t, "Check "+tenancyName+" after upgrade", func(t *testing.T) {
 
 		err := cluster.StandardUpgrade(t, context.Background(), utils.GetTargetImageName(), utils.TargetVersion)
