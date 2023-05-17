@@ -268,7 +268,7 @@ func TestAllowIP(t *testing.T) {
 				mockRateLimiter.AssertNumberOfCalls(t, "DeleteConfig", 0)
 				mockRateLimiter.AssertNumberOfCalls(t, "Allow", 2)
 				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.read"))
-				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.ip.read♣127.0.0.1:1234"))
+				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.ip.read♣127.0.0.1"))
 			},
 		},
 		{
@@ -310,8 +310,8 @@ func TestAllowIP(t *testing.T) {
 				mockRateLimiter.AssertNumberOfCalls(t, "DeleteConfig", 0)
 				mockRateLimiter.AssertNumberOfCalls(t, "Allow", 3)
 				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.read"))
-				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.ip.read♣127.0.0.1:1234"))
-				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.ip.read♣test♣127.0.0.1:1234"))
+				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.ip.read♣127.0.0.1"))
+				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.ip.read♣test♣127.0.0.1"))
 			},
 		},
 		{
@@ -353,8 +353,8 @@ func TestAllowIP(t *testing.T) {
 				mockRateLimiter.AssertNumberOfCalls(t, "DeleteConfig", 0)
 				mockRateLimiter.AssertNumberOfCalls(t, "Allow", 3)
 				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.read"))
-				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.ip.read♣127.0.0.1:1234"))
-				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.ip.read♣fake♣127.0.0.1:1234"))
+				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.ip.read♣127.0.0.1"))
+				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.ip.read♣fake♣127.0.0.1"))
 			},
 		},
 		{
@@ -402,8 +402,8 @@ func TestAllowIP(t *testing.T) {
 				mockRateLimiter.AssertNumberOfCalls(t, "DeleteConfig", 0)
 				mockRateLimiter.AssertNumberOfCalls(t, "Allow", 3)
 				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.read"))
-				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.ip.read♣127.0.0.1:1234"))
-				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.ip.read♣test♣127.0.0.1:1234"))
+				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.ip.read♣127.0.0.1"))
+				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.ip.read♣test♣127.0.0.1"))
 			},
 		},
 		{
@@ -523,11 +523,11 @@ func TestAllowAllLimits(t *testing.T) {
 				mockRateLimiter.AssertNumberOfCalls(t, "DeleteConfig", 0)
 				mockRateLimiter.AssertNumberOfCalls(t, "Allow", 3)
 				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.read"))
-				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.ip.read♣127.0.0.1:1234"))
-				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.ip.read♣test♣127.0.0.1:1234"))
+				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.ip.read♣127.0.0.1"))
+				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.ip.read♣test♣127.0.0.1"))
 				assert.Equal(t, allow, false)
 				assert.Equal(t, string(throttledLimits[0].ent.Key()), "global.read♣")
-				assert.Equal(t, string(throttledLimits[1].ent.Key()), "global.ip.read♣test♣127.0.0.1:1234♣")
+				assert.Equal(t, string(throttledLimits[1].ent.Key()), "global.ip.read♣test♣127.0.0.1♣")
 			},
 		},
 	}
@@ -542,7 +542,7 @@ func TestAllowAllLimits(t *testing.T) {
 					if string(entity.Key()) == "global.read♣" {
 						return false
 					}
-					if string(entity.Key()) == "global.ip.read♣test♣127.0.0.1:1234♣" {
+					if string(entity.Key()) == "global.ip.read♣test♣127.0.0.1♣" {
 						return false
 					}
 					return true

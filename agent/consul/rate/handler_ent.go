@@ -6,6 +6,7 @@ package rate
 import (
 	"fmt"
 	"github.com/hashicorp/consul/agent/consul/multilimiter"
+	"net"
 	"reflect"
 )
 
@@ -114,6 +115,16 @@ func (h *Handler) reconcileIPConfig(cfg IPLimitConfig, existing *IPLimitConfig) 
 
 }
 
+func getIP(addr net.Addr) []byte {
+	switch a := addr.(type) {
+	case *net.UDPAddr:
+		return []byte(a.IP.String())
+	case *net.TCPAddr:
+		return []byte(a.IP.String())
+	}
+	return []byte{}
+}
+
 func (h *Handler) ipGlobalLimit(op Operation) *limit {
 	if op.Type == OperationTypeExempt {
 		return nil
@@ -132,10 +143,10 @@ func (h *Handler) ipGlobalLimit(op Operation) *limit {
 	switch op.Type {
 	case OperationTypeRead:
 		lim.desc = IPRateLimiterReadDescLable
-		lim.ent = limitedEntity(multilimiter.Key(globalIPRead, []byte(op.SourceAddr.String())))
+		lim.ent = limitedEntity(multilimiter.Key(globalIPRead, getIP(op.SourceAddr)))
 	case OperationTypeWrite:
 		lim.desc = IPRateLimiterWriteDescLable
-		lim.ent = limitedEntity(multilimiter.Key(globalIPWrite, []byte(op.SourceAddr.String())))
+		lim.ent = limitedEntity(multilimiter.Key(globalIPWrite, getIP(op.SourceAddr)))
 	default:
 		h.logger.Error(fmt.Sprintf("unknown operation type %d", op.Type))
 		return nil
@@ -161,10 +172,10 @@ func (h *Handler) ipCategoryLimit(op Operation) *limit {
 	switch op.Type {
 	case OperationTypeRead:
 		lim.desc = IPRateLimiterReadDescLable
-		lim.ent = limitedEntity(multilimiter.Key(globalIPRead, []byte(op.Category), []byte(op.SourceAddr.String())))
+		lim.ent = limitedEntity(multilimiter.Key(globalIPRead, []byte(op.Category), getIP(op.SourceAddr)))
 	case OperationTypeWrite:
 		lim.desc = IPRateLimiterWriteDescLable
-		lim.ent = limitedEntity(multilimiter.Key(globalIPWrite, []byte(op.Category), []byte(op.SourceAddr.String())))
+		lim.ent = limitedEntity(multilimiter.Key(globalIPWrite, []byte(op.Category), getIP(op.SourceAddr)))
 	default:
 		h.logger.Error(fmt.Sprintf("unknown operation type %d", op.Type))
 		return nil
