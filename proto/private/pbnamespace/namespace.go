@@ -135,3 +135,11 @@ func ACLConfigFromAPI(n *api.NamespaceACLConfig) *NamespaceACLConfig {
 		RoleDefaults:   roleDefaults,
 	}
 }
+
+func (msg *NamespacesResponse) ToAPI() []*api.Namespace {
+	namespaces := make([]*api.Namespace, len(msg.Namespaces))
+	for i, n := range msg.Namespaces {
+		namespaces[i] = n.ToAPI()
+	}
+	return namespaces
+}
