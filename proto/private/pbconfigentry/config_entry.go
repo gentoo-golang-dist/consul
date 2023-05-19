@@ -227,7 +227,6 @@ func ConfigEntryFromStructs(s structs.ConfigEntry) *ConfigEntry {
 		configEntry.Entry = &ConfigEntry_JWTProvider{
 			JWTProvider: &jwtProvider,
 		}
-
 	default:
 		panic(fmt.Sprintf("unable to convert %T to proto", s))
 	}
