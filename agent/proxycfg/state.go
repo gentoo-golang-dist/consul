@@ -28,6 +28,7 @@ const (
 	leafWatchID                        = "leaf"
 	peerTrustBundleIDPrefix            = "peer-trust-bundle:"
 	intentionsWatchID                  = "intentions"
+	jwtProviderID                      = "jwt-provider"
 	serviceListWatchID                 = "service-list"
 	peeringServiceListWatchID          = "peering-service-list:"
 	federationStateListGatewaysWatchID = "federation-state-list-mesh-gateways"
