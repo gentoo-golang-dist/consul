@@ -1,0 +1,184 @@
+//go:build consulent
+// +build consulent
+
+package rate
+
+import (
+	"fmt"
+	"github.com/hashicorp/consul/agent/consul/multilimiter"
+	"net"
+	"reflect"
+)
+
+type IPLimitConfig struct {
+	Mode Mode
+	// GlobalConfig  configures the global rate limiter for read/write operations.
+	GlobalConfig ReadWriteConfig
+
+	PerCategoryConfig map[OperationCategory]ReadWriteConfig
+}
+
+const (
+	IPRateLimiterReadDescLable  = "ip/read"
+	IPRateLimiterWriteDescLable = "ip/write"
+)
+
+func (h *Handler) UpdateIPConfig(cfg IPLimitConfig) {
+	existingCfg := h.ipCfg.Load()
+	h.ipCfg.Store(&cfg)
+	h.reconcileIPConfig(cfg, existingCfg)
+}
+
+func (h *Handler) reconcileIPConfig(cfg IPLimitConfig, existing *IPLimitConfig) {
+
+	if reflect.DeepEqual(existing, &cfg) {
+		h.logger.Warn("UpdateConfig called but configuration has not changed.  Skipping updating the server rate limiter configuration.")
+		return
+	}
+	if isInfRate(cfg.GlobalConfig.WriteConfig) {
+		h.limiter.DeleteConfig(globalIPWrite)
+	} else {
+		if existing == nil || !reflect.DeepEqual(existing.GlobalConfig.WriteConfig, cfg.GlobalConfig.WriteConfig) {
+			h.limiter.UpdateConfig(cfg.GlobalConfig.WriteConfig, globalIPWrite)
+		}
+	}
+	if isInfRate(cfg.GlobalConfig.ReadConfig) {
+		h.limiter.DeleteConfig(globalIPRead)
+	} else {
+		if existing == nil || !reflect.DeepEqual(existing.GlobalConfig.ReadConfig, cfg.GlobalConfig.ReadConfig) {
+
+			h.limiter.UpdateConfig(cfg.GlobalConfig.ReadConfig, globalIPRead)
+		}
+
+	}
+
+	if existing != nil {
+
+		for category, e := range existing.PerCategoryConfig {
+			globalIPReadKey := multilimiter.Key(globalIPRead, []byte(category))
+			globalIPWriteKey := multilimiter.Key(globalIPWrite, []byte(category))
+			c, ok := cfg.PerCategoryConfig[category]
+
+			// if the existing config is not present anymore, delete it
+			if ok {
+				// if Read config is present in the new config update it,
+				// if it's rate.Inf delete it
+				if isInfRate(c.ReadConfig) {
+					h.limiter.DeleteConfig(globalIPReadKey)
+				} else {
+					if !reflect.DeepEqual(e.ReadConfig, c.ReadConfig) {
+						h.limiter.UpdateConfig(cfg.PerCategoryConfig[category].ReadConfig, globalIPReadKey)
+					}
+
+				}
+
+				// if Write config is present in the new config update it,
+				// if it's rate.Inf delete it
+				if isInfRate(c.WriteConfig) {
+					h.limiter.DeleteConfig(globalIPWriteKey)
+				} else {
+					if !reflect.DeepEqual(e.WriteConfig, c.WriteConfig) {
+						h.limiter.UpdateConfig(cfg.PerCategoryConfig[category].WriteConfig, globalIPWriteKey)
+					}
+
+				}
+			} else {
+				h.limiter.DeleteConfig(globalIPReadKey)
+				h.limiter.DeleteConfig(globalIPWriteKey)
+			}
+		}
+
+		// add all missing configs from the existing now
+		for category, c := range cfg.PerCategoryConfig {
+			_, ok := existing.PerCategoryConfig[category]
+			if !ok {
+				globalIPReadKey := multilimiter.Key(globalIPRead, []byte(category))
+				globalIPWriteKey := multilimiter.Key(globalIPWrite, []byte(category))
+				if !isInfRate(c.ReadConfig) {
+					h.limiter.UpdateConfig(cfg.PerCategoryConfig[category].ReadConfig, globalIPReadKey)
+				}
+				if !isInfRate(c.WriteConfig) {
+					h.limiter.UpdateConfig(cfg.PerCategoryConfig[category].WriteConfig, globalIPWriteKey)
+				}
+			}
+		}
+	} else {
+
+		// If existing config is nil, no need to reconcile, update with the new config.
+		for k, v := range cfg.PerCategoryConfig {
+			rKey := multilimiter.Key(globalIPRead, []byte(k))
+			wKey := multilimiter.Key(globalIPWrite, []byte(k))
+			h.limiter.UpdateConfig(v.ReadConfig, rKey)
+			h.limiter.UpdateConfig(v.WriteConfig, wKey)
+		}
+	}
+
+}
+
+func getIP(addr net.Addr) []byte {
+	switch a := addr.(type) {
+	case *net.UDPAddr:
+		return []byte(a.IP.String())
+	case *net.TCPAddr:
+		return []byte(a.IP.String())
+	}
+	return []byte{}
+}
+
+func (h *Handler) ipGlobalLimit(op Operation) *limit {
+	if op.Type == OperationTypeExempt {
+		return nil
+	}
+
+	cfg := h.ipCfg.Load()
+	lim := &limit{}
+	if cfg != nil {
+		lim.mode = cfg.Mode
+	}
+
+	if op.SourceAddr == nil {
+		h.logger.Warn(fmt.Sprintf("unknown Source Address"))
+		return nil
+	}
+	switch op.Type {
+	case OperationTypeRead:
+		lim.desc = IPRateLimiterReadDescLable
+		lim.ent = limitedEntity(multilimiter.Key(globalIPRead, getIP(op.SourceAddr)))
+	case OperationTypeWrite:
+		lim.desc = IPRateLimiterWriteDescLable
+		lim.ent = limitedEntity(multilimiter.Key(globalIPWrite, getIP(op.SourceAddr)))
+	default:
+		h.logger.Error(fmt.Sprintf("unknown operation type %d", op.Type))
+		return nil
+	}
+	return lim
+}
+
+func (h *Handler) ipCategoryLimit(op Operation) *limit {
+	if op.Type == OperationTypeExempt || op.Category == "" {
+		return nil
+	}
+
+	cfg := h.ipCfg.Load()
+	lim := &limit{}
+	if cfg != nil {
+		lim.mode = cfg.Mode
+	}
+
+	if op.SourceAddr == nil {
+		h.logger.Warn(fmt.Sprintf("unknown Source Address"))
+		return nil
+	}
+	switch op.Type {
+	case OperationTypeRead:
+		lim.desc = IPRateLimiterReadDescLable
+		lim.ent = limitedEntity(multilimiter.Key(globalIPRead, []byte(op.Category), getIP(op.SourceAddr)))
+	case OperationTypeWrite:
+		lim.desc = IPRateLimiterWriteDescLable
+		lim.ent = limitedEntity(multilimiter.Key(globalIPWrite, []byte(op.Category), getIP(op.SourceAddr)))
+	default:
+		h.logger.Error(fmt.Sprintf("unknown operation type %d", op.Type))
+		return nil
+	}
+	return lim
+}
