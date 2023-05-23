@@ -214,6 +214,7 @@
     "EnterpriseRuntimeConfig": {
         "ACLMSPDisableBootstrap": false,
         "AuditEnabled": false,
+        "AuditRPCEnabled": false,
         "AuditSinks": [],
         "DNSPreferNamespace": false,
         "LicensePath": "",
