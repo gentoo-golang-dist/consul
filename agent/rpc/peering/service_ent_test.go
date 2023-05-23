@@ -163,8 +163,8 @@ func TestPeeringService_List_Partition(t *testing.T) {
 			name: "partition is inferred",
 			req:  &pbpeering.PeeringListRequest{},
 			expect: &pbpeering.PeeringListResponse{
-				Peerings: []*pbpeering.Peering{p},
-				Index:    10,
+				Peerings:       []*pbpeering.Peering{p},
+				OBSOLETE_Index: 10,
 			},
 			expectErr: "",
 		},
@@ -172,8 +172,8 @@ func TestPeeringService_List_Partition(t *testing.T) {
 			name: "requesting default partition works",
 			req:  &pbpeering.PeeringListRequest{Partition: "default"},
 			expect: &pbpeering.PeeringListResponse{
-				Peerings: []*pbpeering.Peering{p},
-				Index:    10,
+				Peerings:       []*pbpeering.Peering{p},
+				OBSOLETE_Index: 10,
 			},
 			expectErr: "",
 		},
@@ -181,8 +181,8 @@ func TestPeeringService_List_Partition(t *testing.T) {
 			name: "returns foo part1",
 			req:  &pbpeering.PeeringListRequest{Partition: "part1"},
 			expect: &pbpeering.PeeringListResponse{
-				Peerings: []*pbpeering.Peering{p1},
-				Index:    11,
+				Peerings:       []*pbpeering.Peering{p1},
+				OBSOLETE_Index: 11,
 			},
 			expectErr: "",
 		},
@@ -190,8 +190,8 @@ func TestPeeringService_List_Partition(t *testing.T) {
 			name: "wildcard queries return data from all partitions",
 			req:  &pbpeering.PeeringListRequest{Partition: "*"},
 			expect: &pbpeering.PeeringListResponse{
-				Peerings: []*pbpeering.Peering{p, p1},
-				Index:    11,
+				Peerings:       []*pbpeering.Peering{p, p1},
+				OBSOLETE_Index: 11,
 			},
 			expectErr: "",
 		},
@@ -277,8 +277,8 @@ func TestPeeringService_List_AclFilteredPartitions(t *testing.T) {
 			req:   &pbpeering.PeeringListRequest{Partition: "*"},
 			token: testTokenSecretPeeringReadAllPartitionsID,
 			expect: &pbpeering.PeeringListResponse{
-				Peerings: []*pbpeering.Peering{p, p1},
-				Index:    11,
+				Peerings:       []*pbpeering.Peering{p, p1},
+				OBSOLETE_Index: 11,
 			},
 		},
 	}
