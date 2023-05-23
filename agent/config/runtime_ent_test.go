@@ -248,7 +248,7 @@ func TestLoad_AuditLoggingConfig(t *testing.T) {
 		content := `
           audit {
             enabled = true
-						rpc_enabled = false
+            rpc_enabled = false
             sink "sinkname" {
               name   = "ignored"
               type   = "file"

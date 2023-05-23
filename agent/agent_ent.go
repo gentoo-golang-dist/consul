@@ -169,10 +169,7 @@ func (a *Agent) writeAuditRPCEvent(method string, stage string) interface{} {
 	}
 	payload.ID = payloadID
 
-	aReq := event.Request{
-		Operation: method,
-	}
-
+	aReq := event.Request{Operation: method}
 	payload.Request = &aReq
 
 	a.WriteEvent(string(event.AuditEvent), payload)
