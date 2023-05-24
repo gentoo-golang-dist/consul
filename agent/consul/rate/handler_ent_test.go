@@ -456,8 +456,9 @@ func TestAllowIP(t *testing.T) {
 			mockRateLimiter.On("DeleteConfig", mock.Anything).Maybe().Return()
 			mockRateLimiter.On("Allow", mock.Anything).Return(func(entity multilimiter.LimitedEntity) bool { return true })
 			logger := hclog.NewNullLogger()
-			delegate := NewMockLeaderStatusProvider(t)
+			delegate := NewMockServersStatusProvider(t)
 			delegate.On("IsLeader").Return(true).Maybe()
+			delegate.On("IsServer", mock.Anything).Return(false).Maybe()
 			handler := NewHandlerWithLimiter(*tc.hCfg, mockRateLimiter, logger)
 			assert.EqualValues(t, *handler.ipCfg.Load(), IPLimitConfig{})
 			handler.Register(delegate)
@@ -549,14 +550,15 @@ func TestAllowAllLimits(t *testing.T) {
 				},
 			)
 			logger := hclog.NewNullLogger()
-			delegate := NewMockLeaderStatusProvider(t)
+			delegate := NewMockServersStatusProvider(t)
 			delegate.On("IsLeader").Return(true).Maybe()
+			delegate.On("IsServer", mock.Anything).Return(false).Maybe()
 			handler := NewHandlerWithLimiter(*tc.hCfg, mockRateLimiter, logger)
 			assert.EqualValues(t, *handler.ipCfg.Load(), IPLimitConfig{})
 			handler.Register(delegate)
 			mockRateLimiter.Calls = nil
 			handler.UpdateIPConfig(*tc.ipCfg)
-			allow, throttledLimits := handler.allowAllLimits(handler.limits(tc.op))
+			allow, throttledLimits := handler.allowAllLimits(handler.limits(tc.op), false)
 			tc.assertFunc(mockRateLimiter, tc.ipCfg, allow, throttledLimits)
 		})
 	}

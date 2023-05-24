@@ -6,6 +6,7 @@ package consul
 import (
 	"context"
 	"fmt"
+	"github.com/hashicorp/consul/agent/configentry"
 	"os"
 	"testing"
 	"time"
@@ -107,10 +108,10 @@ func TestReplication_ConfigSort_Namespaced(t *testing.T) {
 	for name, tc := range cases {
 		tc := tc
 		t.Run(name, func(t *testing.T) {
-			configSort(tc.configs)
+			configentry.SortSlice(tc.configs)
 			require.Equal(t, tc.expect, tc.configs)
 			// and it should be stable
-			configSort(tc.configs)
+			configentry.SortSlice(tc.configs)
 			require.Equal(t, tc.expect, tc.configs)
 		})
 	}
