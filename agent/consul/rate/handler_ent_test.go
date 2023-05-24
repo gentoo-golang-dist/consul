@@ -227,6 +227,7 @@ func TestAllowIP(t *testing.T) {
 		ipCfg       *IPLimitConfig
 		op          Operation
 		assertFunc  func(mockRateLimiter *multilimiter.MockRateLimiter, cfg *IPLimitConfig)
+		IsServer    bool
 	}
 	testCases := []testCase{
 		{
@@ -255,7 +256,7 @@ func TestAllowIP(t *testing.T) {
 			},
 			op: Operation{
 				Name:       "foo/bar",
-				SourceAddr: net.TCPAddrFromAddrPort(netip.MustParseAddrPort("127.0.0.1:1234")),
+				SourceAddr: net.TCPAddrFromAddrPort(netip.MustParseAddrPort("10.0.136.225:33484")),
 				Type:       0,
 				Category:   "",
 			},
@@ -268,7 +269,7 @@ func TestAllowIP(t *testing.T) {
 				mockRateLimiter.AssertNumberOfCalls(t, "DeleteConfig", 0)
 				mockRateLimiter.AssertNumberOfCalls(t, "Allow", 2)
 				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.read"))
-				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.ip.read♣127.0.0.1"))
+				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.ip.read♣10.0.136.225"))
 			},
 		},
 		{
@@ -447,6 +448,48 @@ func TestAllowIP(t *testing.T) {
 				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.read"))
 			},
 		},
+		{
+			description: "IP rate limiter should NOT be applied if request coming from another server",
+			hCfg: &HandlerConfig{
+				GlobalLimitConfig: GlobalLimitConfig{
+					Mode: ModeEnforcing,
+					ReadWriteConfig: ReadWriteConfig{
+						ReadConfig:  multilimiter.LimiterConfig{Rate: 1, Burst: 1},
+						WriteConfig: multilimiter.LimiterConfig{Rate: 1, Burst: 1},
+					},
+				},
+			},
+			ipCfg: &IPLimitConfig{
+				Mode: ModeEnforcing,
+				GlobalConfig: ReadWriteConfig{
+					ReadConfig:  multilimiter.LimiterConfig{Rate: 1, Burst: 1},
+					WriteConfig: multilimiter.LimiterConfig{Rate: 1, Burst: 1},
+				},
+				PerCategoryConfig: map[OperationCategory]ReadWriteConfig{
+					"test": {
+						ReadConfig:  multilimiter.LimiterConfig{Rate: 1, Burst: 1},
+						WriteConfig: multilimiter.LimiterConfig{Rate: 1, Burst: 1},
+					},
+				},
+			},
+			op: Operation{
+				Name:       "foo/bar",
+				SourceAddr: net.TCPAddrFromAddrPort(netip.MustParseAddrPort("10.245.255.1:1234")),
+				Type:       0,
+				Category:   "",
+			},
+			assertFunc: func(mockRateLimiter *multilimiter.MockRateLimiter, cfg *IPLimitConfig) {
+				mockRateLimiter.AssertNumberOfCalls(t, "UpdateConfig", 4)
+				mockRateLimiter.AssertCalled(t, "UpdateConfig", cfg.GlobalConfig.ReadConfig, []byte("global.ip.read"))
+				mockRateLimiter.AssertCalled(t, "UpdateConfig", cfg.GlobalConfig.WriteConfig, []byte("global.ip.write"))
+				mockRateLimiter.AssertCalled(t, "UpdateConfig", cfg.PerCategoryConfig["test"].ReadConfig, []byte("global.ip.read♣test"))
+				mockRateLimiter.AssertCalled(t, "UpdateConfig", cfg.PerCategoryConfig["test"].WriteConfig, []byte("global.ip.write♣test"))
+				mockRateLimiter.AssertNumberOfCalls(t, "DeleteConfig", 0)
+				mockRateLimiter.AssertNumberOfCalls(t, "Allow", 1)
+				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.read"))
+			},
+			IsServer: true,
+		},
 	}
 
 	for _, tc := range testCases {
@@ -458,7 +501,7 @@ func TestAllowIP(t *testing.T) {
 			logger := hclog.NewNullLogger()
 			delegate := NewMockServersStatusProvider(t)
 			delegate.On("IsLeader").Return(true).Maybe()
-			delegate.On("IsServer", mock.Anything).Return(false).Maybe()
+			delegate.On("IsServer", mock.Anything).Return(tc.IsServer).Maybe()
 			handler := NewHandlerWithLimiter(*tc.hCfg, mockRateLimiter, logger)
 			assert.EqualValues(t, *handler.ipCfg.Load(), IPLimitConfig{})
 			handler.Register(delegate)
