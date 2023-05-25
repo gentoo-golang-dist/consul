@@ -1539,6 +1539,10 @@
             "path": "enterprise/license/overview"
           },
           {
+            "title": "Automated entitlement utilization reporting",
+            "path": "enterprise/license/utilization-reporting"
+          },
+          {
             "title": "FAQ",
             "path": "enterprise/license/faq"
           }
