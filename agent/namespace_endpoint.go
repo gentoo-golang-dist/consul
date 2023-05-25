@@ -62,7 +62,6 @@ func (s *HTTPHandlers) NamespaceList(resp http.ResponseWriter, req *http.Request
 	out := pbnamespace.NamespacesResponse{
 		QueryMeta: &pbcommon.QueryMeta{},
 	}
-	defer setMetaProtobuf(resp, out.QueryMeta)
 	if err := s.agent.RPC(req.Context(), "Namespace.List", &args, &out); err != nil {
 		return nil, err
 	}
@@ -84,6 +83,7 @@ func (s *HTTPHandlers) NamespaceList(resp http.ResponseWriter, req *http.Request
 		}
 	}
 
+	setMetaProtobuf(resp, out.QueryMeta)
 	return out.ToAPI(), nil
 }
 
@@ -110,8 +110,6 @@ func (s *HTTPHandlers) namespaceRead(resp http.ResponseWriter, req *http.Request
 		Namespace: &pbnamespace.Namespace{},
 		QueryMeta: &pbcommon.QueryMeta{},
 	}
-	defer setMetaProtobuf(resp, out.QueryMeta)
-
 	if err := s.agent.RPC(req.Context(), "Namespace.Read", &args, &out); err != nil {
 		return nil, err
 	}
@@ -129,6 +127,7 @@ func (s *HTTPHandlers) namespaceRead(resp http.ResponseWriter, req *http.Request
 		}
 	}
 
+	setMetaProtobuf(resp, out.QueryMeta)
 	return out.Namespace.ToAPI(), nil
 }
 
