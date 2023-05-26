@@ -23,6 +23,7 @@ const (
 	FileSink                    SinkType              = "file"
 	JSONSinkFormat              SinkFormat            = "json"
 	HTTPEvent                   PayloadType           = "HTTPEvent"
+	RPCEvent                    PayloadType           = "RPCEvent"
 	StageStart                  Stage                 = "OperationStart"
 	StageComplete               Stage                 = "OperationComplete"
 	VBeta                       Version               = "0"
@@ -45,8 +46,8 @@ type (
 // Here we define some collections used in validating event payloads. The slices are used to print acceptable options
 // for validators, and the sets are used to check membership in validators.
 var (
-	payloadTypes    = []PayloadType{HTTPEvent}
-	payloadTypesSet = map[PayloadType]bool{HTTPEvent: true}
+	payloadTypes    = []PayloadType{HTTPEvent, RPCEvent}
+	payloadTypesSet = map[PayloadType]bool{HTTPEvent: true, RPCEvent: true}
 	stages          = []Stage{StageStart, StageComplete}
 	stageSet        = map[Stage]bool{StageStart: true, StageComplete: true}
 	versions        = []Version{VBeta, V1}
@@ -114,15 +115,16 @@ type AuditPayload struct {
 	Auth      *Auth       `json:"auth"`
 	Request   *Request    `json:"request"`
 	Response  *Response   `json:"response,omitempty"`
-	Stage     string      `json:"stage,omitempty"`
+	Stage     Stage       `json:"stage,omitempty"`
 }
 
 // AuditConfig is used to pass values to an auditor at construction time
 type AuditConfig struct {
-	ctx     context.Context
-	Log     hclog.Logger
-	Enabled bool
-	Sinks   []AuditSink
+	ctx        context.Context
+	Log        hclog.Logger
+	Enabled    bool
+	Sinks      []AuditSink
+	RPCEnabled bool
 }
 
 // auditor is used to provide runtime configuration for the auditor.

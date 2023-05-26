@@ -26,6 +26,7 @@ func (b *builder) BuildEnterpriseRuntimeConfig(rt *RuntimeConfig, c *Config) err
 		DNSPreferNamespace:     boolVal(c.DNS.PreferNamespace),
 		ACLMSPDisableBootstrap: boolValWithDefault(c.ACL.MSPDisableBootstrap, false),
 		AuditEnabled:           boolVal(c.Audit.Enabled),
+		AuditRPCEnabled:        boolVal(c.Audit.RPCEnabled),
 		LicensePath:            stringVal(c.LicensePath),
 		LicensePollBaseTime:    b.durationVal("license_poll_base_time", c.LicensePollBaseTime),
 		LicensePollMaxTime:     b.durationVal("license_poll_max_time", c.LicensePollMaxTime),
@@ -111,6 +112,10 @@ func (b *builder) validateEnterpriseConfig(cfg RuntimeConfig) error {
 	// Validate that AuditEnabled can only be true if ACLs are enabled
 	if cfg.AuditEnabled && !cfg.ACLsEnabled {
 		return fmt.Errorf("audit.enabled cannot be true if ACLs are disabled")
+	}
+
+	if cfg.AuditRPCEnabled && !cfg.AuditEnabled {
+		return fmt.Errorf("audit.rpc_enabled cannot be true if audits are disabled")
 	}
 
 	err := validateAuditSinks(cfg.AuditSinks)
