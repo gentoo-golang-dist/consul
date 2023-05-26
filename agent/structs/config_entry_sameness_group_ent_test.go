@@ -75,7 +75,19 @@ func TestSamenessGroupConfigEntry_Validate_Enterprise(t *testing.T) {
 			},
 		},
 		{
-			name: "the local partition isn't included",
+			name: "the local default partition isn't included",
+			entry: SamenessGroupConfigEntry{
+				Name:           "sg1",
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: ""},
+				Members: []SamenessGroupMember{
+					{Peer: "test"},
+					{Partition: "thingy"},
+				},
+			},
+			expectErr: "the local partition must be a member of sameness groups",
+		},
+		{
+			name: "the local non-default partition isn't included",
 			entry: SamenessGroupConfigEntry{
 				Name:           "sg1",
 				EnterpriseMeta: acl.EnterpriseMeta{Partition: "blah"},

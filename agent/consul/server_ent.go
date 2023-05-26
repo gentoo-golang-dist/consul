@@ -514,6 +514,8 @@ func (s *Server) updateReportingConfig(config ReloadableConfig) {
 		s.config.Reporting.License.Enabled = *reportingEnvVar
 	}
 
+	s.logger.Info("Reporting", "Enabled", s.config.Reporting.License.Enabled)
+
 	// ensure we toggle reporting agent state on config change
 	if s.reportingManager != nil {
 		if s.config.Reporting.License.Enabled {

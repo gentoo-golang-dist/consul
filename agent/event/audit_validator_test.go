@@ -208,6 +208,44 @@ func TestAuditValidator_Process(t *testing.T) {
 			},
 			wantErr: true,
 		},
+		{
+			name: "passes for RPCEvent despite missing some fields",
+			args: args{
+				e: &eventlogger.Event{
+					Type:      "audit",
+					CreatedAt: testTime,
+					Payload: AuditPayload{
+						ID:        "1rr8a68b-714d-4b7a-8599-c8bd98a032b2",
+						Version:   V1,
+						Type:      RPCEvent,
+						Timestamp: testTime,
+						Auth:      nil,
+						Request: &Request{
+							Operation: "Catalog.Register",
+							Endpoint:  "",
+						},
+						Stage: StageComplete,
+					},
+				},
+			},
+			want: &eventlogger.Event{
+				Type:      "audit",
+				CreatedAt: testTime,
+				Payload: AuditPayload{
+					ID:        "1rr8a68b-714d-4b7a-8599-c8bd98a032b2",
+					Version:   V1,
+					Type:      RPCEvent,
+					Timestamp: testTime,
+					Auth:      nil,
+					Request: &Request{
+						Operation: "Catalog.Register",
+						Endpoint:  "",
+					},
+					Stage: StageComplete,
+				},
+			},
+			wantErr: false,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

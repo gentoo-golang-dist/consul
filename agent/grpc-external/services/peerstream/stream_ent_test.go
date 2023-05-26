@@ -13,6 +13,7 @@ import (
 	"github.com/hashicorp/consul/proto/private/pbpartition"
 	"github.com/hashicorp/consul/proto/private/pbpeerstream"
 	"github.com/hashicorp/consul/proto/private/pbservice"
+	"github.com/hashicorp/consul/proto/private/prototest"
 	"github.com/stretchr/testify/require"
 )
 
@@ -217,6 +218,20 @@ func Test_processResponse_ExportedServiceUpdates_Enterprise(t *testing.T) {
 			},
 			expect: map[structs.ServiceName]structs.CheckServiceNodes{},
 		},
+		// This last case is simply done so that we can test that the
+		// `ExportedServiceList` update at the bottom of this function
+		// actually un-exports namespaced services correctly.
+		{
+			name:             "re-upsert service instance in non-default namespace",
+			exportedServices: []string{apiLocalSN.String(), apiLocalSN2.String()},
+			inputServiceName: structs.NewServiceName("api", &remoteMeta2),
+			input: &pbpeerstream.ExportedService{
+				Nodes: []*pbservice.CheckServiceNode{inputApiNS2},
+			},
+			expect: map[structs.ServiceName]structs.CheckServiceNodes{
+				structs.NewServiceName("api", &localMeta2): {expectApiNS2},
+			},
+		},
 	}
 
 	srv, store := newTestServer(t, func(c *Config) {
@@ -232,5 +247,39 @@ func Test_processResponse_ExportedServiceUpdates_Enterprise(t *testing.T) {
 		Name:      localMeta2.Namespace,
 		Partition: localMeta2.Partition,
 	}, true))
-	processResponse_ExportedServiceUpdates(t, srv, store, localMeta2, peerName, tests)
+
+	// Ensure that service updates are handled correctly
+	mst := processResponse_ExportedServiceUpdates(t, srv, store, localMeta2, peerName, tests)
+	require.NotNil(t, mst)
+
+	// Make sure we still have the "api" service listed
+	wildcardNS := acl.NewEnterpriseMetaWithPartition(localMeta2.Partition, acl.WildcardName)
+	_, allServices, err := srv.GetStore().ServiceList(nil, &wildcardNS, peerName)
+	require.NoError(t, err)
+	require.Equal(t, structs.ServiceList{
+		structs.NewServiceName("api", &localMeta2),
+	}, allServices)
+
+	// Ensure that broadcasting a new list without the "api" service removes it from the state store.
+	changeExportsResp := &pbpeerstream.ReplicationMessage_Response{
+		ResourceURL: pbpeerstream.TypeURLExportedServiceList,
+		ResourceID:  subExportedServiceList,
+		Operation:   pbpeerstream.Operation_OPERATION_UPSERT,
+		Resource:    makeAnyPB(t, &pbpeerstream.ExportedServiceList{}),
+		Nonce:       "123",
+	}
+	reply, err := srv.processResponse(peerName, localMeta2.Partition, mst, changeExportsResp)
+	require.NoError(t, err)
+	prototest.AssertDeepEqual(t, &pbpeerstream.ReplicationMessage{
+		Payload: &pbpeerstream.ReplicationMessage_Request_{
+			Request: &pbpeerstream.ReplicationMessage_Request{
+				ResourceURL:   pbpeerstream.TypeURLExportedServiceList,
+				ResponseNonce: "123",
+			},
+		},
+	}, reply)
+
+	_, allServices, err = srv.GetStore().ServiceList(nil, &wildcardNS, peerName)
+	require.NoError(t, err)
+	require.Len(t, allServices, 0)
 }

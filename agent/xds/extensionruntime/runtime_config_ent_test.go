@@ -57,7 +57,8 @@ func TestGetRuntimeConfigurations_TerminatingGateway(t *testing.T) {
 						"InvocationMode": "asynchronous",
 					},
 				},
-				ServiceName: webService,
+				ServiceName:           webService,
+				IsSourcedFromUpstream: true,
 				Upstreams: map[api.CompoundServiceName]*extensioncommon.UpstreamData{
 					apiService: {
 						SNI: map[string]struct{}{
@@ -208,7 +209,8 @@ func TestGetRuntimeConfigurations_ConnectProxy(t *testing.T) {
 								"PayloadPassthrough": true,
 							},
 						},
-						ServiceName: dbService,
+						ServiceName:           dbService,
+						IsSourcedFromUpstream: true,
 						Upstreams: map[api.CompoundServiceName]*extensioncommon.UpstreamData{
 							cacheService: {
 								SNI: map[string]struct{}{
@@ -244,7 +246,8 @@ func TestGetRuntimeConfigurations_ConnectProxy(t *testing.T) {
 								"PayloadPassthrough": true,
 							},
 						},
-						ServiceName: dbService,
+						ServiceName:           dbService,
+						IsSourcedFromUpstream: true,
 						Upstreams: map[api.CompoundServiceName]*extensioncommon.UpstreamData{
 							cacheService: {
 								SNI: map[string]struct{}{
@@ -281,8 +284,9 @@ func TestGetRuntimeConfigurations_ConnectProxy(t *testing.T) {
 								"PayloadPassthrough": true,
 							},
 						},
-						ServiceName: webService,
-						LocalUpstreams: map[api.CompoundServiceName]*extensioncommon.UpstreamData{
+						ServiceName:           webService,
+						IsSourcedFromUpstream: false,
+						Upstreams: map[api.CompoundServiceName]*extensioncommon.UpstreamData{
 							cacheService: {
 								SNI: map[string]struct{}{
 									"cache.foo.zap.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul": {},

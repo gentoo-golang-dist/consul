@@ -6,6 +6,7 @@ package rate
 import (
 	"fmt"
 	"github.com/hashicorp/consul/agent/consul/multilimiter"
+	"github.com/hashicorp/consul/agent/metadata"
 	"reflect"
 )
 
@@ -120,22 +121,22 @@ func (h *Handler) ipGlobalLimit(op Operation) *limit {
 	}
 
 	cfg := h.ipCfg.Load()
-	lim := &limit{}
+	lim := &limit{applyOnServer: false}
 	if cfg != nil {
 		lim.mode = cfg.Mode
 	}
 
 	if op.SourceAddr == nil {
-		h.logger.Warn(fmt.Sprintf("unknown Source Address"))
+		h.logger.Warn("unknown Source Address (ip global)", "op", op)
 		return nil
 	}
 	switch op.Type {
 	case OperationTypeRead:
 		lim.desc = IPRateLimiterReadDescLable
-		lim.ent = limitedEntity(multilimiter.Key(globalIPRead, []byte(op.SourceAddr.String())))
+		lim.ent = limitedEntity(multilimiter.Key(globalIPRead, metadata.GetIP(op.SourceAddr)))
 	case OperationTypeWrite:
 		lim.desc = IPRateLimiterWriteDescLable
-		lim.ent = limitedEntity(multilimiter.Key(globalIPWrite, []byte(op.SourceAddr.String())))
+		lim.ent = limitedEntity(multilimiter.Key(globalIPWrite, metadata.GetIP(op.SourceAddr)))
 	default:
 		h.logger.Error(fmt.Sprintf("unknown operation type %d", op.Type))
 		return nil
@@ -149,22 +150,22 @@ func (h *Handler) ipCategoryLimit(op Operation) *limit {
 	}
 
 	cfg := h.ipCfg.Load()
-	lim := &limit{}
+	lim := &limit{applyOnServer: false}
 	if cfg != nil {
 		lim.mode = cfg.Mode
 	}
 
 	if op.SourceAddr == nil {
-		h.logger.Warn(fmt.Sprintf("unknown Source Address"))
+		h.logger.Warn("unknown Source Address (ip category)", "op", op)
 		return nil
 	}
 	switch op.Type {
 	case OperationTypeRead:
 		lim.desc = IPRateLimiterReadDescLable
-		lim.ent = limitedEntity(multilimiter.Key(globalIPRead, []byte(op.Category), []byte(op.SourceAddr.String())))
+		lim.ent = limitedEntity(multilimiter.Key(globalIPRead, []byte(op.Category), metadata.GetIP(op.SourceAddr)))
 	case OperationTypeWrite:
 		lim.desc = IPRateLimiterWriteDescLable
-		lim.ent = limitedEntity(multilimiter.Key(globalIPWrite, []byte(op.Category), []byte(op.SourceAddr.String())))
+		lim.ent = limitedEntity(multilimiter.Key(globalIPWrite, []byte(op.Category), metadata.GetIP(op.SourceAddr)))
 	default:
 		h.logger.Error(fmt.Sprintf("unknown operation type %d", op.Type))
 		return nil
