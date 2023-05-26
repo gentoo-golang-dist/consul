@@ -18,6 +18,7 @@ import (
 	aclglue "github.com/hashicorp/consul/agent/consul/acl-glue"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/lib/maps"
 	"github.com/hashicorp/consul/proto/private/pbnamespace"
 	"github.com/hashicorp/consul/proto/private/pbpartition"
 	"github.com/hashicorp/consul/sdk/testutil"
@@ -121,9 +122,10 @@ func TestACL_Enterprise_filterServices(t *testing.T) {
 	// Create some services
 	fill := func() structs.Services {
 		return structs.Services{
-			"service1": []string{},
-			"service2": []string{},
-			"consul":   []string{},
+			"service1":               []string{},
+			"service1-sidecar-proxy": []string{},
+			"service2":               []string{},
+			"consul":                 []string{},
 		}
 	}
 
@@ -134,7 +136,7 @@ func TestACL_Enterprise_filterServices(t *testing.T) {
 		filt := New(acl.AllowAll(), testutil.Logger(t))
 		services := fill()
 		filt.filterServices(services, &fooMeta)
-		require.Len(t, services, 3)
+		require.Len(t, services, 4)
 	})
 
 	// Try restrictive filtering.
@@ -165,7 +167,8 @@ func TestACL_Enterprise_filterServices(t *testing.T) {
 		filt := buildACLFilter(t, `service_prefix "service" { policy = "read" }`, "foo", aclConfig)
 		services := fill()
 		filt.filterServices(services, &fooMeta)
-		require.Len(t, services, 2, "should have filtered only `consul")
+		expected := []string{"service1", "service1-sidecar-proxy", "service2"}
+		require.ElementsMatch(t, maps.SliceOfKeys(services), expected, "should have filtered only `consul")
 	})
 
 	t.Run("exported cross-partition", func(t *testing.T) {
@@ -200,8 +203,8 @@ func TestACL_Enterprise_filterServices(t *testing.T) {
 		}`, "default", aclConfig)
 		services := fill()
 		filt.filterServices(services, structs.DefaultEnterpriseMetaInPartition("bar"))
-		require.Len(t, services, 1, "should have kept only 'service1'")
-		require.Contains(t, services, "service1")
+		expected := []string{"service1", "service1-sidecar-proxy"}
+		require.ElementsMatch(t, maps.SliceOfKeys(services), expected)
 	})
 }
 

@@ -420,6 +420,17 @@ func (q QueryBackend) String() string {
 	}
 }
 
+func QueryBackendFromString(s string) QueryBackend {
+	switch s {
+	case "blocking-query":
+		return QueryBackendBlocking
+	case "streaming":
+		return QueryBackendStreaming
+	default:
+		return QueryBackendBlocking
+	}
+}
+
 // QueryMeta allows a query response to include potentially
 // useful metadata about a query
 type QueryMeta struct {
@@ -1269,6 +1280,8 @@ type ServiceAddress struct {
 func (a ServiceAddress) ToAPIServiceAddress() api.ServiceAddress {
 	return api.ServiceAddress{Address: a.Address, Port: a.Port}
 }
+
+const SidecarProxySuffix = "-sidecar-proxy"
 
 // NodeService is a service provided by a node
 type NodeService struct {
@@ -2306,6 +2319,11 @@ type PeeredServiceName struct {
 
 func (psn PeeredServiceName) String() string {
 	return fmt.Sprintf("%v:%v", psn.ServiceName.String(), psn.Peer)
+}
+
+type ServiceNameWithSamenessGroup struct {
+	SamenessGroup string
+	ServiceName
 }
 
 type ServiceName struct {
