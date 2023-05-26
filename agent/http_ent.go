@@ -180,7 +180,7 @@ func (s *HTTPHandlers) auditReq(req *http.Request) interface{} {
 		Version:   event.V1,
 		Type:      event.HTTPEvent,
 		Timestamp: time.Now(),
-		Stage:     "OperationStart",
+		Stage:     event.StageStart,
 	}
 
 	payloadID, err := uuid.GenerateUUID()
@@ -264,7 +264,7 @@ func (s *HTTPHandlers) auditResp(reqPayload interface{}, httpCode int) {
 		Version:   event.V1,
 		Type:      event.HTTPEvent,
 		Timestamp: time.Now(),
-		Stage:     "OperationComplete",
+		Stage:     event.StageComplete,
 		Auth:      req.Auth,
 		Request:   req.Request,
 		Response:  &aResp,

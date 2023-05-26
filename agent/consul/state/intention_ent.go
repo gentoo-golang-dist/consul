@@ -44,7 +44,6 @@ func getSimplifiedIntentions(
 	tx ReadTxn,
 	ws memdb.WatchSet,
 	ixns structs.Intentions,
-	entMeta acl.EnterpriseMeta,
 ) (uint64, structs.Intentions, error) {
 	var maxIdx uint64
 	var final structs.Intentions
@@ -55,29 +54,42 @@ func getSimplifiedIntentions(
 		missing    bool
 	}
 
-	sgMappings := make(map[string]mapping)
+	type sgIdentifier struct {
+		name      string
+		partition string
+	}
+
+	sgMappings := make(map[sgIdentifier]mapping)
 
 	for _, ixn := range ixns {
-		sgName := ixn.SourceSamenessGroup
-
-		if sgName == "" {
+		// Don't expand non-sameness group intentions.
+		if ixn.SourceSamenessGroup == "" {
 			final = append(final, ixn)
 			continue
 		}
 
-		sgMapping := sgMappings[sgName]
+		id := sgIdentifier{
+			name: ixn.SourceSamenessGroup,
+			// Intentions are saved in the destination partition, so the sameness group associated
+			// with them is also in the destination partition.
+			partition: ixn.DestinationPartitionOrDefault(),
+		}
 
+		sgMapping, ok := sgMappings[id]
+
+		// Don't refetch a sameness group that was missing in a previous iteration. We also
+		// skip this intention because it can't be simplified.
 		if sgMapping.missing {
 			continue
 		}
 
-		if _, ok := sgMappings[sgName]; ok {
+		if ok {
 			sgMapping.intentions = append(sgMapping.intentions, ixn)
-			sgMappings[sgName] = sgMapping
+			sgMappings[id] = sgMapping
 			continue
 		}
 
-		idx, sg, err := getSamenessGroupConfigEntryTxn(tx, ws, ixn.SourceSamenessGroup, nil, entMeta.PartitionOrDefault())
+		idx, sg, err := getSamenessGroupConfigEntryTxn(tx, ws, id.name, nil, id.partition)
 		if err != nil {
 			return 0, nil, err
 		}
@@ -87,14 +99,16 @@ func getSimplifiedIntentions(
 		// Skip missing sameness groups.
 		if sg == nil {
 			sgMapping.missing = true
-			sgMappings[sgName] = sgMapping
+			sgMappings[id] = sgMapping
 			continue
 		}
 
 		sgMapping.members = sg.AllMembers()
 		sgMapping.intentions = append(sgMapping.intentions, ixn)
-		sgMappings[sgName] = sgMapping
+		sgMappings[id] = sgMapping
 	}
+
+	var sgIxns structs.Intentions
 
 	for _, sgMapping := range sgMappings {
 		if sgMapping.missing {
@@ -126,14 +140,16 @@ func getSimplifiedIntentions(
 				copied.SourceSamenessGroup = ""
 				if m.Peer != "" {
 					copied.SourcePeer = m.Peer
-					copied.SourcePartition = acl.PartitionOrDefault("")
+					copied.SourcePartition = ""
 				} else {
 					copied.SourcePartition = m.Partition
 				}
-				final = append(final, copied)
+				sgIxns = append(sgIxns, copied)
 			}
 		}
 	}
+
+	final = append(final, sgIxns...)
 
 	return maxIdx, final, nil
 }

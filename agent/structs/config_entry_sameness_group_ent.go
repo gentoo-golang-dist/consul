@@ -32,11 +32,11 @@ func (s *SamenessGroupConfigEntry) Validate() error {
 
 	seenMembers := make(map[SamenessGroupMember]struct{})
 	for _, member := range allMembers {
-		if partition == acl.PartitionOrDefault(member.Partition) {
-			includesLocal = true
-		}
 		if err := member.validate(); err != nil {
 			return err
+		}
+		if partition == member.Partition {
+			includesLocal = true
 		}
 		if _, ok := seenMembers[member]; ok {
 			return fmt.Errorf("sameness group members must be unique")

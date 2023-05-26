@@ -217,8 +217,8 @@ func validateNonNegativeFieldVals(r *RateLimitIPConfigEntry) error {
 	if r.ReadRate < 0 {
 		return errors.New("Read rate can not be negative")
 	}
-	if r.WriteRate < 0 {
-		return errors.New("Write rate can not be negative")
+	if r.WriteRate <= 0 {
+		return errors.New("Write rate can not be non-positive")
 	}
 
 	return r.ForEachCategory(func(name string, v *ReadWriteRatesConfig) error {

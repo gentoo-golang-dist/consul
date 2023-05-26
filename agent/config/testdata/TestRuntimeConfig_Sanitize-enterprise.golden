@@ -214,6 +214,7 @@
     "EnterpriseRuntimeConfig": {
         "ACLMSPDisableBootstrap": false,
         "AuditEnabled": false,
+        "AuditRPCEnabled": false,
         "AuditSinks": [],
         "DNSPreferNamespace": false,
         "LicensePath": "",
@@ -356,6 +357,7 @@
     "ServerMode": false,
     "ServerName": "",
     "ServerPort": 0,
+    "ServerRejoinAgeMax": "168h0m0s",
     "Services": [
         {
             "Address": "",

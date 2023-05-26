@@ -462,7 +462,7 @@ func TestHTTP_Namespace_List(t *testing.T) {
 	raw, err := a.srv.NamespaceList(resp, req)
 	require.NoError(t, err)
 	require.NotNil(t, raw)
-	namespaces, ok := raw.([]*pbnamespace.Namespace)
+	namespaces, ok := raw.([]*api.Namespace)
 	require.True(t, ok)
 	require.Len(t, namespaces, 3)
 

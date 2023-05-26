@@ -442,11 +442,9 @@ func TestHealth_Enterprise_ACLs(t *testing.T) {
 			req.Connect = true
 		})
 		// this RPC endpoint doesn't pre-check ACLs (in general) but instead filters the result set
-		require.NoError(t, err)
+		require.ErrorContains(t, err, "Permission denied")
 		// even when the internal list of nodes is empty the outer indexing information should be not nil)
-		require.NotNil(t, serviceNodes)
-		// the internal list of services nodes should be empty
-		require.Empty(t, serviceNodes.Nodes)
+		require.Nil(t, serviceNodes)
 	})
 
 	t.Run("connect-service-nodes-allowed", func(t *testing.T) {

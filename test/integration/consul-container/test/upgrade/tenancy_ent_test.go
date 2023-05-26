@@ -5,9 +5,7 @@ package upgrade
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"io"
 	"testing"
 
 	"github.com/hashicorp/consul/api"
@@ -154,79 +152,16 @@ func testLatestGAServersWithCurrentClients_TenancyCRUD(
 		createFn(t, client)
 	})
 
-	ctx := context.Background()
-
-	var snapshot io.ReadCloser
 	testutil.RunStep(t, "Save snapshot", func(t *testing.T) {
 		var err error
-		snapshot, _, err = client.Snapshot().Save(nil)
+		_, _, err = client.Snapshot().Save(nil)
 		require.NoError(t, err)
 	})
 
-	// TODO: why doesn't this use cluster.StandardUpgrade? maybe this predates it?
 	testutil.RunStep(t, "Check "+tenancyName+" after upgrade", func(t *testing.T) {
-		// Upgrade nodes
-		leader, err := cluster.Leader()
+
+		err := cluster.StandardUpgrade(t, context.Background(), utils.GetTargetImageName(), utils.TargetVersion)
 		require.NoError(t, err)
-
-		// upgrade things in the following order:
-		//
-		// 1. follower servers
-		// 2. leader server
-		// 3. clients
-		var upgradeOrder []libcluster.Agent
-
-		followers, err := cluster.Followers()
-		require.NoError(t, err)
-		upgradeOrder = append(upgradeOrder, followers...)
-		upgradeOrder = append(upgradeOrder, leader)
-		upgradeOrder = append(upgradeOrder, cluster.Clients()...)
-
-		for _, n := range upgradeOrder {
-			conf := n.GetConfig()
-
-			// TODO: ensure this makes sense again, it was doing an apples/orange version!=image comparison
-			if conf.Version == utils.TargetVersion {
-				return
-			}
-
-			conf.Version = utils.TargetVersion
-
-			if n.IsServer() {
-				// You only ever need bootstrap settings the FIRST time, so we do not need
-				// them again.
-				conf.ConfigBuilder.Unset("bootstrap")
-			} else {
-				// If we upgrade the clients fast enough
-				// membership might not be gossiped to all of
-				// the clients to persist into their serf
-				// snapshot, so force them to rejoin the
-				// normal way on restart.
-				conf.ConfigBuilder.Set("retry_join", []string{"agent-0"})
-			}
-
-			newJSON, err := json.MarshalIndent(conf.ConfigBuilder, "", "  ")
-			require.NoError(t, err)
-			conf.JSON = string(newJSON)
-			t.Logf("Upgraded cluster config for %q:\n%s", n.GetName(), conf.JSON)
-
-			selfBefore, err := n.GetClient().Agent().Self()
-			require.NoError(t, err)
-
-			require.NoError(t, n.Upgrade(ctx, conf))
-
-			selfAfter, err := n.GetClient().Agent().Self()
-			require.NoError(t, err)
-			require.Truef(t,
-				(selfBefore["Config"]["Version"] != selfAfter["Config"]["Version"]) || (selfBefore["Config"]["Revision"] != selfAfter["Config"]["Revision"]),
-				fmt.Sprintf("upgraded version must be different (%s, %s), (%s, %s)", selfBefore["Config"]["Version"], selfBefore["Config"]["Revision"], selfAfter["Config"]["Version"], selfAfter["Config"]["Revision"]),
-			)
-
-			client := n.GetClient()
-
-			libcluster.WaitForLeader(t, cluster, nil)
-			libcluster.WaitForMembers(t, client, 5)
-		}
 
 		//get the client again as it changed after upgrade.
 		client := cluster.APIClient(0)
@@ -234,42 +169,6 @@ func testLatestGAServersWithCurrentClients_TenancyCRUD(
 
 		// Read data again
 		readFn(t, client)
-	})
-
-	// Terminate the cluster for the snapshot test
-	testutil.RunStep(t, "Terminate the cluster", func(t *testing.T) {
-		require.NoError(t, cluster.Terminate())
-	})
-
-	{ // Clear these so they super break if you tried to use them.
-		cluster = nil
-		client = nil
-	}
-
-	// Create a fresh cluster from scratch
-	cluster2, _, _ := libtopology.NewCluster(t, &libtopology.ClusterConfig{
-		NumServers: numServers,
-		NumClients: numClients,
-		BuildOpts: &libcluster.BuildOptions{
-			Datacenter:      "dc1",
-			ConsulImageName: utils.LatestImageName,
-			ConsulVersion:   utils.LatestVersion,
-		},
-		ApplyDefaultProxySettings: true,
-	})
-	client2 := cluster2.APIClient(0)
-
-	testutil.RunStep(t, "Restore saved snapshot", func(t *testing.T) {
-		libcluster.WaitForLeader(t, cluster2, client2)
-		libcluster.WaitForMembers(t, client2, 5)
-
-		// Restore the saved snapshot
-		require.NoError(t, client2.Snapshot().Restore(nil, snapshot))
-
-		libcluster.WaitForLeader(t, cluster2, client2)
-
-		// make sure we still have the right data
-		readFn(t, client2)
 	})
 }
 

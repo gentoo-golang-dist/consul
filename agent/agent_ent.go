@@ -13,6 +13,7 @@ import (
 	"github.com/armon/go-metrics"
 	"github.com/armon/go-metrics/prometheus"
 	"github.com/hashicorp/eventlogger"
+	"github.com/hashicorp/go-uuid"
 
 	"github.com/hashicorp/consul-licensing/license"
 
@@ -87,9 +88,10 @@ func (a *Agent) initEnterprise(consulCfg *consul.Config) error {
 	eCfg := event.Config{
 		Log: a.logger,
 		AuditConfig: event.AuditConfig{
-			Log:     a.logger,
-			Enabled: a.config.EnterpriseRuntimeConfig.AuditEnabled,
-			Sinks:   a.config.EnterpriseRuntimeConfig.AuditSinks,
+			Log:        a.logger,
+			Enabled:    a.config.EnterpriseRuntimeConfig.AuditEnabled,
+			Sinks:      a.config.EnterpriseRuntimeConfig.AuditSinks,
+			RPCEnabled: a.config.EnterpriseRuntimeConfig.AuditRPCEnabled,
 		},
 	}
 	eventer, err := event.NewEventer(eCfg)
@@ -113,9 +115,10 @@ func (a *Agent) reloadEnterprise(conf *config.RuntimeConfig) error {
 	eConf := event.Config{
 		Log: a.logger,
 		AuditConfig: event.AuditConfig{
-			Log:     a.logger,
-			Enabled: conf.EnterpriseRuntimeConfig.AuditEnabled,
-			Sinks:   conf.EnterpriseRuntimeConfig.AuditSinks,
+			Log:        a.logger,
+			Enabled:    conf.EnterpriseRuntimeConfig.AuditEnabled,
+			Sinks:      conf.EnterpriseRuntimeConfig.AuditSinks,
+			RPCEnabled: conf.EnterpriseRuntimeConfig.AuditRPCEnabled,
 		},
 	}
 	newEventer, err := event.NewEventer(eConf)
@@ -147,6 +150,30 @@ func (a *Agent) WriteEvent(eventType string, payload interface{}) {
 	a.eventerLock.RLock()
 	_ = a.eventer.Write(et, payload)
 	a.eventerLock.RUnlock()
+}
+
+// TODO: enrich RPC logs with more info after stress testing
+func (a *Agent) writeAuditRPCEvent(method string, stage string) interface{} {
+	payload := event.AuditPayload{
+		Version:   event.V1,
+		Type:      event.RPCEvent,
+		Timestamp: time.Now(),
+		Stage:     event.Stage(stage),
+	}
+
+	payloadID, err := uuid.GenerateUUID()
+
+	if err != nil {
+		a.logger.Error("could not audit RPC event", "error", err, "request", payload)
+		return nil
+	}
+	payload.ID = payloadID
+
+	aReq := event.Request{Operation: method}
+	payload.Request = &aReq
+
+	a.WriteEvent(string(event.AuditEvent), payload)
+	return payload
 }
 
 // LicenseUpdate is the callback the license manager will use to notify us about an updated license

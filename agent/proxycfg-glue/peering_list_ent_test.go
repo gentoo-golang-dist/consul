@@ -57,7 +57,7 @@ func TestServerPeeringList_WilcardACLEnforcement(t *testing.T) {
 		require.Len(t, result.Peerings, 2)
 		require.Equal(t, "peer-01", result.Peerings[0].Name)
 		require.Equal(t, "peer-02", result.Peerings[1].Name)
-		require.Equal(t, uint64(2), result.Index)
+		require.Equal(t, uint64(2), result.OBSOLETE_Index)
 	})
 
 	testutil.RunStep(t, "can't read wildcard with only single partition access ", func(t *testing.T) {
