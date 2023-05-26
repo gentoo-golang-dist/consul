@@ -81,7 +81,7 @@ func (rm *ReportingManager) StartReportingAgent() error {
 		return err
 	}
 
-	rm.EntDeps.CAgent, err = setUpReportingAgent(exporter, processID)
+	rm.EntDeps.CAgent, err = setUpReportingAgent(exporter, processID, rm.logger)
 	if err != nil {
 		rm.logger.Error("could not instantiate reporting agent", "error", err)
 		return err
@@ -105,7 +105,7 @@ func setUpLicenseExporter(lic *license.License, logger hclog.Logger) (*clex.Expo
 	return clex.New(exporterCfg)
 }
 
-func setUpReportingAgent(exporter cexporter.Exporter, processID string) (*c.Agent, error) {
+func setUpReportingAgent(exporter cexporter.Exporter, processID string, logger hclog.Logger) (*c.Agent, error) {
 	// create reporting configuration
 	reportingCfg := c.Config{
 		ProcessIDULID: processID,
@@ -122,7 +122,7 @@ func setUpReportingAgent(exporter cexporter.Exporter, processID string) (*c.Agen
 		},
 	}
 
-	return c.New(reportingCfg)
+	return c.New(reportingCfg, c.WithLogger(logger))
 }
 
 func (rm *ReportingManager) StopReportingAgent() error {
