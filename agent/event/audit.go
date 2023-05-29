@@ -88,7 +88,7 @@ type Request struct {
 	Operation   string              `json:"operation"`
 	Endpoint    string              `json:"endpoint"`
 	ID          string              `json:"id,omitempty"`
-	Namespace   map[string]string   `json:"namespace,omitempty"`
+	Namespace   string              `json:"namespace,omitempty"`
 	RemoteAddr  string              `json:"remote_addr,omitempty"`
 	UserAgent   string              `json:"user_agent,omitempty"`
 	NodeMeta    map[string]string   `json:"node_meta,omitempty"`
@@ -96,6 +96,7 @@ type Request struct {
 	RequestURI  string              `json:"request_uri,omitempty"`
 	QueryParams map[string][]string `json:"query_params,omitempty"`
 	Headers     map[string][]string `json:"headers,omitempty"`
+	Partition   string              `json:"partition,omitempty"`
 }
 
 // Response defines the result of a user request

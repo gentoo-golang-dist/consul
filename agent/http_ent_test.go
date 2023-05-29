@@ -92,6 +92,48 @@ func TestParseEntMeta(t *testing.T) {
 	}
 }
 
+func TestGetEntPartition(t *testing.T) {
+	tt := []struct {
+		name            string
+		header          map[string][]string
+		url             string
+		expectPartition string
+	}{
+		{
+			name:            "partitions/prefer query param over header",
+			header:          map[string][]string{"X-Consul-Partition": {"team_a"}},
+			url:             "localhost:8500/v1/session/create?partition=team_b",
+			expectPartition: "team_b",
+		},
+		{
+			name:            "partitions/use header if no query param",
+			header:          map[string][]string{"X-Consul-Partition": {"team_a"}},
+			url:             "localhost:8500/v1/session/create",
+			expectPartition: "team_a",
+		},
+		{
+			name:            "partitions/use none if neither are present",
+			header:          map[string][]string{"foo": {"bar"}},
+			url:             "localhost:8500/v1/session/create",
+			expectPartition: "",
+		},
+	}
+
+	for _, tc := range tt {
+		srv := HTTPHandlers{}
+		url, err := url.Parse(tc.url)
+		if err != nil {
+			t.Fatalf("failed to parse test url")
+		}
+
+		partition := srv.getEntPartition(&http.Request{
+			URL:    url,
+			Header: tc.header,
+		})
+		require.Equal(t, tc.expectPartition, partition)
+	}
+}
+
 // TestWebUIEntEnv is more-or-less a copy of TestEnableWebUI but just
 // validates that the plumbing worked for setting the enterprise-only ENV
 // variables in the UI.

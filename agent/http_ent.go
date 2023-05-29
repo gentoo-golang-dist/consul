@@ -110,7 +110,7 @@ func (s *HTTPHandlers) canUseAuditLogging() bool {
 	return s.agent.config.AuditEnabled
 }
 
-func (s *HTTPHandlers) parseEntMetaNS(req *http.Request) string {
+func (s *HTTPHandlers) getEntMetaNS(req *http.Request) string {
 	ns := ""
 	if headerNS := req.Header.Get("X-Consul-Namespace"); headerNS != "" {
 		ns = headerNS
@@ -122,12 +122,21 @@ func (s *HTTPHandlers) parseEntMetaNS(req *http.Request) string {
 	return ns
 }
 
-func (s *HTTPHandlers) parseEntMetaPartition(req *http.Request, meta *acl.EnterpriseMeta) error {
+func (s *HTTPHandlers) getEntPartition(req *http.Request) string {
+	partition := ""
 	if headerPartition := req.Header.Get("X-Consul-Partition"); headerPartition != "" {
-		meta.Partition = headerPartition
+		partition = headerPartition
 	}
 	if queryPartition := req.URL.Query().Get("partition"); queryPartition != "" {
-		meta.Partition = queryPartition
+		partition = queryPartition
+	}
+
+	return partition
+}
+
+func (s *HTTPHandlers) parseEntMetaPartition(req *http.Request, meta *acl.EnterpriseMeta) error {
+	if p := s.getEntPartition(req); p != "" {
+		meta.Partition = s.getEntPartition(req)
 	}
 	if meta.Partition == pbpartition.WildcardName {
 		return HTTPError{StatusCode: http.StatusBadRequest, Reason: "Cannot use a wildcard partition with this endpoint"}
@@ -136,7 +145,7 @@ func (s *HTTPHandlers) parseEntMetaPartition(req *http.Request, meta *acl.Enterp
 }
 
 func (s *HTTPHandlers) parseEntMetaNoWildcard(req *http.Request, entMeta *acl.EnterpriseMeta) error {
-	ns := s.parseEntMetaNS(req)
+	ns := s.getEntMetaNS(req)
 	if ns == pbnamespace.WildcardName {
 		return HTTPError{StatusCode: http.StatusBadRequest, Reason: "Cannot use a wildcard namespace with this endpoint"}
 	}
@@ -145,7 +154,7 @@ func (s *HTTPHandlers) parseEntMetaNoWildcard(req *http.Request, entMeta *acl.En
 }
 
 func (s *HTTPHandlers) parseEntMeta(req *http.Request, entMeta *acl.EnterpriseMeta) error {
-	entMeta.Namespace = s.parseEntMetaNS(req)
+	entMeta.Namespace = s.getEntMetaNS(req)
 	return s.parseEntMetaPartition(req, entMeta)
 
 }
@@ -211,6 +220,8 @@ func (s *HTTPHandlers) auditReq(req *http.Request) interface{} {
 		Host:        req.Host,
 		QueryParams: params,
 		Headers:     headers,
+		Namespace:   s.getEntMetaNS(req),
+		Partition:   s.getEntPartition(req),
 	}
 	payload.Request = &aReq
 
