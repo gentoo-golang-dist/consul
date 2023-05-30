@@ -61,28 +61,32 @@ func TestGetRuntimeConfigurations_TerminatingGateway(t *testing.T) {
 				IsSourcedFromUpstream: true,
 				Upstreams: map[api.CompoundServiceName]*extensioncommon.UpstreamData{
 					apiService: {
-						SNI: map[string]struct{}{
+						PrimarySNI: "api.api-ns.dc1.internal.11111111-2222-3333-4444-555555555555.consul",
+						SNIs: map[string]struct{}{
 							"api.api-ns.dc1.internal.11111111-2222-3333-4444-555555555555.consul": {},
 						},
 						EnvoyID:           "default/api-ns/api",
 						OutgoingProxyKind: "terminating-gateway",
 					},
 					cacheService: {
-						SNI: map[string]struct{}{
+						PrimarySNI: "cache.default.dc1.internal.11111111-2222-3333-4444-555555555555.consul",
+						SNIs: map[string]struct{}{
 							"cache.default.dc1.internal.11111111-2222-3333-4444-555555555555.consul": {},
 						},
 						EnvoyID:           "cache",
 						OutgoingProxyKind: "terminating-gateway",
 					},
 					dbService: {
-						SNI: map[string]struct{}{
+						PrimarySNI: "db.default.db-part.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
+						SNIs: map[string]struct{}{
 							"db.default.db-part.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul": {},
 						},
 						EnvoyID:           "db-part/default/db",
 						OutgoingProxyKind: "terminating-gateway",
 					},
 					webService: {
-						SNI: map[string]struct{}{
+						PrimarySNI: "web.web-ns.web-part.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
+						SNIs: map[string]struct{}{
 							"canary1.web.web-ns.web-part.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul": {},
 							"canary2.web.web-ns.web-part.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul": {},
 							"web.web-ns.web-part.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul":         {},
@@ -126,17 +130,33 @@ func TestGetRuntimeConfigurations_ConnectProxy(t *testing.T) {
 		},
 	}
 
-	// Setup service defaults for db upstream.
 	serviceDefaults := &structs.ServiceConfigEntry{
 		Kind:            structs.ServiceDefaults,
 		Name:            "db",
-		Protocol:        "http",
 		EnvoyExtensions: envoyExtensions,
 		EnterpriseMeta: acl.EnterpriseMeta{
 			Partition: "zip",
 			Namespace: "bar",
 		},
 	}
+
+	serviceResolver := &structs.ServiceResolverConfigEntry{
+		Kind: structs.ServiceResolver,
+		Name: "db",
+		EnterpriseMeta: acl.EnterpriseMeta{
+			Partition: "zip",
+			Namespace: "bar",
+		},
+		Failover: map[string]structs.ServiceResolverFailover{
+			"*": {
+				Targets: []structs.ServiceResolverFailoverTarget{
+					{Service: "db-v2"},
+					{Partition: "ap5"},
+				},
+			},
+		},
+	}
+
 	dbUID := proxycfg.NewUpstreamID(&structs.Upstream{
 		DestinationName:      "db",
 		DestinationNamespace: "bar",
@@ -144,7 +164,7 @@ func TestGetRuntimeConfigurations_ConnectProxy(t *testing.T) {
 		LocalBindPort:        9191,
 	})
 	set := configentry.NewDiscoveryChainSet()
-	set.AddEntries(serviceDefaults)
+	set.AddEntries(serviceDefaults, serviceResolver)
 	dbChain := discoverychain.TestCompileConfigEntries(t, "db", "bar", "zip", "dc1", connect.TestClusterID+".consul", nil, set)
 
 	// Setup a snapshot where the db upstream is on a connect proxy.
@@ -213,15 +233,19 @@ func TestGetRuntimeConfigurations_ConnectProxy(t *testing.T) {
 						IsSourcedFromUpstream: true,
 						Upstreams: map[api.CompoundServiceName]*extensioncommon.UpstreamData{
 							cacheService: {
-								SNI: map[string]struct{}{
+								PrimarySNI: "cache.foo.zap.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
+								SNIs: map[string]struct{}{
 									"cache.foo.zap.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul": {},
 								},
 								EnvoyID:           "zap/foo/cache",
 								OutgoingProxyKind: "connect-proxy",
 							},
 							dbService: {
-								SNI: map[string]struct{}{
-									"db.bar.zip.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul": {},
+								PrimarySNI: "db.bar.zip.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
+								SNIs: map[string]struct{}{
+									"db.bar.zip.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul":    {},
+									"db-v2.bar.zip.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul": {},
+									"db.bar.ap5.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul":    {},
 								},
 								EnvoyID:           "zip/bar/db",
 								OutgoingProxyKind: "connect-proxy",
@@ -250,15 +274,19 @@ func TestGetRuntimeConfigurations_ConnectProxy(t *testing.T) {
 						IsSourcedFromUpstream: true,
 						Upstreams: map[api.CompoundServiceName]*extensioncommon.UpstreamData{
 							cacheService: {
-								SNI: map[string]struct{}{
+								PrimarySNI: "cache.foo.zap.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
+								SNIs: map[string]struct{}{
 									"cache.foo.zap.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul": {},
 								},
 								EnvoyID:           "zap/foo/cache",
 								OutgoingProxyKind: "connect-proxy",
 							},
 							dbService: {
-								SNI: map[string]struct{}{
-									"db.bar.zip.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul": {},
+								PrimarySNI: "db.bar.zip.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
+								SNIs: map[string]struct{}{
+									"db.bar.zip.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul":    {},
+									"db-v2.bar.zip.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul": {},
+									"db.bar.ap5.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul":    {},
 								},
 								EnvoyID:           "zip/bar/db",
 								OutgoingProxyKind: "terminating-gateway",
@@ -288,14 +316,16 @@ func TestGetRuntimeConfigurations_ConnectProxy(t *testing.T) {
 						IsSourcedFromUpstream: false,
 						Upstreams: map[api.CompoundServiceName]*extensioncommon.UpstreamData{
 							cacheService: {
-								SNI: map[string]struct{}{
+								PrimarySNI: "cache.foo.zap.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
+								SNIs: map[string]struct{}{
 									"cache.foo.zap.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul": {},
 								},
 								EnvoyID:           "zap/foo/cache",
 								OutgoingProxyKind: "connect-proxy",
 							},
 							dbService: {
-								SNI: map[string]struct{}{
+								PrimarySNI: "db.bar.zip.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
+								SNIs: map[string]struct{}{
 									"db.bar.zip.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul": {},
 								},
 								EnvoyID:           "zip/bar/db",
