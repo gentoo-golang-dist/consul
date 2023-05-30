@@ -176,6 +176,20 @@ dev-docker-dbg: dev-docker
        --load \
        -f $(CURDIR)/build-support/docker/Consul-Dev-Dbg.dockerfile $(CURDIR)/pkg/bin/
 
+fips-dev-linux:
+	mkdir -p bin
+	CGO_ENABLED=1 GOEXPERIMENT=boringcrypto go install -ldflags "$(GOLDFLAGS)" -tags "fips consulent"
+	# rm needed due to signature caching (https://apple.stackexchange.com/a/428388)
+	rm -f ./bin/consul
+	cp ${MAIN_GOPATH}/bin/consul ./bin/consul
+
+fips-dev-windows: # note: to use this you must have microsoft/go installed
+	mkdir -p bin
+	CGO_ENABLED=1 GOEXPERIMENT=cngcrypto go install -ldflags "$(GOLDFLAGS)" -tags "fips consulent"
+	# rm needed due to signature caching (https://apple.stackexchange.com/a/428388)
+	rm -f ./bin/consul
+	cp ${MAIN_GOPATH}/bin/consul ./bin/consul
+
 dev-docker: linux dev-build
 	@echo "Pulling consul container image - $(CONSUL_IMAGE_VERSION)"
 	@docker pull consul:$(CONSUL_IMAGE_VERSION) >/dev/null
