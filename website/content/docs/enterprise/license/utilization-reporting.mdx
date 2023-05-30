@@ -4,17 +4,22 @@ description: >-
   Learn what data HashiCorp collects to meter Enterprise license utilization. Enable or disable reporting. Review sample payloads and logs.
 ---
 
-# Automated License utilization reporting
+# Automated license utilization reporting
 
-Automated license utilization reporting sends license utilization data to HashiCorp without requiring you to manually collect and report them. It also lets you review your license usage with the monitoring solution you already use (for example Splunk, Datadog, or others) so you can optimize and manage your deployments. Use these reports to understand how much more you can deploy under your current contract, protect against overutilization, and budget for predicted consumption.  
+Automated license utilization reporting sends license utilization data to HashiCorp without requiring you to manually collect and report them. It also enables you to review your license usage with the monitoring solution you already use, such as Splunk and Datadog, as you optimize and manage your deployments. You can use these reports to understand how much more you can deploy under your current contract, which can help you protect against overutilization and budget for predicted consumption.  
 
-Automated reporting shares the minimum data required to validate license utilization as defined in our contracts. They consist of mostly computed metrics and will never contain Personal Identifiable Information (PII) or other sensitive information. Automated reporting shares the data with HashiCorp using a secure, unidirectional HTTPS API and makes an auditable record in the product logs each time it submits a report.
+Automated reporting shares the minimum data required to validate license utilization as defined in our contracts. This data mostly consists of computed metrics, and it will never contain Personal Identifiable Information (PII) or other sensitive information. Automated reporting shares the data with HashiCorp using a secure unidirectional HTTPS API and makes an auditable record in the product logs each time it submits a report.
 
 ## Enable automated reporting
 
-To enable automated reporting, you need to make sure that outbound network traffic is configured correctly and upgrade your enterprise product to a version that supports it. If your installation is air-gapped or network settings are not in place, automated reporting will not work. 
+Before you enable automated reporting, make sure that outbound network traffic is configured correctly and upgrade your enterprise product to a version that supports it. If your installation is air-gapped or network settings are not in place, automated reporting will not work. 
 
-### 1. Allow outbound HTTPS traffic on port 443
+To enable automated reporting, complete the following steps:
+
+1. [Allow outbound HTTPS traffic on port 443](#allow-outbound-https-traffic)
+1. Upgrade to Consul Enterprise v1.16.0 or newer (#upgrade-to-consul-enterprise)
+1. Check product logs(#check-product-logs)
+### Allow outbound HTTPS traffic on port 443
 
 Make sure that your network allows HTTPS egress on port 443 from `https://reporting.hashicorp.services` by allow-listing the following IP addresses:
 
@@ -23,15 +28,13 @@ Make sure that your network allows HTTPS egress on port 443 from `https://report
 - `23.95.85.111`
 - `44.215.244.1`
 
-### 2. Upgrade
+### Upgrade to Consul Enterprise v1.16.0 or newer
 
-Upgrade to a release that supports license utilization reporting. These releases include: 
+Upgrade to a release that supports license utilization reporting. Use [Consul Enterprise 1.16.0](https://releases.hashicorp.com/consul/) and newer.
 
-- [Consul Enterprise 1.16.0](https://releases.hashicorp.com/consul/) and later.
+### Check product logs
 
-### 3. Check logs
-
-Automatic license utilization reporting will start sending data within 24 hours. Check the product logs for records that the data sent successfully.
+Automatic license utilization reporting start sending data within 24 hours. Check the product logs for records that the data sent successfully.
 
 <CodeBlockConfig hideClipboard>
 
@@ -51,7 +54,7 @@ Automatic license utilization reporting will start sending data within 24 hours.
 
 </CodeBlockConfig>
 
-If your installation is air-gapped or your network doesn't allow the correct egress, logs will show an error. 
+If your installation is air-gapped or your network does not allow the correct egress, the logs show an error. 
 
 <CodeBlockConfig hideClipboard>
 
@@ -74,15 +77,16 @@ In this case, reconfigure your network to allow egress and check back in 24 hour
 
 If your installation is air-gapped or you want to manually collect and report on the same license utilization metrics, you can opt-out of automated reporting. 
 
-Manually reporting these metrics can be time consuming. Opting out of automated reporting does not mean that you also opt out from sending license utilization metrics. Customers who opt out of automated reporting will still be required to manually collect and send license utilization metrics to HashiCorp. 
+Manually reporting these metrics can be time consuming. Opting out of automated reporting does not mean that you also opt out from sending license utilization metrics. Customers who opt out of automated reporting are still required to manually collect and send license utilization metrics to HashiCorp. 
 
-If you are considering opting out because you're worried about the data, we strongly recommend that you review the [example payloads](#example-payloads) before opting out. If you have concerns with any of the automatically-reported data please bring them to your account manager. 
+If you are considering opting out because you are worried about the data, we strongly recommend that you review the [example payloads](#example-payloads) before opting out. If you have concerns with any of the automatically reported data, raise these concerns with your account manager. 
 
-You have two options to opt out of automated reporting: 
-HCL configuration (recommended)
-Environment variable (requires restart)
+There are two methods for opting out of automated reporting: 
 
-Opting out in your product's configuration file doesn't require a system restart, and is the method we recommend. Add the following block to your `configuration.hcl` or `configuration.json` file.
+- HCL configuration (recommended)
+- Environment variable (requires restart)
+
+We recommend opting out in your product's configuration file because it does not require a system restart. Add the following block to your `configuration.hcl` or `configuration.json` file.
 
 ```hcl
 reporting {
@@ -92,9 +96,7 @@ reporting {
 }
 ```
 
-If you need to, you can also opt out using an environment variable, which will provide a startup message confirming that you have disabled automated reporting. This option requires a system restart. 
-
-Set the following environment variable.
+When you opt out using an environment variable, your system restarts and provides a startup message confirming that you have disabled automated reporting. Set the following environment variable to disable automated reporting:
 
 <CodeBlockConfig>
 
@@ -104,9 +106,9 @@ $ export OPTOUT_LICENSE_REPORTING=true
 
 </CodeBlockConfig>
 
-Now restart your system.
+After you set the environment variable, restart your system to complete the process for opting out.
 
-Check your product logs 24 hours after opting out to make sure that the system isn't trying to send reports. Keep in mind that if your configuration file and environment variable differ, the environment variable setting will take precedence.
+Check your product logs 24 hours after opting out to make sure that the system is not trying to send reports. Keep in mind that if your configuration file and environment variable differ, the environment variable setting takes precedence.
 
 ## Example payloads
 
