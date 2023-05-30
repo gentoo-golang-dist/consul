@@ -97,6 +97,7 @@ type Request struct {
 	QueryParams map[string][]string `json:"query_params,omitempty"`
 	Headers     map[string][]string `json:"headers,omitempty"`
 	Partition   string              `json:"partition,omitempty"`
+	Data        map[string]any      `json:"data,omitempty"`
 }
 
 // Response defines the result of a user request

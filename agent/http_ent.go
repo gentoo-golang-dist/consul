@@ -40,6 +40,8 @@ var (
 type EnterpriseResponseWriter struct {
 	httpCode int
 	writer   http.ResponseWriter
+	// used as a callback to ensure response body is audit logged
+	onWrite func(b []byte, code int)
 }
 
 // Header passes through to our default ResponseWriter.
@@ -51,6 +53,13 @@ func (e *EnterpriseResponseWriter) Header() http.Header {
 func (e *EnterpriseResponseWriter) Write(b []byte) (int, error) {
 	if e.httpCode == 0 {
 		e.httpCode = 200
+	}
+
+	if e.onWrite != nil {
+		// Use a closure since e.httpCode which may have changed after Write
+		defer func() {
+			e.onWrite(b, e.httpCode)
+		}()
 	}
 	return e.writer.Write(b)
 }
@@ -79,21 +88,18 @@ func (s *HTTPHandlers) enterpriseHandler(next http.Handler) http.Handler {
 		return next
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Audit the request
+		req := s.auditReq(r)
+		processAuditResponse := func(b []byte, responseCode int) {
+			s.auditResp(req, responseCode, b)
+		}
+
 		// Build an EnterpriseResponseWriter to store the status code of each response
 		entWriter := EnterpriseResponseWriter{
 			httpCode: 200,
 			writer:   w,
+			onWrite:  processAuditResponse,
 		}
-
-		// Audit the request
-		req := s.auditReq(r)
-		// Ensure we the response after we serve the request.
-		// note(kit): We close over this with a function to get the status code of this response and not
-		//  the initial value we set on the EnterpriseResponseWriter
-		defer func() {
-			s.auditResp(req, entWriter.httpCode)
-		}()
-
 		// Pass through to our original handler
 		next.ServeHTTP(&entWriter, r)
 	})
@@ -244,7 +250,7 @@ func (s *HTTPHandlers) auditReq(req *http.Request) interface{} {
 }
 
 // auditResp takes the request payload and a response code, converting it into an audit payload and writing the event
-func (s *HTTPHandlers) auditResp(reqPayload interface{}, httpCode int) {
+func (s *HTTPHandlers) auditResp(reqPayload interface{}, httpCode int, response []byte) {
 	// Convert the response struct because we return nil in oss
 	req, ok := reqPayload.(event.AuditPayload)
 	if !ok {
@@ -268,6 +274,10 @@ func (s *HTTPHandlers) auditResp(reqPayload interface{}, httpCode int) {
 
 	aResp := event.Response{
 		Status: strconv.FormatInt(int64(httpCode), 10),
+	}
+
+	if httpCode != 200 {
+		aResp.Error = string(response)
 	}
 
 	payload := event.AuditPayload{
