@@ -23,7 +23,6 @@ jobs:
       base-product-version: ${{ steps.set-product-version.outputs.base-product-version }}
       product-date: ${{ steps.get-product-version.outputs.product-date }}
       pre-version: ${{ steps.set-product-version.outputs.prerelease-product-version }}
-      pkg-version: ${{ steps.get-product-version.outputs.pkg-version }}
       shared-ldflags: ${{ steps.shared-ldflags.outputs.shared-ldflags }}
     steps:
       - uses: actions/checkout@ac593985615ec2ede58e132d2e21d2b1cbd6127c # pin@v3.3.0
@@ -34,17 +33,17 @@ jobs:
         id: get-product-version
         run: |
           CONSUL_DATE=$(build-support/scripts/build-date.sh)
-          echo "::set-output name=product-date::${CONSUL_DATE}"
-          echo "::set-output name=pkg-version::${{ env.METADATA}}"
+          ## TODO: This assumes `make version` outputs 1.1.1+ent-prerel
+          echo "product-date=${CONSUL_DATE}" >> "$GITHUB_OUTPUT"
 
       - name: Set shared -ldflags
         id: shared-ldflags
         run: |
           T="github.com/hashicorp/consul/version"
-          echo "::set-output name=shared-ldflags::-X ${T}.GitCommit=${GITHUB_SHA::8} \
+          echo "shared-ldflags=-X ${T}.GitCommit=${GITHUB_SHA::8} \
           -X ${T}.GitDescribe=${{ steps.set-product-version.outputs.product-version }} \
-          -X ${T}.BuildDate=${{ steps.get-product-version.outputs.product-date }}"
-  
+          -X ${T}.BuildDate=${{ steps.get-product-version.outputs.product-date }} \
+          " >> "$GITHUB_OUTPUT"
   validate-outputs:
     needs: set-product-version
     runs-on: ubuntu-latest
@@ -53,11 +52,10 @@ jobs:
         run: |
           echo "Product Version: ${{ needs.set-product-version.outputs.product-version }}"
           echo "Base Product Version: ${{ needs.set-product-version.outputs.base-product-version }}"
+          echo "Product Metadata: ${{ env.METADATA }}"
           echo "Product Date: ${{ needs.set-product-version.outputs.product-date }}"
           echo "Prerelease Version: ${{ needs.set-product-version.outputs.pre-version }}"
-          echo "Package Version: ${{ needs.set-product-version.outputs.pkg-version }}"
           echo "Ldflags: ${{ needs.set-product-version.outputs.shared-ldflags }}"
-  
   generate-metadata-file:
     needs: set-product-version
     runs-on: [self-hosted, linux]
