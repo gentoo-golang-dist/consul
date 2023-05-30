@@ -47,7 +47,7 @@ Automatic license utilization reporting start sending data within 24 hours. Chec
 [DEBUG] sending request
 [DEBUG] performing request: method=POST url=https://census.license.hashicorp.services
 [DEBUG] recording audit record
-[INFO]  reporting: Report sent: auditRecord={"payload":{"payload_version":"1","license_id":"974b62bd-7e7b-4556-7741-9683ecd9acb4","product":"consul","product_version":"1.16.0","export_timestamp":"2023-04-14T15:06:35.258709-04:00","snapshots":[{"snapshot_version":1,"snapshot_id":"0001J3K91VB1SYJGSHM9JTFXJ8","process_id":"01GY0JJYXZ6MY01GNM9VN88ZEJ","timestamp":"2023-04-14T15:06:35.257143-04:00","schema_version":"0.1.0","service":"consul","metrics":{"clientcount.current_month_estimate":{"key":"clientcount.current_month_estimate","kind":"sum","mode":"write","value":117,"labels":{"type":{"entity":58,"nonentity":59}}},"clientcount.previous_month_complete":{"key":"clientcount.previous_month_complete","kind":"sum","mode":"write","value":300,"labels":{"type":{"entity":100,"nonentity":200}}}}}],"metadata":{"consul":{"billing_start":"2023-03-24T00:00:00Z"}}}}
+[INFO]  reporting: Report sent: auditRecord={"payload":{"payload_version":"1","license_id":"d2cdd857-4202-5a45-70a6-e4b531050c34","product":"consul","product_version":"1.16.0-dev+ent","export_timestamp":"2023-05-26T20:09:13.753921087Z","snapshots":[{"snapshot_version":1,"snapshot_id":"0001J724F90F4XWQDSAA76ZQWA","process_id":"01H1CTJPC1S8H7Q45MKTJ689ZW","timestamp":"2023-05-26T20:09:13.753513962Z","schema_version":"1.0.0","service":"consul","metrics":{"consul.billable.nodes":{"key":"consul.billable.nodes","kind":"counter","mode":"write","value":2},"consul.billable.service_instances":{"key":"consul.billable.service_instances","kind":"counter","mode":"write","value":2}}}],"metadata":{}}}
 [DEBUG] completed recording audit record
 [DEBUG] export finished successfully"
 ```
@@ -119,51 +119,37 @@ HashiCorp collects the following utilization data as JSON payloads:
 
 ```json
 {
-  "payload_version": "1",
-  "license_id": "934b62bd-7e7b-7872-7341-9683ecd9acb4",
-  "product": "consul",
-  "product_version": "1.16.0",
-  "export_timestamp": "2023-03-24T10:11:12Z",
-  "snapshots": [
-    {
-      "snapshot_version": 1,
-      "snapshot_id": "01GW2Y117Z2BZ7MGS9YQXPF2A4",
-      "process_id": "01GVKT7533WF8TBNSJYZV0T10F",
-      "timestamp": "2023-03-21T20:33:32.927Z",
-      "schema_version": "1.0.0",
-      "service": "consul",
-      "metrics": {
-        "consul.clientcount.current_month_estimate": {
-          "key": "consul.clientcount.current_month_estimate",
-          "kind": "sum",
-          "mode": "write",
-          "value": 40,
-          "labels": {
-            "type": {
-              "entity": 30,
-              "nonentity": 10
-            }
-          }
-        },
-        "consul.clientcount.previous_month_complete": {
-          "key": "consul.clientcount.previous_month_complete",
-          "kind": "sum",
-          "mode": "write",
-          "value": 20,
-          "labels": {
-            "type": {
-              "entity": 15,
-              "nonentity": 5
-            }
+  "payload": {
+    "payload_version": "1",
+    "license_id": "d2cdd857-4202-5a45-70a6-e4b531050c34",
+    "product": "consul",
+    "product_version": "1.16.0-dev+ent",
+    "export_timestamp": "2023-05-26T20:09:13.753921087Z",
+    "snapshots": [
+      {
+        "snapshot_version": 1,
+        "snapshot_id": "0001J724F90F4XWQDSAA76ZQWA",
+        "process_id": "01H1CTJPC1S8H7Q45MKTJ689ZW",
+        "timestamp": "2023-05-26T20:09:13.753513962Z",
+        "schema_version": "1.0.0",
+        "service": "consul",
+        "metrics": {
+          "consul.billable.nodes": {
+            "key": "consul.billable.nodes",
+            "kind": "counter",
+            "mode": "write",
+            "value": 2
+          },
+          "consul.billable.service_instances": {
+            "key": "consul.billable.service_instances",
+            "kind": "counter",
+            "mode": "write",
+            "value": 2
           }
         }
       }
-    }
-  ],
-  "metadata": {
-    "consul": {
-      "billing_start": "2023-03-24T00:00:00Z"
-    }
+    ],
+    "metadata": {}
   }
 }
 ```
