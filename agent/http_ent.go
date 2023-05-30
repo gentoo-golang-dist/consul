@@ -56,9 +56,7 @@ func (e *EnterpriseResponseWriter) Write(b []byte) (int, error) {
 	}
 
 	if e.onWrite != nil {
-		// Ensure we the response after we serve the request.
-		// note(kit): We close over this with a function to get the status code of this response and not
-		//  the initial value we set on the EnterpriseResponseWriter
+		// Use a closure since e.httpCode which may have changed after Write
 		defer func() {
 			e.onWrite(b, e.httpCode)
 		}()

@@ -85,19 +85,19 @@ type Auth struct {
 
 // Request defines the operation, endpoints, and parameters a user provides when making a Consul request
 type Request struct {
-	Operation   string                 `json:"operation"`
-	Endpoint    string                 `json:"endpoint"`
-	ID          string                 `json:"id,omitempty"`
-	Namespace   string                 `json:"namespace,omitempty"`
-	RemoteAddr  string                 `json:"remote_addr,omitempty"`
-	UserAgent   string                 `json:"user_agent,omitempty"`
-	NodeMeta    map[string]string      `json:"node_meta,omitempty"`
-	Host        string                 `json:"host,omitempty"`
-	RequestURI  string                 `json:"request_uri,omitempty"`
-	QueryParams map[string][]string    `json:"query_params,omitempty"`
-	Headers     map[string][]string    `json:"headers,omitempty"`
-	Partition   string                 `json:"partition,omitempty"`
-	Data        map[string]interface{} `json:"data,omitempty"`
+	Operation   string              `json:"operation"`
+	Endpoint    string              `json:"endpoint"`
+	ID          string              `json:"id,omitempty"`
+	Namespace   string              `json:"namespace,omitempty"`
+	RemoteAddr  string              `json:"remote_addr,omitempty"`
+	UserAgent   string              `json:"user_agent,omitempty"`
+	NodeMeta    map[string]string   `json:"node_meta,omitempty"`
+	Host        string              `json:"host,omitempty"`
+	RequestURI  string              `json:"request_uri,omitempty"`
+	QueryParams map[string][]string `json:"query_params,omitempty"`
+	Headers     map[string][]string `json:"headers,omitempty"`
+	Partition   string              `json:"partition,omitempty"`
+	Data        map[string]any      `json:"data,omitempty"`
 }
 
 // Response defines the result of a user request
