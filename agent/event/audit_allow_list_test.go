@@ -1,0 +1,115 @@
+//go:build consulent
+// +build consulent
+
+package event
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestShouldAuditRequestBody(t *testing.T) {
+	tests := []struct {
+		name          string
+		endpoint      string
+		expectedValue bool
+	}{
+		{
+			name:          "full kv endpoint",
+			endpoint:      "/v1/kv",
+			expectedValue: false,
+		},
+		{
+			name:          "kv endpoint with id",
+			endpoint:      "/v1/kv/some-id",
+			expectedValue: false,
+		},
+		{
+			name:          "endpoint not in denylist",
+			endpoint:      "/v1/acl/login",
+			expectedValue: true,
+		},
+		{
+			name:          "empty endpoint",
+			endpoint:      "",
+			expectedValue: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := ShouldAuditRequestBody(tt.endpoint)
+
+			require.Equal(t, r, tt.expectedValue)
+		})
+	}
+}
+
+func TestIsDenyListed(t *testing.T) {
+
+	tests := []struct {
+		name     string
+		endpoint string
+		expected bool
+	}{
+		{
+			name:     "sensitive endpoint",
+			endpoint: "/v1/kv",
+			expected: true,
+		},
+		{
+			name:     "sensitive POST endpoint",
+			endpoint: "/v1/kv/1234",
+			expected: true,
+		},
+		{
+			name:     "non-sensitive endpoint",
+			endpoint: "/v1/acl",
+			expected: false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := isDenyListed(tt.endpoint)
+			require.Equal(t, tt.expected, r)
+		})
+	}
+}
+
+func TestIsUnredactedField(t *testing.T) {
+
+	tests := []struct {
+		name     string
+		field    string
+		endpoint string
+		expected bool
+	}{
+		{
+			name:     "with field not allow listed",
+			endpoint: "/v1/acl/policy",
+			field:    "randomField",
+			expected: false,
+		},
+		{
+			name:     "with allow listed field",
+			field:    "Name",
+			endpoint: "/v1/acl/policy",
+			expected: true,
+		},
+		{
+			name:     "unredacted field in POST endpoint",
+			endpoint: "/v1/acl/policy/123445",
+			field:    "Name",
+			expected: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := isUnredactedField(tt.field, tt.endpoint)
+			require.Equal(t, tt.expected, r)
+		})
+	}
+}
