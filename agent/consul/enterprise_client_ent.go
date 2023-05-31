@@ -11,6 +11,7 @@ import (
 
 	"github.com/hashicorp/consul/agent/consul/muxserf"
 	"github.com/hashicorp/consul/agent/licensemanager"
+	"github.com/hashicorp/consul/version"
 )
 
 const (
@@ -47,7 +48,11 @@ func (c *Client) initEnterprise(deps Deps) error {
 }
 
 func enterpriseModifyClientSerfConfigLAN(config *Config, serfConf *serf.Config) {
-	serfConf.MemberlistConfig.Label = muxserf.PartitionToGossipLabel(config.AgentPartition)
+	gossipPrefix := config.AgentPartition
+	if version.IsFIPS() {
+		gossipPrefix = "FIPS" + gossipPrefix
+	}
+	serfConf.MemberlistConfig.Label = muxserf.PartitionToGossipLabel(gossipPrefix)
 }
 
 func (c *Client) handleEnterpriseUserEvents(event serf.UserEvent) bool {

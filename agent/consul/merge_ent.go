@@ -10,9 +10,15 @@ import (
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/metadata"
+	"github.com/hashicorp/consul/version"
 )
 
 func (md *lanMergeDelegate) enterpriseNotifyMergeMember(m *serf.Member) error {
+	memberIsFIPS := m.Tags["fips"]
+	if (version.IsFIPS() && memberIsFIPS == "") || (!version.IsFIPS() && memberIsFIPS != "") {
+		return fmt.Errorf("Cannot join FIPS and non-FIPS Consul")
+	}
+
 	memberPartition := m.Tags["ap"]
 
 	memberIsServer, _ := metadata.IsConsulServer(*m)

@@ -1,4 +1,5 @@
 //go:build fips && consulent
+// +build fips,consulent
 
 package version
 
@@ -8,6 +9,10 @@ import (
 	"runtime"
 	"strings"
 )
+
+func IsFIPS() bool {
+	return true
+}
 
 func GetFIPSInfo() string {
 	str := "Enabled"
