@@ -228,8 +228,9 @@ func (s *HTTPHandlers) auditReq(req *http.Request) interface{} {
 	// Set the request.
 	params := redactTokens(req.URL.Query())
 	endpoint := req.RequestURI
+	method := req.Method
 	aReq := event.Request{
-		Operation:   req.Method,
+		Operation:   method,
 		Endpoint:    endpoint,
 		UserAgent:   req.UserAgent(),
 		RemoteAddr:  req.RemoteAddr,
@@ -248,13 +249,15 @@ func (s *HTTPHandlers) auditReq(req *http.Request) interface{} {
 		return payload
 	}
 
-	if event.ShouldAuditRequestBody(endpoint) {
-		buf := new(bytes.Buffer)
-		reader := io.TeeReader(req.Body, buf)
-		req.Body = io.NopCloser(reader)
+	if event.ShouldAuditRequestBody(endpoint, method) {
+		body, err := io.ReadAll(req.Body)
 
-		if len(buf.Bytes()) > 0 {
-			reqProcessedBody, err := event.BuildRequestBody(buf.Bytes(), endpoint)
+		req.Body = io.NopCloser(bytes.NewBuffer(body))
+		if err != nil {
+			s.agent.logger.Error("could not build request body for audit", "err", err)
+		}
+		if len(body) > 0 {
+			reqProcessedBody, err := event.BuildRequestBody(body, endpoint)
 			if err != nil {
 				s.agent.logger.Error("could not build request body for audit", "err", err)
 			}
