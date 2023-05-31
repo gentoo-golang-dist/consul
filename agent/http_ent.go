@@ -139,7 +139,7 @@ func (s *HTTPHandlers) getEntPartition(req *http.Request) string {
 		partition = headerPartition
 	}
 	if queryAp := req.URL.Query().Get("ap"); queryAp != "" {
-		meta.Partition = queryAp
+		partition = queryAp
 	}
 	if queryPartition := req.URL.Query().Get("partition"); queryPartition != "" {
 		partition = queryPartition
@@ -150,7 +150,7 @@ func (s *HTTPHandlers) getEntPartition(req *http.Request) string {
 
 func (s *HTTPHandlers) parseEntMetaPartition(req *http.Request, meta *acl.EnterpriseMeta) error {
 	if p := s.getEntPartition(req); p != "" {
-		meta.Partition = s.getEntPartition(req)
+		meta.Partition = p
 	}
 
 	if meta.Partition == pbpartition.WildcardName {
