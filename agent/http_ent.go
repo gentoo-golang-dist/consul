@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"fmt"
 	"io"
-	"io/ioutil"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -245,9 +244,9 @@ func (s *HTTPHandlers) auditReq(req *http.Request) interface{} {
 	if event.ShouldAuditRequestBody(endpoint) {
 		buf := new(bytes.Buffer)
 		reader := io.TeeReader(req.Body, buf)
+		req.Body = io.NopCloser(reader)
 
-		if buf != nil {
-			req.Body = ioutil.NopCloser(reader)
+		if len(buf.Bytes()) > 0 {
 			reqProcessedBody, err := event.BuildRequestBody(buf.Bytes(), endpoint)
 			if err != nil {
 				s.agent.logger.Error("could not build request body for audit", "err", err)
