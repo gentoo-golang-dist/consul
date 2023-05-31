@@ -29,6 +29,7 @@ import (
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/proto/private/pbpartition"
+	"github.com/hashicorp/consul/version"
 )
 
 const (
@@ -139,6 +140,37 @@ func (a *Agent) reloadEnterprise(conf *config.RuntimeConfig) error {
 func enterpriseConsulConfig(cfg *consul.Config, runtimeCfg *config.RuntimeConfig) {
 	cfg.ACLMSPDisableBootstrap = runtimeCfg.ACLMSPDisableBootstrap
 	cfg.AgentPartition = runtimeCfg.Partition
+}
+
+// validateFIPSConfig is a noop stub for the func defined in agent_ent.go
+func validateFIPSConfig(c *config.RuntimeConfig) error {
+	if version.GetFIPSInfo() == "" {
+		return nil
+	}
+	if c.AutoConfig.Enabled == true {
+		return nil
+	} else {
+		missingFields := make([]string, 0)
+		if c.EncryptKey == "" {
+			missingFields = append(missingFields, "encrypt")
+		}
+		if !c.TLS.HTTPS.VerifyIncoming || !c.TLS.InternalRPC.VerifyIncoming {
+			missingFields = append(missingFields, "tls.defaults.verify_incoming")
+		}
+		if !c.TLS.HTTPS.VerifyOutgoing || !c.TLS.InternalRPC.VerifyOutgoing {
+			missingFields = append(missingFields, "tls.defaults.verify_outgoing")
+		}
+		if !c.TLS.InternalRPC.VerifyServerHostname {
+			missingFields = append(missingFields, "tls.internal_rpc.verify_server_hostname")
+		}
+		if !c.AutoEncryptAllowTLS {
+			missingFields = append(missingFields, "auto_encrypt.allow_tls")
+		}
+		if len(missingFields) > 0 {
+			return fmt.Errorf("need to set configuration fields for FIPS encrypted communication: %v", missingFields)
+		}
+		return nil
+	}
 }
 
 // WriteEvent hands off the event payload to the eventer.
