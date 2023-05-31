@@ -120,11 +120,14 @@ func (s *HTTPHandlers) canUseAuditLogging() bool {
 
 func (s *HTTPHandlers) getEntMetaNS(req *http.Request) string {
 	ns := ""
-	if headerNS := req.Header.Get("X-Consul-Namespace"); headerNS != "" {
-		ns = headerNS
+	if headerNamespace := req.Header.Get("X-Consul-Namespace"); headerNamespace != "" {
+		ns = headerNamespace
 	}
-	if queryNS := req.URL.Query().Get("ns"); queryNS != "" {
-		ns = queryNS
+	if queryNs := req.URL.Query().Get("ns"); queryNs != "" {
+		ns = queryNs
+	}
+	if queryNamespace := req.URL.Query().Get("namespace"); queryNamespace != "" {
+		ns = queryNamespace
 	}
 
 	return ns
@@ -134,6 +137,9 @@ func (s *HTTPHandlers) getEntPartition(req *http.Request) string {
 	partition := ""
 	if headerPartition := req.Header.Get("X-Consul-Partition"); headerPartition != "" {
 		partition = headerPartition
+	}
+	if queryAp := req.URL.Query().Get("ap"); queryAp != "" {
+		meta.Partition = queryAp
 	}
 	if queryPartition := req.URL.Query().Get("partition"); queryPartition != "" {
 		partition = queryPartition
@@ -146,6 +152,7 @@ func (s *HTTPHandlers) parseEntMetaPartition(req *http.Request, meta *acl.Enterp
 	if p := s.getEntPartition(req); p != "" {
 		meta.Partition = s.getEntPartition(req)
 	}
+
 	if meta.Partition == pbpartition.WildcardName {
 		return HTTPError{StatusCode: http.StatusBadRequest, Reason: "Cannot use a wildcard partition with this endpoint"}
 	}

@@ -30,9 +30,15 @@ func TestParseEntMeta(t *testing.T) {
 	}{
 
 		{
-			name:     "namespaces/prefer query param over header",
+			name:     "namespaces/prefer ns query param over header",
 			header:   map[string][]string{"X-Consul-Namespace": {"eng"}},
 			url:      "localhost:8500/v1/session/create?ns=ops",
+			expectNS: "ops",
+		},
+		{
+			name:     "namespaces/prefer namespace query param over header",
+			header:   map[string][]string{"X-Consul-Namespace": {"eng"}},
+			url:      "localhost:8500/v1/session/create?namespace=ops",
 			expectNS: "ops",
 		},
 		{
@@ -48,7 +54,13 @@ func TestParseEntMeta(t *testing.T) {
 			expectNS: "",
 		},
 		{
-			name:            "partitions/prefer query param over header",
+			name:            "partitions/prefer ap query param over header",
+			header:          map[string][]string{"X-Consul-Partition": {"team_a"}},
+			url:             "localhost:8500/v1/session/create?ap=team_b",
+			expectPartition: "team_b",
+		},
+		{
+			name:            "partitions/prefer partition query param over header",
 			header:          map[string][]string{"X-Consul-Partition": {"team_a"}},
 			url:             "localhost:8500/v1/session/create?partition=team_b",
 			expectPartition: "team_b",
