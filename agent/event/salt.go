@@ -10,9 +10,9 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"hash"
 
-	"github.com/hashicorp/errwrap"
 	"github.com/hashicorp/go-uuid"
 )
 
@@ -54,7 +54,7 @@ func NewSalt(config *SaltConfig) (*Salt, error) {
 		//TODO(roncodingenthusiast): retrieve/persist generated key
 		s.salt, err = uuid.GenerateUUID()
 		if err != nil {
-			return nil, errwrap.Wrapf("failed to generate uuid: {{err}}", err)
+			return nil, fmt.Errorf("failed to generate uuid: %w", err)
 		}
 	}
 
