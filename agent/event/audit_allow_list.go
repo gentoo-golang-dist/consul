@@ -20,6 +20,8 @@ var (
 		"/v1/acl/role":        {"Name", "Description", "Rules", "Datacenters", "ID", "ServiceName", "Datacenter", "NodeName"},
 		"v1/catalog/register": {"Tags", "TaggedAddresses"},
 	}
+	// methods whose request bodies will be audited
+	allowedMethods = []string{"POST", "PUT"}
 )
 
 func isDenyListed(endpoint string) bool {
@@ -31,7 +33,10 @@ func isDenyListed(endpoint string) bool {
 	return false
 }
 
-func ShouldAuditRequestBody(endpoint string) bool {
+func ShouldAuditRequestBody(endpoint string, method string) bool {
+	if !slices.Contains(allowedMethods, method) {
+		return false
+	}
 	if endpoint == "" {
 		return true
 	}

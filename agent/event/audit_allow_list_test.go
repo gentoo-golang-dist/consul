@@ -13,33 +13,44 @@ func TestShouldAuditRequestBody(t *testing.T) {
 	tests := []struct {
 		name          string
 		endpoint      string
+		method        string
 		expectedValue bool
 	}{
 		{
 			name:          "full kv endpoint",
 			endpoint:      "/v1/kv",
+			method:        "POST",
 			expectedValue: false,
 		},
 		{
 			name:          "kv endpoint with id",
 			endpoint:      "/v1/kv/some-id",
+			method:        "POST",
 			expectedValue: false,
 		},
 		{
 			name:          "endpoint not in denylist",
 			endpoint:      "/v1/acl/login",
+			method:        "POST",
 			expectedValue: true,
 		},
 		{
 			name:          "empty endpoint",
 			endpoint:      "",
+			method:        "POST",
+			expectedValue: true,
+		},
+		{
+			name:          "endpoint with method that does not need request body auditing",
+			endpoint:      "/v1/acl/login",
+			method:        "POST",
 			expectedValue: true,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			r := ShouldAuditRequestBody(tt.endpoint)
+			r := ShouldAuditRequestBody(tt.endpoint, tt.method)
 
 			require.Equal(t, r, tt.expectedValue)
 		})
