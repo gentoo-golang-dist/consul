@@ -352,10 +352,9 @@ func TestAllowIP(t *testing.T) {
 				mockRateLimiter.AssertCalled(t, "UpdateConfig", cfg.PerCategoryConfig["test"].ReadConfig, []byte("global.ip.read♣test"))
 				mockRateLimiter.AssertCalled(t, "UpdateConfig", cfg.PerCategoryConfig["test"].WriteConfig, []byte("global.ip.write♣test"))
 				mockRateLimiter.AssertNumberOfCalls(t, "DeleteConfig", 0)
-				mockRateLimiter.AssertNumberOfCalls(t, "Allow", 3)
+				mockRateLimiter.AssertNumberOfCalls(t, "Allow", 2)
 				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.read"))
 				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.ip.read♣127.0.0.1"))
-				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.ip.read♣fake♣127.0.0.1"))
 			},
 		},
 		{
@@ -572,6 +571,51 @@ func TestAllowAllLimits(t *testing.T) {
 				assert.Equal(t, allow, false)
 				assert.Equal(t, string(throttledLimits[0].ent.Key()), "global.read♣")
 				assert.Equal(t, string(throttledLimits[1].ent.Key()), "global.ip.read♣test♣127.0.0.1♣")
+			},
+		},
+		{
+			description: "For each operation, IP rate limiters should not apply to undefined category",
+			hCfg: &HandlerConfig{
+				GlobalLimitConfig: GlobalLimitConfig{
+					Mode: ModeEnforcing,
+					ReadWriteConfig: ReadWriteConfig{
+						ReadConfig:  multilimiter.LimiterConfig{Rate: 1, Burst: 1},
+						WriteConfig: multilimiter.LimiterConfig{Rate: 1, Burst: 1},
+					},
+				},
+			},
+			ipCfg: &IPLimitConfig{
+				Mode: ModeEnforcing,
+				GlobalConfig: ReadWriteConfig{
+					ReadConfig:  multilimiter.LimiterConfig{Rate: 1, Burst: 1},
+					WriteConfig: multilimiter.LimiterConfig{Rate: 1, Burst: 1},
+				},
+				PerCategoryConfig: map[OperationCategory]ReadWriteConfig{
+					"test": {
+						ReadConfig:  multilimiter.LimiterConfig{Rate: 1, Burst: 1},
+						WriteConfig: multilimiter.LimiterConfig{Rate: 1, Burst: 1},
+					},
+				},
+			},
+			op: Operation{
+				Name:       "foo/bar",
+				SourceAddr: net.TCPAddrFromAddrPort(netip.MustParseAddrPort("127.0.0.1:1234")),
+				Type:       0,
+				Category:   "category",
+			},
+			assertFunc: func(mockRateLimiter *multilimiter.MockRateLimiter, cfg *IPLimitConfig, allow bool, throttledLimits []limit) {
+				mockRateLimiter.AssertNumberOfCalls(t, "UpdateConfig", 4)
+				mockRateLimiter.AssertCalled(t, "UpdateConfig", cfg.GlobalConfig.ReadConfig, []byte("global.ip.read"))
+				mockRateLimiter.AssertCalled(t, "UpdateConfig", cfg.GlobalConfig.WriteConfig, []byte("global.ip.write"))
+				mockRateLimiter.AssertCalled(t, "UpdateConfig", cfg.PerCategoryConfig["test"].ReadConfig, []byte("global.ip.read♣test"))
+				mockRateLimiter.AssertCalled(t, "UpdateConfig", cfg.PerCategoryConfig["test"].WriteConfig, []byte("global.ip.write♣test"))
+				mockRateLimiter.AssertNumberOfCalls(t, "DeleteConfig", 0)
+				mockRateLimiter.AssertNumberOfCalls(t, "Allow", 2)
+				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.read"))
+				mockRateLimiter.AssertCalled(t, "Allow", limitedEntity("global.ip.read♣127.0.0.1"))
+				assert.Equal(t, allow, false)
+				assert.Len(t, throttledLimits, 1)
+				assert.Equal(t, string(throttledLimits[0].ent.Key()), "global.read♣")
 			},
 		},
 	}

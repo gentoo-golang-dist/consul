@@ -148,8 +148,12 @@ func (h *Handler) ipCategoryLimit(op Operation) *limit {
 	if op.Type == OperationTypeExempt || op.Category == "" {
 		return nil
 	}
-
 	cfg := h.ipCfg.Load()
+
+	// Do not create a limit if the category is not configured
+	if _, ok := cfg.PerCategoryConfig[op.Category]; !ok {
+		return nil
+	}
 	lim := &limit{applyOnServer: false}
 	if cfg != nil {
 		lim.mode = cfg.Mode
