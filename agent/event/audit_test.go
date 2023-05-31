@@ -165,3 +165,93 @@ func fileHasCorrectMode(r *retry.R, path string, mode fs.FileMode) {
 		r.Errorf("failed to stat file: %v", err)
 	}
 }
+
+func TestBuildRequestBody(t *testing.T) {
+	tests := []struct {
+		name          string
+		data          []byte
+		endpoint      string
+		expectedError string
+		expected      map[string]any
+		isHMACEd      bool
+	}{
+		{
+			name:     "with deny listed endpoint",
+			data:     []byte(`{"Name":{"baz": [1,true]}}`),
+			expected: nil,
+			endpoint: "/v1/snapshot",
+		},
+		{
+			name:     "with non sensitive data",
+			data:     []byte(`{"Name":{"baz": [1,true]}}`),
+			endpoint: "/v1/acl/policy",
+			expected: map[string]any{
+				"Name": map[string]any{"baz": []any{float64(1), true}},
+			},
+			isHMACEd: false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r, err := BuildRequestBody(tt.data, tt.endpoint)
+
+			if tt.expectedError == "" {
+				require.NoError(t, err)
+				if !tt.isHMACEd {
+					require.Equal(t, tt.expected, r)
+				}
+			}
+		})
+	}
+}
+
+func TestRedactslice(t *testing.T) {
+	tests := []struct {
+		name             string
+		endpoint         string
+		field            string
+		value            any
+		expected         []any
+		expectedHmacData bool
+	}{
+		{
+			name:     "unredacted field with multiple types",
+			endpoint: "/v1/acl/policy",
+			field:    "Name",
+			value: []any{
+				"random-value",
+				`{"foo":{"baz": [1,2,3]}}`,
+			},
+			expected: []any{
+				"random-value",
+				`{"foo":{"baz": [1,2,3]}}`,
+			},
+		},
+		{
+			name:             "sensitive field with multiple types",
+			endpoint:         "/v1/acl/policy",
+			field:            "UnknownField",
+			value:            []any{"random-value", 2, 459, true, `{"foo":{"baz": [1,2,3]}}`},
+			expectedHmacData: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r, err := redactSlice(tt.field, tt.value, tt.endpoint)
+
+			if tt.expected != nil {
+				require.Equal(t, tt.expected, r)
+			}
+
+			if tt.expectedHmacData {
+				for _, val := range r {
+					require.Contains(t, val, "audit:")
+				}
+			}
+
+			require.NoError(t, err)
+		})
+	}
+}

@@ -4,7 +4,9 @@
 package agent
 
 import (
+	"bytes"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -218,9 +220,10 @@ func (s *HTTPHandlers) auditReq(req *http.Request) interface{} {
 
 	// Set the request.
 	params := redactTokens(req.URL.Query())
+	endpoint := req.RequestURI
 	aReq := event.Request{
 		Operation:   req.Method,
-		Endpoint:    req.RequestURI,
+		Endpoint:    endpoint,
 		UserAgent:   req.UserAgent(),
 		RemoteAddr:  req.RemoteAddr,
 		Host:        req.Host,
@@ -234,8 +237,24 @@ func (s *HTTPHandlers) auditReq(req *http.Request) interface{} {
 	// note(kit): We set all of these fields even if the request is to a machine-only endpoint so we can pass the
 	//  request object to auditResp().
 	// Skip this event if it's a machine-to-machine API
-	if isMachineEndpoint(req.RequestURI) {
+	if isMachineEndpoint(endpoint) {
 		return payload
+	}
+
+	if event.ShouldAuditRequestBody(endpoint) {
+		buf := new(bytes.Buffer)
+		reader := io.TeeReader(req.Body, buf)
+		req.Body = io.NopCloser(reader)
+
+		if len(buf.Bytes()) > 0 {
+			reqProcessedBody, err := event.BuildRequestBody(buf.Bytes(), endpoint)
+			if err != nil {
+				s.agent.logger.Error("could not build request body for audit", "err", err)
+			}
+			if reqProcessedBody != nil {
+				aReq.Data = reqProcessedBody
+			}
+		}
 	}
 
 	var secretID string
