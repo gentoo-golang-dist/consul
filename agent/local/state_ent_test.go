@@ -2267,6 +2267,57 @@ func TestState_Notify_Namespaced(t *testing.T) {
 	drainCh(notifyCh)
 }
 
+func TestState_SyncChanges(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+	t.Parallel()
+
+	a1 := agent.StartTestAgent(t, agent.TestAgent{Name: "server"})
+	defer a1.Shutdown()
+	testrpc.WaitForLeader(t, a1.RPC, "dc1")
+
+	a2 := agent.StartTestAgent(t, agent.TestAgent{Name: "client"})
+	defer a2.Shutdown()
+
+	addr := fmt.Sprintf("127.0.0.1:%d", a1.Config.SerfPortLAN)
+	_, err := a2.JoinLAN([]string{addr}, nil)
+	require.NoError(t, err)
+
+	svc := []*structs.NodeService{
+		{
+			Kind:           structs.ServiceKindTypical,
+			ID:             "the-service-id",
+			Service:        "web",
+			EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
+		},
+	}
+	checks := []*structs.HealthCheck{
+		{Node: "this-node", CheckID: "hc-id-1", Name: "check-healthy-1", ServiceID: "the-service-id"},
+		{Node: "this-node", CheckID: "hc-id-2", Name: "check-healthy-2", ServiceID: "the-service-id"},
+		{Node: "this-node", CheckID: "hc-id-3", Name: "check-healthy-3", ServiceID: "the-service-id"},
+		{Node: "this-node", CheckID: "hc-id-4", Name: "check-healthy-4", ServiceID: "the-service-id"},
+		{Node: "this-node", CheckID: "hc-id-5", Name: "check-healthy-5", EnterpriseMeta: acl.EnterpriseMeta{
+			Namespace: "nonexistent-ns",
+		}},
+		{Node: "this-node", CheckID: "hc-id-6", Name: "check-healthy-6", ServiceID: "the-service-id"},
+		{Node: "this-node", CheckID: "hc-id-7", Name: "check-healthy-7", ServiceID: "the-service-id"},
+		{Node: "this-node", CheckID: "hc-id-8", Name: "check-healthy-8", ServiceID: "the-service-id"},
+		{Node: "this-node", CheckID: "hc-id-9", Name: "check-healthy-9", ServiceID: "the-service-id"},
+	}
+
+	TestDefaultInitialManagementToken := "d9f05e83-a7ae-47ce-839e-c0d53a68c00a"
+	err = a2.State.AddServiceWithChecks(svc[0], checks, TestDefaultInitialManagementToken, false)
+
+	require.NoError(t, err)
+	err = a2.State.SyncChanges()
+	assert.ErrorContains(t, err, `Namespace "nonexistent-ns" does not exist in Partition "default"`)
+	s := a2.State.Stats()
+	// we expect all checks to be registered even when encountering errors
+	assert.Equal(t, "1", s["services"])
+	assert.Equal(t, "9", s["checks"])
+}
+
 // Test that alias check is updated after AddCheck, UpdateCheck, and RemoveCheck for the same service id
 func TestAliasNotifications_local_Namespaced(t *testing.T) {
 	t.Parallel()
