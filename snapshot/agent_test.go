@@ -21,7 +21,6 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
-	"gotest.tools/v3/env"
 
 	"github.com/hashicorp/consul/agent/consul/authmethod/kubeauth"
 	"github.com/hashicorp/consul/agent/licensemanager"
@@ -525,8 +524,8 @@ func TestAgent_ConsulLicenseEnv(t *testing.T) {
 	// the license could have originally come from either
 	// of the two env vars. This ensures that we are testing
 	// just the one.
-	env.Patch(t, "CONSUL_LICENSE", lic)
-	env.Patch(t, "CONSUL_LICENSE_PATH", "")
+	t.Setenv("CONSUL_LICENSE", lic)
+	t.Setenv("CONSUL_LICENSE_PATH", "")
 
 	runTestAgent(t, client, nil, func(a *Agent) {
 		signed := a.licenseManager.SignedLicense()
@@ -543,8 +542,8 @@ func TestAgent_ConsulLicensePathEnv(t *testing.T) {
 	// the license could have originally come from either
 	// of the two env vars. This ensures that we are testing
 	// just the one.
-	env.Patch(t, "CONSUL_LICENSE", "")
-	env.Patch(t, "CONSUL_LICENSE_PATH", licensePath)
+	t.Setenv("CONSUL_LICENSE", "")
+	t.Setenv("CONSUL_LICENSE_PATH", licensePath)
 
 	runTestAgent(t, client, nil, func(a *Agent) {
 		signed := a.licenseManager.SignedLicense()
@@ -561,8 +560,8 @@ func TestAgent_LicensePathConfig(t *testing.T) {
 	// the license could have originally come from either
 	// of the two env vars. This ensures that we are testing
 	// just the one.
-	env.Patch(t, "CONSUL_LICENSE", "")
-	env.Patch(t, "CONSUL_LICENSE_PATH", "")
+	t.Setenv("CONSUL_LICENSE", "")
+	t.Setenv("CONSUL_LICENSE_PATH", "")
 
 	runTestAgent(t, client, func(cfg *AgentConfig) {
 		cfg.LicensePath = licensePath
@@ -942,8 +941,8 @@ func moveLicenseToTempDir(t *testing.T) (string, string) {
 // containing the license. If you use this helper then your test
 // CANNOT be parallelized as it will impact other test agents.
 func clearEnvLicense(t *testing.T) {
-	env.Patch(t, "CONSUL_LICENSE", "")
-	env.Patch(t, "CONSUL_LICENSE_PATH", "")
+	t.Setenv("CONSUL_LICENSE", "")
+	t.Setenv("CONSUL_LICENSE_PATH", "")
 }
 
 func loadLicense(t *testing.T) string {

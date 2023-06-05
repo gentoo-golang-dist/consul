@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"gotest.tools/v3/env"
 )
 
 func TestLoadLicense(t *testing.T) {
@@ -59,8 +58,8 @@ func TestLoadLicense(t *testing.T) {
 
 	for name, tcase := range cases {
 		t.Run(name, func(t *testing.T) {
-			env.Patch(t, LicenseEnvVar, tcase.blobVar)
-			env.Patch(t, LicensePathEnvVar, tcase.pathVar)
+			t.Setenv(LicenseEnvVar, tcase.blobVar)
+			t.Setenv(LicensePathEnvVar, tcase.pathVar)
 
 			l, err := LoadLicense(tcase.pathConfig)
 			if tcase.err != "" {
