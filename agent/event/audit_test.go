@@ -15,6 +15,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+const (
+	auditSalt = "d28fe7f7b038549a358232ffb82fe904b378130b931732b32b58bcbb5220f20d"
+)
+
 func newTestEvent() interface{} {
 	id, _ := uuid.GenerateUUID()
 	auth := &Auth{
@@ -167,13 +171,13 @@ func fileHasCorrectMode(r *retry.R, path string, mode fs.FileMode) {
 }
 
 func TestBuildRequestBody(t *testing.T) {
+	ac := AuditConfig{AuditSalt: auditSalt}
 	tests := []struct {
 		name          string
 		data          []byte
 		endpoint      string
 		expectedError string
 		expected      map[string]any
-		isHMACEd      bool
 	}{
 		{
 			name:     "with deny listed endpoint",
@@ -188,32 +192,40 @@ func TestBuildRequestBody(t *testing.T) {
 			expected: map[string]any{
 				"Name": map[string]any{"baz": []any{float64(1), true}},
 			},
-			isHMACEd: false,
+		},
+		{
+			name:     "with non sensitive data",
+			data:     []byte(`{"UnknownField":{"baz": [1,true]}}`),
+			endpoint: "/v1/acl/policy",
+			expected: map[string]any{
+				"UnknownField": map[string]any{"baz": []any{
+					"hmac_sha256:a3dd98def59c0537e8c502a8f2ee17e40b5b2547265a137809fe159047954071",
+					"hmac_sha256:d2d59513dae6a129bcb6f0beec0d4d6c8c6009b16ded2065fe3ed3216b36d113",
+				}},
+			},
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			r, err := BuildRequestBody(tt.data, tt.endpoint)
+			r, err := BuildRequestBody(tt.data, tt.endpoint, ac)
 
 			if tt.expectedError == "" {
 				require.NoError(t, err)
-				if !tt.isHMACEd {
-					require.Equal(t, tt.expected, r)
-				}
+				require.Equal(t, tt.expected, r)
 			}
 		})
 	}
 }
 
 func TestRedactslice(t *testing.T) {
+	ac := AuditConfig{AuditSalt: auditSalt}
 	tests := []struct {
-		name             string
-		endpoint         string
-		field            string
-		value            any
-		expected         []any
-		expectedHmacData bool
+		name     string
+		endpoint string
+		field    string
+		value    any
+		expected []any
 	}{
 		{
 			name:     "unredacted field with multiple types",
@@ -229,28 +241,25 @@ func TestRedactslice(t *testing.T) {
 			},
 		},
 		{
-			name:             "sensitive field with multiple types",
-			endpoint:         "/v1/acl/policy",
-			field:            "UnknownField",
-			value:            []any{"random-value", 2, 459, true, `{"foo":{"baz": [1,2,3]}}`},
-			expectedHmacData: true,
+			name:     "sensitive field with multiple types",
+			endpoint: "/v1/acl/policy",
+			field:    "UnknownField",
+			value:    []any{"random-value", 2, 459, true, `{"foo":{"baz": [1,2,3]}}`},
+			expected: []any{
+				"hmac_sha256:7c0a942828a204a8b3e4eb99e57df582304778657d26dc8aef97b04ed7271355",
+				"hmac_sha256:c0692346efea6404444bba90c53721d644e5181047a2eaa3a5440237ecaa1932",
+				"hmac_sha256:c0692346efea6404444bba90c53721d644e5181047a2eaa3a5440237ecaa1932",
+				"hmac_sha256:d2d59513dae6a129bcb6f0beec0d4d6c8c6009b16ded2065fe3ed3216b36d113",
+				"hmac_sha256:aa724f303da173d059e4bc9933e2da0118c20d300aefaeba7b1225d846b09207",
+			},
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			r, err := redactSlice(tt.field, tt.value, tt.endpoint)
+			r, err := redactSlice(tt.field, tt.value, tt.endpoint, ac)
 
-			if tt.expected != nil {
-				require.Equal(t, tt.expected, r)
-			}
-
-			if tt.expectedHmacData {
-				for _, val := range r {
-					require.Contains(t, val, "audit:")
-				}
-			}
-
+			require.Equal(t, tt.expected, r)
 			require.NoError(t, err)
 		})
 	}

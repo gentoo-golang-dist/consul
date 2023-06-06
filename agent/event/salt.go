@@ -25,13 +25,10 @@ type SaltConfig struct {
 	// HMAC allows specification of a hash function to use for
 	// the HMAC helpers
 	HMAC func() hash.Hash
-
-	//Salt allows specification for key used by hash function
-	SaltKey string
 }
 
 // NewSalt creates a new salt based on the configuration
-func NewSalt(config *SaltConfig) (*Salt, error) {
+func NewSalt(config *SaltConfig, ac AuditConfig) (*Salt, error) {
 	// Setup the configuration
 	if config == nil {
 		config = &SaltConfig{
@@ -42,13 +39,12 @@ func NewSalt(config *SaltConfig) (*Salt, error) {
 	// Create the salt
 	s := &Salt{
 		config: config,
-		salt:   config.SaltKey,
+		salt:   ac.AuditSalt,
 	}
 
 	if s.salt == "" {
 		// Generate a new salt
 		var err error
-		//TODO(roncodingenthusiast): retrieve/persist generated key
 		s.salt, err = uuid.GenerateUUID()
 		if err != nil {
 			return nil, fmt.Errorf("failed to generate uuid: %w", err)
@@ -64,10 +60,10 @@ func HMACValue(s *Salt, val string) string {
 	return hex.EncodeToString(hm.Sum(nil))
 }
 
-func HMACIdentifiedValue(val string, eventType string) (string, error) {
-	s, err := NewSalt(nil)
+func HMACIdentifiedValue(val string, c AuditConfig) (string, error) {
+	s, err := NewSalt(nil, c)
 	if err != nil {
 		return "", err
 	}
-	return eventType + ":" + HMACValue(s, val), nil
+	return "hmac_sha256:" + HMACValue(s, val), nil
 }
