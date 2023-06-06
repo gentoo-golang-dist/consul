@@ -519,6 +519,23 @@
                     "title": "Run WebAssembly plug-ins in Envoy proxy",
                     "path": "connect/proxies/envoy-extensions/usage/wasm"
                   }                ]
+              },
+              {
+                "title": "Configuration",
+                "routes": [
+                  {
+                    "title": "External authorization",
+                    "path": "connect/proxies/envoy-extensions/configuration/ext-authz"
+                  },                  
+                  {
+                    "title": "Property override",
+                    "path": "connect/proxies/envoy-extensions/configuration/property-override"
+                  },                  
+                  {
+                    "title": "WebAssembly",
+                    "path": "connect/proxies/envoy-extensions/configuration/wasm"
+                  }
+                ]              
               }
             ]
           },
