@@ -5,22 +5,28 @@ package event
 
 import (
 	"crypto/sha256"
-	"crypto/sha512"
 	"testing"
 
+	"github.com/hashicorp/go-hclog"
 	"github.com/stretchr/testify/require"
 )
 
+var (
+	key = "d28fe7f7b038549a358232ffb82fe904b378130b931732b32b58bcbb5220f20d"
+)
+
 func TestNewSalt(t *testing.T) {
+	logger := hclog.NewInterceptLogger(nil)
 	tests := []struct {
-		name       string
-		saltConfig *SaltConfig
-		expected   *Salt
-		matchSalt  bool
+		name     string
+		sc       *SaltConfig
+		ac       AuditConfig
+		expected *Salt
 	}{
 		{
-			name:       "config is nil",
-			saltConfig: nil,
+			name: "config is nil and audit config has no salt",
+			ac:   AuditConfig{Log: logger},
+			sc:   nil,
 			expected: &Salt{
 				config: &SaltConfig{
 					HMAC: sha256.New,
@@ -28,51 +34,36 @@ func TestNewSalt(t *testing.T) {
 			},
 		},
 		{
-			name: "salt config provided with no salt key",
-			saltConfig: &SaltConfig{
-				HMAC: sha512.New,
-			},
+			name: "config is nil and audit config has salt",
+			ac:   AuditConfig{AuditSalt: key, Log: logger},
+			sc:   nil,
 			expected: &Salt{
 				config: &SaltConfig{
-					HMAC: sha512.New,
+					HMAC: sha256.New,
 				},
-			},
-		},
-		{
-			name: "salt config provided with salt key",
-			saltConfig: &SaltConfig{
-				HMAC:    sha512.New,
-				SaltKey: "d28fe7f7b038549a358232ffb82fe904b378130b931732b32b58bcbb5220f20d",
-			},
-			matchSalt: true,
-			expected: &Salt{
-				config: &SaltConfig{
-					HMAC:    sha512.New,
-					SaltKey: "d28fe7f7b038549a358232ffb82fe904b378130b931732b32b58bcbb5220f20d",
-				},
-				salt: "d28fe7f7b038549a358232ffb82fe904b378130b931732b32b58bcbb5220f20d",
+				salt: key,
 			},
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			r, err := NewSalt(tt.saltConfig)
+			r, err := NewSalt(tt.sc, tt.ac)
 
 			require.NoError(t, err)
-			if tt.matchSalt {
-				require.Equal(t, tt.expected.salt, r.salt)
-			}
-			require.NotEmpty(t, r.salt)
+			require.Equal(t, tt.expected.salt, r.salt)
 		})
 	}
 }
 
 func TestHMACIdentifiedValue(t *testing.T) {
+	ac := AuditConfig{
+		AuditSalt: key,
+	}
 	t.Run("ensure HMAC value is returned with appropriate event type", func(t *testing.T) {
-		r, err := HMACIdentifiedValue("test", "audit")
+		r, err := HMACIdentifiedValue("test", ac)
 
 		require.NoError(t, err)
-		require.Contains(t, r, "audit:")
+		require.Equal(t, "hmac_sha256:10f930e1ed9f1d42a080fb5865d1582db1f6f17ac8a80cde712c0948f56093ee", r)
 	})
 }

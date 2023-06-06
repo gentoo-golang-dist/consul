@@ -256,8 +256,9 @@ func (s *HTTPHandlers) auditReq(req *http.Request) interface{} {
 		if err != nil {
 			s.agent.logger.Error("could not build request body for audit", "err", err)
 		}
+
 		if len(body) > 0 {
-			reqProcessedBody, err := event.BuildRequestBody(body, endpoint)
+			reqProcessedBody, err := event.BuildRequestBody(body, endpoint, s.agent.eventer.AuditConfig)
 			if err != nil {
 				s.agent.logger.Error("could not build request body for audit", "err", err)
 			}

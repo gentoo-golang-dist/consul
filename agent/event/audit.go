@@ -131,6 +131,7 @@ type AuditConfig struct {
 	Enabled    bool
 	Sinks      []AuditSink
 	RPCEnabled bool
+	AuditSalt  string
 }
 
 // auditor is used to provide runtime configuration for the auditor.
@@ -266,7 +267,7 @@ func mapAuditSink(vs []AuditSink, f func(AuditSink) AuditSink) []AuditSink {
 }
 
 // This removes sensitive data from request body before data is audited/saved.
-func BuildRequestBody(data []byte, endpoint string) (map[string]any, error) {
+func BuildRequestBody(data []byte, endpoint string, c AuditConfig) (map[string]any, error) {
 	var body map[string]interface{}
 
 	// do not read request/response body if endpoints is in denylist
@@ -278,7 +279,7 @@ func BuildRequestBody(data []byte, endpoint string) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return redactSensitiveData(body, endpoint, "")
+	return redactSensitiveData(body, endpoint, "", c)
 }
 
 // redactSensitiveData HMACs any value that has not been allow listed
@@ -293,7 +294,7 @@ func BuildRequestBody(data []byte, endpoint string) (map[string]any, error) {
 // `v1/acl/policy`. This will return something along the lines of:
 // { "RandomField": [{"SomeField": "audit:5d89dc6ec781e49681847977a61afd301db0949863fd65c98d0ffdee5f722a50"}] }
 // all the keys won't be HMAC'ed, just the actual values
-func redactSensitiveData(data any, endpoint string, field string) (map[string]any, error) {
+func redactSensitiveData(data any, endpoint string, field string, c AuditConfig) (map[string]any, error) {
 	m, ok := data.(map[string]any)
 
 	if !ok {
@@ -301,11 +302,12 @@ func redactSensitiveData(data any, endpoint string, field string) (map[string]an
 	}
 
 	for key, value := range m {
+		fmt.Println("key ", key, " value ", value)
 		topLevelKey := field
 		if topLevelKey == "" {
 			topLevelKey = key
 		}
-		data, err := redactDataBasedOnKind(reflect.ValueOf(value).Kind(), value, endpoint, topLevelKey)
+		data, err := redactDataBasedOnKind(reflect.ValueOf(value).Kind(), value, endpoint, topLevelKey, c)
 		if err != nil {
 			return nil, err
 		}
@@ -314,23 +316,23 @@ func redactSensitiveData(data any, endpoint string, field string) (map[string]an
 	return m, nil
 }
 
-func redactDataBasedOnKind(k reflect.Kind, v any, endpoint string, field string) (any, error) {
+func redactDataBasedOnKind(k reflect.Kind, v any, endpoint string, field string, c AuditConfig) (any, error) {
 	var (
 		data any
 		err  error
 	)
 	switch k {
 	case reflect.Map:
-		data, err = redactSensitiveData(v, endpoint, field)
+		data, err = redactSensitiveData(v, endpoint, field, c)
 	case reflect.Slice:
-		data, err = redactSlice(field, v, endpoint)
+		data, err = redactSlice(field, v, endpoint, c)
 	default:
-		data, err = encodeData(v, field, endpoint)
+		data, err = encodeData(v, field, endpoint, c)
 	}
 	return data, err
 }
 
-func redactSlice(field string, val any, endpoint string) ([]any, error) {
+func redactSlice(field string, val any, endpoint string, c AuditConfig) ([]any, error) {
 	var es []any
 	s, ok := val.([]any)
 	if !ok {
@@ -341,9 +343,9 @@ func redactSlice(field string, val any, endpoint string) ([]any, error) {
 		var err error
 		switch reflect.ValueOf(v).Kind() {
 		case reflect.String, reflect.Bool, reflect.Float64, reflect.Int:
-			data, err = encodeData(v, field, endpoint)
+			data, err = encodeData(v, field, endpoint, c)
 		default:
-			data, err = redactSensitiveData(v, endpoint, field)
+			data, err = redactSensitiveData(v, endpoint, field, c)
 		}
 
 		if err != nil {
@@ -354,15 +356,15 @@ func redactSlice(field string, val any, endpoint string) ([]any, error) {
 	return es, nil
 }
 
-func encodeData(val any, field string, endpoint string) (any, error) {
+func encodeData(val any, field string, endpoint string, c AuditConfig) (any, error) {
 	//skip validation for allowlist fields
 	if isUnredactedField(field, endpoint) {
 		return val, nil
 	}
-	return hmacData(val)
+	return hmacData(val, c)
 }
 
-func hmacData(val any) (string, error) {
+func hmacData(val any, c AuditConfig) (string, error) {
 	var sVal string
 	switch v := val.(type) {
 	case float64:
@@ -375,5 +377,5 @@ func hmacData(val any) (string, error) {
 		sVal = "unhandled redacted type " + reflect.TypeOf(val).Kind().String()
 	}
 
-	return HMACIdentifiedValue(sVal, "audit")
+	return HMACIdentifiedValue(sVal, c)
 }
