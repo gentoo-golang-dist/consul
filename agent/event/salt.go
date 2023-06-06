@@ -7,10 +7,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
 	"hash"
-
-	"github.com/hashicorp/go-uuid"
 )
 
 type HashFunc func([]byte) []byte
@@ -43,19 +40,14 @@ func NewSalt(config *SaltConfig, ac AuditConfig) (*Salt, error) {
 	}
 
 	if s.salt == "" {
-		// Generate a new salt
-		var err error
-		s.salt, err = uuid.GenerateUUID()
-		if err != nil {
-			return nil, fmt.Errorf("failed to generate uuid: %w", err)
-		}
+		ac.Log.Warn("Audit log salt is empty but proceeding without it")
 	}
 
 	return s, nil
 }
 
 func HMACValue(s *Salt, val string) string {
-	hm := hmac.New(s.config.HMAC, []byte(s.salt))
+	hm := hmac.New(s.config.HMAC, []byte(s.salt+val))
 	hm.Write([]byte(val))
 	return hex.EncodeToString(hm.Sum(nil))
 }

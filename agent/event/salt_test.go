@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"testing"
 
+	"github.com/hashicorp/go-hclog"
 	"github.com/stretchr/testify/require"
 )
 
@@ -15,17 +16,16 @@ var (
 )
 
 func TestNewSalt(t *testing.T) {
-	ac := AuditConfig{AuditSalt: key}
+	logger := hclog.NewInterceptLogger(nil)
 	tests := []struct {
-		name      string
-		sc        *SaltConfig
-		ac        AuditConfig
-		expected  *Salt
-		matchSalt bool
+		name     string
+		sc       *SaltConfig
+		ac       AuditConfig
+		expected *Salt
 	}{
 		{
 			name: "config is nil and audit config has no salt",
-			ac:   AuditConfig{},
+			ac:   AuditConfig{Log: logger},
 			sc:   nil,
 			expected: &Salt{
 				config: &SaltConfig{
@@ -35,7 +35,7 @@ func TestNewSalt(t *testing.T) {
 		},
 		{
 			name: "config is nil and audit config has salt",
-			ac:   AuditConfig{AuditSalt: key},
+			ac:   AuditConfig{AuditSalt: key, Log: logger},
 			sc:   nil,
 			expected: &Salt{
 				config: &SaltConfig{
@@ -43,19 +43,15 @@ func TestNewSalt(t *testing.T) {
 				},
 				salt: key,
 			},
-			matchSalt: true,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			r, err := NewSalt(tt.sc, ac)
+			r, err := NewSalt(tt.sc, tt.ac)
 
 			require.NoError(t, err)
-			if tt.matchSalt {
-				require.Equal(t, tt.expected.salt, r.salt)
-			}
-			require.NotEmpty(t, r.salt)
+			require.Equal(t, tt.expected.salt, r.salt)
 		})
 	}
 }
@@ -68,6 +64,6 @@ func TestHMACIdentifiedValue(t *testing.T) {
 		r, err := HMACIdentifiedValue("test", ac)
 
 		require.NoError(t, err)
-		require.Equal(t, "hmac_sha256:3d81bce3a3f353f4e2c2245845af4751eee66a4616a5b657a6c779ebd61a9e86", r)
+		require.Equal(t, "hmac_sha256:10f930e1ed9f1d42a080fb5865d1582db1f6f17ac8a80cde712c0948f56093ee", r)
 	})
 }

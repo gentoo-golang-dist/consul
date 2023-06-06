@@ -107,7 +107,7 @@ func (a *Agent) initEnterprise(consulCfg *consul.Config) error {
 		if err == nil {
 			eCfg.AuditConfig.AuditSalt = salt
 		} else {
-			a.logger.Error("Failed to generate audit salt", "error", err)
+			a.logger.Error("Failed to generate audit log salt value; proceeding with empty salt value", "error", err)
 		}
 	}
 
@@ -143,7 +143,7 @@ func (a *Agent) reloadEnterprise(conf *config.RuntimeConfig) error {
 		if err == nil {
 			eConf.AuditConfig.AuditSalt = salt
 		} else {
-			a.logger.Error("Failed to generate audit salt", "error", err)
+			a.logger.Error("Failed to generate audit log salt value; proceeding with empty salt value", "error", err)
 		}
 	}
 	newEventer, err := event.NewEventer(eConf)
@@ -197,6 +197,10 @@ func validateFIPSConfig(c *config.RuntimeConfig) error {
 	}
 }
 
+// getOrGenerateAuditConfigSalt retrieves the audit log salt from the audit-config file
+// or generates a new salt and stores it to audit-config file.
+// It will not store anything if the datadir is not specified in the runtime config and will
+// simply generate a salt
 func getOrGenerateAuditConfigSalt(c *config.RuntimeConfig, log hclog.InterceptLogger) (string, error) {
 	var salt string
 	var err error

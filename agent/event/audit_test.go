@@ -11,12 +11,13 @@ import (
 
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
+	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-uuid"
 	"github.com/stretchr/testify/require"
 )
 
 const (
-	auditSalt = "d28fe7f7b038549a358232ffb82fe904b378130b931732b32b58bcbb5220f20d"
+	testAuditSalt = "d28fe7f7b038549a358232ffb82fe904b378130b931732b32b58bcbb5220f20d"
 )
 
 func newTestEvent() interface{} {
@@ -171,7 +172,7 @@ func fileHasCorrectMode(r *retry.R, path string, mode fs.FileMode) {
 }
 
 func TestBuildRequestBody(t *testing.T) {
-	ac := AuditConfig{AuditSalt: auditSalt}
+	ac := AuditConfig{AuditSalt: testAuditSalt}
 	tests := []struct {
 		name          string
 		data          []byte
@@ -199,8 +200,8 @@ func TestBuildRequestBody(t *testing.T) {
 			endpoint: "/v1/acl/policy",
 			expected: map[string]any{
 				"UnknownField": map[string]any{"baz": []any{
-					"hmac_sha256:a3dd98def59c0537e8c502a8f2ee17e40b5b2547265a137809fe159047954071",
-					"hmac_sha256:d2d59513dae6a129bcb6f0beec0d4d6c8c6009b16ded2065fe3ed3216b36d113",
+					"hmac_sha256:0d5d7827b5016f37168e5ba7355a7ebcba963079acf261b112a9973d72293404",
+					"hmac_sha256:79ff2ddfa5a26607f2fc11a69fd5fe0a143121f09e5a6c9fe0dc6c5a45bc9090",
 				}},
 			},
 		},
@@ -219,7 +220,8 @@ func TestBuildRequestBody(t *testing.T) {
 }
 
 func TestRedactslice(t *testing.T) {
-	ac := AuditConfig{AuditSalt: auditSalt}
+	logger := hclog.NewInterceptLogger(nil)
+	ac := AuditConfig{AuditSalt: testAuditSalt, Log: logger}
 	tests := []struct {
 		name     string
 		endpoint string
@@ -246,11 +248,11 @@ func TestRedactslice(t *testing.T) {
 			field:    "UnknownField",
 			value:    []any{"random-value", 2, 459, true, `{"foo":{"baz": [1,2,3]}}`},
 			expected: []any{
-				"hmac_sha256:7c0a942828a204a8b3e4eb99e57df582304778657d26dc8aef97b04ed7271355",
-				"hmac_sha256:c0692346efea6404444bba90c53721d644e5181047a2eaa3a5440237ecaa1932",
-				"hmac_sha256:c0692346efea6404444bba90c53721d644e5181047a2eaa3a5440237ecaa1932",
-				"hmac_sha256:d2d59513dae6a129bcb6f0beec0d4d6c8c6009b16ded2065fe3ed3216b36d113",
-				"hmac_sha256:aa724f303da173d059e4bc9933e2da0118c20d300aefaeba7b1225d846b09207",
+				"hmac_sha256:d03d6a7fcccf47c399b25c861d3a1d89a3732e8993bb48a68093945854bdf978",
+				"hmac_sha256:74eb0b278ae69c1f8fc97097575f0296e6880047f77f9b5909626c1c7f81afe6",
+				"hmac_sha256:74eb0b278ae69c1f8fc97097575f0296e6880047f77f9b5909626c1c7f81afe6",
+				"hmac_sha256:79ff2ddfa5a26607f2fc11a69fd5fe0a143121f09e5a6c9fe0dc6c5a45bc9090",
+				"hmac_sha256:cb8ca3f5a01b1c21bb2b1951a6a64b0754dccb39be5ec9270cd0e496660a5e67",
 			},
 		},
 	}
