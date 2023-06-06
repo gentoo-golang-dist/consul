@@ -28,7 +28,6 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/encoding/protojson"
 	"gopkg.in/square/go-jose.v2/jwt"
-	"gotest.tools/v3/env"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/config"
@@ -631,8 +630,8 @@ func moveLicenseToTempDir(t *testing.T) (string, string) {
 // containing the license. If you use this helper then your test
 // CANNOT be parallelized as it will impact other test agents.
 func clearEnvLicense(t *testing.T) {
-	env.Patch(t, "CONSUL_LICENSE", "")
-	env.Patch(t, "CONSUL_LICENSE_PATH", "")
+	t.Setenv("CONSUL_LICENSE", "")
+	t.Setenv("CONSUL_LICENSE_PATH", "")
 }
 
 // This is a mirror of a similar test in agent/consul/server_ent_test.go
