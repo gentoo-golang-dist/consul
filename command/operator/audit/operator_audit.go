@@ -30,7 +30,6 @@ const synopsis = "Provides audit logging tools for Consul operators"
 
 const help = `
 Usage: consul operator audit <subcommand> [options]
-
-	The Audit operator command is used to interact with Consul's Audit logging subsystem. The
-	command can be used to calculate the audit log hash of a given string. 
+  The Audit operator command is used to interact with Consul's Audit logging subsystem. The
+  command can be used to calculate the audit log hash of a given string. 
 `
