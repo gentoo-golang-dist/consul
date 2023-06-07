@@ -1,12 +1,12 @@
 --- 
 layout: docs
 page_title: Property override configuration reference
-description: Learn how to configure the property-override plugin, which is a builtin Consul plugin that allows you to set, remove, and modify Envoy proxy properties.
+description: Learn how to configure the property-override plugin, which is a builtin Consul plugin that allows you to set and remove Envoy proxy properties.
 --- 
 
 # Property override configuration reference
 
-This topic describes how to configure the `property-override` extension so that you can set, remove, and modify individual properties for the Envoy resources Consul generates. Refer to [Configure Envoy proy properties](/consul/docs/connect/proxies/envoy-extensions/usage/property-override) for usage information.
+This topic describes how to configure the `property-override` extension so that you can set and remove individual properties for the Envoy resources Consul generates. Refer to [Configure Envoy proy properties](/consul/docs/connect/proxies/envoy-extensions/usage/property-override) for usage information.
 
 ## Configuration model
 
@@ -64,19 +64,17 @@ This section provides details about the fields you can configure for the `proper
 
 ### `ProxyType`
 
-Specifies the type of Envoy proxy that the extension applies to. Supported values are `connect-proxy` and `terminating-gateway`.
+Specifies the type of Envoy proxy that the extension applies to. The only supported value is `connect-proxy`.
 
 #### Values
 
-- Default: None
+- Default: `connect-proxy`
 - This field is required.
-- Data type: String. You can specify one of the following values:
-  - `connect-proxy`
-  - `terminating-gateway` 
+- Data type: String 
 
 ### `Debug`
 
-Enables full debug mode. When `Debug` is set to `true`, all possible paths for the given `ResourceType` and `Path` are returned on error. When set to `false`, Envoy only returns the first ten possible paths. 
+Enables full debug mode. When `Debug` is set to `true`, all possible paths for the given `ResourceType` and `Path` are returned on error. When set to `false`, the error message only includes the first ten possible paths. 
 
 #### Values
 
@@ -99,7 +97,7 @@ Specifies a list of one or more JSON Patches that map to the Envoy proxy configu
 
 ### `Patches[].ResourceFilter{}`
 
-Specifies a set of filters for targeting specific Envoy resources. The `ResourceFilter` configuration is not part of the JSON patch. 
+Specifies a set of filters for targeting specific Envoy resources. The `ResourceFilter` configuration is not part of the JSON Patch specification. 
 
 #### Values
 
@@ -111,10 +109,10 @@ The following table describes how to configure a `ResourceFilter`:
 
 | Parameter | Description | Type |
 | ---       | ---         | ---  |
-| `ProxyType` | Specifies the proxy type that the extension applies to. You can specify one of the following values for each `ResourceFilter`: <ul><li>connect-proxy</li><li>`terminating-gateway`</li></ul> | String |
+| `ProxyType` | Specifies the proxy type that the extension applies to. The only supported value is `connect-proxy`. | String |
 | `ResourceType` | Specifies the Envoy resource type that the extension applies to. You can specify one of the following values for each `ResourceFilter`: <ul><li>`cluster`</li><li>`cluster-load-assignment`</li><li>`route`</li><li>`listener`</li></ul> | String |
-| `TrafficDirection` | Specifies the type of traffic that the extension applies to relative to the current proxy. You can specify one of the following values for each `ResourceFilter`: <ul><li>`inbound`: Targets proxy's downstream services.</li> <li>`outbound`: Targets the proxy's upstream services.</li></ul> | String |
-| `Services` | Specifies a list of services to target. Each member of the list has the following fields:<ul><li>`Name`: Specifies the service associated with the traffic.</li><li>`Namespace`: Specifies the Consul Enterprise namespace the service is in.</li><li>`Partition`: Specifies the Consul Enterprise admin partition the service is in.</li> </ul>If `TrafficDirection` is set to `outbound`, upstream services in this field correspond to local Envoy resources that Consul patches at runtime. <p>Do not configure the `Services` field if `TrafficDirection` is set to `inbound`.</p> If this field is not set, Envoy targets all applicable resources. Do not set `Services` if the service is in transparent proxy mode and `ResourceType` is set to `listener` so that Envoy targets the single outbound transparent proxy listener. | List of maps |
+| `TrafficDirection` | Specifies the type of traffic that the extension applies to relative to the current proxy. You can specify one of the following values for each `ResourceFilter`: <ul><li>`inbound`: Targets resources for the proxy's inbound traffic.</li> <li>`outbound`: Targets resources for the proxy's upstream services.</li></ul> | String |
+| `Services` | Specifies a list of services to target. Each member of the list has the following fields:<ul><li>`Name`: Specifies the service associated with the traffic.</li><li>`Namespace`: Specifies the Consul Enterprise namespace the service is in.</li><li>`Partition`: Specifies the Consul Enterprise admin partition the service is in.</li> </ul>If `TrafficDirection` is set to `outbound`, upstream services in this field correspond to local Envoy resources that Consul patches at runtime. <p>Do not configure the `Services` field if `TrafficDirection` is set to `inbound`.</p> If this field is not set, Envoy targets all applicable resources. When patching outbound listeners, the patch includes the outbound transparent proxy listener only if `Services` is unset and if the local service is in transparent proxy mode. | List of maps |
 
 ### `Patches[].Op`
 
@@ -137,7 +135,7 @@ Specifies where the extension performs the associated operation on the specified
 
 The `Path` field does not support addressing array elements or protobuf map field entries. Refer to [Constructing paths](/consul/docs/connect/proxies/envoy-extensions/usage/property-override#constructing-paths) for information about how to construct paths. 
 
-Consul automatically initializes any missing intermediate fields that were unset in the target. As a result, the extension sets that intermediate field to its default value and continues evaluating the path. A single operation can set multiple intermediate fields. Because Consul sets the intermediate fields to their default values, you may need to configure subsequent patches to satisfy Envoy or Consul validation. 
+When setting fields, the extension sets any unset intermediate fields to their default values. A a single operation on a nested field can set multiple intermediate fields. Because Consul sets the intermediate fields to their default values, you may need to configure subsequent patches to satisfy Envoy or Consul validation. 
 
 #### Values
 
@@ -148,7 +146,7 @@ Consul automatically initializes any missing intermediate fields that were unset
 ### `Patches[].Value{}`
 
 Defines a value to set at the specified [path](#patches-path) if the [operation](#patches-op) is set to `add`.  You can specify either a scalar or enum value or define a map that contains string keys and values corresponding to scalar or enum child fields. Refer to the [example configurations](#examples) for additional guidance and to the [Envoy API documentation](https://www.envoyproxy.io/docs/envoy/latest/api-v3/api) for additional information about Envoy proxy interfaces.
-
+If Envoy specifies a wrapper as the target field type, the extension automatically coerces simple values to the wrapped type when patching. For example, the value `32768` is allowed when targeting a cluster's `per_connection_buffer_limit_bytes`, which is a `UInt32Value` field. Refer to the [protobuf documentation](https://github.com/protocolbuffers/protobuf/blob/main/src/google/protobuf/wrappers.proto) for additional information about wrappers.
 #### Values
 
 - Default: None
@@ -181,7 +179,7 @@ EnvoyExtensions = [
             "ResourceType" = "cluster",
             "TrafficDirection" = "outbound",
             "Service" = {
-              "Name" = "db"
+              "Name" = "other-svc"
             },
           },
           "Op" = "add",
@@ -213,7 +211,7 @@ EnvoyExtensions = [
             ResourceType = "cluster",
             TrafficDirection = "outbound",
             Services = [{
-              Name = "db"
+              Name = "other-svc"
             }],
           },
           Op = "add",
@@ -225,7 +223,7 @@ EnvoyExtensions = [
             ResourceType = "cluster",
             TrafficDirection = "outbound",
             Services = [{
-              Name = "db"
+              Name = "other-svc"
             }],
           },
           Op = "add",
@@ -257,7 +255,7 @@ EnvoyExtensions = [
             ResourceType = "cluster",
             TrafficDirection = "outbound",
             Services = [{
-              Name = "db"
+              Name = "other-svc"
             }],
           },
           Op = "add",

@@ -46,7 +46,7 @@ EnvoyExtensions = [
 	     ResourceType  = "cluster", 
             TrafficDirection  = "outbound"
             Services = [{
-               Name =  "db"
+               Name =  "other-svc"
             }],
           Op = "add"
           Path = "/upstream_connection_options/tcp_keepalive/keepalive_probes",
@@ -72,9 +72,9 @@ EnvoyExtensions = [
     "proxyType": "connect-proxy",
     "patches": [{
       "resourceFilter": {
-	 "resourceType": "cluster", 
+        "resourceType": "cluster", 
         "trafficDirection": "outbound",
-        "services": [{ "name":  "db" }],
+        "services": [{ "name":  "other-svc" }],
         "op": "add",
         "path": "/upstream_connection_options/tcp_keepalive/keepalive_probes",
         "value": 5
@@ -102,12 +102,12 @@ spec:
       patches: 
       - resourceFilter: 
           resourceType: "cluster" 
-            trafficDirection: "outbound"
-            services: 
-       - name:  "db"
-     op: "add"
-     path: "/upstream_connection_options/tcp_keepalive/keepalive_probes",
-            value: 5
+          trafficDirection: "outbound"
+          services: 
+            - name:  "other-svc"
+        op: "add"
+        path: "/upstream_connection_options/tcp_keepalive/keepalive_probes",
+        value: 5
 ```
 
 </CodeBlockConfig>
@@ -123,37 +123,39 @@ Refer to the [proxy defaults configuration entry reference](/consul/docs/connect
 
 ### Constructing paths
 
-To target the properties for an Envoy resource type, you must specify the path where the properties exist in the [`Path` field](/consul/docs/connect/proxies/envoy-extensions/configuration/property-override#patches-path) of the property override extension configuration. You can set the `Path` field to an empty string when saving the configuration entry and Consul returns a list of supported paths for the resource type. By default, Consul only returns the first ten paths, but you can set the [`Debug` field](/consul/docs/connect/proxies/envoy-extensions/configuration/property-override#debug) to `true`  to direct Consul to output all possible paths. 
+To target the properties for an Envoy resource type, you must specify the path where the properties exist in the [`Path` field](/consul/docs/connect/proxies/envoy-extensions/configuration/property-override#patches-path) of the property override extension configuration. Set the `Path` field to an empty or partially invalid string when saving the configuration entry and Consul returns an error with a list of supported fields for the first unrecognized segment of the path. By default, Consul only returns the first ten fields, but you can set the [`Debug` field](/consul/docs/connect/proxies/envoy-extensions/configuration/property-override#debug) to `true`  to direct Consul to output all possible fields. 
 
-In the following example, Consul outputs the paths available for the Envoy cluster resource:
+In the following example, Consul outputs the top-level fields available for the Envoy cluster resource:
 
 ```hcl
 Kind = "service-defaults"
 Name = "api"
 EnvoyExtensions = [
-    {
-   	 Name = "builtin/property-override",
-   	 Arguments = {
-   		 Patches = [
-   			 {
-   				 ResourceFilter = {
-                           ResourceType = "cluster",
-   				 Op = "add",
-   				 Path =  "",
-   				 Value =  5,
-   			 }
+  {
+    Name = "builtin/property-override"
+    Arguments = {
+      ProxyType = "connect-proxy"
+      Patches = [
+        {
+          ResourceFilter = {
+            ResourceType = "cluster"
+            TrafficDirection = "outbound"
+          }
+          Op = "add"
+          Path =  ""
+          Value =  5
          }
-   		 ]
-   	 }
+      ]
     }
-  ]
+  }
+]
 ```
 
-After applying the configuration entry, Consul prints a message that includes the possible paths for the resource:
+After applying the configuration entry, Consul prints a message that includes the possible fields for the resource:
 
 ```shell-session
 $ consul config write api.hcl
-Paths are required for EnvoyExtensions Patches. Possible paths:
+non-empty, non-root Path is required. available cluster fields:
 /outlier_detection
 /outlier_detection/enforcing_consecutive_5xx
 /outlier_detection/failure_percentage_request_volume
@@ -161,7 +163,7 @@ Paths are required for EnvoyExtensions Patches. Possible paths:
 /round_robin_lb_config/slow_start_config
 ```
 
-You use the output to help you construct the appropriate value for the `Path` field. If `Debug` is set to `true`, you can include a filter when applying the configuration entry, for example:
+You can use the output to help you construct the appropriate value for the `Path` field. For example:
 
 ```shell-session
 $ consul config write api.hcl | grep round_robin
