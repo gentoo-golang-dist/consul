@@ -123,7 +123,7 @@ Refer to the [proxy defaults configuration entry reference](/consul/docs/connect
 
 ### Constructing paths
 
-To target the properties for an Envoy resource type, you must specify the path where the properties exist in the [`Path` field](/consul/docs/proxies/envoy-extensions/configuration/property-override#patches-path) of the property override extension configuration. You can set the `Path` field to an empty string when saving the configuration entry and Consul returns a list of supported paths for the resource type. By default, Consul only returns the first ten paths, but you can set the [`Debug` field](/consul/docs/proxies/envoy-extensions/configuration/property-override#debug) to `true`  to direct Consul to output all possible paths. 
+To target the properties for an Envoy resource type, you must specify the path where the properties exist in the [`Path` field](/consul/docs/connect/proxies/envoy-extensions/configuration/property-override#patches-path) of the property override extension configuration. You can set the `Path` field to an empty string when saving the configuration entry and Consul returns a list of supported paths for the resource type. By default, Consul only returns the first ten paths, but you can set the [`Debug` field](/consul/docs/connect/proxies/envoy-extensions/configuration/property-override#debug) to `true`  to direct Consul to output all possible paths. 
 
 In the following example, Consul outputs the paths available for the Envoy cluster resource:
 
