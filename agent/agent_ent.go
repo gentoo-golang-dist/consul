@@ -245,6 +245,10 @@ func (a *Agent) WriteEvent(eventType string, payload interface{}) {
 	a.eventerLock.RUnlock()
 }
 
+func (a *Agent) getAuditHash(s string) (string, error) {
+	return event.HMACIdentifiedValue(s, a.eventer.AuditConfig)
+}
+
 // TODO: enrich RPC logs with more info after stress testing
 func (a *Agent) writeAuditRPCEvent(method string, stage string) interface{} {
 	payload := event.AuditPayload{
