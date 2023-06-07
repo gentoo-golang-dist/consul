@@ -19,6 +19,7 @@ func TestHTTPAPI_MethodNotAllowed_Ent(t *testing.T) {
 		methods, uri string
 	}{
 		{"GET POST", "/v1/operator/area"},
+		{"POST", "/v1/operator/audit-hash"},
 		{"GET PUT DELETE", "/v1/operator/area/"},
 		{"GET", "/v1/operator/area/xxx/members"},
 		{"GET", "/v1/operator/segment"},

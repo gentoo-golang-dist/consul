@@ -1725,3 +1725,22 @@ func TestGetOrGenerateAuditConfigSalt(t *testing.T) {
 		})
 	}
 }
+
+func TestGetAuditHash(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	a := NewTestAgent(t, ``)
+	defer a.Shutdown()
+
+	t.Run("getAuditHash returns a non empty string", func(t *testing.T) {
+		s, err := a.getAuditHash("something")
+
+		require.NoError(t, err)
+		// deliberately just testing that this is not empty
+		// rather than go through the pain of configuration
+		// of ACL + Auditlog then eventer for audits
+		require.NotEmpty(t, s)
+	})
+}
