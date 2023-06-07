@@ -68,7 +68,7 @@ func TestOperatorAuditHashCommand(t *testing.T) {
 		t.Fatalf("bad: %d. %#v", code, ui.ErrorWriter.String())
 	}
 	output = strings.TrimSpace(ui.OutputWriter.String())
-	require.Equal(t, "true", output)
+	require.Equal(t, "Match", output)
 
 	//run with input and wrong hash-to-match
 	if ui.OutputWriter != nil {
@@ -81,7 +81,7 @@ func TestOperatorAuditHashCommand(t *testing.T) {
 		t.Fatalf("bad: %d. %#v", code, ui.ErrorWriter.String())
 	}
 	output = strings.TrimSpace(ui.OutputWriter.String())
-	require.Equal(t, "false", output)
+	require.Equal(t, "No match", output)
 
 	// run with input and wrongly prefixed hmac
 	if ui.OutputWriter != nil {

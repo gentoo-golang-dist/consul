@@ -6,7 +6,6 @@ package hash
 import (
 	"flag"
 	"fmt"
-	"strconv"
 	"strings"
 
 	"github.com/hashicorp/consul/api"
@@ -34,7 +33,8 @@ func (c *cmd) init() {
 	c.flags = flag.NewFlagSet("", flag.ContinueOnError)
 	c.flags.StringVar(&c.input, "input", "", "Specifies the input string to hash. This flag is required.")
 	c.flags.StringVar(&c.hashToMatch, "hash-to-match", "",
-		"Optional. Specifies a hash to compare the computed hash value of input to.")
+		"Optional. If specified, the command outputs whether this value matches the computed hash of the 'input' value."+
+			" Should be in the format: hmac_sha256:xxxx")
 
 	c.http = &flags.HTTPFlags{}
 	flags.Merge(c.flags, c.http.ClientFlags())
@@ -83,9 +83,12 @@ func (c *cmd) Run(args []string) int {
 		return 0
 	}
 
-	match := resp.Hash == c.hashToMatch
+	output := "No match"
+	if m := resp.Hash == c.hashToMatch; m {
+		output = "Match"
+	}
 
-	c.UI.Output(strconv.FormatBool(match))
+	c.UI.Output(output)
 	return 0
 }
 
@@ -97,16 +100,16 @@ func (c *cmd) Help() string {
 	return c.help
 }
 
-const synopsis = "Displays or compares the calculated audit hash of the provided value"
+const synopsis = "Computes the audit hash of a string"
 const help = `
 Usage: consul operator audit hash -input INPUT [options]
-  Displays or compares the current audit hash of provided value.
+  Computes the audit hash of a string. Can optionally compare the computed hash to a specified hash.
 
   Display audit hash of provided value:
-
+    
     $ consul operator audit hash -input="my-value"
 
   Compare audit hash of provided value:
 
-    $ consul operator audit hash -input="my-value" -hash-to-match="hmac_sha256:37ed9eda331c..."
+   $ consul operator audit hash -input="my-value" -hash-to-match="hmac_sha256:37ed9ed..."
 `

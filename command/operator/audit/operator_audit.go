@@ -26,7 +26,7 @@ func (c *cmd) Help() string {
 	return flags.Usage(help, nil)
 }
 
-const synopsis = "Provides audit logging tools for Consul operators"
+const synopsis = "Interact with the audit logging subsystem"
 
 const help = `
 Usage: consul operator audit <subcommand> [options]
