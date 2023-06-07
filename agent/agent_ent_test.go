@@ -23,12 +23,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-licensing/v3"
 	"github.com/hashicorp/serf/serf"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/encoding/protojson"
 	"gopkg.in/square/go-jose.v2/jwt"
-	"gotest.tools/v3/env"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/config"
@@ -38,6 +38,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/internal/go-sso/oidcauth/oidcauthtest"
+	"github.com/hashicorp/consul/lib/file"
 	"github.com/hashicorp/consul/proto/private/pbautoconf"
 	"github.com/hashicorp/consul/proto/private/pbnamespace"
 	"github.com/hashicorp/consul/sdk/freeport"
@@ -631,8 +632,8 @@ func moveLicenseToTempDir(t *testing.T) (string, string) {
 // containing the license. If you use this helper then your test
 // CANNOT be parallelized as it will impact other test agents.
 func clearEnvLicense(t *testing.T) {
-	env.Patch(t, "CONSUL_LICENSE", "")
-	env.Patch(t, "CONSUL_LICENSE_PATH", "")
+	t.Setenv("CONSUL_LICENSE", "")
+	t.Setenv("CONSUL_LICENSE_PATH", "")
 }
 
 // This is a mirror of a similar test in agent/consul/server_ent_test.go
@@ -1671,4 +1672,56 @@ func TestAgent_consulConfig_Reporting_Default(t *testing.T) {
 	a := NewTestAgent(t, hcl)
 	defer a.Shutdown()
 	require.Equal(t, true, a.consulConfig().Reporting.License.Enabled)
+}
+
+func TestGetOrGenerateAuditConfigSalt(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	dataDir := testutil.TempDir(t, "audit-config-salt")
+	logger := hclog.NewInterceptLogger(nil)
+	salt := "d28fe7f7b038549a358232ffb82fe904b378130b931732b32b58bcbb5220f20d"
+
+	tests := []struct {
+		name         string
+		rc           *config.RuntimeConfig
+		existingSalt string
+	}{
+		{
+			name: "with-no-data-dir",
+			rc:   &config.RuntimeConfig{},
+		},
+		{
+			name: "with-non-existing-file",
+			rc: &config.RuntimeConfig{
+				DataDir: dataDir,
+			},
+		},
+		{
+			name: "with-existing-file",
+			rc: &config.RuntimeConfig{
+				DataDir: dataDir,
+			},
+			existingSalt: salt,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			//create audit salt file
+			if tt.existingSalt != "" {
+				path := filepath.Join(dataDir, auditConfigFile)
+				file.WriteAtomic(path, []byte(tt.existingSalt))
+			}
+
+			res, err := getOrGenerateAuditConfigSalt(tt.rc, logger)
+			require.NoError(t, err)
+			require.NotEmpty(t, res)
+
+			if tt.existingSalt != "" {
+				require.Equal(t, tt.existingSalt, res)
+			}
+		})
+	}
 }
