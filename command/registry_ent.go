@@ -26,6 +26,8 @@ import (
 	arealist "github.com/hashicorp/consul/command/operator/area/list"
 	areamembers "github.com/hashicorp/consul/command/operator/area/members"
 	areaupdate "github.com/hashicorp/consul/command/operator/area/update"
+	"github.com/hashicorp/consul/command/operator/audit"
+	audithash "github.com/hashicorp/consul/command/operator/audit/hash"
 	"github.com/hashicorp/consul/command/partition"
 	partitioncreate "github.com/hashicorp/consul/command/partition/create"
 	partitiondelete "github.com/hashicorp/consul/command/partition/delete"
@@ -48,6 +50,8 @@ func registerEnterpriseCommands(ui cli.Ui, registry map[string]mcli.CommandFacto
 		entry{"operator area delete", func(ui cli.Ui) (cli.Command, error) { return areadel.New(ui), nil }},
 		entry{"operator area members", func(ui cli.Ui) (cli.Command, error) { return areamembers.New(ui), nil }},
 		entry{"operator area join", func(ui cli.Ui) (cli.Command, error) { return areajoin.New(ui), nil }},
+		entry{"operator audit", func(ui cli.Ui) (cli.Command, error) { return audit.New(), nil }},
+		entry{"operator audit hash", func(ui cli.Ui) (cli.Command, error) { return audithash.New(ui), nil }},
 		entry{"snapshot agent", func(ui cli.Ui) (cli.Command, error) { return snapagent.New(ui, verHuman, MakeShutdownCh()), nil }},
 		entry{"license", func(ui cli.Ui) (cli.Command, error) { return license.New(), nil }},
 		entry{"license get", func(ui cli.Ui) (cli.Command, error) { return licenseget.New(ui), nil }},

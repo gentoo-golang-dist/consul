@@ -1,0 +1,97 @@
+// Copyright (c) HashiCorp, Inc.
+// SPDX-License-Identifier: MPL-2.0
+
+package hash
+
+import (
+	"flag"
+	"fmt"
+	"strconv"
+
+	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/command/flags"
+	"github.com/mitchellh/cli"
+)
+
+func New(ui cli.Ui) *cmd {
+	c := &cmd{UI: ui}
+	c.init()
+	return c
+}
+
+type cmd struct {
+	UI    cli.Ui
+	flags *flag.FlagSet
+	http  *flags.HTTPFlags
+	help  string
+
+	input       string
+	hashToMatch string
+}
+
+func (c *cmd) init() {
+	c.flags = flag.NewFlagSet("", flag.ContinueOnError)
+	c.flags.StringVar(&c.input, "input", "", "Specifies the input string to hash.")
+	c.flags.StringVar(&c.hashToMatch, "hash-to-match", "",
+		"Optional. Specifies a hash to compare the computed hash value of input to.")
+
+	c.http = &flags.HTTPFlags{}
+	flags.Merge(c.flags, c.http.ClientFlags())
+	flags.Merge(c.flags, c.http.ServerFlags())
+	c.help = flags.Usage(help, c.flags)
+}
+
+func (c *cmd) Run(args []string) int {
+	if err := c.flags.Parse(args); err != nil {
+		if err == flag.ErrHelp {
+			return 0
+		}
+		c.UI.Error(fmt.Sprintf("Failed to parse args: %v", err))
+		return 1
+	}
+
+	// Set up a client.
+	client, err := c.http.APIClient()
+	if err != nil {
+		c.UI.Error(fmt.Sprintf("Error initializing client: %s", err))
+		return 1
+	}
+	op := client.Operator()
+
+	if c.input == "" {
+		c.UI.Error("Must provided input value")
+		return 1
+	}
+	opts := &api.QueryOptions{}
+	req := &api.AuditHashRequest{Input: c.input}
+
+	resp, err := op.AuditHash(req, opts)
+	if err != nil {
+		c.UI.Error(fmt.Sprintf("Error generating audit hash: %s", err))
+		return 1
+	}
+
+	if c.hashToMatch == "" {
+		c.UI.Output(resp.Hash)
+		return 0
+	}
+
+	match := resp.Hash == c.hashToMatch
+
+	c.UI.Output(strconv.FormatBool(match))
+	return 0
+}
+
+func (c *cmd) Synopsis() string {
+	return synopsis
+}
+
+func (c *cmd) Help() string {
+	return c.help
+}
+
+const synopsis = "Display the calculated Audit hash of provided value"
+const help = `
+Usage: consul operator audit hash [options]
+  Displays the current Hash of provided value.
+`
