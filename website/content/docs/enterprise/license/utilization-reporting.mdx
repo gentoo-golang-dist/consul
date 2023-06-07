@@ -109,6 +109,11 @@ $ export OPTOUT_LICENSE_REPORTING=true
 
 After you set the environment variable, restart your system to complete the process for opting out.
 
+```shell-session
+$ consul reload
+```
+
+
 Check your product logs 24 hours after opting out to make sure that the system is not trying to send reports. Keep in mind that if your configuration file and environment variable differ, the environment variable setting takes precedence.
 
 ## Example payloads
