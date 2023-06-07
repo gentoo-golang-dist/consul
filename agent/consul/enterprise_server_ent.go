@@ -32,6 +32,7 @@ import (
 	"github.com/hashicorp/consul/logging"
 	"github.com/hashicorp/consul/proto/private/pbnamespace"
 	"github.com/hashicorp/consul/proto/private/pbpartition"
+	cv "github.com/hashicorp/consul/version"
 )
 
 var (
@@ -419,5 +420,8 @@ func addEnterpriseSerfTags(tags map[string]string, entMeta *acl.EnterpriseMeta) 
 
 	if partition := entMeta.PartitionOrDefault(); partition != pbpartition.DefaultName {
 		tags["ap"] = partition
+	}
+	if cv.IsFIPS() {
+		tags["fips"] = cv.GetFIPSInfo()
 	}
 }

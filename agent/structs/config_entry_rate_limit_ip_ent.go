@@ -177,13 +177,13 @@ func (r *RateLimitIPConfigEntry) Validate() error {
 func (r *RateLimitIPConfigEntry) CanRead(authz acl.Authorizer) error {
 	var authzContext acl.AuthorizerContext
 	r.FillAuthzContext(&authzContext)
-	return authz.ToAllowAuthorizer().OperatorReadAllowed(&authzContext)
+	return authz.ToAllowAuthorizer().MeshReadAllowed(&authzContext)
 }
 
 func (r *RateLimitIPConfigEntry) CanWrite(authz acl.Authorizer) error {
 	var authzContext acl.AuthorizerContext
 	r.FillAuthzContext(&authzContext)
-	return authz.ToAllowAuthorizer().OperatorWriteAllowed(&authzContext)
+	return authz.ToAllowAuthorizer().MeshWriteAllowed(&authzContext)
 }
 
 func validateEnterpriseConfigEntryMeta(meta acl.EnterpriseMeta) error {

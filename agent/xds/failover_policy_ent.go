@@ -5,6 +5,8 @@ package xds
 
 import (
 	"fmt"
+
+	"github.com/hashicorp/consul/envoyextensions/xdscommon"
 )
 
 func (ft discoChainTargets) orderByLocality() ([]discoChainTargetGroup, error) {
@@ -42,7 +44,7 @@ func (ft discoChainTargets) orderByLocality() ([]discoChainTargetGroup, error) {
 	var targetGroups []discoChainTargetGroup
 	for i, t := range ordered {
 		targetGroups = append(targetGroups, discoChainTargetGroup{
-			ClusterName: fmt.Sprintf("%s%d~%s", failoverClusterNamePrefix, i, ft.baseClusterName),
+			ClusterName: fmt.Sprintf("%s%d~%s", xdscommon.FailoverClusterNamePrefix, i, ft.baseClusterName),
 			Targets:     []targetInfo{t},
 		})
 	}

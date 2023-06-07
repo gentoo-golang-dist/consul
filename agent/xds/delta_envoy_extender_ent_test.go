@@ -222,46 +222,6 @@ func TestEnvoyExtenderWithSnapshot(t *testing.T) {
 		node.Service.Kind = structs.ServiceKindTerminatingGateway
 	}
 
-	makeWasmEnvoyExtension := func(proto, listener string, local bool) []structs.EnvoyExtension {
-		var code map[string]interface{}
-		if local {
-			code = map[string]interface{}{
-				"Local": map[string]interface{}{
-					"Filename": "/path/to/extension.wasm",
-				},
-			}
-		} else {
-			code = map[string]interface{}{
-				"Remote": map[string]interface{}{
-					"HttpURI": map[string]interface{}{
-						"Service": map[string]interface{}{
-							"Name":      "db",
-							"Namespace": "bar",
-							"Partition": "zip",
-						},
-						"URI": "https://db/plugin.wasm",
-					},
-					"SHA256": "d05d88b0ce8a8f1d5176481e0af3ae5c65ed82cbfb8c61506c5354b076078545",
-				},
-			}
-		}
-		return []structs.EnvoyExtension{
-			{
-				Name: api.BuiltinWasmExtension,
-				Arguments: map[string]interface{}{
-					"Protocol":     proto,
-					"ListenerType": listener,
-					"PluginConfig": map[string]interface{}{
-						"VmConfig": map[string]interface{}{
-							"Code": code,
-						},
-						"Configuration": `{"foo": "bar"}`,
-					},
-				},
-			},
-		}
-	}
-
 	tests := []struct {
 		name   string
 		create func(t testinf.T) *proxycfg.ConfigSnapshot
@@ -327,7 +287,7 @@ func TestEnvoyExtenderWithSnapshot(t *testing.T) {
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshot_Partitions(t, false, func(ns *structs.NodeService) {
 					ns.Proxy.Config = map[string]interface{}{"protocol": "http"}
-					ns.Proxy.EnvoyExtensions = makeWasmEnvoyExtension("http", "inbound", true)
+					ns.Proxy.EnvoyExtensions = makeWasmEnvoyExtension("http", "inbound", "local")
 				}, nil)
 			},
 		},
@@ -336,7 +296,133 @@ func TestEnvoyExtenderWithSnapshot(t *testing.T) {
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshot_Partitions(t, false, func(ns *structs.NodeService) {
 					ns.Proxy.Config = map[string]interface{}{"protocol": "http"}
-					ns.Proxy.EnvoyExtensions = makeWasmEnvoyExtension("http", "inbound", false)
+					ns.Proxy.EnvoyExtensions = makeWasmEnvoyExtension("http", "inbound", "remote")
+				}, nil)
+			},
+		},
+		{
+			name: "wasm-tcp-local-file",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot_Partitions(t, false, func(ns *structs.NodeService) {
+					ns.Proxy.Config = map[string]interface{}{"protocol": "tcp"}
+					ns.Proxy.EnvoyExtensions = makeWasmEnvoyExtension("tcp", "inbound", "local")
+				}, nil)
+			},
+		},
+		{
+			name: "wasm-tcp-remote-file",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot_Partitions(t, false, func(ns *structs.NodeService) {
+					ns.Proxy.Config = map[string]interface{}{"protocol": "tcp"}
+					ns.Proxy.EnvoyExtensions = makeWasmEnvoyExtension("tcp", "inbound", "remote")
+				}, nil)
+			},
+		},
+		{
+			name: "wasm-tcp-local-file-outbound",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot_Partitions(t, false, func(ns *structs.NodeService) {
+					ns.Proxy.Config = map[string]interface{}{"protocol": "tcp"}
+					ns.Proxy.EnvoyExtensions = makeWasmEnvoyExtension("tcp", "outbound", "local")
+				}, nil)
+			},
+		},
+		{
+			name: "wasm-tcp-remote-file-outbound",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot_Partitions(t, false, func(ns *structs.NodeService) {
+					ns.Proxy.Config = map[string]interface{}{"protocol": "tcp"}
+					ns.Proxy.EnvoyExtensions = makeWasmEnvoyExtension("tcp", "outbound", "remote")
+				}, nil)
+			},
+		},
+		{
+			// Insert an HTTP ext_authz filter at the start of the filter chain with the default gRPC config options.
+			name: "ext-authz-http-local-grpc-service",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot_Partitions(t, false, func(ns *structs.NodeService) {
+					ns.Proxy.Config = map[string]any{"protocol": "http"}
+					ns.Proxy.EnvoyExtensions = makeExtAuthzEnvoyExtension(
+						"grpc",
+						"enterprise=true",
+						"dest=local",
+					)
+				}, nil)
+			},
+		},
+		{
+			// Insert an ext_authz HTTP filter after all the header_to_metadata filters, with the default HTTP config options.
+			name: "ext-authz-http-local-http-service",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot_Partitions(t, false, func(ns *structs.NodeService) {
+					ns.Proxy.Config = map[string]any{"protocol": "http"}
+					ns.Proxy.EnvoyExtensions = makeExtAuthzEnvoyExtension(
+						"http",
+						"enterprise=true",
+						"dest=local",
+						"insert=AfterLastMatch:envoy.filters.http.header_to_metadata",
+					)
+				}, nil)
+			},
+		},
+		{
+			// Insert an ext_authz HTTP filter before the router filter, specifying all gRPC config options.
+			name: "ext-authz-http-upstream-grpc-service",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot_Partitions(t, false, func(ns *structs.NodeService) {
+					ns.Proxy.Config = map[string]any{"protocol": "http"}
+					ns.Proxy.EnvoyExtensions = makeExtAuthzEnvoyExtension(
+						"grpc",
+						"enterprise=true",
+						"required=true",
+						"dest=upstream",
+						"insert=BeforeFirstMatch:envoy.filters.http.router",
+						"config-type=full",
+					)
+				}, nil)
+			},
+		},
+		{
+			// Insert an ext_authz HTTP filter after intentions, specifying all HTTP config options.
+			name: "ext-authz-http-upstream-http-service",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot_Partitions(t, false, func(ns *structs.NodeService) {
+					ns.Proxy.Config = map[string]any{"protocol": "http"}
+					ns.Proxy.EnvoyExtensions = makeExtAuthzEnvoyExtension(
+						"http",
+						"enterprise=true",
+						"required=true",
+						"dest=upstream",
+						"insert=AfterLastMatch:envoy.filters.http.rbac",
+						"config-type=full",
+					)
+				}, nil)
+			},
+		},
+		{
+			// Insert an ext_authz TCP filter at the start of the filter chain, with the default gRPC config options.
+			name: "ext-authz-tcp-local-grpc-service",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot_Partitions(t, false, func(ns *structs.NodeService) {
+					ns.Proxy.Config = map[string]any{"protocol": "tcp"}
+					ns.Proxy.EnvoyExtensions = makeExtAuthzEnvoyExtension("grpc", "enterprise=true")
+				}, nil)
+			},
+		},
+		{
+			// Insert an ext_authz TCP filter after intentions, specifying all gRPC config options.
+			name: "ext-authz-tcp-upstream-grpc-service",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot_Partitions(t, false, func(ns *structs.NodeService) {
+					ns.Proxy.Config = map[string]any{"protocol": "tcp"}
+					ns.Proxy.EnvoyExtensions = makeExtAuthzEnvoyExtension(
+						"grpc",
+						"enterprise=true",
+						"required=true",
+						"dest=upstream",
+						"insert=AfterLastMatch:envoy.filters.network.rbac",
+						"config-type=full",
+					)
 				}, nil)
 			},
 		},

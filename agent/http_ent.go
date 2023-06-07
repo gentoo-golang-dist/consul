@@ -4,7 +4,9 @@
 package agent
 
 import (
+	"bytes"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -40,6 +42,8 @@ var (
 type EnterpriseResponseWriter struct {
 	httpCode int
 	writer   http.ResponseWriter
+	// used as a callback to ensure response body is audit logged
+	onWrite func(b []byte, code int)
 }
 
 // Header passes through to our default ResponseWriter.
@@ -51,6 +55,13 @@ func (e *EnterpriseResponseWriter) Header() http.Header {
 func (e *EnterpriseResponseWriter) Write(b []byte) (int, error) {
 	if e.httpCode == 0 {
 		e.httpCode = 200
+	}
+
+	if e.onWrite != nil {
+		// Use a closure since e.httpCode which may have changed after Write
+		defer func() {
+			e.onWrite(b, e.httpCode)
+		}()
 	}
 	return e.writer.Write(b)
 }
@@ -79,21 +90,18 @@ func (s *HTTPHandlers) enterpriseHandler(next http.Handler) http.Handler {
 		return next
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Audit the request
+		req := s.auditReq(r)
+		processAuditResponse := func(b []byte, responseCode int) {
+			s.auditResp(req, responseCode, b)
+		}
+
 		// Build an EnterpriseResponseWriter to store the status code of each response
 		entWriter := EnterpriseResponseWriter{
 			httpCode: 200,
 			writer:   w,
+			onWrite:  processAuditResponse,
 		}
-
-		// Audit the request
-		req := s.auditReq(r)
-		// Ensure we the response after we serve the request.
-		// note(kit): We close over this with a function to get the status code of this response and not
-		//  the initial value we set on the EnterpriseResponseWriter
-		defer func() {
-			s.auditResp(req, entWriter.httpCode)
-		}()
-
 		// Pass through to our original handler
 		next.ServeHTTP(&entWriter, r)
 	})
@@ -110,25 +118,41 @@ func (s *HTTPHandlers) canUseAuditLogging() bool {
 	return s.agent.config.AuditEnabled
 }
 
-func (s *HTTPHandlers) parseEntMetaNS(req *http.Request) string {
+func (s *HTTPHandlers) getEntMetaNS(req *http.Request) string {
 	ns := ""
-	if headerNS := req.Header.Get("X-Consul-Namespace"); headerNS != "" {
-		ns = headerNS
+	if headerNamespace := req.Header.Get("X-Consul-Namespace"); headerNamespace != "" {
+		ns = headerNamespace
 	}
-	if queryNS := req.URL.Query().Get("ns"); queryNS != "" {
-		ns = queryNS
+	if queryNs := req.URL.Query().Get("ns"); queryNs != "" {
+		ns = queryNs
+	}
+	if queryNamespace := req.URL.Query().Get("namespace"); queryNamespace != "" {
+		ns = queryNamespace
 	}
 
 	return ns
 }
 
-func (s *HTTPHandlers) parseEntMetaPartition(req *http.Request, meta *acl.EnterpriseMeta) error {
+func (s *HTTPHandlers) getEntPartition(req *http.Request) string {
+	partition := ""
 	if headerPartition := req.Header.Get("X-Consul-Partition"); headerPartition != "" {
-		meta.Partition = headerPartition
+		partition = headerPartition
+	}
+	if queryAp := req.URL.Query().Get("ap"); queryAp != "" {
+		partition = queryAp
 	}
 	if queryPartition := req.URL.Query().Get("partition"); queryPartition != "" {
-		meta.Partition = queryPartition
+		partition = queryPartition
 	}
+
+	return partition
+}
+
+func (s *HTTPHandlers) parseEntMetaPartition(req *http.Request, meta *acl.EnterpriseMeta) error {
+	if p := s.getEntPartition(req); p != "" {
+		meta.Partition = p
+	}
+
 	if meta.Partition == pbpartition.WildcardName {
 		return HTTPError{StatusCode: http.StatusBadRequest, Reason: "Cannot use a wildcard partition with this endpoint"}
 	}
@@ -136,7 +160,7 @@ func (s *HTTPHandlers) parseEntMetaPartition(req *http.Request, meta *acl.Enterp
 }
 
 func (s *HTTPHandlers) parseEntMetaNoWildcard(req *http.Request, entMeta *acl.EnterpriseMeta) error {
-	ns := s.parseEntMetaNS(req)
+	ns := s.getEntMetaNS(req)
 	if ns == pbnamespace.WildcardName {
 		return HTTPError{StatusCode: http.StatusBadRequest, Reason: "Cannot use a wildcard namespace with this endpoint"}
 	}
@@ -145,7 +169,7 @@ func (s *HTTPHandlers) parseEntMetaNoWildcard(req *http.Request, entMeta *acl.En
 }
 
 func (s *HTTPHandlers) parseEntMeta(req *http.Request, entMeta *acl.EnterpriseMeta) error {
-	entMeta.Namespace = s.parseEntMetaNS(req)
+	entMeta.Namespace = s.getEntMetaNS(req)
 	return s.parseEntMetaPartition(req, entMeta)
 
 }
@@ -203,22 +227,45 @@ func (s *HTTPHandlers) auditReq(req *http.Request) interface{} {
 
 	// Set the request.
 	params := redactTokens(req.URL.Query())
+	endpoint := req.RequestURI
+	method := req.Method
 	aReq := event.Request{
-		Operation:   req.Method,
-		Endpoint:    req.RequestURI,
+		Operation:   method,
+		Endpoint:    endpoint,
 		UserAgent:   req.UserAgent(),
 		RemoteAddr:  req.RemoteAddr,
 		Host:        req.Host,
 		QueryParams: params,
 		Headers:     headers,
+		Namespace:   s.getEntMetaNS(req),
+		Partition:   s.getEntPartition(req),
 	}
 	payload.Request = &aReq
 
 	// note(kit): We set all of these fields even if the request is to a machine-only endpoint so we can pass the
 	//  request object to auditResp().
 	// Skip this event if it's a machine-to-machine API
-	if isMachineEndpoint(req.RequestURI) {
+	if isMachineEndpoint(endpoint) {
 		return payload
+	}
+
+	if event.ShouldAuditRequestBody(endpoint, method) {
+		body, err := io.ReadAll(req.Body)
+
+		req.Body = io.NopCloser(bytes.NewBuffer(body))
+		if err != nil {
+			s.agent.logger.Error("could not build request body for audit", "err", err)
+		}
+
+		if len(body) > 0 {
+			reqProcessedBody, err := event.BuildRequestBody(body, endpoint, s.agent.eventer.AuditConfig)
+			if err != nil {
+				s.agent.logger.Error("could not build request body for audit", "err", err)
+			}
+			if reqProcessedBody != nil {
+				aReq.Data = reqProcessedBody
+			}
+		}
 	}
 
 	var secretID string
@@ -233,7 +280,7 @@ func (s *HTTPHandlers) auditReq(req *http.Request) interface{} {
 }
 
 // auditResp takes the request payload and a response code, converting it into an audit payload and writing the event
-func (s *HTTPHandlers) auditResp(reqPayload interface{}, httpCode int) {
+func (s *HTTPHandlers) auditResp(reqPayload interface{}, httpCode int, response []byte) {
 	// Convert the response struct because we return nil in oss
 	req, ok := reqPayload.(event.AuditPayload)
 	if !ok {
@@ -257,6 +304,10 @@ func (s *HTTPHandlers) auditResp(reqPayload interface{}, httpCode int) {
 
 	aResp := event.Response{
 		Status: strconv.FormatInt(int64(httpCode), 10),
+	}
+
+	if httpCode != 200 {
+		aResp.Error = string(response)
 	}
 
 	payload := event.AuditPayload{

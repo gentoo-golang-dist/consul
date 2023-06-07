@@ -23,7 +23,6 @@ jobs:
       base-product-version: ${{ steps.set-product-version.outputs.base-product-version }}
       product-date: ${{ steps.get-product-version.outputs.product-date }}
       pre-version: ${{ steps.set-product-version.outputs.prerelease-product-version }}
-      pkg-version: ${{ steps.get-product-version.outputs.pkg-version }}
       shared-ldflags: ${{ steps.shared-ldflags.outputs.shared-ldflags }}
     steps:
       - uses: actions/checkout@ac593985615ec2ede58e132d2e21d2b1cbd6127c # pin@v3.3.0
@@ -34,17 +33,17 @@ jobs:
         id: get-product-version
         run: |
           CONSUL_DATE=$(build-support/scripts/build-date.sh)
-          echo "::set-output name=product-date::${CONSUL_DATE}"
-          echo "::set-output name=pkg-version::${{ env.METADATA}}"
+          ## TODO: This assumes `make version` outputs 1.1.1+ent-prerel
+          echo "product-date=${CONSUL_DATE}" >> "$GITHUB_OUTPUT"
 
       - name: Set shared -ldflags
         id: shared-ldflags
         run: |
           T="github.com/hashicorp/consul/version"
-          echo "::set-output name=shared-ldflags::-X ${T}.GitCommit=${GITHUB_SHA::8} \
+          echo "shared-ldflags=-X ${T}.GitCommit=${GITHUB_SHA::8} \
           -X ${T}.GitDescribe=${{ steps.set-product-version.outputs.product-version }} \
-          -X ${T}.BuildDate=${{ steps.get-product-version.outputs.product-date }}"
-  
+          -X ${T}.BuildDate=${{ steps.get-product-version.outputs.product-date }} \
+          " >> "$GITHUB_OUTPUT"
   validate-outputs:
     needs: set-product-version
     runs-on: ubuntu-latest
@@ -53,11 +52,10 @@ jobs:
         run: |
           echo "Product Version: ${{ needs.set-product-version.outputs.product-version }}"
           echo "Base Product Version: ${{ needs.set-product-version.outputs.base-product-version }}"
+          echo "Product Metadata: ${{ env.METADATA }}"
           echo "Product Date: ${{ needs.set-product-version.outputs.product-date }}"
           echo "Prerelease Version: ${{ needs.set-product-version.outputs.pre-version }}"
-          echo "Package Version: ${{ needs.set-product-version.outputs.pkg-version }}"
           echo "Ldflags: ${{ needs.set-product-version.outputs.shared-ldflags }}"
-  
   generate-metadata-file:
     needs: set-product-version
     runs-on: [self-hosted, linux]
@@ -93,9 +91,11 @@ jobs:
           - {go: "1.20.4", goos: "windows", goarch: "386", gotags: "consulent"}
           - {go: "1.20.4", goos: "windows", goarch: "amd64", gotags: "consulent"}
           - {go: "1.20.4", goos: "solaris", goarch: "amd64", gotags: "consulent"}
+          - {go: "1.20.4", goos: "linux", goarch: "amd64", gotags: "consulent,fips", env: "CGO_ENABLED=1 GOEXPERIMENT=boringcrypto", fips: ".fips1402"}
+          - {go: "1.20.4", goos: "linux", goarch: "arm64", gotags: "consulent,fips", env: "CGO_ENABLED=1 GOEXPERIMENT=boringcrypto CC=aarch64-linux-gnu-gcc", fips: ".fips1402"}
       fail-fast: true
 
-    name: Go ${{ matrix.go }} ${{ matrix.goos }} ${{ matrix.goarch }} build
+    name: Go ${{ matrix.go }} ${{ matrix.goos }} ${{ matrix.goarch }} ${{ matrix.fips }} build
     steps:
       - uses: actions/checkout@ac593985615ec2ede58e132d2e21d2b1cbd6127c # pin@v3.3.0
 
@@ -125,19 +125,25 @@ jobs:
           cd ui && make && cd ..
           rm -rf agent/uiserver/dist
           mv ui/packages/consul-ui/dist agent/uiserver/
-      
+
+      - name: CGO Dependencies
+        run: |
+          if [[ "${{ matrix.fips }}" == ".fips1402" ]] && [[ "${{ matrix.goarch }}" == "arm64" ]]
+          then
+            sudo apt-get update --allow-releaseinfo-change-suite --allow-releaseinfo-change-version && sudo apt-get install -y gcc-aarch64-linux-gnu
+          fi
 
       - name: Go Build
         env:
           PRODUCT_VERSION: ${{ needs.set-product-version.outputs.product-version }}
           PRERELEASE_VERSION: ${{ needs.set-product-version.outputs.pre-version }}
-          CGO_ENABLED: "0"  
+          CGO_ENABLED: "0"
           GOLDFLAGS: "${{needs.set-product-version.outputs.shared-ldflags}}"
         uses: hashicorp/actions-go-build@v0.1.7
         with:
           product_name: consul-enterprise
-          zip_name: consul_${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
-          product_version: ${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}
+          zip_name: consul_${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
+          product_version: ${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}
           go_version: ${{ matrix.go }}
           os: ${{ matrix.goos }}
           arch: ${{ matrix.goarch }}
@@ -148,7 +154,7 @@ jobs:
             mkdir -p .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}
             cp $TARGET_DIR/EULA.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/EULA.txt
             cp $TARGET_DIR/TermsOfEvaluation.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/TermsOfEvaluation.txt
-            go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o "$BIN_PATH" -trimpath -buildvcs=false
+            ${{ matrix.env }} go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o "$BIN_PATH" -trimpath -buildvcs=false
 
       - name: Package
         if: ${{ matrix.goos == 'linux' }}
@@ -157,7 +163,7 @@ jobs:
           name: ${{ github.event.repository.name }}
           description: "Consul is a distributed, highly available, and data center aware solution to connect and configure applications across dynamic, distributed infrastructure. "
           arch: ${{ matrix.goarch }}
-          version: ${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}
+          version: ${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}
           maintainer: "HashiCorp"
           homepage: "https://github.com/hashicorp/consul"
           license: "MPL-2.0"
@@ -232,13 +238,13 @@ jobs:
         env:
           PRODUCT_VERSION: ${{ needs.set-product-version.outputs.product-version }}
           PRERELEASE_VERSION: ${{ needs.set-product-version.outputs.pre-version }}
-          CGO_ENABLED: "0"  
+          CGO_ENABLED: "0"
           GOLDFLAGS: "${{needs.set-product-version.outputs.shared-ldflags}}"
         uses: hashicorp/actions-go-build@v0.1.7
         with:
           product_name: consul-enterprise
-          zip_name: consul_${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
-          product_version: ${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}
+          zip_name: consul_${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
+          product_version: ${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}
           go_version: ${{ matrix.go }}
           os: ${{ matrix.goos }}
           arch: ${{ matrix.goarch }}
@@ -288,7 +294,7 @@ jobs:
           version: ${{env.version}}
           target: default
           arch: ${{matrix.arch}}
-          zip_artifact_name: ${{ env.PKG_NAME }}_${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}_linux_${{ matrix.arch }}.zip
+          zip_artifact_name: ${{ env.PKG_NAME }}_${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}_linux_${{ matrix.arch }}.zip
           tags: |
             docker.io/hashicorp/${{env.repo}}:${{env.version}}
             public.ecr.aws/hashicorp/${{env.repo}}:${{env.version}}

@@ -5,7 +5,10 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -13,6 +16,7 @@ import (
 	"github.com/armon/go-metrics"
 	"github.com/armon/go-metrics/prometheus"
 	"github.com/hashicorp/eventlogger"
+	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-uuid"
 
 	"github.com/hashicorp/consul-licensing/license"
@@ -28,13 +32,16 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/lib"
+	"github.com/hashicorp/consul/lib/file"
 	"github.com/hashicorp/consul/proto/private/pbpartition"
+	"github.com/hashicorp/consul/version"
 )
 
 const (
 	licenseSyncRoutineName    = "license-sync"
 	licenseManagerRoutineName = "license-manager"
 	licenseMonitorRoutineName = "license-monitor"
+	auditConfigFile           = "audit-config-salt.info"
 
 	licenseErrCommon = `To add a license, configure "license_path" in your configuration file, use the CONSUL_LICENSE environment variable, or use the CONSUL_LICENSE_PATH environment variable. For a trial license of Consul Enterprise, visit https://consul.io/trial.`
 )
@@ -94,6 +101,16 @@ func (a *Agent) initEnterprise(consulCfg *consul.Config) error {
 			RPCEnabled: a.config.EnterpriseRuntimeConfig.AuditRPCEnabled,
 		},
 	}
+
+	if a.config.EnterpriseRuntimeConfig.AuditEnabled {
+		salt, err := getOrGenerateAuditConfigSalt(a.config, a.logger)
+		if err == nil {
+			eCfg.AuditConfig.AuditSalt = salt
+		} else {
+			a.logger.Error("Failed to generate audit log salt value; proceeding with empty salt value", "error", err)
+		}
+	}
+
 	eventer, err := event.NewEventer(eCfg)
 	if err != nil {
 		return err
@@ -121,6 +138,14 @@ func (a *Agent) reloadEnterprise(conf *config.RuntimeConfig) error {
 			RPCEnabled: conf.EnterpriseRuntimeConfig.AuditRPCEnabled,
 		},
 	}
+	if a.config.EnterpriseRuntimeConfig.AuditEnabled {
+		salt, err := getOrGenerateAuditConfigSalt(a.config, a.logger)
+		if err == nil {
+			eConf.AuditConfig.AuditSalt = salt
+		} else {
+			a.logger.Error("Failed to generate audit log salt value; proceeding with empty salt value", "error", err)
+		}
+	}
 	newEventer, err := event.NewEventer(eConf)
 	if err != nil {
 		return err
@@ -141,6 +166,74 @@ func enterpriseConsulConfig(cfg *consul.Config, runtimeCfg *config.RuntimeConfig
 	cfg.AgentPartition = runtimeCfg.Partition
 }
 
+// validateFIPSConfig is a noop stub for the func defined in agent_ent.go
+func validateFIPSConfig(c *config.RuntimeConfig) error {
+	if version.GetFIPSInfo() == "" {
+		return nil
+	}
+	if c.AutoConfig.Enabled == true {
+		return nil
+	} else {
+		missingFields := make([]string, 0)
+		if c.EncryptKey == "" {
+			missingFields = append(missingFields, "encrypt")
+		}
+		if !c.TLS.HTTPS.VerifyIncoming || !c.TLS.InternalRPC.VerifyIncoming {
+			missingFields = append(missingFields, "tls.defaults.verify_incoming")
+		}
+		if !c.TLS.HTTPS.VerifyOutgoing || !c.TLS.InternalRPC.VerifyOutgoing {
+			missingFields = append(missingFields, "tls.defaults.verify_outgoing")
+		}
+		if !c.TLS.InternalRPC.VerifyServerHostname {
+			missingFields = append(missingFields, "tls.internal_rpc.verify_server_hostname")
+		}
+		if !c.AutoEncryptAllowTLS {
+			missingFields = append(missingFields, "auto_encrypt.allow_tls")
+		}
+		if len(missingFields) > 0 {
+			return fmt.Errorf("need to set configuration fields for FIPS encrypted communication: %v", missingFields)
+		}
+		return nil
+	}
+}
+
+// getOrGenerateAuditConfigSalt retrieves the audit log salt from the audit-config file
+// or generates a new salt and stores it to audit-config file.
+// It will not store anything if the datadir is not specified in the runtime config and will
+// simply generate a salt
+func getOrGenerateAuditConfigSalt(c *config.RuntimeConfig, log hclog.InterceptLogger) (string, error) {
+	var salt string
+	var err error
+
+	if datadir := c.DataDir; datadir != "" {
+		path := filepath.Join(datadir, auditConfigFile)
+
+		if _, err = os.Stat(path); err == nil {
+			b, err := os.ReadFile(path)
+			if err != nil {
+				return "", err
+			}
+			salt = string(b)
+		} else if errors.Is(err, os.ErrNotExist) {
+			salt, err = uuid.GenerateUUID()
+			if err != nil {
+				return "", err
+			}
+			file.WriteAtomic(path, []byte(salt))
+		} else {
+			return "", err
+		}
+	} else {
+		log.Debug("not persisting audit salt because there is no data directory")
+		salt, err = uuid.GenerateUUID()
+		if err != nil {
+			return "", err
+		}
+	}
+
+	return salt, nil
+}
+
 // WriteEvent hands off the event payload to the eventer.
 func (a *Agent) WriteEvent(eventType string, payload interface{}) {
 	et := eventlogger.EventType(eventType)
@@ -150,6 +243,10 @@ func (a *Agent) WriteEvent(eventType string, payload interface{}) {
 	a.eventerLock.RLock()
 	_ = a.eventer.Write(et, payload)
 	a.eventerLock.RUnlock()
+}
+
+func (a *Agent) getAuditHash(s string) (string, error) {
+	return event.HMACIdentifiedValue(s, a.eventer.AuditConfig)
 }
 
 // TODO: enrich RPC logs with more info after stress testing

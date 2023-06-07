@@ -5,8 +5,12 @@ package event
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
+	"strconv"
 	"time"
 
 	"github.com/hashicorp/consul/agent/structs"
@@ -88,7 +92,7 @@ type Request struct {
 	Operation   string              `json:"operation"`
 	Endpoint    string              `json:"endpoint"`
 	ID          string              `json:"id,omitempty"`
-	Namespace   map[string]string   `json:"namespace,omitempty"`
+	Namespace   string              `json:"namespace,omitempty"`
 	RemoteAddr  string              `json:"remote_addr,omitempty"`
 	UserAgent   string              `json:"user_agent,omitempty"`
 	NodeMeta    map[string]string   `json:"node_meta,omitempty"`
@@ -96,6 +100,8 @@ type Request struct {
 	RequestURI  string              `json:"request_uri,omitempty"`
 	QueryParams map[string][]string `json:"query_params,omitempty"`
 	Headers     map[string][]string `json:"headers,omitempty"`
+	Partition   string              `json:"partition,omitempty"`
+	Data        map[string]any      `json:"data,omitempty"`
 }
 
 // Response defines the result of a user request
@@ -125,6 +131,7 @@ type AuditConfig struct {
 	Enabled    bool
 	Sinks      []AuditSink
 	RPCEnabled bool
+	AuditSalt  string
 }
 
 // auditor is used to provide runtime configuration for the auditor.
@@ -257,4 +264,118 @@ func mapAuditSink(vs []AuditSink, f func(AuditSink) AuditSink) []AuditSink {
 		vsm[i] = f(v)
 	}
 	return vsm
+}
+
+// This removes sensitive data from request body before data is audited/saved.
+func BuildRequestBody(data []byte, endpoint string, c AuditConfig) (map[string]any, error) {
+	var body map[string]interface{}
+
+	// do not read request/response body if endpoints is in denylist
+	if isDenyListed(endpoint) {
+		return nil, nil
+	}
+
+	err := json.Unmarshal(data, &body)
+	if err != nil {
+		return nil, err
+	}
+	return redactSensitiveData(body, endpoint, "", c)
+}
+
+// redactSensitiveData HMACs any value that has not been allow listed
+// in audit_allow_list. It uses `field` and `endpoint` to determine if the data should
+// be hmac'ed or raw.
+//
+// example 1. ALLOWLIST: if we have a an object like: { "Name": [{"SomeField": "test"}] } with endpoint:
+// `/v1/acl/policy`. This will return { "Name": [{"SomeField": "test"}] } as `Name` is
+// allowlisted.
+//
+// example 2. NOT ALLOWLISTED: if we have an object like: { "RandomField": [{"SomeField": "test"}] } with endpoint:
+// `v1/acl/policy`. This will return something along the lines of:
+// { "RandomField": [{"SomeField": "audit:5d89dc6ec781e49681847977a61afd301db0949863fd65c98d0ffdee5f722a50"}] }
+// all the keys won't be HMAC'ed, just the actual values
+func redactSensitiveData(data any, endpoint string, field string, c AuditConfig) (map[string]any, error) {
+	m, ok := data.(map[string]any)
+
+	if !ok {
+		return nil, fmt.Errorf("Failed to convert data for audit")
+	}
+
+	for key, value := range m {
+		fmt.Println("key ", key, " value ", value)
+		topLevelKey := field
+		if topLevelKey == "" {
+			topLevelKey = key
+		}
+		data, err := redactDataBasedOnKind(reflect.ValueOf(value).Kind(), value, endpoint, topLevelKey, c)
+		if err != nil {
+			return nil, err
+		}
+		m[key] = data
+	}
+	return m, nil
+}
+
+func redactDataBasedOnKind(k reflect.Kind, v any, endpoint string, field string, c AuditConfig) (any, error) {
+	var (
+		data any
+		err  error
+	)
+	switch k {
+	case reflect.Map:
+		data, err = redactSensitiveData(v, endpoint, field, c)
+	case reflect.Slice:
+		data, err = redactSlice(field, v, endpoint, c)
+	default:
+		data, err = encodeData(v, field, endpoint, c)
+	}
+	return data, err
+}
+
+func redactSlice(field string, val any, endpoint string, c AuditConfig) ([]any, error) {
+	var es []any
+	s, ok := val.([]any)
+	if !ok {
+		return nil, fmt.Errorf("cannot unmarshall object into type []any")
+	}
+	for _, v := range s {
+		var data any
+		var err error
+		switch reflect.ValueOf(v).Kind() {
+		case reflect.String, reflect.Bool, reflect.Float64, reflect.Int:
+			data, err = encodeData(v, field, endpoint, c)
+		default:
+			data, err = redactSensitiveData(v, endpoint, field, c)
+		}
+
+		if err != nil {
+			return nil, err
+		}
+		es = append(es, data)
+	}
+	return es, nil
+}
+
+func encodeData(val any, field string, endpoint string, c AuditConfig) (any, error) {
+	//skip validation for allowlist fields
+	if isUnredactedField(field, endpoint) {
+		return val, nil
+	}
+	return hmacData(val, c)
+}
+
+func hmacData(val any, c AuditConfig) (string, error) {
+	var sVal string
+	switch v := val.(type) {
+	case float64:
+		sVal = strconv.FormatFloat(v, 'E', -1, 64)
+	case bool:
+		sVal = strconv.FormatBool(v)
+	case string:
+		sVal = v
+	default:
+		sVal = "unhandled redacted type " + reflect.TypeOf(val).Kind().String()
+	}
+
+	return HMACIdentifiedValue(sVal, c)
 }
