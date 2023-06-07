@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/command/flags"
@@ -31,7 +32,7 @@ type cmd struct {
 
 func (c *cmd) init() {
 	c.flags = flag.NewFlagSet("", flag.ContinueOnError)
-	c.flags.StringVar(&c.input, "input", "", "Specifies the input string to hash.")
+	c.flags.StringVar(&c.input, "input", "", "Specifies the input string to hash. This flag is required.")
 	c.flags.StringVar(&c.hashToMatch, "hash-to-match", "",
 		"Optional. Specifies a hash to compare the computed hash value of input to.")
 
@@ -62,12 +63,18 @@ func (c *cmd) Run(args []string) int {
 		c.UI.Error("Must provide input value")
 		return 1
 	}
+
+	if h := c.hashToMatch; h != "" && !strings.HasPrefix(h, "hmac_sha256:") {
+		c.UI.Error("Must provide valid audit hmac hash. Prefix: `hmac_sha256:` must be included")
+		return 1
+	}
+
 	opts := &api.QueryOptions{}
 	req := &api.AuditHashRequest{Input: c.input}
 
 	resp, err := op.AuditHash(req, opts)
 	if err != nil {
-		c.UI.Error(fmt.Sprintf("Error generating audit hash: %s", err))
+		c.UI.Error(fmt.Sprintf("Error generating audit hash: %v", err))
 		return 1
 	}
 

@@ -53,7 +53,7 @@ func TestOperatorAuditHashCommand(t *testing.T) {
 
 	//ensure it outputs an hmac
 	output := strings.TrimSpace(ui.OutputWriter.String())
-	if !strings.Contains(output, "hmac_sha256:") {
+	if !strings.HasPrefix(output, "hmac_sha256:") {
 		t.Fatalf("bad: %s", output)
 	}
 
@@ -74,7 +74,7 @@ func TestOperatorAuditHashCommand(t *testing.T) {
 	if ui.OutputWriter != nil {
 		ui.OutputWriter.Reset()
 	}
-	hashToMatchArgs = append(args, "-hash-to-match=wrong")
+	hashToMatchArgs = append(args, "-hash-to-match=hmac_sha256:wrong")
 
 	code = c.Run(hashToMatchArgs)
 	if code != 0 {
@@ -82,4 +82,19 @@ func TestOperatorAuditHashCommand(t *testing.T) {
 	}
 	output = strings.TrimSpace(ui.OutputWriter.String())
 	require.Equal(t, "false", output)
+
+	// run with input and wrongly prefixed hmac
+	if ui.OutputWriter != nil {
+		ui.OutputWriter.Reset()
+		ui.ErrorWriter.Reset()
+	}
+	hashToMatchArgs = append(args, "-hash-to-match=wrong")
+
+	code = c.Run(hashToMatchArgs)
+	if code == 0 {
+		t.Fatalf("unexpected successful result: %#v", ui.OutputWriter.String())
+	}
+	require.Equal(t, 1, code)
+	output = strings.TrimSpace(ui.ErrorWriter.String())
+	require.Equal(t, "Must provide valid audit hmac hash. Prefix: `hmac_sha256:` must be included", output)
 }
