@@ -53,13 +53,13 @@ func (c *cmd) Run(args []string) int {
 	// Set up a client.
 	client, err := c.http.APIClient()
 	if err != nil {
-		c.UI.Error(fmt.Sprintf("Error initializing client: %s", err))
+		c.UI.Error(fmt.Sprintf("Error initializing client: %v", err))
 		return 1
 	}
 	op := client.Operator()
 
 	if c.input == "" {
-		c.UI.Error("Must provided input value")
+		c.UI.Error("Must provide input value")
 		return 1
 	}
 	opts := &api.QueryOptions{}
@@ -90,8 +90,16 @@ func (c *cmd) Help() string {
 	return c.help
 }
 
-const synopsis = "Display the calculated Audit hash of provided value"
+const synopsis = "Displays or compares the calculated audit hash of the provided value"
 const help = `
-Usage: consul operator audit hash [options]
-  Displays the current Hash of provided value.
+Usage: consul operator audit hash -input INPUT [options]
+  Displays or compares the current audit hash of provided value.
+
+  Display audit hash of provided value:
+
+    $ consul operator audit hash -input="my-value"
+
+  Compare audit hash of provided value:
+
+    $ consul operator audit hash -input="my-value" -hash-to-match="hmac_sha256:37ed9eda331c..."
 `
