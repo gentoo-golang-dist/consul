@@ -1190,7 +1190,6 @@ func TestAgent_ReloadConfig_Reporting(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
 	}
-	t.Parallel()
 
 	dir1, s := testServerWithConfig(t, func(c *Config) {
 		c.Reporting.License.Enabled = true
@@ -1201,6 +1200,8 @@ func TestAgent_ReloadConfig_Reporting(t *testing.T) {
 	testrpc.WaitForTestAgent(t, s.RPC, "dc1")
 
 	require.Equal(t, true, s.config.Reporting.License.Enabled)
+
+	require.NoError(t, os.Setenv(reporting.OptOutLicenseReportingEnvVar, ""))
 
 	rc := ReloadableConfig{
 		Reporting: Reporting{
@@ -1220,7 +1221,6 @@ func TestAgent_ReloadConfig_Reporting_SetCAgent(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
 	}
-	t.Parallel()
 
 	dir1, s := testServerWithConfig(t, func(c *Config) {
 		c.Reporting.License.Enabled = true
@@ -1292,6 +1292,7 @@ func TestAgent_ReloadConfig_Reporting_SetCAgent(t *testing.T) {
 	}
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
+			require.NoError(t, os.Setenv(reporting.OptOutLicenseReportingEnvVar, ""))
 			mockServer := &reporting.MockServerDelegate{}
 			if tc.rc.Reporting.License.Enabled {
 				mockServer.On("IsLeader").
@@ -1308,6 +1309,10 @@ func TestAgent_ReloadConfig_Reporting_SetCAgent(t *testing.T) {
 			s.config = &Config{Reporting: Reporting{License: License{Enabled: tc.reportingBeforeReload}}}
 
 			s.updateReportingConfig(tc.rc)
+
+			// Check config is updated after reload
+			require.Equal(t, tc.rc.Reporting.License.Enabled, s.config.Reporting.License.Enabled)
+
 			require.Equal(t, tc.cAgentIsNil, s.reportingManager.EntDeps.CAgent == nil)
 			mockServer.AssertExpectations(t)
 		})
@@ -1318,7 +1323,6 @@ func TestAgent_ReloadConfig_Reporting_EnvVar(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
 	}
-	t.Parallel()
 
 	dir1, s := testServerWithConfig(t, func(c *Config) {
 		c.Reporting.License.Enabled = true
