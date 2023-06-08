@@ -516,7 +516,7 @@
                     "path": "connect/proxies/envoy-extensions/usage/property-override"
                   },
                   {
-                    "title": "Run WebAssembly plug-ins in Envoy proxy",
+                    "title": "Run WebAssembly plug-ins in Envoy proxies",
                     "path": "connect/proxies/envoy-extensions/usage/wasm"
                   }                ]
               },
