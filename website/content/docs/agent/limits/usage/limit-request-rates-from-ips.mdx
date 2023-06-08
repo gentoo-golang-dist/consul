@@ -14,22 +14,24 @@ You can set limits on the rate of read and write requests from source IP address
 
 Complete the following steps to configure traffic rate limits from a source IP address:
 
-1 Define rate limits in a control plan request limit configuration entry. You can set limits for different types of calls from a specific service.
+1. Define rate limits in a control plan request limit configuration entry. You can set limits for different types of calls from a specific service.
 
-2 Apply the configuration entry to enact the limits.
+1. Apply the configuration entry to enact the limits.
 
 You should also monitor read and write rate activity and make any necessary adjustments. Refer to [Monitor rate limit data](/consul/docs/agent/limits/usage/monitor-rate-limits) for additional information.
 
 ## Define rate limits
 
-Create a control plane request limit configuration entry in the `default` partition. The configuration entry applies to all client requests targeting any partition. Specify the following parameters:
+Create a control plane request limit configuration entry in the `default` partition. The configuration entry applies to all client requests targeting any partition. Refer to the [control plane request limit configuration entry](/consul/docs/connect/config-entries/control-plan-request-limit) reference documentation for details about the available configuration parameters. 
+
+Specify the following parameters:
 
 - `kind`: This must be set to `control-plane-request-limit`.
 - `name`: Specify the name of the service that you want to limit read and write operations to.
 -  `read_rate`: Specify overall number of read operations per second allowed from the service.
 -  `write_rate`: Specify overall number of write operations per second allowed from the service.
 
-You can also configure limits on calls to the key-value store, ACL system, and Consul catalog. Refer to the [control plane request limit configuration entry](/consul/docs/connect/config-entries/control-plan-request-limit) reference documentation for additional information.
+You can also configure limits on calls to the key-value store, ACL system, and Consul catalog. 
 
 ## Apply the configuration entry 
 
@@ -58,3 +60,7 @@ $ kubectl apply control-plane-request-limit.yaml
 
 </Tab>
 </Tabs>
+
+## Disable request rate limits
+
+Set the [limits.request_limits.mode](/consul/docs/agent/config/config-files#mode-1) in the agent configuration to `disabled` to allow services to exceed the specified read and write requests limits. The `disabled` mode applies to all request rate limits, even limits specifed in the [control plane request limits configuration entry](/consul/docs/connect/config-entries/control-plane-request-limits).  Note that any other mode specified in the agent configuration only applies to global traffic rate limits.  
