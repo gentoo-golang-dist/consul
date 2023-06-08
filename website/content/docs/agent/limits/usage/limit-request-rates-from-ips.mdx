@@ -10,11 +10,11 @@ This topic describes how to configure RPC and gRPC traffic rate limits for sourc
 
 ## Overview
 
-You can set limits on the rate of read and write requests from source IP addresses to specific resources, which mitigates the risks to Consul servers when services send excessive requests. Before configuring traffic rate limits, you should complete the initialization process to understand normal traffic loads in your network. Refer to [Initialize rate limit settings](/consul/docs/agent/limits/init-rate-limits) for additional information.
+You can set limits on the rate of read and write requests from source IP addresses to specific resources, which mitigates the risks to Consul servers when consul clients send excessive requests to a specific resource type. Before configuring traffic rate limits, you should complete the initialization process to understand normal traffic loads in your network. Refer to [Initialize rate limit settings](/consul/docs/agent/limits/init-rate-limits) for additional information.
 
 Complete the following steps to configure traffic rate limits from a source IP address:
 
-1. Define rate limits in a control plan request limit configuration entry. You can set limits for different types of calls from a specific service.
+1. Define rate limits in a control plan request limit configuration entry. You can set limits for different types of resources calls.
 
 1. Apply the configuration entry to enact the limits.
 

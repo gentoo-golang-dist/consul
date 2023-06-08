@@ -115,7 +115,8 @@ Specifies an action to take if the rate of requests exceeds the limit.
 
 #### Values
 
-- Default: `permissive`
+- Default: None
+- This field is required.
 - One of the following string values:
   - `permissive`: The server continues to allow requests and records an error in the logs. This is the default value for `mode`.  
   - `enforcing`: The server stops accepting requests and records an error in the logs. 
@@ -123,7 +124,7 @@ Specifies an action to take if the rate of requests exceeds the limit.
   
 ### `name`
 
-Specifies a destination service. All IPs that send read and write requests to this service are limited to the rates specified in this configuration entry.
+Specifies the name of the configuration entry. 
 
 #### Values
 
@@ -137,7 +138,7 @@ Specifies the maximum number of read requests per second that the agent allows.
 
 #### Values
 
-- Default: `100`.
+- Default: No limit.
 - Data type: number
 
 ### `write_rate`
@@ -146,7 +147,7 @@ Specifies the maximum number of write requests per second that the agent allows.
 
 #### Values
 
-- Default: `100`.
+- Default: No limit.
 - Data type: number
 
 ### `kv`
@@ -166,7 +167,7 @@ Specifies the maximum number of read requests per second allowed to the Consul k
 
 #### Values
 
-- Default: `100`.
+- Default: No limit.
 - Data type: number
 
 ### `kv.write_rate`
@@ -175,7 +176,7 @@ Specifies the maximum number of write requests per second allowed to the Consul 
 
 #### Values
 
-- Default: `100`.
+- Default: No limit.
 - Data type: number
 
 ### `acl`
@@ -188,7 +189,7 @@ pecifies the maximum number of ACL read requests per second allowed to the Consu
 
 #### Values
 
-- Default: `100`.
+- Default: No limit.
 - Data type: number
 
 ### `acl.write_rate`
@@ -197,7 +198,7 @@ Specifies the maximum number of ACL write requests per second allowed to the Con
 
 #### Values
 
-- Default: `100`.
+- Default: No limit.
 - Data type: number
 
 ### catalog
@@ -210,7 +211,7 @@ Specifies the maximum number of read requests per second allowed to the Consul c
 
 #### Values
 
-- Default: `100`.
+- Default: No limit.
 - Data type: number
 
 ### `catalog.write_rate`
@@ -219,5 +220,5 @@ Specifies the maximum number of write requests per second allowed to the Consul 
 
 #### Values
 
-- Default: `100`.
+- Default: No limit.
 - Data type: number
