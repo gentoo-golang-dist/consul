@@ -41,6 +41,7 @@ RUN addgroup consul && \
 
 # Set up certificates, base tools, and Consul.
 # libc6-compat is needed to symlink the shared libraries for ARM builds
+# gcompat is needed to symlink the shared libraries for FIPS builds
 RUN set -eux && \
     apk add --no-cache ca-certificates curl dumb-init gnupg libcap openssl su-exec iputils jq libc6-compat iptables tzdata && \
     gpg --keyserver keyserver.ubuntu.com --recv-keys C874011F0AB405110D02105534365D9472D7468F && \
@@ -54,6 +55,9 @@ RUN set -eux && \
         x86_64) consulArch='amd64' ;; \
         *) echo >&2 "error: unsupported architecture: ${apkArch} (see ${HASHICORP_RELEASES}/consul/${VERSION}/)" && exit 1 ;; \
     esac && \
+    # symlink for FIPS CGO glibc compatibility in alpine
+    # see https://github.com/golang/go/issues/59305 \
+    if [[ "${consulArch}"=="arm64" || "${consulArch}"=="amd64" ]]; then apk add --no-cache gcompat; ln -s /lib/libc.so.6 /usr/lib/libresolv.so.2; fi && \
     wget ${HASHICORP_RELEASES}/consul/${VERSION}/consul_${VERSION}_linux_${consulArch}.zip && \
     wget ${HASHICORP_RELEASES}/consul/${VERSION}/consul_${VERSION}_SHA256SUMS && \
     wget ${HASHICORP_RELEASES}/consul/${VERSION}/consul_${VERSION}_SHA256SUMS.sig && \
@@ -148,11 +152,16 @@ RUN apk add -v --no-cache \
 		curl \
 		ca-certificates \
 		gnupg \
-		iputils \ 
+		iputils \
 		libcap \
 		openssl \
 		su-exec \
-		jq 
+		jq
+
+# symlink for FIPS CGO glibc compatibility in alpine
+# see https://github.com/golang/go/issues/59305
+RUN if [[ "$TARGETARCH"=="arm64" || "$TARGETARCH"=="amd64" ]]; then apk add --no-cache gcompat; ln -s /lib/libc.so.6 /usr/lib/libresolv.so.2; fi
+
 
 # Create a consul user and group first so the IDs get set the same way, even as
 # the rest of this may change over time.
