@@ -32,6 +32,22 @@ func (s *HTTPHandlers) operatorAuditHash(resp http.ResponseWriter, req *http.Req
 		return nil, nil
 	}
 
+	var token string
+	s.parseToken(req, &token)
+	authz, err := s.agent.delegate.ResolveTokenAndDefaultMeta(token, nil, nil)
+	if err != nil {
+		resp.WriteHeader(http.StatusInternalServerError)
+		resp.Write([]byte(fmt.Sprintf("Could not obtain audit hash: %v", err)))
+		return err, nil
+	}
+
+	// limit endpoint to operator read
+	if err := authz.ToAllowAuthorizer().OperatorReadAllowed(nil); err != nil {
+		resp.WriteHeader(http.StatusForbidden)
+		resp.Write([]byte(fmt.Sprintf("Not authorized to obtain audit hash: %v", err)))
+		return err, nil
+	}
+
 	res, err := s.agent.getAuditHash(args.Input)
 	if err != nil {
 		resp.WriteHeader(http.StatusInternalServerError)
