@@ -199,6 +199,7 @@ jobs:
     runs-on: ['self-hosted', 'ondemand', 'ubuntu2204'] # x-compile
     strategy:
       matrix:
+        go: [ "1.20.4" ]
         goos: [ windows ]
         goarch: [ "amd64", "arm64" ]
         gotags: [ "consulent,fips" ]
@@ -246,7 +247,7 @@ jobs:
           product_name: consul-enterprise
           zip_name: consul_${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
           product_version: ${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}
-          go_version: 1.20.4
+          go_version: ${{ matrix.go }}
           os: ${{ matrix.goos }}
           arch: ${{ matrix.goarch }}
           reproducible: nope
