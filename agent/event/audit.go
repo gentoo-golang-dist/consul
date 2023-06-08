@@ -302,7 +302,6 @@ func redactSensitiveData(data any, endpoint string, field string, c AuditConfig)
 	}
 
 	for key, value := range m {
-		fmt.Println("key ", key, " value ", value)
 		topLevelKey := field
 		if topLevelKey == "" {
 			topLevelKey = key
