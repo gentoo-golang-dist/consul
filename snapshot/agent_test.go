@@ -437,9 +437,9 @@ func TestAgent_LeaderTransfer(t *testing.T) {
 	retry.Run(t, func(r *retry.R) {
 		// Verify snapshot check is present
 		services, err := ldrClient.Agent().Services()
-		require.NoError(t, err)
+		require.NoError(r, err)
 		checks, err := ldrClient.Agent().Checks()
-		require.NoError(t, err)
+		require.NoError(r, err)
 
 		var hasSnapCheck bool
 
