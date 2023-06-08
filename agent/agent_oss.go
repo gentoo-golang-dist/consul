@@ -70,6 +70,6 @@ func (a *Agent) registerEntCache() {}
 
 func (*Agent) fillEnterpriseProxyDataSources(*proxycfg.DataSources) {}
 
-func (a *Agent) writeAuditRPCEvent(method string, stage string) interface{} {
+func (a *Agent) writeAuditRPCEvent(_ string, _ string) interface{} {
 	return nil
 }

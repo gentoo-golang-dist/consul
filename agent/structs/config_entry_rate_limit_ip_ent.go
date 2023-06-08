@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/hashicorp/consul/acl"
+	rateh "github.com/hashicorp/consul/agent/consul/rate"
 	"golang.org/x/time/rate"
 	"reflect"
 )
@@ -15,60 +16,30 @@ const (
 	DefaultNamespaceName = "default"
 )
 
-type OperationCategory string
-
-const (
-	OperationCategoryACL             OperationCategory = "ACL"
-	OperationCategoryCatalog         OperationCategory = "Catalog"
-	OperationCategoryConfigEntry     OperationCategory = "ConfigEntry"
-	OperationCategoryConnectCA       OperationCategory = "ConnectCA"
-	OperationCategoryCoordinate      OperationCategory = "Coordinate"
-	OperationCategoryDiscoveryChain  OperationCategory = "DiscoveryChain"
-	OperationCategoryServerDiscovery OperationCategory = "ServerDiscovery"
-	OperationCategoryHealth          OperationCategory = "Health"
-	OperationCategoryIntention       OperationCategory = "Intention"
-	OperationCategoryKV              OperationCategory = "KV"
-	OperationCategoryTenancy         OperationCategory = "Tenancy"
-	OperationCategoryPreparedQuery   OperationCategory = "PreparedQuery"
-	OperationCategorySession         OperationCategory = "Session"
-	OperationCategoryTxn             OperationCategory = "Txn"
-	OperationCategoryAutoConfig      OperationCategory = "AutoConfig"
-	OperationCategoryFederationState OperationCategory = "FederationState"
-	OperationCategoryInternal        OperationCategory = "Internal"
-	OperationCategoryPeerStream      OperationCategory = "PeerStream"
-	OperationCategoryPeering         OperationCategory = "Peering"
-	OperationCategoryPartition       OperationCategory = "Partition"
-	OperationCategoryDataPlane       OperationCategory = "DataPlane"
-	OperationCategoryDNS             OperationCategory = "DNS"
-	OperationCategorySubscribe       OperationCategory = "Subscribe"
-	OperationCategoryResource        OperationCategory = "Resource"
-)
-
-var OperationCategoryList = []OperationCategory{
-	OperationCategoryACL,
-	OperationCategoryCatalog,
-	OperationCategoryConfigEntry,
-	OperationCategoryConnectCA,
-	OperationCategoryCoordinate,
-	OperationCategoryDiscoveryChain,
-	OperationCategoryServerDiscovery,
-	OperationCategoryHealth,
-	OperationCategoryIntention,
-	OperationCategoryKV,
-	OperationCategoryTenancy,
-	OperationCategoryPreparedQuery,
-	OperationCategorySession,
-	OperationCategoryTxn,
-	OperationCategoryAutoConfig,
-	OperationCategoryFederationState,
-	OperationCategoryInternal,
-	OperationCategoryPeerStream,
-	OperationCategoryPeering,
-	OperationCategoryPartition,
-	OperationCategoryDataPlane,
-	OperationCategoryDNS,
-	OperationCategorySubscribe,
-	OperationCategoryResource,
+var OperationCategoryList = []rateh.OperationCategory{
+	rateh.OperationCategoryACL,
+	rateh.OperationCategoryCatalog,
+	rateh.OperationCategoryConfigEntry,
+	rateh.OperationCategoryConnectCA,
+	rateh.OperationCategoryCoordinate,
+	rateh.OperationCategoryDiscoveryChain,
+	rateh.OperationCategoryServerDiscovery,
+	rateh.OperationCategoryHealth,
+	rateh.OperationCategoryIntention,
+	rateh.OperationCategoryKV,
+	rateh.OperationCategoryPreparedQuery,
+	rateh.OperationCategorySession,
+	rateh.OperationCategoryTxn,
+	rateh.OperationCategoryAutoConfig,
+	rateh.OperationCategoryFederationState,
+	rateh.OperationCategoryInternal,
+	rateh.OperationCategoryPeerStream,
+	rateh.OperationCategoryPeering,
+	rateh.OperationCategoryPartition,
+	rateh.OperationCategoryDataPlane,
+	rateh.OperationCategoryDNS,
+	rateh.OperationCategorySubscribe,
+	rateh.OperationCategoryResource,
 }
 
 type ReadWriteRatesConfig struct {
@@ -92,30 +63,29 @@ type RateLimitIPConfigEntry struct {
 
 	//limits specific to a type of call
 	//limits specific to a type of call
-	ACL             *ReadWriteRatesConfig `json:",omitempty"`
-	Catalog         *ReadWriteRatesConfig `json:",omitempty"`
-	ConfigEntry     *ReadWriteRatesConfig `json:",omitempty"`
-	ConnectCA       *ReadWriteRatesConfig `json:",omitempty"`
-	Coordinate      *ReadWriteRatesConfig `json:",omitempty"`
-	DiscoveryChain  *ReadWriteRatesConfig `json:",omitempty"`
-	Health          *ReadWriteRatesConfig `json:",omitempty"`
-	Intention       *ReadWriteRatesConfig `json:",omitempty"`
-	KV              *ReadWriteRatesConfig `json:",omitempty"`
-	Tenancy         *ReadWriteRatesConfig `json:",omitempty"`
-	PreparedQuery   *ReadWriteRatesConfig `json:",omitempty"`
-	Session         *ReadWriteRatesConfig `json:",omitempty"`
-	Txn             *ReadWriteRatesConfig `json:",omitempty"`
-	ServerDiscovery *ReadWriteRatesConfig `json:",omitempty"`
-	AutoConfig      *ReadWriteRatesConfig `json:",omitempty"`
-	FederationState *ReadWriteRatesConfig `json:",omitempty"`
-	Internal        *ReadWriteRatesConfig `json:",omitempty"`
-	PeerStream      *ReadWriteRatesConfig `json:",omitempty"`
-	Peering         *ReadWriteRatesConfig `json:",omitempty"`
-	Partition       *ReadWriteRatesConfig `json:",omitempty"`
-	DataPlane       *ReadWriteRatesConfig `json:",omitempty"`
-	DNS             *ReadWriteRatesConfig `json:",omitempty"`
-	Subscribe       *ReadWriteRatesConfig `json:",omitempty"`
-	Resource        *ReadWriteRatesConfig `json:",omitempty"`
+	ACL             *ReadWriteRatesConfig `json:",omitempty"` //	OperationCategoryACL             OperationCategory = "ACL"
+	Catalog         *ReadWriteRatesConfig `json:",omitempty"` //   OperationCategoryCatalog         OperationCategory = "Catalog"
+	ConfigEntry     *ReadWriteRatesConfig `json:",omitempty"` //   OperationCategoryConfigEntry     OperationCategory = "ConfigEntry"
+	ConnectCA       *ReadWriteRatesConfig `json:",omitempty"` //   OperationCategoryConnectCA       OperationCategory = "ConnectCA"
+	Coordinate      *ReadWriteRatesConfig `json:",omitempty"` //   OperationCategoryCoordinate      OperationCategory = "Coordinate"
+	DiscoveryChain  *ReadWriteRatesConfig `json:",omitempty"` //   OperationCategoryDiscoveryChain  OperationCategory = "DiscoveryChain"
+	ServerDiscovery *ReadWriteRatesConfig `json:",omitempty"` //  OperationCategoryServerDiscovery OperationCategory = "ServerDiscovery"
+	Health          *ReadWriteRatesConfig `json:",omitempty"` //  OperationCategoryHealth          OperationCategory = "Health"
+	Intention       *ReadWriteRatesConfig `json:",omitempty"` //  OperationCategoryIntention       OperationCategory = "Intention"
+	KV              *ReadWriteRatesConfig `json:",omitempty"` //  OperationCategoryKV              OperationCategory = "KV"
+	Tenancy         *ReadWriteRatesConfig `json:",omitempty"` //  OperationCategoryPartition        OperationCategory = "Tenancy"
+	PreparedQuery   *ReadWriteRatesConfig `json:",omitempty"` //  OperationCategoryPreparedQuery   OperationCategory = "PreparedQuery"
+	Session         *ReadWriteRatesConfig `json:",omitempty"` //  OperationCategorySession         OperationCategory = "Session"
+	Txn             *ReadWriteRatesConfig `json:",omitempty"` //  OperationCategoryTxn             OperationCategory = "Txn"
+	AutoConfig      *ReadWriteRatesConfig `json:",omitempty"` //  OperationCategoryAutoConfig      OperationCategory = "AutoConfig"
+	FederationState *ReadWriteRatesConfig `json:",omitempty"` //  OperationCategoryFederationState OperationCategory = "FederationState"
+	Internal        *ReadWriteRatesConfig `json:",omitempty"` //  OperationCategoryInternal        OperationCategory = "Internal"
+	PeerStream      *ReadWriteRatesConfig `json:",omitempty"` //  OperationCategoryPeerStream      OperationCategory = "PeerStream"
+	Peering         *ReadWriteRatesConfig `json:",omitempty"` //  OperationCategoryPeering         OperationCategory = "Peering"
+	DataPlane       *ReadWriteRatesConfig `json:",omitempty"` //  OperationCategoryDataPlane       OperationCategory = "DataPlane"
+	DNS             *ReadWriteRatesConfig `json:",omitempty"` //  OperationCategoryDNS             OperationCategory = "DNS"
+	Subscribe       *ReadWriteRatesConfig `json:",omitempty"` //  OperationCategorySubscribe       OperationCategory = "Subscribe"
+	Resource        *ReadWriteRatesConfig `json:",omitempty"` //  OperationCategoryResource        OperationCategory = "Resource"
 }
 
 func (r *RateLimitIPConfigEntry) GetKind() string {
