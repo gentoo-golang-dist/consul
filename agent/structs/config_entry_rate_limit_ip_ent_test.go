@@ -5,15 +5,16 @@ package structs
 import (
 	"fmt"
 	"github.com/hashicorp/consul/acl"
+	rateh "github.com/hashicorp/consul/agent/consul/rate"
 	"github.com/stretchr/testify/require"
 	"testing"
 )
 
 func TestRateLimitIPConfigEntry_ForEachCategory(t *testing.T) {
 	r := RateLimitIPConfigEntry{}
-	m := make(map[OperationCategory]struct{})
+	m := make(map[rateh.OperationCategory]struct{})
 	require.NoError(t, r.ForEachCategory(func(name string, v *ReadWriteRatesConfig) error {
-		n := OperationCategory(name)
+		n := rateh.OperationCategory(name)
 		found := false
 		for _, o := range OperationCategoryList {
 			if n == o {
@@ -24,7 +25,7 @@ func TestRateLimitIPConfigEntry_ForEachCategory(t *testing.T) {
 		if !found {
 			return fmt.Errorf("category not found")
 		}
-		m[OperationCategory(name)] = struct{}{}
+		m[rateh.OperationCategory(name)] = struct{}{}
 		return nil
 	}))
 	require.Len(t, m, len(OperationCategoryList))
