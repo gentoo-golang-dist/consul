@@ -10,7 +10,7 @@ This topic describes how to configure the external authorization Envoy extension
 
 ## Configuration model
 
-The following list outlines the field hierarchy, data types, and requirements for the external authorization configuration. Place the configuration inside the `EnvoyExtension.Arguments` field in the proxy defaults or service defaults configuration entry. Refer the following documentation for additional information:
+The following list outlines the field hierarchy, data types, and requirements for the external authorization configuration. Place the configuration inside the `EnvoyExtension.Arguments` field in the proxy defaults or service defaults configuration entry. Refer to the following documentation for additional information:
 
 - [`EnvoyExtensions` in proxy defaults](/consul/docs/connect/config-entries/proxy-defaults#envoyextensions)
 - [`EnvoyExtensions` in service defaults](/consul/docs/connect/config-entries/service-defaults#envoyextensions)
@@ -31,7 +31,7 @@ Click on a property name to view additional details, including default values.
         - [`Target`](#arguments-config-grpcservice-target): map | required
            - [`Service`](#arguments-config-grpcservice-target-service): map
               - [`Name`](#arguments-config-grpcservice-target-service): string
-              - [`Namespace`](#arguments-config-grpcservice-target-service): string | <EnterpriseAlert inline 
+              - [`Namespace`](#arguments-config-grpcservice-target-service): string | <EnterpriseAlert inline/>
               - [`Partition`](#arguments-config-grpcservice-target-service): string | <EnterpriseAlert inline/>
            - [`URI`](#arguments-config-grpcservice-target-uri): string   
            - [`Timeout`](#arguments-config-grpcservice-target-uri): string | `1s`
@@ -43,7 +43,7 @@ Click on a property name to view additional details, including default values.
         - [`Target`](#arguments-config-httpservice-target): map | required
            - [`Service`](#arguments-config-httpservice): string
               - [`Name`](#arguments-config-httpservice-target-service): string
-              - [`Namespace`](#arguments-config-httpservice-target-service): string | <EnterpriseAlert inline 
+              - [`Namespace`](#arguments-config-httpservice-target-service): string | <EnterpriseAlert inline/>
               - [`Partition`](#arguments-config-httpservice-target-service): string | <EnterpriseAlert inline/>     
            - [`URI`](#arguments-config-httpservice): string   
            - [`Timeout`](#arguments-config-httpservice): string | `1s`   
@@ -239,7 +239,7 @@ Specifies the type of Envoy proxy that this extension applies to. The extension 
 
 ### `Arguments.InsertOptions`
 
-Specifies options for defining the insertion point for the external authorization filter in the Envoy filter chain. By default, the external authorization filter is inserted as the first filter in the discovery chain per the default setting for the [`Location`](#arguments-insertoptions-location) field. 
+Specifies options for defining the insertion point for the external authorization filter in the Envoy filter chain. By default, the external authorization filter is inserted as the first filter in the filter chain per the default setting for the [`Location`](#arguments-insertoptions-location) field. 
 
 #### Values
 
@@ -259,7 +259,7 @@ Specifies the insertion point for the external authorization filter in the Envoy
 
 #### Values
 
-- Default: `First`
+- Default: `BeforeFirstMatch`
 - Data type: String
 
 ### `Arguments.InsertOptions.FilterName`
@@ -268,7 +268,7 @@ Specifies the name of an existing filter in the chain to match when inserting th
 
 #### Values
 
-- Default: None
+- Default: `envoy.filters.network.tcp_proxy` for TCP services. `envoy.filters.http.router` for HTTP services.
 - Data type: String
 
 ### `Arguments.Config`
@@ -596,11 +596,11 @@ If set to `true`, Envoy includes the peer X.509 certificate in the authorization
 
 ### `Arguments{}.Config{}.MetadataContextNamespace[]`
 
-HTTP only field that specifies a list of metadata namespaces. The values of the namespaces  are included in the authorization request context.  
+HTTP only field that specifies a list of metadata namespaces. The values of the namespaces  are included in the authorization request context.  The `consul` namespace is always included in addition to the namespaces you configure.
 
 #### Values
 
-- Default: None
+- Default: `["consul"]`
 - Data type: List of string values
 
 ### `Arguments{}.Config{}.StatusOnError`
