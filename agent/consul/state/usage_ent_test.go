@@ -715,6 +715,7 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, uint64(7), idx)
 			require.Equal(t, map[string]int{
+				"api-gateway":         0,
 				"connect-native":      0,
 				"connect-proxy":       0,
 				"ingress-gateway":     0,
@@ -724,6 +725,7 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 			require.Equal(t, dropKeys(!tc.createAnyPartitions, map[string]map[string]map[string]int{
 				"default": {
 					"foo": {
+						"api-gateway":         0,
 						"connect-native":      0,
 						"connect-proxy":       0,
 						"ingress-gateway":     0,
@@ -731,6 +733,7 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 						"terminating-gateway": 0,
 					},
 					"bar": {
+						"api-gateway":         0,
 						"connect-native":      0,
 						"connect-proxy":       0,
 						"ingress-gateway":     0,
@@ -738,6 +741,7 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 						"terminating-gateway": 0,
 					},
 					"default": {
+						"api-gateway":         0,
 						"connect-native":      0,
 						"connect-proxy":       0,
 						"ingress-gateway":     0,
@@ -747,6 +751,7 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 				},
 				"foo-part": {
 					"foo": {
+						"api-gateway":         0,
 						"connect-native":      0,
 						"connect-proxy":       0,
 						"ingress-gateway":     0,
@@ -754,6 +759,7 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 						"terminating-gateway": 0,
 					},
 					"default": {
+						"api-gateway":         0,
 						"connect-native":      0,
 						"connect-proxy":       0,
 						"ingress-gateway":     0,
@@ -771,6 +777,7 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, uint64(8), idx)
 			require.Equal(t, map[string]int{
+				"api-gateway":         0,
 				"connect-native":      0,
 				"connect-proxy":       1,
 				"ingress-gateway":     0,
@@ -780,6 +787,7 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 			require.Equal(t, dropKeys(!tc.createAnyPartitions, map[string]map[string]map[string]int{
 				"default": {
 					"foo": {
+						"api-gateway":         0,
 						"connect-native":      0,
 						"connect-proxy":       1,
 						"ingress-gateway":     0,
@@ -787,6 +795,7 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 						"terminating-gateway": 0,
 					},
 					"bar": {
+						"api-gateway":         0,
 						"connect-native":      0,
 						"connect-proxy":       0,
 						"ingress-gateway":     0,
@@ -794,6 +803,7 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 						"terminating-gateway": 0,
 					},
 					"default": {
+						"api-gateway":         0,
 						"connect-native":      0,
 						"connect-proxy":       0,
 						"ingress-gateway":     0,
@@ -803,6 +813,7 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 				},
 				"foo-part": {
 					"foo": {
+						"api-gateway":         0,
 						"connect-native":      0,
 						"connect-proxy":       0,
 						"ingress-gateway":     0,
@@ -810,6 +821,7 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 						"terminating-gateway": 0,
 					},
 					"default": {
+						"api-gateway":         0,
 						"connect-native":      0,
 						"connect-proxy":       0,
 						"ingress-gateway":     0,
@@ -827,6 +839,7 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, uint64(9), idx)
 			require.Equal(t, map[string]int{
+				"api-gateway":         0,
 				"connect-native":      0,
 				"connect-proxy":       2,
 				"ingress-gateway":     0,
@@ -836,6 +849,7 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 			require.Equal(t, dropKeys(!tc.createAnyPartitions, map[string]map[string]map[string]int{
 				"default": {
 					"foo": {
+						"api-gateway":         0,
 						"connect-native":      0,
 						"connect-proxy":       1,
 						"ingress-gateway":     0,
@@ -843,6 +857,7 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 						"terminating-gateway": 0,
 					},
 					"bar": {
+						"api-gateway":         0,
 						"connect-native":      0,
 						"connect-proxy":       1,
 						"ingress-gateway":     0,
@@ -850,6 +865,7 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 						"terminating-gateway": 0,
 					},
 					"default": {
+						"api-gateway":         0,
 						"connect-native":      0,
 						"connect-proxy":       0,
 						"ingress-gateway":     0,
@@ -859,6 +875,7 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 				},
 				"foo-part": {
 					"foo": {
+						"api-gateway":         0,
 						"connect-native":      0,
 						"connect-proxy":       0,
 						"ingress-gateway":     0,
@@ -866,6 +883,7 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 						"terminating-gateway": 0,
 					},
 					"default": {
+						"api-gateway":         0,
 						"connect-native":      0,
 						"connect-proxy":       0,
 						"ingress-gateway":     0,
@@ -905,6 +923,7 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, uint64(10), idx)
 			require.Equal(t, map[string]int{
+				"api-gateway":         0,
 				"connect-native":      0,
 				"connect-proxy":       2,
 				"ingress-gateway":     0,
@@ -914,6 +933,7 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 			require.Equal(t, dropKeys(!tc.createAnyPartitions, map[string]map[string]map[string]int{
 				"default": {
 					"foo": {
+						"api-gateway":         0,
 						"connect-native":      0,
 						"connect-proxy":       1,
 						"ingress-gateway":     0,
@@ -921,6 +941,7 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 						"terminating-gateway": 0,
 					},
 					"bar": {
+						"api-gateway":         0,
 						"connect-native":      0,
 						"connect-proxy":       1,
 						"ingress-gateway":     0,
@@ -928,6 +949,7 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 						"terminating-gateway": 0,
 					},
 					"default": {
+						"api-gateway":         0,
 						"connect-native":      0,
 						"connect-proxy":       0,
 						"ingress-gateway":     0,
@@ -937,6 +959,7 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 				},
 				"foo-part": {
 					"foo": {
+						"api-gateway":         0,
 						"connect-native":      0,
 						"connect-proxy":       0,
 						"ingress-gateway":     0,
@@ -944,6 +967,7 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 						"terminating-gateway": 0,
 					},
 					"default": {
+						"api-gateway":         0,
 						"connect-native":      0,
 						"connect-proxy":       0,
 						"ingress-gateway":     0,

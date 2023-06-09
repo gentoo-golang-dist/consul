@@ -1008,6 +1008,7 @@ func TestOperator_Usage_Enterprise(t *testing.T) {
 			Services:         8,
 			ServiceInstances: 8,
 			ConnectServiceInstances: map[string]int{
+				"api-gateway":         0,
 				"connect-native":      1,
 				"connect-proxy":       1,
 				"ingress-gateway":     0,
@@ -1056,6 +1057,7 @@ func TestOperator_Usage_Enterprise(t *testing.T) {
 				PartitionNamespaceConnectServiceInstances: map[string]map[string]map[string]int{
 					"a": {
 						"bar": {
+							"api-gateway":         0,
 							"connect-native":      0,
 							"connect-proxy":       0,
 							"ingress-gateway":     0,
@@ -1063,6 +1065,7 @@ func TestOperator_Usage_Enterprise(t *testing.T) {
 							"terminating-gateway": 0,
 						},
 						"default": {
+							"api-gateway":         0,
 							"connect-native":      0,
 							"connect-proxy":       0,
 							"ingress-gateway":     0,
@@ -1070,6 +1073,7 @@ func TestOperator_Usage_Enterprise(t *testing.T) {
 							"terminating-gateway": 0,
 						},
 						"foo": {
+							"api-gateway":         0,
 							"connect-native":      0,
 							"connect-proxy":       0,
 							"ingress-gateway":     0,
@@ -1079,6 +1083,7 @@ func TestOperator_Usage_Enterprise(t *testing.T) {
 					},
 					"default": {
 						"bar": {
+							"api-gateway":         0,
 							"connect-native":      0,
 							"connect-proxy":       0,
 							"ingress-gateway":     0,
@@ -1086,6 +1091,7 @@ func TestOperator_Usage_Enterprise(t *testing.T) {
 							"terminating-gateway": 0,
 						},
 						"default": {
+							"api-gateway":         0,
 							"connect-native":      1,
 							"connect-proxy":       0,
 							"ingress-gateway":     0,
@@ -1093,6 +1099,7 @@ func TestOperator_Usage_Enterprise(t *testing.T) {
 							"terminating-gateway": 0,
 						},
 						"foo": {
+							"api-gateway":         0,
 							"connect-native":      0,
 							"connect-proxy":       1,
 							"ingress-gateway":     0,

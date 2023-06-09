@@ -879,6 +879,7 @@ func TestUsageReporter_emitConnectUsage_Enterprise(t *testing.T) {
 
 		visitTenants(partitionNamespace, func(partition, namespace string) {
 			for _, kind := range []string{
+				string(structs.ServiceKindAPIGateway),
 				string(structs.ServiceKindConnectProxy),
 				string(structs.ServiceKindIngressGateway),
 				string(structs.ServiceKindMeshGateway),
