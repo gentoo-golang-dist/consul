@@ -305,3 +305,9 @@ USER 100
 # everything in RAM, exposes a web UI and HTTP endpoints, and bootstraps itself.
 # Don't use this configuration for production.
 CMD ["agent", "-dev", "-client", "0.0.0.0"]
+
+# Extra FIPS target for CRT docker json labeling
+FROM default as default-fips
+
+# Extra FIPS target for CRT docker json labeling
+FROM ubi as ubi-fips
