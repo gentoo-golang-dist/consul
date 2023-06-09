@@ -395,30 +395,29 @@ jobs:
         uses: hashicorp/actions-docker-build@v1
         with:
           version: ${{env.version}}
-          target: default
+          target: default-fips # duplicate target to distinguish FIPS builds in CRT machinery
           arch: ${{matrix.arch}}
           zip_artifact_name: ${{ env.PKG_NAME }}_${{ env.version }}_linux_${{ matrix.arch }}.zip
           tags: |
-            docker.io/hashicorp/${{env.repo}}:${{env.version}}
-            public.ecr.aws/hashicorp/${{env.repo}}:${{env.version}}
+            docker.io/hashicorp/${{env.repo}}-fips:${{env.version}}
+            public.ecr.aws/hashicorp/${{env.repo}}-fips:${{env.version}}
           dev_tags: |
-            docker.io/hashicorppreview/${{ env.repo }}:${{ env.dev_tag }}
-            docker.io/hashicorppreview/${{ env.repo }}:${{ env.dev_tag }}-${{ github.sha }}
+            docker.io/hashicorppreview/${{ env.repo }}-fips:${{ env.dev_tag }}
+            docker.io/hashicorppreview/${{ env.repo }}-fips:${{ env.dev_tag }}-${{ github.sha }}
           smoke_test: .github/scripts/verify_docker.sh v${{ env.version }}
 
   build-docker-ubi-redhat:
-    name: Docker Build ${{ matrix.fips }} UBI Image for RedHat Registry
+    name: Docker Build UBI Image for RedHat Registry
     needs:
       - set-product-version
       - build
     runs-on: [self-hosted, linux]
     strategy:
       matrix:
-        arch: [ "amd64" ]
-        fips: [ ".fips1402", "" ]
+        arch: ["amd64"]
     env:
       repo: ${{github.event.repository.name}}
-      version: "${{ needs.set-product-version.outputs.product-version }}+ent${{ matrix.fips }}"
+      version: "${{ needs.set-product-version.outputs.product-version }}+ent"
     steps:
       - uses: actions/checkout@ac593985615ec2ede58e132d2e21d2b1cbd6127c # pin@v3.3.0
       - uses: hashicorp/actions-docker-build@v1
@@ -429,6 +428,28 @@ jobs:
           redhat_tag: quay.io/redhat-isv-containers/60f9f939c3a80eac643abede:${{env.version}}-ubi
           smoke_test: .github/scripts/verify_docker.sh v${{ env.version }}
 
+  build-docker-ubi-redhat-fips:
+    name: Docker Build FIPS UBI Image for RedHat Registry
+    needs:
+      - set-product-version
+      - build
+    runs-on: [self-hosted, linux]
+    strategy:
+      matrix:
+        arch: ["amd64"]
+    env:
+      repo: ${{github.event.repository.name}}
+      version: "${{ needs.set-product-version.outputs.product-version }}+ent.fips1402"
+    steps:
+      - uses: actions/checkout@ac593985615ec2ede58e132d2e21d2b1cbd6127c # pin@v3.3.0
+      - uses: hashicorp/actions-docker-build@v1
+        with:
+          version: ${{env.version}}
+          target: ubi-fips # duplicate target to distinguish FIPS builds in CRT machinery
+          arch: ${{ matrix.arch }}
+          redhat_tag: quay.io/redhat-isv-containers/6483a3898c0f7536822e04ad:${{env.version}}-ubi # note this project ID is different for consul-enterprise-fips
+          smoke_test: .github/scripts/verify_docker.sh v${{ env.version }}
+
   build-docker-ubi-dockerhub:
     name: Docker Build UBI Image for DockerHub
     needs:
@@ -437,11 +458,10 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        arch: [ "amd64" ]
-        fips: [ ".fips1402", "" ]
+        arch: ["amd64"]
     env:
       repo: ${{github.event.repository.name}}
-      version: "${{ needs.set-product-version.outputs.product-version }}+ent${{ matrix.fips }}"
+      version: "${{ needs.set-product-version.outputs.product-version }}+ent"
 
     steps:
       - uses: actions/checkout@ac593985615ec2ede58e132d2e21d2b1cbd6127c # pin@v3.3.0
@@ -451,7 +471,7 @@ jobs:
       - name: Set docker dev tag
         run: |
           version="${{ env.version }}"
-          echo "dev_tag=${version%.*}${{ matrix.fips }}-dev" >> $GITHUB_ENV
+          echo "dev_tag=${version%.*}-dev" >> $GITHUB_ENV
 
       - uses: hashicorp/actions-docker-build@v1
         with:
@@ -464,6 +484,42 @@ jobs:
           dev_tags: |
             docker.io/hashicorppreview/${{ env.repo }}:${{ env.dev_tag }}-ubi
             docker.io/hashicorppreview/${{ env.repo }}:${{ env.dev_tag }}-ubi-${{ github.sha }}
+          smoke_test: .github/scripts/verify_docker.sh v${{ env.version }}
+
+  build-docker-ubi-dockerhub-fips:
+    name: Docker Build FIPS UBI Image for DockerHub
+    needs:
+      - set-product-version
+      - build
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        arch: ["amd64"]
+    env:
+      repo: ${{github.event.repository.name}}
+      version: "${{ needs.set-product-version.outputs.product-version }}+ent.fips1402"
+
+    steps:
+      - uses: actions/checkout@ac593985615ec2ede58e132d2e21d2b1cbd6127c # pin@v3.3.0
+
+      # Strip everything but MAJOR.MINOR from the version string and add a `-dev` suffix
+      # This naming convention will be used ONLY for per-commit dev images
+      - name: Set docker dev tag
+        run: |
+          version="${{ env.version }}"
+          echo "dev_tag=${version%.*}.fips1402-dev" >> $GITHUB_ENV
+
+      - uses: hashicorp/actions-docker-build@v1
+        with:
+          version: ${{env.version}}
+          target: ubi-fips
+          arch: ${{ matrix.arch }}
+          tags: |
+            docker.io/hashicorp/${{env.repo}}-fips:${{env.version}}-ubi
+            public.ecr.aws/hashicorp/${{env.repo}}-fips:${{env.version}}-ubi
+          dev_tags: |
+            docker.io/hashicorppreview/${{ env.repo }}-fips:${{ env.dev_tag }}-ubi
+            docker.io/hashicorppreview/${{ env.repo }}-fips:${{ env.dev_tag }}-ubi-${{ github.sha }}
           smoke_test: .github/scripts/verify_docker.sh v${{ env.version }}
 
   verify-linux:
