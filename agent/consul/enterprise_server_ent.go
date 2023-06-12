@@ -348,7 +348,6 @@ func (s *Server) establishEnterpriseLeadership(ctx context.Context) error {
 	s.startNamespaceReplication(ctx)
 	s.startWANSerfMembershipSync(ctx)
 	s.startPartitionWANFederationToggleHelper(ctx)
-
 	return nil
 }
 
@@ -356,7 +355,6 @@ func (s *Server) revokeEnterpriseLeadership() error {
 	s.stopPartitionWANFederationToggleHelper()
 	s.stopWANSerfMembershipSync()
 	s.stopNamespaceReplication()
-	s.stopDeferredDeletion()
 	return nil
 }
 
