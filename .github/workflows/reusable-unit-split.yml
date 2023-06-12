@@ -14,6 +14,10 @@ on:
         required: false
         type: string
         default: ""
+      go-experiment:
+        required: false
+        type: string
+        default: ""
       uploaded-binary-name:
         required: false
         type: string
@@ -52,6 +56,7 @@ env:
   CONSUL_LICENSE: ${{secrets.consul-license}}
   GOTAGS: ${{ inputs.go-tags}}
   DATADOG_API_KEY: ${{secrets.datadog-api-key}}
+  GOEXPERIMENT: ${{ inputs.go-experiment }}
   
 jobs:
   set-test-package-matrix:
