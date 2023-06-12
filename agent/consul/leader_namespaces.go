@@ -432,7 +432,7 @@ func (r *NamespaceIndexReplicator) PerformUpdates(ctx context.Context, updatesRa
 	return false, nil
 }
 
-// removeNamespaceAndData returns true if the the contents of the namespace and
+// removeNamespaceAndData returns true if the contents of the namespace and
 // the namespace itself was deleted.
 func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limiter, entMeta acl.EnterpriseMeta) bool {
 	// The primary datacenter can delete whatever it likes within any namespace

@@ -13,8 +13,8 @@ import (
 const (
 	defaultNamespaceReplicationRate                  = 1 // rpcs / sec
 	defaultNamespaceReplicationBurst                 = 5
-	defaultNamespaceReplicationApplyLimit            = 100        // ops / sec
-	defaultNamespaceDeletionRoundRate     rate.Limit = 5.0 / 60.0 // replication rounds per second - 1 round every 5 seconds
+	defaultNamespaceReplicationApplyLimit            = 100     // ops / sec
+	defaultNamespaceDeletionRoundRate     rate.Limit = 1 / 5.0 // replication rounds per second - 1 round every 5 seconds
 )
 
 // NOTE: Many of these configurations are not exposed to users. These are

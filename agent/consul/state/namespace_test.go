@@ -133,6 +133,14 @@ func insertTestNamespaces(t *testing.T, s *Store) {
 	})
 	require.NoError(t, err)
 
+	err = tx.Insert(tableNamespaceDeletions, &pbnamespace.NamespaceDeletionStatus{
+		Name:        "deleted",
+		DeletedAt:   timestamppb.New(testDeletedAt),
+		CreateIndex: 5,
+		ModifyIndex: 5,
+	})
+	require.NoError(t, err)
+
 	err = tx.Insert(tableNamespace, &pbnamespace.Namespace{
 		Name: "acl-policy-defaults",
 		ACLs: &pbnamespace.NamespaceACLConfig{
@@ -209,11 +217,22 @@ func insertTestNamespaces(t *testing.T, s *Store) {
 	})
 	require.NoError(t, err)
 
+	err = tx.Insert(tableNamespaceDeletions, &pbnamespace.NamespaceDeletionStatus{
+		Name:        "deleted-foo-partition",
+		DeletedAt:   timestamppb.New(testDeletedAt),
+		CreateIndex: 12,
+		ModifyIndex: 12,
+		Partition:   "foo",
+	})
+	require.NoError(t, err)
+
 	err = tx.Insert(tableIndex, &IndexEntry{partitionedIndexEntryName(tableNamespace, pbpartition.DefaultName), 9})
 	require.NoError(t, err)
 	err = tx.Insert(tableIndex, &IndexEntry{partitionedIndexEntryName(tableNamespace, "foo"), 12})
 	require.NoError(t, err)
-	tx.Commit()
+	err = tx.Insert(tableIndex, &IndexEntry{tableNamespaceDeletions, 12})
+	require.NoError(t, err)
+	require.NoError(t, tx.Commit())
 }
 
 func testNamespaceStore(t *testing.T) *Store {
@@ -410,9 +429,14 @@ func TestStateStore_Namespace_List(t *testing.T) {
 		idx, namespaces, err := s.NamespaceListDeleted(nil)
 
 		require.NoError(t, err)
-		require.Equal(t, uint64(0), idx)
+		require.Equal(t, uint64(12), idx)
 
-		require.Equal(t, []string{"deleted", "deleted-foo-partition"}, sliceify(namespaces))
+		var nsNames []string
+		for _, ns := range namespaces {
+			nsNames = append(nsNames, ns.Name)
+		}
+		sort.Strings(nsNames)
+		require.Equal(t, []string{"deleted", "deleted-foo-partition"}, nsNames)
 	})
 }
 

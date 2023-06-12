@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -394,6 +395,9 @@ func TestHTTP_Namespace_Read(t *testing.T) {
 		nsRaw, err := a.srv.NamespaceCRUD(resp, req)
 		require.NoError(t, err)
 		require.NotNil(t, nsRaw)
+		idx, err := strconv.Atoi(resp.Header().Get("X-Consul-Index"))
+		require.NoError(t, err)
+		require.Less(t, 1, idx)
 		ns, ok := nsRaw.(*api.Namespace)
 		require.True(t, ok)
 		require.Equal(t, "foo", ns.Name)
@@ -462,6 +466,11 @@ func TestHTTP_Namespace_List(t *testing.T) {
 	raw, err := a.srv.NamespaceList(resp, req)
 	require.NoError(t, err)
 	require.NotNil(t, raw)
+
+	idx, err := strconv.Atoi(resp.Header().Get("X-Consul-Index"))
+	require.NoError(t, err)
+	require.Less(t, 1, idx)
+
 	namespaces, ok := raw.([]*api.Namespace)
 	require.True(t, ok)
 	require.Len(t, namespaces, 3)
