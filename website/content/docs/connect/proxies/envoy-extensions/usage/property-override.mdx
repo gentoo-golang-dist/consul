@@ -1,4 +1,4 @@
---- 
+---
 layout: docs
 page_title: Configure Envoy proxy properties
 description: Learn how to use the property-override extension for Envoy proxies to set and remove individual properties for the Envoy resources Consul generates.
@@ -11,7 +11,7 @@ This topic describes how to use the `property-override` extension to set and rem
 ## Workflow
 
 - Complete the following steps to use the `property-override` extension:
-- Configure an `EnvoyExtensions` block in a service defaults or proxy defaults configuration entry. 
+- Configure an `EnvoyExtensions` block in a service defaults or proxy defaults configuration entry.
 - Apply the configuration entry.
 
 !> **Security warning**: The property override extension is an advanced feature capable of introducing unintended consequences or reducing cluster security if used incorrectly. Consul does not enforce TLS retention, intentions, or other security-critical components of the Envoy configuration. Additionally, Consul does not verify that the configuration does not contain errors that affect service traffic.
@@ -35,7 +35,7 @@ In the following service defaults configuration entry example, Consul adds a new
 Kind = "service-defaults"
 Name = "global"
 Protocol  = "http"
-EnvoyExtensions = [ 
+EnvoyExtensions = [
   {
     Name = "builtin/property-override"
     Arguments = {
@@ -43,7 +43,7 @@ EnvoyExtensions = [
       Patches = [
         {
           ResourceFilter  = {
-	     ResourceType  = "cluster", 
+	     ResourceType  = "cluster",
             TrafficDirection  = "outbound"
             Services = [{
                Name =  "other-svc"
@@ -52,7 +52,7 @@ EnvoyExtensions = [
           Path = "/upstream_connection_options/tcp_keepalive/keepalive_probes",
           Value = 5,
         }
-      ]  
+      ]
    }
 ]
 ```
@@ -72,7 +72,7 @@ EnvoyExtensions = [
     "proxyType": "connect-proxy",
     "patches": [{
       "resourceFilter": {
-        "resourceType": "cluster", 
+        "resourceType": "cluster",
         "trafficDirection": "outbound",
         "services": [{ "name":  "other-svc" }],
         "op": "add",
@@ -97,13 +97,13 @@ spec:
   protocol: http
   envoyExtensions:
     name = "builtin/property-override"
-    arguments: 
+    arguments:
       proxyType: "connect-proxy",
-      patches: 
-      - resourceFilter: 
-          resourceType: "cluster" 
+      patches:
+      - resourceFilter:
+          resourceType: "cluster"
           trafficDirection: "outbound"
-          services: 
+          services:
             - name:  "other-svc"
         op: "add"
         path: "/upstream_connection_options/tcp_keepalive/keepalive_probes",
@@ -115,15 +115,15 @@ spec:
 </Tabs>
 
 
-Refer to the [property override configuration reference](/consul/docs/connect/proxies/envoy-extensions/configuration/property-override) for details on how to configure the extension. 
+Refer to the [property override configuration reference](/consul/docs/connect/proxies/envoy-extensions/configuration/property-override) for details on how to configure the extension.
 
-Refer to the [proxy defaults configuration entry reference](/consul/docs/connect/config-entries/proxy-defaults) and [service defaults configuration entry reference](/consul/docs/connect/config-entries/service-defaults) for details on how to define the configuration entries. 
+Refer to the [proxy defaults configuration entry reference](/consul/docs/connect/config-entries/proxy-defaults) and [service defaults configuration entry reference](/consul/docs/connect/config-entries/service-defaults) for details on how to define the configuration entries.
 
 !> **Warning:** Adding Envoy extensions default proxy configurations may have unintended consequences. We recommend configuring `EnvoyExtensions` in service defaults configuration entries in most cases.
 
 ### Constructing paths
 
-To target the properties for an Envoy resource type, you must specify the path where the properties exist in the [`Path` field](/consul/docs/connect/proxies/envoy-extensions/configuration/property-override#patches-path) of the property override extension configuration. Set the `Path` field to an empty or partially invalid string when saving the configuration entry and Consul returns an error with a list of supported fields for the first unrecognized segment of the path. By default, Consul only returns the first ten fields, but you can set the [`Debug` field](/consul/docs/connect/proxies/envoy-extensions/configuration/property-override#debug) to `true`  to direct Consul to output all possible fields. 
+To target the properties for an Envoy resource type, you must specify the path where the properties exist in the [`Path` field](/consul/docs/connect/proxies/envoy-extensions/configuration/property-override#patches-path) of the property override extension configuration. Set the `Path` field to an empty or partially invalid string when saving the configuration entry and Consul returns an error with a list of supported fields for the first unrecognized segment of the path. By default, Consul only returns the first ten fields, but you can set the [`Debug` field](/consul/docs/connect/proxies/envoy-extensions/configuration/property-override#debug) to `true`  to direct Consul to output all possible fields.
 
 In the following example, Consul outputs the top-level fields available for the Envoy cluster resource:
 
