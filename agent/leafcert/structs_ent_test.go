@@ -1,7 +1,7 @@
 //go:build consulent
 // +build consulent
 
-package cachetype
+package leafcert
 
 import (
 	"testing"
@@ -12,7 +12,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 )
 
-func TestConnectCALeaf_Key_Enterprise(t *testing.T) {
+func TestConnectCALeafRequest_Key_Enterprise(t *testing.T) {
 	key := func(r ConnectCALeafRequest) string {
 		return r.Key()
 	}
