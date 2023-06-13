@@ -1302,18 +1302,18 @@ func testcase_ProxyDefaultsPrioritizeByLocality() compileTestCase {
 				Type: structs.DiscoveryGraphNodeTypeResolver,
 				Name: "main.foo.zip.dc1",
 				Resolver: &structs.DiscoveryResolver{
-					Default:              true,
-					ConnectTimeout:       5 * time.Second,
-					Target:               "main.foo.zip.dc1",
-					PrioritizeByLocality: &structs.DiscoveryPrioritizeByLocality{Mode: "failover"},
+					Default:        true,
+					ConnectTimeout: 5 * time.Second,
+					Target:         "main.foo.zip.dc1",
 				},
 			},
 		},
 		Targets: map[string]*structs.DiscoveryTarget{
 			"main.foo.zip.dc1": newTarget(structs.DiscoveryTargetOpts{
-				Service:   "main",
-				Namespace: fooZipMeta.Namespace,
-				Partition: fooZipMeta.Partition,
+				Service:              "main",
+				Namespace:            fooZipMeta.Namespace,
+				Partition:            fooZipMeta.Partition,
+				PrioritizeByLocality: &structs.DiscoveryPrioritizeByLocality{Mode: "failover"},
 			}, nil),
 		},
 	}
@@ -1332,9 +1332,18 @@ func testcase_ResolverPrioritizeByLocality() compileTestCase {
 	})
 	entries.AddResolvers(
 		&structs.ServiceResolverConfigEntry{
-			Kind:                 "service-resolver",
-			Name:                 "main",
-			EnterpriseMeta:       fooZipMeta,
+			Kind:           "service-resolver",
+			Name:           "main",
+			EnterpriseMeta: fooZipMeta,
+			Failover: map[string]structs.ServiceResolverFailover{
+				"*": {
+					Targets: []structs.ServiceResolverFailoverTarget{
+						{Service: "not-main", Namespace: fooZipMeta.Namespace, Partition: fooZipMeta.Partition},
+						{Service: "main", Partition: "ap1"},
+						{Service: "main", Peer: "cluster-01"},
+					},
+				},
+			},
 			PrioritizeByLocality: &structs.ServiceResolverPrioritizeByLocality{Mode: "failover"},
 		},
 	)
@@ -1348,18 +1357,45 @@ func testcase_ResolverPrioritizeByLocality() compileTestCase {
 				Type: structs.DiscoveryGraphNodeTypeResolver,
 				Name: "main.foo.zip.dc1",
 				Resolver: &structs.DiscoveryResolver{
-					Default:              false,
-					ConnectTimeout:       5 * time.Second,
-					Target:               "main.foo.zip.dc1",
-					PrioritizeByLocality: &structs.DiscoveryPrioritizeByLocality{Mode: "failover"},
+					Default:        false,
+					ConnectTimeout: 5 * time.Second,
+					Target:         "main.foo.zip.dc1",
+					Failover: &structs.DiscoveryFailover{
+						Targets: []string{
+							"not-main.foo.zip.dc1",
+							"main.foo.ap1.dc1",
+							"main.default.zip.external.cluster-01",
+						},
+					},
 				},
 			},
 		},
 		Targets: map[string]*structs.DiscoveryTarget{
 			"main.foo.zip.dc1": newTarget(structs.DiscoveryTargetOpts{
+				Service:              "main",
+				Namespace:            fooZipMeta.Namespace,
+				Partition:            fooZipMeta.Partition,
+				PrioritizeByLocality: &structs.DiscoveryPrioritizeByLocality{Mode: "failover"},
+			}, nil),
+			"main.default.zip.external.cluster-01": newTarget(structs.DiscoveryTargetOpts{
 				Service:   "main",
-				Namespace: fooZipMeta.Namespace,
+				Peer:      "cluster-01",
 				Partition: fooZipMeta.Partition,
+			}, func(t *structs.DiscoveryTarget) {
+				t.SNI = ""
+				t.Name = ""
+				t.Datacenter = ""
+			}),
+			"not-main.foo.zip.dc1": newTarget(structs.DiscoveryTargetOpts{
+				Service:              "not-main",
+				Partition:            fooZipMeta.Partition,
+				Namespace:            fooZipMeta.Namespace,
+				PrioritizeByLocality: &structs.DiscoveryPrioritizeByLocality{Mode: "none"},
+			}, nil),
+			"main.foo.ap1.dc1": newTarget(structs.DiscoveryTargetOpts{
+				Service:   "main",
+				Partition: "ap1",
+				Namespace: "foo",
 			}, nil),
 		},
 	}
