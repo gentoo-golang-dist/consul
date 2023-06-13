@@ -147,7 +147,7 @@
         "path": "operator/area"
       },
       {
-        "title": "Audit",
+        "title": "Audit-hash",
         "path": "operator/audit"
       },
       {

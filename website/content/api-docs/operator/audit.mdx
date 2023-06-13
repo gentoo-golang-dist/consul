@@ -1,20 +1,18 @@
 ---
 layout: api
-page_title: Audit - Operator - HTTP API
+page_title: Audit-hash Operator - HTTP API
 description: |-
-  The /operator/audit-hash endpoint exposes the consul's audit logging subsystem via
-  Consul's HTTP API.
+  The /operator/audit-hash API endpoint exposes Consul's audit logging subsystem.
 ---
 
-# Audit - Operator HTTP API
+# Audit-hash Operator HTTP API
 
 <EnterpriseAlert />
 
-The `/operator/audit-hash` endpoint exposes tools to interact with audit logging subsystem via
-Consul's HTTP API.
+The `/operator/audit-hash` HTTP API endpoint exposes Consul's audit logging subsystem. It is used to 
+calculate the audit log hash of a given string.
 
-The endpoint described here is available only in
-[Consul Enterprise](https://www.hashicorp.com/products/consul/) 1.16.0+. 
+This endpoint is available only in [Consul Enterprise](https://www.hashicorp.com/products/consul/) v1.16.0+. 
 
 ## Audit hash
 
