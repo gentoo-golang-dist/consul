@@ -16,9 +16,9 @@ The following list outlines the field hierarchy, data types, and requirements fo
 - [`EnvoyExtensions` in service defaults](/consul/docs/connect/config-entries/service-defaults#envoyextensions)
 
 Click on a property name to view additional details, including default values.
-
-- [`ProxyType`](#proxytype): string | required
-- [`Debug`](#debug): bool | `false`
+  
+- [`ProxyType`](#proxytype): string | `connect-proxy`
+- [`Debug`](#debug): bool | `false` 
 - [`Patches`](#patches): list | required
    - [`ResourceFilter`](#patches-resourcefilter): map
       - [`ResourceType`](#patches-resourcefilter-resourcetype): string | required
@@ -69,8 +69,7 @@ Specifies the type of Envoy proxy that the extension applies to. The only suppor
 #### Values
 
 - Default: `connect-proxy`
-- This field is required.
-- Data type: String
+- Data type: String 
 
 ### `Debug`
 
