@@ -186,12 +186,14 @@ func TestBuildRequestBody(t *testing.T) {
 			expected: nil,
 			endpoint: "/v1/snapshot",
 		},
+		// nested object with allowlisted key: Name on multiple levels
 		{
 			name:     "with non sensitive data",
-			data:     []byte(`{"Name":{"baz": [1,true]}}`),
+			data:     []byte(`{"TopKey":{"Name": [1,true, {"Name":"string"}]}, "AnotherKey": "test"}`),
 			endpoint: "/v1/acl/policy",
 			expected: map[string]any{
-				"Name": map[string]any{"baz": []any{float64(1), true}},
+				"TopKey":     map[string]any{"Name": []any{float64(1), true, map[string]any{"Name": "string"}}},
+				"AnotherKey": "hmac_sha256:10f930e1ed9f1d42a080fb5865d1582db1f6f17ac8a80cde712c0948f56093ee",
 			},
 		},
 		{

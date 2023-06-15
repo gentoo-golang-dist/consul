@@ -279,7 +279,7 @@ func BuildRequestBody(data []byte, endpoint string, c AuditConfig) (map[string]a
 	if err != nil {
 		return nil, err
 	}
-	return redactSensitiveData(body, endpoint, "", c)
+	return redactSensitiveData(body, endpoint, c)
 }
 
 // redactSensitiveData HMACs any value that has not been allow listed
@@ -287,14 +287,15 @@ func BuildRequestBody(data []byte, endpoint string, c AuditConfig) (map[string]a
 // be hmac'ed or raw.
 //
 // example 1. ALLOWLIST: if we have a an object like: { "Name": [{"SomeField": "test"}] } with endpoint:
-// `/v1/acl/policy`. This will return { "Name": [{"SomeField": "test"}] } as `Name` is
-// allowlisted.
+// `/v1/acl/policy`. This will return { "Name": [{"SomeField": "test"}] } as `SomeField` is
+// allowlisted. If `Name` is allowlisted and `SomeField` isn't allow listed, this will result in:
+// `{ "Name": [{"SomeField": "hmac_sha256:5d89dc..."}] }`
 //
 // example 2. NOT ALLOWLISTED: if we have an object like: { "RandomField": [{"SomeField": "test"}] } with endpoint:
 // `v1/acl/policy`. This will return something along the lines of:
-// { "RandomField": [{"SomeField": "audit:5d89dc6ec781e49681847977a61afd301db0949863fd65c98d0ffdee5f722a50"}] }
+// { "RandomField": [{"SomeField": "hmac_sha256:5d89dc..."}] }
 // all the keys won't be HMAC'ed, just the actual values
-func redactSensitiveData(data any, endpoint string, field string, c AuditConfig) (map[string]any, error) {
+func redactSensitiveData(data any, endpoint string, c AuditConfig) (map[string]any, error) {
 	m, ok := data.(map[string]any)
 
 	if !ok {
@@ -302,11 +303,7 @@ func redactSensitiveData(data any, endpoint string, field string, c AuditConfig)
 	}
 
 	for key, value := range m {
-		topLevelKey := field
-		if topLevelKey == "" {
-			topLevelKey = key
-		}
-		data, err := redactDataBasedOnKind(reflect.ValueOf(value).Kind(), value, endpoint, topLevelKey, c)
+		data, err := redactDataBasedOnKind(reflect.ValueOf(value).Kind(), value, endpoint, key, c)
 		if err != nil {
 			return nil, err
 		}
@@ -322,7 +319,7 @@ func redactDataBasedOnKind(k reflect.Kind, v any, endpoint string, field string,
 	)
 	switch k {
 	case reflect.Map:
-		data, err = redactSensitiveData(v, endpoint, field, c)
+		data, err = redactSensitiveData(v, endpoint, c)
 	case reflect.Slice:
 		data, err = redactSlice(field, v, endpoint, c)
 	default:
@@ -344,7 +341,7 @@ func redactSlice(field string, val any, endpoint string, c AuditConfig) ([]any, 
 		case reflect.String, reflect.Bool, reflect.Float64, reflect.Int:
 			data, err = encodeData(v, field, endpoint, c)
 		default:
-			data, err = redactSensitiveData(v, endpoint, field, c)
+			data, err = redactSensitiveData(v, endpoint, c)
 		}
 
 		if err != nil {

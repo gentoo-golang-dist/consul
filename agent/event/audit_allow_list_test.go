@@ -115,6 +115,12 @@ func TestIsUnredactedField(t *testing.T) {
 			field:    "Name",
 			expected: true,
 		},
+		{
+			name:     "globally allowed field",
+			endpoint: "/v1/acl/random",
+			field:    "Partition",
+			expected: true,
+		},
 	}
 
 	for _, tt := range tests {
