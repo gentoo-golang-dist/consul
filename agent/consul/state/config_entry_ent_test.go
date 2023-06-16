@@ -24,6 +24,51 @@ import (
 	"github.com/hashicorp/consul/sdk/testutil"
 )
 
+func TestStore_ConfigEntry_RateLimiter(t *testing.T) {
+	s := testConfigStateStore(t)
+
+	expected := &structs.RateLimitIPConfigEntry{
+		Kind: structs.RateLimitIPConfig,
+		Name: "cfg1",
+	}
+
+	// Create
+	require.NoError(t, s.EnsureConfigEntry(1, expected))
+
+	idx, config, err := s.ConfigEntry(nil, structs.RateLimitIPConfig, "cfg1", nil)
+	require.NoError(t, err)
+	require.Equal(t, uint64(1), idx)
+	require.Equal(t, expected, config)
+
+	// Update with invalid index
+	another := &structs.RateLimitIPConfigEntry{
+		Kind: structs.RateLimitIPConfig,
+		Name: "cfg2",
+	}
+	err = s.EnsureConfigEntry(2, another)
+	require.Error(t, err)
+
+	// Entry should not be changed
+	idx, config, err = s.ConfigEntry(nil, structs.RateLimitIPConfig, "cfg1", nil)
+	require.NoError(t, err)
+	require.Equal(t, uint64(1), idx)
+	require.Equal(t, expected, config)
+
+	// Update with invalid index
+	updated := &structs.RateLimitIPConfigEntry{
+		Kind: structs.RateLimitIPConfig,
+		Name: "cfg1",
+	}
+	// Update with a valid index
+	err = s.EnsureConfigEntry(3, updated)
+	require.NoError(t, err)
+
+	// Entry should be updated
+	idx, _, err = s.ConfigEntry(nil, structs.RateLimitIPConfig, "cfg1", nil)
+	require.NoError(t, err)
+	require.Equal(t, uint64(3), idx)
+}
+
 func TestStore_EnsureConfigEntry_NamespacesAndPartitions(t *testing.T) {
 	s := NewStateStore(nil)
 

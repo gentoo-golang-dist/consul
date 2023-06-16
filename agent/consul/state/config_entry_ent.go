@@ -155,7 +155,6 @@ func validateConfigEntryEnterprise(tx ReadTxn, conf structs.ConfigEntry) error {
 	if conf == nil {
 		return fmt.Errorf("cannot insert nil config entry")
 	}
-
 	ns := conf.GetEnterpriseMeta().NamespaceOrDefault()
 
 	if ns == structs.WildcardSpecifier && conf.GetKind() == structs.ServiceIntentions {
@@ -170,6 +169,20 @@ func validateConfigEntryEnterprise(tx ReadTxn, conf structs.ConfigEntry) error {
 	}
 	if err := validateNamespaceExistenceInPartition(tx, *entMeta, false); err != nil {
 		return fmt.Errorf("cannot insert config entry into invalid namespace: %v", err)
+	}
+
+	if conf.GetKind() == structs.RateLimitIPConfig {
+		q := ConfigEntryKindQuery{Kind: conf.GetKind(), EnterpriseMeta: *conf.GetEnterpriseMeta()}
+		existing, err := tx.First(tableConfigEntries, indexKind, q)
+		if err != nil {
+			return fmt.Errorf("failed configuration lookup: %s", err)
+		}
+		if existing != nil {
+			existingEntry := existing.(structs.ConfigEntry)
+			if existingEntry != nil && existingEntry.GetName() != conf.GetName() {
+				return fmt.Errorf("only one entry of kind %q is allowed", conf.GetKind())
+			}
+		}
 	}
 
 	return nil
