@@ -216,14 +216,28 @@ func TestBuildRequestBody(t *testing.T) {
 			},
 		},
 		{
-			name:     "nil values don't panic (Hash field)",
+			name:     "nil values for unknown fields don't panic",
+			data:     []byte(`{"UnknownField":{"baz": [1,true], "test": null}}`),
+			endpoint: "/v1/acl/policy",
+			expected: map[string]any{
+				"UnknownField": map[string]any{
+					"baz": []any{
+						"hmac_sha256:0d5d7827b5016f37168e5ba7355a7ebcba963079acf261b112a9973d72293404",
+						"hmac_sha256:79ff2ddfa5a26607f2fc11a69fd5fe0a143121f09e5a6c9fe0dc6c5a45bc9090",
+					},
+					"test": "hmac_sha256:020d4c8b399b8cb639800cf9e78f6ceb2391979b8ccf9fa1816cb7fa5f6da9e8",
+				},
+			},
+		},
+		{
+			name:     "nil values for known fields don't panic (Hash field)",
 			data:     polBytes,
 			endpoint: "/v1/acl/policy",
 			expected: map[string]any{
-				"CreateIndex": "hmac_sha256:c2cf6651968baf5aa79ba5de1389bdb5f96dbc6dd0b6e4c56d44111d341f604e",
-				"ModifyIndex": "hmac_sha256:c2cf6651968baf5aa79ba5de1389bdb5f96dbc6dd0b6e4c56d44111d341f604e",
+				"CreateIndex": float64(0),
+				"ModifyIndex": float64(0),
 				"Description": "test token",
-				"Hash":        "hmac_sha256:020d4c8b399b8cb639800cf9e78f6ceb2391979b8ccf9fa1816cb7fa5f6da9e8",
+				"Hash":        nil,
 				"ID":          "",
 				"Name":        "test",
 				"Rules":       "",
