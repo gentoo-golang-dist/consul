@@ -102,6 +102,17 @@ func extraDiscoChainConfig(t testing.T, variation string, entMeta acl.Enterprise
 				},
 			},
 		)
+	case "locality-aware-routing":
+		entries = append(entries,
+			&structs.ServiceResolverConfigEntry{
+				Kind:                 structs.ServiceResolver,
+				Name:                 "db",
+				EnterpriseMeta:       entMeta,
+				ConnectTimeout:       33 * time.Second,
+				RequestTimeout:       33 * time.Second,
+				PrioritizeByLocality: &structs.ServiceResolverPrioritizeByLocality{Mode: "failover"},
+			},
+		)
 	default:
 		t.Fatalf("unexpected variation: %q", variation)
 		return nil, nil
@@ -222,6 +233,150 @@ func extraUpdateEvents(t testing.T, variation string, dbUID UpstreamID) []Update
 				},
 			},
 		)
+	case "locality-aware-routing":
+		csn1 := structs.CheckServiceNode{
+			Node: &structs.Node{
+				ID:         "node1-id",
+				Node:       "node1",
+				Address:    "10.10.10.10",
+				Datacenter: "dc1",
+				Locality: &structs.Locality{
+					Region: "us-west-2",
+					Zone:   "us-west-2b",
+				},
+			},
+			Service: &structs.NodeService{
+				Service: "web",
+				Port:    1234,
+				Locality: &structs.Locality{
+					Region: "us-west-2",
+					Zone:   "us-west-2a",
+				},
+			},
+			Checks: structs.HealthChecks{
+				&structs.HealthCheck{
+					Node:    "node1",
+					CheckID: "serfHealth",
+					Status:  "passing",
+				},
+				&structs.HealthCheck{
+					Node:      "node1",
+					ServiceID: "web",
+					CheckID:   "web:check",
+					Status:    "passing",
+				},
+			},
+		}
+		csn2 := structs.CheckServiceNode{
+			Node: &structs.Node{
+				ID:         "node2-id",
+				Node:       "node2",
+				Address:    "10.10.10.20",
+				Datacenter: "dc1",
+			},
+			Service: &structs.NodeService{
+				Service: "web",
+				Port:    1234,
+				Locality: &structs.Locality{
+					Region: "us-west-1",
+					Zone:   "us-west-1b",
+				},
+			},
+			Checks: structs.HealthChecks{
+				&structs.HealthCheck{
+					Node:    "node2",
+					CheckID: "serfHealth",
+					Status:  "passing",
+				},
+				&structs.HealthCheck{
+					Node:      "node2",
+					ServiceID: "web",
+					CheckID:   "web:check",
+					Status:    "passing",
+				},
+			},
+		}
+		csn3 := structs.CheckServiceNode{
+			Node: &structs.Node{
+				ID:         "node3-id",
+				Node:       "node3",
+				Address:    "10.10.10.30",
+				Datacenter: "dc1",
+			},
+			Service: &structs.NodeService{
+				Service: "web",
+				Port:    1234,
+				Locality: &structs.Locality{
+					Region: "us-west-1",
+					Zone:   "us-west-1a",
+				},
+			},
+			Checks: structs.HealthChecks{
+				&structs.HealthCheck{
+					Node:    "node3",
+					CheckID: "serfHealth",
+					Status:  "passing",
+				},
+				&structs.HealthCheck{
+					Node:      "node3",
+					ServiceID: "web",
+					CheckID:   "web:check",
+					Status:    "passing",
+				},
+			},
+		}
+		csn4 := structs.CheckServiceNode{
+			Node: &structs.Node{
+				ID:         "node4-id",
+				Node:       "node4",
+				Address:    "10.10.10.40",
+				Datacenter: "dc1",
+			},
+			Service: &structs.NodeService{
+				Service: "web",
+				Port:    1234,
+				Locality: &structs.Locality{
+					Region: "us-west-1",
+					Zone:   "us-west-1b",
+				},
+			},
+			Checks: structs.HealthChecks{
+				&structs.HealthCheck{
+					Node:    "node4",
+					CheckID: "serfHealth",
+					Status:  "passing",
+				},
+				&structs.HealthCheck{
+					Node:      "node4",
+					ServiceID: "web",
+					CheckID:   "web:check",
+					Status:    "passing",
+				},
+			},
+		}
+		csns := structs.CheckServiceNodes{
+			csn1,
+			csn2,
+			csn3,
+			csn4,
+		}
+		dbOpts := structs.DiscoveryTargetOpts{
+			Service:    dbUID.Name,
+			Namespace:  dbUID.NamespaceOrDefault(),
+			Partition:  dbUID.PartitionOrDefault(),
+			Datacenter: "dc1",
+		}
+		dbChainID := structs.ChainID(dbOpts)
+
+		events = append(events,
+			UpdateEvent{
+				CorrelationID: "upstream-target:" + dbChainID + ":" + dbUID.String(),
+				Result: &structs.IndexedCheckServiceNodes{
+					Nodes: csns,
+				},
+			},
+		)
+
 	default:
 		t.Fatalf("unexpected variation: %q", variation)
 	}
