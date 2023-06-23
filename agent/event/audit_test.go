@@ -4,11 +4,13 @@
 package event
 
 import (
+	"encoding/json"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/go-hclog"
@@ -173,6 +175,12 @@ func fileHasCorrectMode(r *retry.R, path string, mode fs.FileMode) {
 
 func TestBuildRequestBody(t *testing.T) {
 	ac := AuditConfig{AuditSalt: testAuditSalt}
+	aclPolicy := structs.ACLPolicy{
+		Name:        "test",
+		Description: "test token",
+	}
+	polBytes, _ := json.Marshal(aclPolicy)
+
 	tests := []struct {
 		name          string
 		data          []byte
@@ -205,6 +213,20 @@ func TestBuildRequestBody(t *testing.T) {
 					"hmac_sha256:0d5d7827b5016f37168e5ba7355a7ebcba963079acf261b112a9973d72293404",
 					"hmac_sha256:79ff2ddfa5a26607f2fc11a69fd5fe0a143121f09e5a6c9fe0dc6c5a45bc9090",
 				}},
+			},
+		},
+		{
+			name:     "nil values don't panic (Hash field)",
+			data:     polBytes,
+			endpoint: "/v1/acl/policy",
+			expected: map[string]any{
+				"CreateIndex": "hmac_sha256:c2cf6651968baf5aa79ba5de1389bdb5f96dbc6dd0b6e4c56d44111d341f604e",
+				"ModifyIndex": "hmac_sha256:c2cf6651968baf5aa79ba5de1389bdb5f96dbc6dd0b6e4c56d44111d341f604e",
+				"Description": "test token",
+				"Hash":        "hmac_sha256:020d4c8b399b8cb639800cf9e78f6ceb2391979b8ccf9fa1816cb7fa5f6da9e8",
+				"ID":          "",
+				"Name":        "test",
+				"Rules":       "",
 			},
 		},
 	}
@@ -251,8 +273,8 @@ func TestRedactslice(t *testing.T) {
 			value:    []any{"random-value", 2, 459, true, `{"foo":{"baz": [1,2,3]}}`},
 			expected: []any{
 				"hmac_sha256:d03d6a7fcccf47c399b25c861d3a1d89a3732e8993bb48a68093945854bdf978",
-				"hmac_sha256:74eb0b278ae69c1f8fc97097575f0296e6880047f77f9b5909626c1c7f81afe6",
-				"hmac_sha256:74eb0b278ae69c1f8fc97097575f0296e6880047f77f9b5909626c1c7f81afe6",
+				"hmac_sha256:b0ae71038d8cf81d7fb2d0b2a945080957b22e159591183332368f244e7b65d8",
+				"hmac_sha256:177d159675e54fc9e426468c0c96937735a5ba31847e1c026293582dced260b5",
 				"hmac_sha256:79ff2ddfa5a26607f2fc11a69fd5fe0a143121f09e5a6c9fe0dc6c5a45bc9090",
 				"hmac_sha256:cb8ca3f5a01b1c21bb2b1951a6a64b0754dccb39be5ec9270cd0e496660a5e67",
 			},

@@ -365,13 +365,15 @@ func hmacData(val any, c AuditConfig) (string, error) {
 	switch v := val.(type) {
 	case float64:
 		sVal = strconv.FormatFloat(v, 'E', -1, 64)
+	case int:
+		sVal = strconv.Itoa(v)
 	case bool:
 		sVal = strconv.FormatBool(v)
 	case string:
 		sVal = v
+	case nil:
 	default:
-		sVal = "unhandled redacted type " + reflect.TypeOf(val).Kind().String()
+		return fmt.Sprintf("unhandled data type: %T", v), nil
 	}
-
 	return HMACIdentifiedValue(sVal, c)
 }
