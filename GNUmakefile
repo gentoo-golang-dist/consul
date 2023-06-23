@@ -13,7 +13,6 @@ GO_MODULES := $(shell find . -name go.mod -exec dirname {} \; | grep -v "proto-g
 GOLANGCI_LINT_VERSION='v1.51.1'
 MOCKERY_VERSION='v2.20.0'
 BUF_VERSION='v1.14.0'
-
 PROTOC_GEN_GO_GRPC_VERSION="v1.2.0"
 MOG_VERSION='v0.4.0'
 PROTOC_GO_INJECT_TAG_VERSION='v1.3.0'
@@ -22,7 +21,7 @@ DEEP_COPY_VERSION='bc3f5aa5735d8a54961580a3a24422c308c831c2'
 
 MOCKED_PB_DIRS= pbdns
 
-GOTAGS ?=
+GOTAGS ?= consulent
 GOPATH=$(shell go env GOPATH)
 GOARCH?=$(shell go env GOARCH)
 MAIN_GOPATH=$(shell go env GOPATH | cut -d: -f1)
@@ -70,7 +69,7 @@ ENVOY_VERSION?='1.25.4'
 # CI Variables #
 ################
 CI_DEV_DOCKER_NAMESPACE?=hashicorpdev
-CI_DEV_DOCKER_IMAGE_NAME?=consul
+CI_DEV_DOCKER_IMAGE_NAME?=consul-enterprise
 CI_DEV_DOCKER_WORKDIR?=bin/
 ################
 CONSUL_VERSION?=$(shell cat version/VERSION)
@@ -181,6 +180,20 @@ dev-docker-dbg: dev-docker
        --load \
        -f $(CURDIR)/build-support/docker/Consul-Dev-Dbg.dockerfile $(CURDIR)/pkg/bin/
 
+fips-dev-linux:
+	mkdir -p bin
+	CGO_ENABLED=1 GOEXPERIMENT=boringcrypto go install -ldflags "$(GOLDFLAGS)" -tags "fips consulent"
+	# rm needed due to signature caching (https://apple.stackexchange.com/a/428388)
+	rm -f ./bin/consul
+	cp ${MAIN_GOPATH}/bin/consul ./bin/consul
+
+fips-dev-windows: # note: to use this you must have microsoft/go installed
+	mkdir -p bin
+	CGO_ENABLED=1 GOEXPERIMENT=cngcrypto go install -ldflags "$(GOLDFLAGS)" -tags "fips consulent"
+	# rm needed due to signature caching (https://apple.stackexchange.com/a/428388)
+	rm -f ./bin/consul
+	cp ${MAIN_GOPATH}/bin/consul ./bin/consul
+
 dev-docker: linux dev-build
 	@echo "Pulling consul container image - $(CONSUL_IMAGE_VERSION)"
 	@docker pull consul:$(CONSUL_IMAGE_VERSION) >/dev/null
@@ -231,7 +244,7 @@ ci.dev-docker:
 	--label CIRCLE_BUILD_URL=$(CIRCLE_BUILD_URL) \
 	$(CI_DEV_DOCKER_WORKDIR) -f $(CURDIR)/build-support/docker/Consul-Dev.dockerfile
 	@echo $(DOCKER_PASS) | docker login -u="$(DOCKER_USER)" --password-stdin
-	@echo "Pushing dev image to: https://cloud.docker.com/u/hashicorpdev/repository/docker/hashicorpdev/consul"
+	@echo "Pushing dev image to: https://cloud.docker.com/u/hashicorpdev/repository/docker/hashicorpdev/${CI_DEV_DOCKER_IMAGE_NAME}"
 	@docker push $(CI_DEV_DOCKER_NAMESPACE)/$(CI_DEV_DOCKER_IMAGE_NAME):$(GIT_COMMIT)
 ifeq ($(CIRCLE_BRANCH), main)
 	@docker tag $(CI_DEV_DOCKER_NAMESPACE)/$(CI_DEV_DOCKER_IMAGE_NAME):$(GIT_COMMIT) $(CI_DEV_DOCKER_NAMESPACE)/$(CI_DEV_DOCKER_IMAGE_NAME):latest
@@ -254,7 +267,7 @@ cov: other-consul dev-build
 	cd api && go test -tags '$(GOTAGS)' ./... -coverprofile=../coverage.api.part
 	grep -h -v "mode: set" coverage.{sdk,api}.part >> coverage.out
 	rm -f coverage.{sdk,api}.part
-	go tool cover -html=coverage.out
+	GOFLAGS='-tags=consulent,consulprem' go tool cover -html=coverage.out
 
 test: other-consul dev-build lint test-internal
 
@@ -467,7 +480,7 @@ else
 		--rerun-fails=3 \
 		--packages="./..." \
 		-- \
-		--tags $(GOTAGS) \
+		--tags "$(GOTAGS)" \
 		-timeout=30m \
 		./... \
 		--target-image $(CONSUL_COMPAT_TEST_IMAGE) \
