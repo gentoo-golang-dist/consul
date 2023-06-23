@@ -10,6 +10,7 @@ on:
       # Push events on the main branch
       - main
       - release/**
+  workflow_dispatch:
 
 env:
   PKG_NAME: consul
@@ -79,7 +80,7 @@ jobs:
 
   build:
     needs: set-product-version
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-20.04 # temporarily use GH runner until our runners support 20.04
     strategy:
       matrix:
         include:
