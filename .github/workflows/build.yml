@@ -450,7 +450,7 @@ jobs:
           version: ${{env.version}}
           target: ubi-fips # duplicate target to distinguish FIPS builds in CRT machinery
           arch: ${{ matrix.arch }}
-          redhat_tag: quay.io/redhat-isv-containers/6483a3898c0f7536822e04ad:${{env.version}}-ubi # note this project ID is different for consul-enterprise-fips
+          redhat_tag: quay.io/redhat-isv-containers/6486ac3a536d31a0e8e666e0:${{env.version}}-ubi # note this project ID is different for consul-enterprise-fips
           smoke_test: .github/scripts/verify_docker.sh v${{ env.version }}
 
   build-docker-ubi-dockerhub:
