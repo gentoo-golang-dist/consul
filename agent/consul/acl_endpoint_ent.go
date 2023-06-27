@@ -1,0 +1,268 @@
+//go:build consulent
+// +build consulent
+
+package consul
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	metrics "github.com/armon/go-metrics"
+	"github.com/hashicorp/go-bexpr"
+	memdb "github.com/hashicorp/go-memdb"
+
+	"github.com/hashicorp/consul-licensing/license"
+	"github.com/hashicorp/consul/acl"
+	consulauth "github.com/hashicorp/consul/agent/consul/auth"
+	"github.com/hashicorp/consul/agent/consul/authmethod"
+	"github.com/hashicorp/consul/agent/consul/authmethod/ssoauth"
+	"github.com/hashicorp/consul/agent/consul/state"
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/private/pbnamespace"
+)
+
+func (a *ACL) policyUpsertValidateEnterprise(policy *structs.ACLPolicy, existing *structs.ACLPolicy) error {
+	state := a.srv.fsm.State()
+
+	// enforce partitions only in primary datacenter.
+	if !structs.PartitionIsAllowedInDatacenter(policy.EnterpriseMeta, policy.Datacenters, a.srv.config.PrimaryDatacenter) {
+		return fmt.Errorf("Invalid Policy: only primary datacenter can have non-default partition")
+	}
+
+	return state.ACLPolicyUpsertValidateEnterprise(policy, existing)
+}
+
+func (a *ACL) roleUpsertValidateEnterprise(role *structs.ACLRole, existing *structs.ACLRole) error {
+	state := a.srv.fsm.State()
+
+	for _, svcid := range role.ServiceIdentities {
+		// partitions can be only in primary datacenter.
+		if !structs.PartitionIsAllowedInDatacenter(role.EnterpriseMeta, svcid.Datacenters, a.srv.config.PrimaryDatacenter) {
+			return fmt.Errorf("Service identity %q is in a non-default partition, which is only supported in the primary datacenter", svcid.ServiceName)
+		}
+	}
+	for _, nodeid := range role.NodeIdentities {
+		if !structs.PartitionIsAllowedInDatacenter(role.EnterpriseMeta, []string{nodeid.Datacenter}, a.srv.config.PrimaryDatacenter) {
+			return fmt.Errorf("Node identity %q is in a non-default partition, which is only supported in the primary datacenter", nodeid.NodeName)
+		}
+	}
+
+	return state.ACLRoleUpsertValidateEnterprise(role, existing)
+}
+
+// OIDCAuthURL requests an authorization URL to start an OIDC login flow.
+func (a *ACL) OIDCAuthURL(args *structs.ACLOIDCAuthURLRequest, reply *structs.ACLOIDCAuthURLResponse) error {
+	// Strict enforcement for write requests - if not licensed then the request will be denied
+	if err := a.srv.licenseManager.FeatureCheck(license.FeatureSSO, false, true); err != nil {
+		return err
+	}
+
+	if err := a.aclPreCheck(); err != nil {
+		return err
+	}
+
+	if !a.srv.LocalTokensEnabled() {
+		return errAuthMethodsRequireTokenReplication
+	}
+
+	if args.Auth == nil {
+		return fmt.Errorf("Invalid OIDC AuthURL request: Missing auth parameters")
+	}
+
+	auth := args.Auth
+	auth.EnterpriseMeta.Normalize()
+
+	if err := a.srv.validateEnterpriseRequest(&auth.EnterpriseMeta, true); err != nil {
+		return err
+	}
+
+	if args.Token != "" { // This shouldn't happen.
+		return errors.New("do not provide a token using this endpoint")
+	}
+
+	if done, err := a.srv.ForwardRPC("ACL.OIDCAuthURL", args, reply); done {
+		return err
+	}
+
+	defer metrics.MeasureSince([]string{"acl", "oidc_auth_url"}, time.Now())
+
+	// 1. take args.Data.AuthMethod to get an AuthMethod Validator
+	idx, method, err := a.srv.fsm.State().ACLAuthMethodGetByName(nil, auth.AuthMethod, &auth.EnterpriseMeta)
+	if err != nil {
+		return err
+	} else if method == nil {
+		return acl.ErrNotFound
+	} else if method.Type != "oidc" {
+		return acl.ErrNotFound // TODO(sso): bikeshed
+	}
+
+	validatorRaw, err := a.srv.loadAuthMethodValidator(idx, method)
+	if err != nil {
+		return err
+	}
+
+	validator := validatorRaw.(*ssoauth.Validator)
+
+	authURL, err := validator.OIDCAuthURL(
+		context.Background(),
+		auth.RedirectURI,
+		auth.ClientNonce,
+		auth.Meta,
+		&auth.EnterpriseMeta,
+	)
+	if err != nil {
+		return err
+	}
+
+	reply.AuthURL = authURL
+
+	return nil
+}
+
+// OIDCCallback is the callback endpoint to complete an OIDC login.
+func (a *ACL) OIDCCallback(args *structs.ACLOIDCCallbackRequest, reply *structs.ACLToken) error {
+	// Strict enforcement for write requests - if not licensed then the request will be denied
+	if err := a.srv.licenseManager.FeatureCheck(license.FeatureSSO, false, true); err != nil {
+		return err
+	}
+
+	if err := a.aclPreCheck(); err != nil {
+		return err
+	}
+
+	if !a.srv.LocalTokensEnabled() {
+		return errAuthMethodsRequireTokenReplication
+	}
+
+	if args.Auth == nil {
+		return fmt.Errorf("Invalid OIDC Callback request: Missing auth parameters")
+	}
+
+	auth := args.Auth
+	auth.EnterpriseMeta.Normalize()
+
+	if err := a.srv.validateEnterpriseRequest(&auth.EnterpriseMeta, true); err != nil {
+		return err
+	}
+
+	if args.Token != "" { // This shouldn't happen.
+		return errors.New("do not provide a token using this endpoint")
+	}
+
+	if done, err := a.srv.ForwardRPC("ACL.OIDCCallback", args, reply); done {
+		return err
+	}
+
+	defer metrics.MeasureSince([]string{"acl", "oidc_callback"}, time.Now())
+
+	if auth.State == "" || auth.Code == "" {
+		return fmt.Errorf("Invalid OIDC Callback request: Missing state/code parameters")
+	}
+
+	// 1. take args.Data.AuthMethod to get an AuthMethod Validator
+	idx, method, err := a.srv.fsm.State().ACLAuthMethodGetByName(nil, auth.AuthMethod, &auth.EnterpriseMeta)
+	if err != nil {
+		return err
+	} else if method == nil {
+		return acl.ErrNotFound
+	} else if method.Type != "oidc" {
+		return acl.ErrNotFound // TODO(sso): bikeshed
+	}
+
+	validatorRaw, err := a.srv.loadAuthMethodValidator(idx, method)
+	if err != nil {
+		return err
+	}
+
+	validator := validatorRaw.(*ssoauth.Validator)
+
+	ctx := context.Background()
+	verifiedIdentity, authMeta, authURLEntMeta, err := validator.OIDCCallback(
+		ctx,
+		auth.State,
+		auth.Code,
+		auth.ClientNonce,
+	)
+	if err != nil {
+		return err
+	}
+
+	// Double check that we used the same ent meta value for OIDCAuthURL+OIDCCallback RPCs
+	// TODO(sso); test this
+	if auth.EnterpriseMeta != *authURLEntMeta {
+		return acl.ErrPermissionDenied // TODO(sso): bikeshed
+	}
+
+	description, err := consulauth.BuildTokenDescription("token created via OIDC login", authMeta)
+	if err != nil {
+		return err
+	}
+
+	token, err := a.srv.aclLogin().TokenForVerifiedIdentity(verifiedIdentity, method, description)
+	if err == nil {
+		*reply = *token
+	}
+	return err
+}
+
+func enterpriseAuthMethodValidation(method *structs.ACLAuthMethod, validator authmethod.Validator) error {
+	if method.Type == "oidc" && method.MaxTokenTTL == 0 {
+		// TODO(sso): test this
+		return errors.New("Invalid Auth Method: MaxTokenTTL is required for type=oidc")
+	}
+
+	if len(method.NamespaceRules) == 0 {
+		return nil
+	}
+
+	method.EnterpriseMeta.Normalize()
+	if method.EnterpriseMeta.NamespaceOrDefault() != pbnamespace.DefaultName {
+		return fmt.Errorf("Invalid Auth Method: NamespaceRules are only allowed in default namespace")
+	}
+
+	blankID := validator.NewIdentity()
+
+	for i, rule := range method.NamespaceRules {
+		if rule.Selector != "" {
+			_, err := bexpr.CreateEvaluatorForType(rule.Selector, nil, blankID.SelectableFields)
+			if err != nil {
+				return fmt.Errorf("Invalid Auth Method: invalid NamespaceRules[%d].Selector: %v", i, err)
+			}
+		}
+
+		if valid, err := consulauth.IsValidBindNamespace(rule.BindNamespace, blankID.ProjectedVarNames()); err != nil {
+			return fmt.Errorf("Invalid Auth Method: invalid NamespaceRules[%d].BindNamespace: %v", i, err)
+		} else if !valid {
+			return fmt.Errorf("Invalid Auth Method: invalid NamespaceRules[%d].BindNamespace", i)
+		}
+	}
+
+	return nil
+}
+
+func getTokenNamespaceDefaults(ws memdb.WatchSet, s *state.Store, entMeta *acl.EnterpriseMeta) ([]string, []string, error) {
+	_, ns, err := s.NamespaceRead(ws, state.Query{
+		Value:          entMeta.NamespaceOrDefault(),
+		EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition(entMeta.PartitionOrDefault()),
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	if ns == nil || ns.ACLs == nil {
+		return nil, nil, nil
+	}
+
+	var policyIDs []string
+	for _, policy := range ns.ACLs.PolicyDefaults {
+		policyIDs = append(policyIDs, policy.ID)
+	}
+
+	var roleIDs []string
+	for _, role := range ns.ACLs.RoleDefaults {
+		roleIDs = append(roleIDs, role.ID)
+	}
+
+	return policyIDs, roleIDs, nil
+}
