@@ -1,0 +1,3 @@
+```release-note:bug
+snapshot agent: **(Enterprise only)** Ensure ACL token used by snapshot agent has been replicated to follower nodes.
+```
