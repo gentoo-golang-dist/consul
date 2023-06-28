@@ -21,7 +21,7 @@ on:
         default: true
 
 jobs:
-  verify-linux-packages:
+  verify-docker-images:
     runs-on: ${{ fromJSON(inputs.runs-on) }}
     strategy:
       fail-fast: false
@@ -36,4 +36,4 @@ jobs:
       - uses: actions/checkout@8e5e7e5ab8b370d6c329ec480221332ada57f0ab # v3.5.2
       - name: docker pull - ${{ matrix.registry }}/${{ matrix.release.repo }}
         if: ${{ !matrix.release.fips || (inputs.include-fips && matrix.release.fips) }}
-        run: docker pull ${{ matrix.registry }}/${{ matrix.release.repo }}:${{ inputs.version }}${{ matrix.release.suffix }}
+        run: docker pull ${{ matrix.registry }}/${{ matrix.release.repo }}:${{ inputs.version }}${{ matrix.release.version-suffix }}
