@@ -39,6 +39,7 @@ jobs:
       runs-on: ${{ needs.setup.outputs.compute-medium }}
       version: ${{ inputs.version }}
       include-fips: ${{ inputs.include-fips }}
+
   verify-docker-images-oss:
     needs:
       - setup
@@ -48,6 +49,7 @@ jobs:
         run: docker pull hashicorp/consul:${{ inputs.version }}
       - name: docker pull OSS - ECR
         run: docker pull public.ecr.aws/hashicorp/consul:${{ inputs.version }}
+
   verify-docker-images-ent:
     needs:
       - setup
@@ -57,6 +59,7 @@ jobs:
         run: docker pull hashicorp/consul-enterprise:${{ inputs.version }}-ent
       - name: docker pull ENT - ECR
         run: docker pull public.ecr.aws/hashicorp/consul-enterprise:${{ inputs.version }}-ent
+
   verify-docker-images-ent-fips:
     needs:
       - setup
@@ -67,19 +70,12 @@ jobs:
         run: docker pull hashicorp/consul-enterprise-fips:${{ inputs.version }}-ent.fips1402
       - name: docker pull ENT FIPS - ECR
         run: docker pull public.ecr.aws/hashicorp/consul-enterprise-fips:${{ inputs.version }}-ent.fips1402
-  verify-linux-packages-oss:
+
+  verify-linux-packages:
     needs:
       - setup
     uses: ./.github/workflows/reusable-verify-release-linux.yaml
     with:
       runs-on: ${{ needs.setup.outputs.compute-medium }}
-      package-name: consul
       version: ${{ inputs.version }}
-  verify-linux-packages-ent:
-    needs:
-      - setup
-    uses: ./.github/workflows/reusable-verify-release-linux.yaml
-    with:
-      runs-on: ${{ needs.setup.outputs.compute-medium }}
-      package-name: consul-enterprise
-      version: ${{ inputs.version }}+ent
+      include-fips: ${{ inputs.include-fips }}
