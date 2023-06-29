@@ -39,6 +39,11 @@ GOLDFLAGS=-X $(GIT_IMPORT).GitCommit=$(GIT_COMMIT)$(GIT_DIRTY) -X $(GIT_IMPORT).
 
 GOTESTSUM_PATH?=$(shell command -v gotestsum)
 
+UPGRADE_TEST_GEN_TAG?=${GOTAGS}
+# Upgrade test code generated from the following version
+# To change the version, GOTAGS=consulent UPGRADE_TEST_GEN_VERSION=1.14.x make upgrade-test-gen
+UPGRADE_TEST_GEN_VERSION?=1.15.x
+
 ifeq ($(FORCE_REBUILD),1)
 NOCACHE=--no-cache
 else
@@ -54,6 +59,7 @@ endif
 
 ifeq ("$(GOTAGS)","")
 CONSUL_COMPAT_TEST_IMAGE=consul
+UPGRADE_TEST_GEN_TAG=""
 else
 CONSUL_COMPAT_TEST_IMAGE=hashicorp/consul-enterprise
 endif
@@ -505,6 +511,11 @@ test-metrics-integ: test-compat-integ-setup
 		--target-version local \
 		--latest-image $(CONSUL_COMPAT_TEST_IMAGE) \
 		--latest-version latest
+
+.PHONY: upgrade-test-gen
+upgrade-test-gen:
+	cd ./test/tools && \
+		./generate-upgrade-tests.sh --${UPGRADE_TEST_GEN_TAG}  ${UPGRADE_TEST_GEN_VERSION} ../integration/consul-container/test/upgrade https://github.com/hashicorp
 
 test-connect-ca-providers:
 	@echo "Running /agent/connect/ca tests in verbose mode"
