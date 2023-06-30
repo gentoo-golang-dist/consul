@@ -329,7 +329,7 @@ func TestUIEndpoint_MetricsProxy_ACLDeny_Enterprise(t *testing.T) {
 		}
 	`, backendURL))
 
-	h := a.srv.handler(true)
+	h := a.srv.handler()
 
 	testrpc.WaitForLeader(t, a.RPC, "dc1")
 
