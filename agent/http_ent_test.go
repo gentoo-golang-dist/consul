@@ -164,7 +164,7 @@ func TestWebUIEntEnv(t *testing.T) {
 
 	req, _ := http.NewRequest("GET", "/ui/", nil)
 	resp := httptest.NewRecorder()
-	a.srv.handler(true).ServeHTTP(resp, req)
+	a.srv.handler().ServeHTTP(resp, req)
 	require.Equal(t, http.StatusOK, resp.Code)
 
 	require.Contains(t, resp.Body.String(), `"NamespacesEnabled": true`)
