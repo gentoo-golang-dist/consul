@@ -348,7 +348,7 @@ func ClusterWithPortsAndPartitionsSetup(t *testing.T, partitionName string, port
 			InjectGossipEncryption: true,
 			AllowHTTPAnyway:        true,
 		},
-		Ports:                     ports,
+		ExposedPorts:              ports,
 		ApplyDefaultProxySettings: true,
 	}
 
