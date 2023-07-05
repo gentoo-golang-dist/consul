@@ -47,7 +47,7 @@ func TestRoutingToServiceInDifferentNamespaceWithoutSpecifyingNamepsaceFails(t *
 			InjectGossipEncryption: true,
 			AllowHTTPAnyway:        true,
 		},
-		Ports: []int{
+		ExposedPorts: []int{
 			listenerPort,
 			serviceOneHTTPPort,
 			serviceOneGRPCPort,
@@ -184,7 +184,7 @@ func TestHTTPRouteNormalizingNamespaces(t *testing.T) {
 			InjectGossipEncryption: true,
 			AllowHTTPAnyway:        true,
 		},
-		Ports: []int{
+		ExposedPorts: []int{
 			listenerPort,
 			serviceHTTPPort,
 			serviceGRPCPort,
@@ -326,7 +326,7 @@ func TestHTTPRoutePathRewriteWithMultipleNamespaces(t *testing.T) {
 			InjectGossipEncryption: true,
 			AllowHTTPAnyway:        true,
 		},
-		Ports: []int{
+		ExposedPorts: []int{
 			listenerPort,
 			fooServiceHTTPPort,
 			fooServiceGRPCPort,
@@ -557,7 +557,7 @@ func TestHTTPRouteParentRefChangeWithMultipleNamespaces(t *testing.T) {
 			InjectGossipEncryption: true,
 			AllowHTTPAnyway:        true,
 		},
-		Ports: []int{
+		ExposedPorts: []int{
 			listenerOnePort,
 			listenerTwoPort,
 			serviceHTTPPort,
