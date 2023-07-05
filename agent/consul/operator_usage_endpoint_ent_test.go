@@ -71,6 +71,7 @@ func TestOperator_Usage_Global_Enterprise(t *testing.T) {
 				"terminating-gateway": 0,
 			},
 			BillableServiceInstances: 2,
+			Nodes:                    2,
 			EnterpriseServiceUsage: structs.EnterpriseServiceUsage{
 				PartitionNamespaceServices: map[string]map[string]int{
 					"default": {
@@ -113,6 +114,7 @@ func TestOperator_Usage_Global_Enterprise(t *testing.T) {
 				"terminating-gateway": 0,
 			},
 			BillableServiceInstances: 1,
+			Nodes:                    2,
 			EnterpriseServiceUsage: structs.EnterpriseServiceUsage{
 				PartitionNamespaceServices: map[string]map[string]int{
 					"default": {

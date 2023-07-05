@@ -1017,6 +1017,7 @@ func TestOperator_Usage_Enterprise(t *testing.T) {
 			},
 			// 6 = 8 total service instances - 1 connect proxy - 1 consul service
 			BillableServiceInstances: 6,
+			Nodes:                    3,
 			EnterpriseServiceUsage: structs.EnterpriseServiceUsage{
 				PartitionNamespaceServices: map[string]map[string]int{
 					"a": {
