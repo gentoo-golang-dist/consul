@@ -85,8 +85,8 @@ func startConsul(t *testing.T, ac agentConfig, postUpgradeAssertion func(t *test
 		serverConf.Cmd = append(serverConf.Cmd, config.Cmd)
 	}
 
-	if config.Ports != nil {
-		clstr, err = cluster.New(t, []cluster.Config{*serverConf}, config.Ports...)
+	if config.ExposedPorts != nil {
+		clstr, err = cluster.New(t, []cluster.Config{*serverConf}, config.ExposedPorts...)
 	} else {
 		clstr, err = cluster.NewN(t, *serverConf, config.NumServers)
 	}
