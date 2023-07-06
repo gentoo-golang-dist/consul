@@ -1798,6 +1798,21 @@ func TestStore_getSimplifiedIntentions_Enterprise(t *testing.T) {
 	//nolint:staticcheck
 	webToDBSamenessGroup2AP2.UpdatePrecedence()
 
+	otherToDBAP := func(srcAP, dstAP string) *structs.Intention {
+		ixn := &structs.Intention{
+			SourceName:           "other",
+			SourceNS:             "ns1",
+			SourcePartition:      srcAP,
+			DestinationName:      "db",
+			DestinationNS:        "ns1",
+			DestinationPartition: dstAP,
+			Action:               structs.IntentionActionAllow,
+		}
+		//nolint:staticcheck
+		ixn.UpdatePrecedence()
+		return ixn
+	}
+
 	samenessGroup1 := structs.SamenessGroupConfigEntry{
 		Name:           "group-1",
 		EnterpriseMeta: entMeta1,
@@ -1863,12 +1878,14 @@ func TestStore_getSimplifiedIntentions_Enterprise(t *testing.T) {
 				&samenessGroup1,
 			},
 			expected: structs.SimplifiedIntentions{
+				otherToDBAP("ap4", "ap1"),
 				webToDBAP("ap5", "ap1"),
 				webToDBPeer("cluster-01", "ap1"),
 				webToDBAP("ap4", "ap1"),
 			},
 			expectedIdx: 2,
 			intentions: structs.Intentions{
+				otherToDBAP("ap4", "ap1"),
 				webToDBAP("ap5", "ap1"),
 				webToDBSamenessGroup1,
 			},

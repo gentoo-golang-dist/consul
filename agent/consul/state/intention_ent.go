@@ -126,7 +126,7 @@ func getSimplifiedIntentions(
 						continue
 					}
 
-					match = connect.IntentionMatch(existingIxn.SourceName, existingIxn.SourceNS, m.Partition, m.Peer, existingIxn, structs.IntentionMatchSource)
+					match = connect.IntentionMatch(ixn.SourceName, ixn.SourceNS, m.Partition, m.Peer, existingIxn, structs.IntentionMatchSource)
 					if match {
 						break
 					}
