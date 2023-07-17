@@ -49,9 +49,9 @@ func TestShouldAuditRequestBody(t *testing.T) {
 	}
 
 	for _, tt := range tests {
+		tt := tt
 		t.Run(tt.name, func(t *testing.T) {
 			r := ShouldAuditRequestBody(tt.endpoint, tt.method)
-
 			require.Equal(t, r, tt.expectedValue)
 		})
 	}
@@ -82,6 +82,7 @@ func TestIsDenyListed(t *testing.T) {
 	}
 
 	for _, tt := range tests {
+		tt := tt
 		t.Run(tt.name, func(t *testing.T) {
 			r := isDenyListed(tt.endpoint)
 			require.Equal(t, tt.expected, r)
@@ -124,6 +125,7 @@ func TestIsUnredactedField(t *testing.T) {
 	}
 
 	for _, tt := range tests {
+		tt := tt
 		t.Run(tt.name, func(t *testing.T) {
 			r := isUnredactedField(tt.field, tt.endpoint)
 			require.Equal(t, tt.expected, r)

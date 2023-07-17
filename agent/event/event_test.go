@@ -76,6 +76,7 @@ func TestEventer_Write(t *testing.T) {
 		},
 	}
 	for _, tt := range tests {
+		tt := tt
 		t.Run(tt.name, func(t *testing.T) {
 			e := &Eventer{
 				ctx:    tt.fields.ctx,
