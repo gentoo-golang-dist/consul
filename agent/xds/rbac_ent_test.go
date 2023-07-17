@@ -556,7 +556,7 @@ func TestEnterprise_MakeRBACNetworkAndHTTPFilters(t *testing.T) {
 				require.JSONEq(t, goldenSimple(t, filepath.Join("rbac", "enterprise--"+name), gotJSON), gotJSON)
 			})
 			t.Run("http filter", func(t *testing.T) {
-				filter, err := makeRBACHTTPFilter(tt.intentions, tt.intentionDefaultAllow, testLocalInfo, testPeerTrustBundle)
+				filter, err := makeRBACHTTPFilter(tt.intentions, tt.intentionDefaultAllow, testLocalInfo, testPeerTrustBundle, nil)
 				require.NoError(t, err)
 
 				gotJSON := protoToJSON(t, filter)
@@ -1499,7 +1499,8 @@ func TestEnterprise_RemoveIntentionPrecedence(t *testing.T) {
 
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			rbacIxns := intentionListToIntermediateRBACForm(tt.intentions, testLocalInfo, tt.http, nil)
+			rbacIxns, err := intentionListToIntermediateRBACForm(tt.intentions, testLocalInfo, tt.http, nil, nil)
+			require.NoError(t, err)
 			intentionDefaultAction := intentionActionFromBool(tt.intentionDefaultAllow)
 			rbacIxns = removeIntentionPrecedence(rbacIxns, intentionDefaultAction, testLocalInfo)
 
