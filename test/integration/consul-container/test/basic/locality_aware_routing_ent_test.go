@@ -90,6 +90,7 @@ func TestLocalityAwareRouting(t *testing.T) {
 
 		portByIndex = append(portByIndex, 8080+i)
 	}
+	t.Logf("portByIndex: %v", portByIndex)
 
 	libassert.CatalogServiceHasInstanceCount(t, client, "static-server-sidecar-proxy", 3, nil)
 	libassert.CatalogServiceHasInstanceCount(t, client, libservice.StaticServerServiceName, 3, nil)
