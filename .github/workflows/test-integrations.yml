@@ -778,8 +778,7 @@ jobs:
     - generate-envoy-job-matrices
     - envoy-integration-test
     - compatibility-integration-test
-    # TODO(@nfi-hashicorp): Re-enable this after fixing tests in ent
-    # - peering_commontopo-integration-test
+    - peering_commontopo-integration-test
     - upgrade-integration-test
     - test-upgrade-test-generator
     runs-on: ${{ fromJSON(needs.setup.outputs.compute-small) }}
