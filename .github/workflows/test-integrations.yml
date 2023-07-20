@@ -480,7 +480,7 @@ jobs:
       fail-fast: false
       matrix:
         # The versions to test upgrading from
-        consul-version: [ "1.14", "1.15"]
+        consul-version: [ "1.15", "1.16"]
     env:
       # The version to test upgrading from (source version)
       CONSUL_LATEST_VERSION: ${{ matrix.consul-version }}
