@@ -84,15 +84,15 @@ jobs:
     strategy:
       matrix:
         include:
-          - {go: "1.20.6", goos: "linux", goarch: "386"}
-          - {go: "1.20.6", goos: "linux", goarch: "amd64"}
-          - {go: "1.20.6", goos: "linux", goarch: "arm"}
-          - {go: "1.20.6", goos: "linux", goarch: "arm64"}
-          - {go: "1.20.6", goos: "freebsd", goarch: "386"}
-          - {go: "1.20.6", goos: "freebsd", goarch: "amd64"}
-          - {go: "1.20.6", goos: "windows", goarch: "386"}
-          - {go: "1.20.6", goos: "windows", goarch: "amd64"}
-          - {go: "1.20.6", goos: "solaris", goarch: "amd64"}
+          - {go: "1.20.6", goos: "linux", goarch: "386", gotags: "consulent"}
+          - {go: "1.20.6", goos: "linux", goarch: "amd64", gotags: "consulent"}
+          - {go: "1.20.6", goos: "linux", goarch: "arm", gotags: "consulent"}
+          - {go: "1.20.6", goos: "linux", goarch: "arm64", gotags: "consulent"}
+          - {go: "1.20.6", goos: "freebsd", goarch: "386", gotags: "consulent"}
+          - {go: "1.20.6", goos: "freebsd", goarch: "amd64", gotags: "consulent"}
+          - {go: "1.20.6", goos: "windows", goarch: "386", gotags: "consulent"}
+          - {go: "1.20.6", goos: "windows", goarch: "amd64", gotags: "consulent"}
+          - {go: "1.20.6", goos: "solaris", goarch: "amd64", gotags: "consulent"}
           - {go: "1.20.6", goos: "linux", goarch: "amd64", gotags: "consulent,fips", env: "CGO_ENABLED=1 GOEXPERIMENT=boringcrypto", fips: ".fips1402"}
           - {go: "1.20.6", goos: "linux", goarch: "arm64", gotags: "consulent,fips", env: "CGO_ENABLED=1 GOEXPERIMENT=boringcrypto CC=aarch64-linux-gnu-gcc", fips: ".fips1402"}
       fail-fast: true
