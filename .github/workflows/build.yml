@@ -604,7 +604,6 @@ jobs:
           - { arch: "arm" }
           - { arch: "amd64" }
           - { arch: "arm64" }
-          - { arch: "s390x"}
           - { arch: "amd64", fips: ".fips1402" }
           - { arch: "arm64", fips: ".fips1402" }
       fail-fast: true

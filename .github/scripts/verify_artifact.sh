@@ -233,24 +233,6 @@ function verify_zip {
       fi
       ;;
 
-    *_linux_s390x.zip)
-      if [[ "${machine_os}" = 'Linux' && "${machine_arch}" = "s390x" ]]; then
-        # run the binary directly on the host when it's s390x Linux
-        ${SCRIPT_DIR}/verify_bin.sh ./consul ${expect_version}
-      else
-        # otherwise, use Docker/QEMU
-        docker run \
-          --platform=linux/s390x \
-          -v $(pwd):/workdir \
-          -v ${SCRIPT_DIR}:/scripts \
-          -w /workdir  \
-        s390x/debian \
-        /scripts/verify_bin.sh \
-        ./consul \
-        "${expect_version}"
-      fi
-      ;;
-
     *)
       echo "${artifact_path} did not match known patterns for zips"
       exit 1
