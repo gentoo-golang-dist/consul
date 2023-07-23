@@ -196,11 +196,11 @@
               }
             },
             {
-              "endpoint":  {
-                "address":  {
-                  "socketAddress":  {
-                    "address":  "127.0.0.2",
-                    "portValue":  0
+              "endpoint": {
+                "address": {
+                  "socketAddress": {
+                    "address": "127.0.0.2",
+                    "portValue": 0
                   }
                 }
               }
