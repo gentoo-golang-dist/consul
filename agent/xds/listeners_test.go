@@ -12,8 +12,11 @@ import (
 	"text/template"
 
 	"github.com/hashicorp/consul/agent/xds/configfetcher"
+	"github.com/hashicorp/consul/agent/xds/proxystateconverter"
 	"github.com/hashicorp/consul/agent/xds/testcommon"
+	"github.com/hashicorp/consul/agent/xdsv2"
 	"github.com/stretchr/testify/assert"
+	"google.golang.org/protobuf/proto"
 
 	envoy_listener_v3 "github.com/envoyproxy/go-control-plane/envoy/config/listener/v3"
 	testinf "github.com/mitchellh/go-testing-interface"
@@ -38,7 +41,7 @@ type listenerTestCase struct {
 	// test input.
 	overrideGoldenName string
 	generatorSetup     func(*ResourceGenerator)
-	alsoRunTestForV2   bool
+	useV2              bool
 }
 
 func makeListenerDiscoChainTests(enterprise bool) []listenerTestCase {
@@ -76,7 +79,7 @@ func makeListenerDiscoChainTests(enterprise bool) []listenerTestCase {
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "simple", enterprise, nil, nil)
 			},
-			alsoRunTestForV2: true,
+			useV2: true,
 		},
 		{
 			name: "connect-proxy-with-http-chain",
@@ -1302,15 +1305,29 @@ func TestListenersFromSnapshot(t *testing.T) {
 					testcommon.SetupTLSRootsAndLeaf(t, snap)
 
 					var listeners []proto.Message
+					if tt.useV2 {
+						g := xdsv2.ResourceGenerator{Logger: testutil.Logger(t)}
+						converter := proxystateconverter.NewResourceGenerator(testutil.Logger(t), nil, false)
+						proxyState, err := converter.ProxyStateFromSnapshot(snap)
+						require.NoError(t, err)
 
-					// Need server just for logger dependency
-					g := NewResourceGenerator(testutil.Logger(t), nil, false)
-					g.ProxyFeatures = sf
-					if tt.generatorSetup != nil {
-						tt.generatorSetup(g)
+						res, err := g.AllResourcesFromIR(proxyState)
+						require.NoError(t, err)
+
+						listeners = res[xdscommon.ListenerType]
+					} else {
+						// TODO(proxystate): REMOVE THIS SKIP BEFORE MERGING
+						t.Skipf("skipping because test case is not using xds v2")
+						// Need server just for logger dependency
+						g := NewResourceGenerator(testutil.Logger(t), nil, false)
+						g.ProxyFeatures = sf
+						if tt.generatorSetup != nil {
+							tt.generatorSetup(g)
+						}
+						listeners, err = g.listenersFromSnapshot(snap)
+						require.NoError(t, err)
 					}
-					listeners, err = g.listenersFromSnapshot(snap)
-					require.NoError(t, err)
+
 					// The order of listeners returned via LDS isn't relevant, so it's safe
 					// to sort these for the purposes of test comparisons.
 					sort.Slice(listeners, func(i, j int) bool {

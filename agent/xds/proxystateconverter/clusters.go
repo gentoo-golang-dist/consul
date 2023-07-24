@@ -4,36 +4,17 @@
 package proxystateconverter
 
 import (
-	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
 	"github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1/pbproxystate"
 	"github.com/hashicorp/go-hclog"
 	"strings"
-	"time"
-
-	envoy_cluster_v3 "github.com/envoyproxy/go-control-plane/envoy/config/cluster/v3"
-	envoy_core_v3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
-	envoy_endpoint_v3 "github.com/envoyproxy/go-control-plane/envoy/config/endpoint/v3"
-	envoy_aggregate_cluster_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/clusters/aggregate/v3"
-	envoy_tls_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/transport_sockets/tls/v3"
-	envoy_upstreams_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/upstreams/http/v3"
-	envoy_matcher_v3 "github.com/envoyproxy/go-control-plane/envoy/type/matcher/v3"
-	envoy_type_v3 "github.com/envoyproxy/go-control-plane/envoy/type/v3"
-	"github.com/hashicorp/consul/agent/xds/config"
-	"github.com/hashicorp/consul/agent/xds/constants"
-
-	"github.com/hashicorp/go-hclog"
-	"google.golang.org/protobuf/encoding/protojson"
-	"google.golang.org/protobuf/proto"
-	"google.golang.org/protobuf/types/known/anypb"
-	"google.golang.org/protobuf/types/known/durationpb"
-	"google.golang.org/protobuf/types/known/wrapperspb"
 
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/proxycfg"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/agent/xds/naming"
 	"github.com/hashicorp/consul/envoyextensions/xdscommon"
 	"github.com/hashicorp/consul/proto/private/pbpeering"
 )
@@ -42,459 +23,459 @@ const (
 	meshGatewayExportedClusterNamePrefix = "exported~"
 )
 
-// clustersFromSnapshot returns the xDS API representation of the "clusters" in the snapshot.
-func (s *ResourceGenerator) clustersFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
-	if cfgSnap == nil {
-		return nil, errors.New("nil config given")
-	}
-
-	switch cfgSnap.Kind {
-	case structs.ServiceKindConnectProxy:
-		return s.clustersFromSnapshotConnectProxy(cfgSnap)
-	case structs.ServiceKindTerminatingGateway:
-		res, err := s.clustersFromSnapshotTerminatingGateway(cfgSnap)
-		if err != nil {
-			return nil, err
-		}
-		return res, nil
-	case structs.ServiceKindMeshGateway:
-		res, err := s.clustersFromSnapshotMeshGateway(cfgSnap)
-		if err != nil {
-			return nil, err
-		}
-		return res, nil
-	case structs.ServiceKindIngressGateway:
-		res, err := s.clustersFromSnapshotIngressGateway(cfgSnap)
-		if err != nil {
-			return nil, err
-		}
-		return res, nil
-	case structs.ServiceKindAPIGateway:
-		res, err := s.clustersFromSnapshotAPIGateway(cfgSnap)
-		if err != nil {
-			return nil, err
-		}
-		return res, nil
-	default:
-		return nil, fmt.Errorf("Invalid service kind: %v", cfgSnap.Kind)
-	}
-}
-
-// clustersFromSnapshot returns the xDS API representation of the "clusters"
-// (upstreams) in the snapshot.
-func (s *ResourceGenerator) clustersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
-	// This sizing is a lower bound.
-	clusters := make([]proto.Message, 0, len(cfgSnap.ConnectProxy.DiscoveryChain)+1)
-
-	// Include the "app" cluster for the public listener
-	appCluster, err := s.makeAppCluster(cfgSnap, xdscommon.LocalAppClusterName, "", cfgSnap.Proxy.LocalServicePort)
-	if err != nil {
-		return nil, err
-	}
-	clusters = append(clusters, appCluster)
-
-	if cfgSnap.Proxy.Mode == structs.ProxyModeTransparent {
-		passthroughs, err := makePassthroughClusters(cfgSnap)
-		if err != nil {
-			return nil, fmt.Errorf("failed to make passthrough clusters for transparent proxy: %v", err)
-		}
-		clusters = append(clusters, passthroughs...)
-	}
-
-	// NOTE: Any time we skip a chain below we MUST also skip that discovery chain in endpoints.go
-	// so that the sets of endpoints generated matches the sets of clusters.
-	for uid, chain := range cfgSnap.ConnectProxy.DiscoveryChain {
-		upstream, skip := cfgSnap.ConnectProxy.GetUpstream(uid, &cfgSnap.ProxyID.EnterpriseMeta)
-		if skip {
-			continue
-		}
-
-		upstreamClusters, err := s.makeUpstreamClustersForDiscoveryChain(
-			uid,
-			upstream,
-			chain,
-			cfgSnap,
-			false,
-		)
-		if err != nil {
-			return nil, err
-		}
-
-		for _, cluster := range upstreamClusters {
-			clusters = append(clusters, cluster)
-		}
-	}
-
-	// NOTE: Any time we skip an upstream below we MUST also skip that same
-	// upstream in endpoints.go so that the sets of endpoints generated matches
-	// the sets of clusters.
-	for _, uid := range cfgSnap.ConnectProxy.PeeredUpstreamIDs() {
-		upstream, skip := cfgSnap.ConnectProxy.GetUpstream(uid, &cfgSnap.ProxyID.EnterpriseMeta)
-		if skip {
-			continue
-		}
-
-		peerMeta, found := cfgSnap.ConnectProxy.UpstreamPeerMeta(uid)
-		if !found {
-			s.Logger.Warn("failed to fetch upstream peering metadata for cluster", "uid", uid)
-		}
-		cfg := s.getAndModifyUpstreamConfigForPeeredListener(uid, upstream, peerMeta)
-
-		upstreamCluster, err := s.makeUpstreamClusterForPeerService(uid, cfg, peerMeta, cfgSnap)
-		if err != nil {
-			return nil, err
-		}
-		clusters = append(clusters, upstreamCluster)
-	}
-
-	// add clusters for jwt-providers
-	for _, prov := range cfgSnap.JWTProviders {
-		//skip cluster creation for local providers
-		if prov.JSONWebKeySet == nil || prov.JSONWebKeySet.Remote == nil {
-			continue
-		}
-
-		cluster, err := makeJWTProviderCluster(prov)
-		if err != nil {
-			s.Logger.Warn("failed to make jwt-provider cluster", "provider name", prov.Name, "error", err)
-			continue
-		}
-
-		clusters = append(clusters, cluster)
-	}
-
-	for _, u := range cfgSnap.Proxy.Upstreams {
-		if u.DestinationType != structs.UpstreamDestTypePreparedQuery {
-			continue
-		}
-
-		upstreamCluster, err := s.makeUpstreamClusterForPreparedQuery(u, cfgSnap)
-		if err != nil {
-			return nil, err
-		}
-		clusters = append(clusters, upstreamCluster)
-	}
-
-	cfgSnap.Proxy.Expose.Finalize()
-	paths := cfgSnap.Proxy.Expose.Paths
-
-	// Add service health checks to the list of paths to create clusters for if needed
-	if cfgSnap.Proxy.Expose.Checks {
-		psid := structs.NewServiceID(cfgSnap.Proxy.DestinationServiceID, &cfgSnap.ProxyID.EnterpriseMeta)
-		for _, check := range cfgSnap.ConnectProxy.WatchedServiceChecks[psid] {
-			p, err := parseCheckPath(check)
-			if err != nil {
-				s.Logger.Warn("failed to create cluster for", "check", check.CheckID, "error", err)
-				continue
-			}
-			paths = append(paths, p)
-		}
-	}
-
-	// Create a new cluster if we need to expose a port that is different from the service port
-	for _, path := range paths {
-		if path.LocalPathPort == cfgSnap.Proxy.LocalServicePort {
-			continue
-		}
-		c, err := s.makeAppCluster(cfgSnap, makeExposeClusterName(path.LocalPathPort), path.Protocol, path.LocalPathPort)
-		if err != nil {
-			s.Logger.Warn("failed to make local cluster", "path", path.Path, "error", err)
-			continue
-		}
-		clusters = append(clusters, c)
-	}
-	return clusters, nil
-}
-
-func makeJWTProviderCluster(p *structs.JWTProviderConfigEntry) (*envoy_cluster_v3.Cluster, error) {
-	if p.JSONWebKeySet == nil || p.JSONWebKeySet.Remote == nil {
-		return nil, fmt.Errorf("cannot create JWKS cluster for non-remote JWKS. Provider Name: %s", p.Name)
-	}
-	hostname, scheme, port, err := parseJWTRemoteURL(p.JSONWebKeySet.Remote.URI)
-	if err != nil {
-		return nil, err
-	}
-
-	cluster := &envoy_cluster_v3.Cluster{
-		Name:                 makeJWKSClusterName(p.Name),
-		ClusterDiscoveryType: makeJWKSDiscoveryClusterType(p.JSONWebKeySet.Remote),
-		LoadAssignment: &envoy_endpoint_v3.ClusterLoadAssignment{
-			ClusterName: makeJWKSClusterName(p.Name),
-			Endpoints: []*envoy_endpoint_v3.LocalityLbEndpoints{
-				{
-					LbEndpoints: []*envoy_endpoint_v3.LbEndpoint{
-						makeEndpoint(hostname, port),
-					},
-				},
-			},
-		},
-	}
-
-	if c := p.JSONWebKeySet.Remote.JWKSCluster; c != nil {
-		connectTimeout := int64(c.ConnectTimeout / time.Second)
-		if connectTimeout > 0 {
-			cluster.ConnectTimeout = &durationpb.Duration{Seconds: connectTimeout}
-		}
-	}
-
-	if scheme == "https" {
-		jwksTLSContext, err := makeUpstreamTLSTransportSocket(
-			&envoy_tls_v3.UpstreamTlsContext{
-				CommonTlsContext: &envoy_tls_v3.CommonTlsContext{
-					ValidationContextType: &envoy_tls_v3.CommonTlsContext_ValidationContext{
-						ValidationContext: makeJWTCertValidationContext(p.JSONWebKeySet.Remote.JWKSCluster),
-					},
-				},
-			},
-		)
-		if err != nil {
-			return nil, err
-		}
-
-		cluster.TransportSocket = jwksTLSContext
-	}
-	return cluster, nil
-}
-
-func makeJWKSDiscoveryClusterType(r *structs.RemoteJWKS) *envoy_cluster_v3.Cluster_Type {
-	ct := &envoy_cluster_v3.Cluster_Type{}
-	if r == nil || r.JWKSCluster == nil {
-		return ct
-	}
-
-	switch r.JWKSCluster.DiscoveryType {
-	case structs.DiscoveryTypeStatic:
-		ct.Type = envoy_cluster_v3.Cluster_STATIC
-	case structs.DiscoveryTypeLogicalDNS:
-		ct.Type = envoy_cluster_v3.Cluster_LOGICAL_DNS
-	case structs.DiscoveryTypeEDS:
-		ct.Type = envoy_cluster_v3.Cluster_EDS
-	case structs.DiscoveryTypeOriginalDST:
-		ct.Type = envoy_cluster_v3.Cluster_ORIGINAL_DST
-	case structs.DiscoveryTypeStrictDNS:
-		fallthrough // default case so uses the default option
-	default:
-		ct.Type = envoy_cluster_v3.Cluster_STRICT_DNS
-	}
-	return ct
-}
-
-func makeJWTCertValidationContext(p *structs.JWKSCluster) *envoy_tls_v3.CertificateValidationContext {
-	vc := &envoy_tls_v3.CertificateValidationContext{}
-	if p == nil || p.TLSCertificates == nil {
-		return vc
-	}
-
-	if tc := p.TLSCertificates.TrustedCA; tc != nil {
-		vc.TrustedCa = &envoy_core_v3.DataSource{}
-		if tc.Filename != "" {
-			vc.TrustedCa.Specifier = &envoy_core_v3.DataSource_Filename{
-				Filename: tc.Filename,
-			}
-		}
-
-		if tc.EnvironmentVariable != "" {
-			vc.TrustedCa.Specifier = &envoy_core_v3.DataSource_EnvironmentVariable{
-				EnvironmentVariable: tc.EnvironmentVariable,
-			}
-		}
-
-		if tc.InlineString != "" {
-			vc.TrustedCa.Specifier = &envoy_core_v3.DataSource_InlineString{
-				InlineString: tc.InlineString,
-			}
-		}
-
-		if len(tc.InlineBytes) > 0 {
-			vc.TrustedCa.Specifier = &envoy_core_v3.DataSource_InlineBytes{
-				InlineBytes: tc.InlineBytes,
-			}
-		}
-	}
-
-	if pi := p.TLSCertificates.CaCertificateProviderInstance; pi != nil {
-		vc.CaCertificateProviderInstance = &envoy_tls_v3.CertificateProviderPluginInstance{}
-		if pi.InstanceName != "" {
-			vc.CaCertificateProviderInstance.InstanceName = pi.InstanceName
-		}
-
-		if pi.CertificateName != "" {
-			vc.CaCertificateProviderInstance.CertificateName = pi.CertificateName
-		}
-	}
-
-	return vc
-}
-
-// parseJWTRemoteURL splits the URI into domain, scheme and port.
-// It will default to port 80 for http and 443 for https for any
-// URI that does not specify a port.
-func parseJWTRemoteURL(uri string) (string, string, int, error) {
-	u, err := url.ParseRequestURI(uri)
-	if err != nil {
-		return "", "", 0, err
-	}
-
-	var port int
-	if u.Port() != "" {
-		port, err = strconv.Atoi(u.Port())
-		if err != nil {
-			return "", "", port, err
-		}
-	}
-
-	if port == 0 {
-		port = 80
-		if u.Scheme == "https" {
-			port = 443
-		}
-	}
-
-	return u.Hostname(), u.Scheme, port, nil
-}
+//// clustersFromSnapshot returns the xDS API representation of the "clusters" in the snapshot.
+//func (s *ResourceGenerator) clustersFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
+//	if cfgSnap == nil {
+//		return nil, errors.New("nil config given")
+//	}
+//
+//	switch cfgSnap.Kind {
+//	case structs.ServiceKindConnectProxy:
+//		return s.clustersFromSnapshotConnectProxy(cfgSnap)
+//	case structs.ServiceKindTerminatingGateway:
+//		res, err := s.clustersFromSnapshotTerminatingGateway(cfgSnap)
+//		if err != nil {
+//			return nil, err
+//		}
+//		return res, nil
+//	case structs.ServiceKindMeshGateway:
+//		res, err := s.clustersFromSnapshotMeshGateway(cfgSnap)
+//		if err != nil {
+//			return nil, err
+//		}
+//		return res, nil
+//	case structs.ServiceKindIngressGateway:
+//		res, err := s.clustersFromSnapshotIngressGateway(cfgSnap)
+//		if err != nil {
+//			return nil, err
+//		}
+//		return res, nil
+//	case structs.ServiceKindAPIGateway:
+//		res, err := s.clustersFromSnapshotAPIGateway(cfgSnap)
+//		if err != nil {
+//			return nil, err
+//		}
+//		return res, nil
+//	default:
+//		return nil, fmt.Errorf("Invalid service kind: %v", cfgSnap.Kind)
+//	}
+//}
+//
+//// clustersFromSnapshot returns the xDS API representation of the "clusters"
+//// (upstreams) in the snapshot.
+//func (s *ResourceGenerator) clustersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
+//	// This sizing is a lower bound.
+//	clusters := make([]proto.Message, 0, len(cfgSnap.ConnectProxy.DiscoveryChain)+1)
+//
+//	// Include the "app" cluster for the public listener
+//	appCluster, err := s.makeAppCluster(cfgSnap, xdscommon.LocalAppClusterName, "", cfgSnap.Proxy.LocalServicePort)
+//	if err != nil {
+//		return nil, err
+//	}
+//	clusters = append(clusters, appCluster)
+//
+//	if cfgSnap.Proxy.Mode == structs.ProxyModeTransparent {
+//		passthroughs, err := makePassthroughClusters(cfgSnap)
+//		if err != nil {
+//			return nil, fmt.Errorf("failed to make passthrough clusters for transparent proxy: %v", err)
+//		}
+//		clusters = append(clusters, passthroughs...)
+//	}
+//
+//	// NOTE: Any time we skip a chain below we MUST also skip that discovery chain in endpoints.go
+//	// so that the sets of endpoints generated matches the sets of clusters.
+//	for uid, chain := range cfgSnap.ConnectProxy.DiscoveryChain {
+//		upstream, skip := cfgSnap.ConnectProxy.GetUpstream(uid, &cfgSnap.ProxyID.EnterpriseMeta)
+//		if skip {
+//			continue
+//		}
+//
+//		upstreamClusters, err := s.makeUpstreamClustersForDiscoveryChain(
+//			uid,
+//			upstream,
+//			chain,
+//			cfgSnap,
+//			false,
+//		)
+//		if err != nil {
+//			return nil, err
+//		}
+//
+//		for _, cluster := range upstreamClusters {
+//			clusters = append(clusters, cluster)
+//		}
+//	}
+//
+//	// NOTE: Any time we skip an upstream below we MUST also skip that same
+//	// upstream in endpoints.go so that the sets of endpoints generated matches
+//	// the sets of clusters.
+//	for _, uid := range cfgSnap.ConnectProxy.PeeredUpstreamIDs() {
+//		upstream, skip := cfgSnap.ConnectProxy.GetUpstream(uid, &cfgSnap.ProxyID.EnterpriseMeta)
+//		if skip {
+//			continue
+//		}
+//
+//		peerMeta, found := cfgSnap.ConnectProxy.UpstreamPeerMeta(uid)
+//		if !found {
+//			s.Logger.Warn("failed to fetch upstream peering metadata for cluster", "uid", uid)
+//		}
+//		cfg := s.getAndModifyUpstreamConfigForPeeredListener(uid, upstream, peerMeta)
+//
+//		upstreamCluster, err := s.makeUpstreamClusterForPeerService(uid, cfg, peerMeta, cfgSnap)
+//		if err != nil {
+//			return nil, err
+//		}
+//		clusters = append(clusters, upstreamCluster)
+//	}
+//
+//	// add clusters for jwt-providers
+//	for _, prov := range cfgSnap.JWTProviders {
+//		//skip cluster creation for local providers
+//		if prov.JSONWebKeySet == nil || prov.JSONWebKeySet.Remote == nil {
+//			continue
+//		}
+//
+//		cluster, err := makeJWTProviderCluster(prov)
+//		if err != nil {
+//			s.Logger.Warn("failed to make jwt-provider cluster", "provider name", prov.Name, "error", err)
+//			continue
+//		}
+//
+//		clusters = append(clusters, cluster)
+//	}
+//
+//	for _, u := range cfgSnap.Proxy.Upstreams {
+//		if u.DestinationType != structs.UpstreamDestTypePreparedQuery {
+//			continue
+//		}
+//
+//		upstreamCluster, err := s.makeUpstreamClusterForPreparedQuery(u, cfgSnap)
+//		if err != nil {
+//			return nil, err
+//		}
+//		clusters = append(clusters, upstreamCluster)
+//	}
+//
+//	cfgSnap.Proxy.Expose.Finalize()
+//	paths := cfgSnap.Proxy.Expose.Paths
+//
+//	// Add service health checks to the list of paths to create clusters for if needed
+//	if cfgSnap.Proxy.Expose.Checks {
+//		psid := structs.NewServiceID(cfgSnap.Proxy.DestinationServiceID, &cfgSnap.ProxyID.EnterpriseMeta)
+//		for _, check := range cfgSnap.ConnectProxy.WatchedServiceChecks[psid] {
+//			p, err := parseCheckPath(check)
+//			if err != nil {
+//				s.Logger.Warn("failed to create cluster for", "check", check.CheckID, "error", err)
+//				continue
+//			}
+//			paths = append(paths, p)
+//		}
+//	}
+//
+//	// Create a new cluster if we need to expose a port that is different from the service port
+//	for _, path := range paths {
+//		if path.LocalPathPort == cfgSnap.Proxy.LocalServicePort {
+//			continue
+//		}
+//		c, err := s.makeAppCluster(cfgSnap, makeExposeClusterName(path.LocalPathPort), path.Protocol, path.LocalPathPort)
+//		if err != nil {
+//			s.Logger.Warn("failed to make local cluster", "path", path.Path, "error", err)
+//			continue
+//		}
+//		clusters = append(clusters, c)
+//	}
+//	return clusters, nil
+//}
+//
+//func makeJWTProviderCluster(p *structs.JWTProviderConfigEntry) (*envoy_cluster_v3.Cluster, error) {
+//	if p.JSONWebKeySet == nil || p.JSONWebKeySet.Remote == nil {
+//		return nil, fmt.Errorf("cannot create JWKS cluster for non-remote JWKS. Provider Name: %s", p.Name)
+//	}
+//	hostname, scheme, port, err := parseJWTRemoteURL(p.JSONWebKeySet.Remote.URI)
+//	if err != nil {
+//		return nil, err
+//	}
+//
+//	cluster := &envoy_cluster_v3.Cluster{
+//		Name:                 makeJWKSClusterName(p.Name),
+//		ClusterDiscoveryType: makeJWKSDiscoveryClusterType(p.JSONWebKeySet.Remote),
+//		LoadAssignment: &envoy_endpoint_v3.ClusterLoadAssignment{
+//			ClusterName: makeJWKSClusterName(p.Name),
+//			Endpoints: []*envoy_endpoint_v3.LocalityLbEndpoints{
+//				{
+//					LbEndpoints: []*envoy_endpoint_v3.LbEndpoint{
+//						makeEndpoint(hostname, port),
+//					},
+//				},
+//			},
+//		},
+//	}
+//
+//	if c := p.JSONWebKeySet.Remote.JWKSCluster; c != nil {
+//		connectTimeout := int64(c.ConnectTimeout / time.Second)
+//		if connectTimeout > 0 {
+//			cluster.ConnectTimeout = &durationpb.Duration{Seconds: connectTimeout}
+//		}
+//	}
+//
+//	if scheme == "https" {
+//		jwksTLSContext, err := makeUpstreamTLSTransportSocket(
+//			&envoy_tls_v3.UpstreamTlsContext{
+//				CommonTlsContext: &envoy_tls_v3.CommonTlsContext{
+//					ValidationContextType: &envoy_tls_v3.CommonTlsContext_ValidationContext{
+//						ValidationContext: makeJWTCertValidationContext(p.JSONWebKeySet.Remote.JWKSCluster),
+//					},
+//				},
+//			},
+//		)
+//		if err != nil {
+//			return nil, err
+//		}
+//
+//		cluster.TransportSocket = jwksTLSContext
+//	}
+//	return cluster, nil
+//}
+//
+//func makeJWKSDiscoveryClusterType(r *structs.RemoteJWKS) *envoy_cluster_v3.Cluster_Type {
+//	ct := &envoy_cluster_v3.Cluster_Type{}
+//	if r == nil || r.JWKSCluster == nil {
+//		return ct
+//	}
+//
+//	switch r.JWKSCluster.DiscoveryType {
+//	case structs.DiscoveryTypeStatic:
+//		ct.Type = envoy_cluster_v3.Cluster_STATIC
+//	case structs.DiscoveryTypeLogicalDNS:
+//		ct.Type = envoy_cluster_v3.Cluster_LOGICAL_DNS
+//	case structs.DiscoveryTypeEDS:
+//		ct.Type = envoy_cluster_v3.Cluster_EDS
+//	case structs.DiscoveryTypeOriginalDST:
+//		ct.Type = envoy_cluster_v3.Cluster_ORIGINAL_DST
+//	case structs.DiscoveryTypeStrictDNS:
+//		fallthrough // default case so uses the default option
+//	default:
+//		ct.Type = envoy_cluster_v3.Cluster_STRICT_DNS
+//	}
+//	return ct
+//}
+//
+//func makeJWTCertValidationContext(p *structs.JWKSCluster) *envoy_tls_v3.CertificateValidationContext {
+//	vc := &envoy_tls_v3.CertificateValidationContext{}
+//	if p == nil || p.TLSCertificates == nil {
+//		return vc
+//	}
+//
+//	if tc := p.TLSCertificates.TrustedCA; tc != nil {
+//		vc.TrustedCa = &envoy_core_v3.DataSource{}
+//		if tc.Filename != "" {
+//			vc.TrustedCa.Specifier = &envoy_core_v3.DataSource_Filename{
+//				Filename: tc.Filename,
+//			}
+//		}
+//
+//		if tc.EnvironmentVariable != "" {
+//			vc.TrustedCa.Specifier = &envoy_core_v3.DataSource_EnvironmentVariable{
+//				EnvironmentVariable: tc.EnvironmentVariable,
+//			}
+//		}
+//
+//		if tc.InlineString != "" {
+//			vc.TrustedCa.Specifier = &envoy_core_v3.DataSource_InlineString{
+//				InlineString: tc.InlineString,
+//			}
+//		}
+//
+//		if len(tc.InlineBytes) > 0 {
+//			vc.TrustedCa.Specifier = &envoy_core_v3.DataSource_InlineBytes{
+//				InlineBytes: tc.InlineBytes,
+//			}
+//		}
+//	}
+//
+//	if pi := p.TLSCertificates.CaCertificateProviderInstance; pi != nil {
+//		vc.CaCertificateProviderInstance = &envoy_tls_v3.CertificateProviderPluginInstance{}
+//		if pi.InstanceName != "" {
+//			vc.CaCertificateProviderInstance.InstanceName = pi.InstanceName
+//		}
+//
+//		if pi.CertificateName != "" {
+//			vc.CaCertificateProviderInstance.CertificateName = pi.CertificateName
+//		}
+//	}
+//
+//	return vc
+//}
+//
+//// parseJWTRemoteURL splits the URI into domain, scheme and port.
+//// It will default to port 80 for http and 443 for https for any
+//// URI that does not specify a port.
+//func parseJWTRemoteURL(uri string) (string, string, int, error) {
+//	u, err := url.ParseRequestURI(uri)
+//	if err != nil {
+//		return "", "", 0, err
+//	}
+//
+//	var port int
+//	if u.Port() != "" {
+//		port, err = strconv.Atoi(u.Port())
+//		if err != nil {
+//			return "", "", port, err
+//		}
+//	}
+//
+//	if port == 0 {
+//		port = 80
+//		if u.Scheme == "https" {
+//			port = 443
+//		}
+//	}
+//
+//	return u.Hostname(), u.Scheme, port, nil
+//}
 
 func makeExposeClusterName(destinationPort int) string {
 	return fmt.Sprintf("exposed_cluster_%d", destinationPort)
 }
 
-// In transparent proxy mode there are potentially multiple passthrough clusters added.
-// The first is for destinations outside of Consul's catalog. This is for a plain TCP proxy.
-// All of these use Envoy's ORIGINAL_DST listener filter, which forwards to the original
-// destination address (before the iptables redirection).
-// The rest are for destinations inside the mesh, which require certificates for mTLS.
-func makePassthroughClusters(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
-	// This size is an upper bound.
-	clusters := make([]proto.Message, 0, len(cfgSnap.ConnectProxy.PassthroughUpstreams)+1)
-
-	if meshConf := cfgSnap.MeshConfig(); meshConf == nil ||
-		!meshConf.TransparentProxy.MeshDestinationsOnly {
-
-		clusters = append(clusters, &envoy_cluster_v3.Cluster{
-			Name: constants.OriginalDestinationClusterName,
-			ClusterDiscoveryType: &envoy_cluster_v3.Cluster_Type{
-				Type: envoy_cluster_v3.Cluster_ORIGINAL_DST,
-			},
-			LbPolicy:       envoy_cluster_v3.Cluster_CLUSTER_PROVIDED,
-			ConnectTimeout: durationpb.New(5 * time.Second),
-		})
-	}
-
-	for uid, chain := range cfgSnap.ConnectProxy.DiscoveryChain {
-		targetMap, ok := cfgSnap.ConnectProxy.PassthroughUpstreams[uid]
-		if !ok {
-			continue
-		}
-
-		for targetID := range targetMap {
-			uid := proxycfg.NewUpstreamIDFromTargetID(targetID)
-
-			sni := connect.ServiceSNI(
-				uid.Name, "", uid.NamespaceOrDefault(), uid.PartitionOrDefault(), cfgSnap.Datacenter, cfgSnap.Roots.TrustDomain)
-
-			// Prefixed with passthrough to distinguish from non-passthrough clusters for the same upstream.
-			name := "passthrough~" + sni
-
-			c := envoy_cluster_v3.Cluster{
-				Name: name,
-				ClusterDiscoveryType: &envoy_cluster_v3.Cluster_Type{
-					Type: envoy_cluster_v3.Cluster_ORIGINAL_DST,
-				},
-				LbPolicy: envoy_cluster_v3.Cluster_CLUSTER_PROVIDED,
-
-				ConnectTimeout: durationpb.New(5 * time.Second),
-			}
-
-			if discoTarget, ok := chain.Targets[targetID]; ok && discoTarget.ConnectTimeout > 0 {
-				c.ConnectTimeout = durationpb.New(discoTarget.ConnectTimeout)
-			}
-
-			transportSocket, err := makeMTLSTransportSocket(cfgSnap, uid, sni)
-			if err != nil {
-				return nil, err
-			}
-			c.TransportSocket = transportSocket
-			clusters = append(clusters, &c)
-		}
-	}
-
-	err := cfgSnap.ConnectProxy.DestinationsUpstream.ForEachKeyE(func(uid proxycfg.UpstreamID) error {
-		svcConfig, ok := cfgSnap.ConnectProxy.DestinationsUpstream.Get(uid)
-		if !ok || svcConfig.Destination == nil {
-			return nil
-		}
-
-		// One Cluster per Destination Address
-		for _, address := range svcConfig.Destination.Addresses {
-			name := clusterNameForDestination(cfgSnap, uid.Name, address, uid.NamespaceOrDefault(), uid.PartitionOrDefault())
-
-			c := envoy_cluster_v3.Cluster{
-				Name:           name,
-				AltStatName:    name,
-				ConnectTimeout: durationpb.New(5 * time.Second),
-				CommonLbConfig: &envoy_cluster_v3.Cluster_CommonLbConfig{
-					HealthyPanicThreshold: &envoy_type_v3.Percent{
-						Value: 0, // disable panic threshold
-					},
-				},
-				ClusterDiscoveryType: &envoy_cluster_v3.Cluster_Type{Type: envoy_cluster_v3.Cluster_EDS},
-				EdsClusterConfig: &envoy_cluster_v3.Cluster_EdsClusterConfig{
-					EdsConfig: &envoy_core_v3.ConfigSource{
-						ResourceApiVersion: envoy_core_v3.ApiVersion_V3,
-						ConfigSourceSpecifier: &envoy_core_v3.ConfigSource_Ads{
-							Ads: &envoy_core_v3.AggregatedConfigSource{},
-						},
-					},
-				},
-				// Endpoints are managed separately by EDS
-				// Having an empty config enables outlier detection with default config.
-				OutlierDetection: &envoy_cluster_v3.OutlierDetection{},
-			}
-
-			// Use the cluster name as the SNI to match on in the terminating gateway
-			transportSocket, err := makeMTLSTransportSocket(cfgSnap, uid, name)
-			if err != nil {
-				return err
-			}
-			c.TransportSocket = transportSocket
-			clusters = append(clusters, &c)
-		}
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	return clusters, nil
-}
-
-func makeMTLSTransportSocket(cfgSnap *proxycfg.ConfigSnapshot, uid proxycfg.UpstreamID, sni string) (*envoy_core_v3.TransportSocket, error) {
-	spiffeID := connect.SpiffeIDService{
-		Host:       cfgSnap.Roots.TrustDomain,
-		Partition:  uid.PartitionOrDefault(),
-		Namespace:  uid.NamespaceOrDefault(),
-		Datacenter: cfgSnap.Datacenter,
-		Service:    uid.Name,
-	}
-
-	commonTLSContext := makeCommonTLSContext(
-		cfgSnap.Leaf(),
-		cfgSnap.RootPEMs(),
-		makeTLSParametersFromProxyTLSConfig(cfgSnap.MeshConfigTLSOutgoing()),
-	)
-	err := injectSANMatcher(commonTLSContext, spiffeID.URI().String())
-	if err != nil {
-		return nil, fmt.Errorf("failed to inject SAN matcher rules for cluster %q: %v", sni, err)
-	}
-	tlsContext := envoy_tls_v3.UpstreamTlsContext{
-		CommonTlsContext: commonTLSContext,
-		Sni:              sni,
-	}
-	transportSocket, err := makeUpstreamTLSTransportSocket(&tlsContext)
-	if err != nil {
-		return nil, err
-	}
-	return transportSocket, nil
-}
+//// In transparent proxy mode there are potentially multiple passthrough clusters added.
+//// The first is for destinations outside of Consul's catalog. This is for a plain TCP proxy.
+//// All of these use Envoy's ORIGINAL_DST listener filter, which forwards to the original
+//// destination address (before the iptables redirection).
+//// The rest are for destinations inside the mesh, which require certificates for mTLS.
+//func makePassthroughClusters(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
+//	// This size is an upper bound.
+//	clusters := make([]proto.Message, 0, len(cfgSnap.ConnectProxy.PassthroughUpstreams)+1)
+//
+//	if meshConf := cfgSnap.MeshConfig(); meshConf == nil ||
+//		!meshConf.TransparentProxy.MeshDestinationsOnly {
+//
+//		clusters = append(clusters, &envoy_cluster_v3.Cluster{
+//			Name: constants.OriginalDestinationClusterName,
+//			ClusterDiscoveryType: &envoy_cluster_v3.Cluster_Type{
+//				Type: envoy_cluster_v3.Cluster_ORIGINAL_DST,
+//			},
+//			LbPolicy:       envoy_cluster_v3.Cluster_CLUSTER_PROVIDED,
+//			ConnectTimeout: durationpb.New(5 * time.Second),
+//		})
+//	}
+//
+//	for uid, chain := range cfgSnap.ConnectProxy.DiscoveryChain {
+//		targetMap, ok := cfgSnap.ConnectProxy.PassthroughUpstreams[uid]
+//		if !ok {
+//			continue
+//		}
+//
+//		for targetID := range targetMap {
+//			uid := proxycfg.NewUpstreamIDFromTargetID(targetID)
+//
+//			sni := connect.ServiceSNI(
+//				uid.Name, "", uid.NamespaceOrDefault(), uid.PartitionOrDefault(), cfgSnap.Datacenter, cfgSnap.Roots.TrustDomain)
+//
+//			// Prefixed with passthrough to distinguish from non-passthrough clusters for the same upstream.
+//			name := "passthrough~" + sni
+//
+//			c := envoy_cluster_v3.Cluster{
+//				Name: name,
+//				ClusterDiscoveryType: &envoy_cluster_v3.Cluster_Type{
+//					Type: envoy_cluster_v3.Cluster_ORIGINAL_DST,
+//				},
+//				LbPolicy: envoy_cluster_v3.Cluster_CLUSTER_PROVIDED,
+//
+//				ConnectTimeout: durationpb.New(5 * time.Second),
+//			}
+//
+//			if discoTarget, ok := chain.Targets[targetID]; ok && discoTarget.ConnectTimeout > 0 {
+//				c.ConnectTimeout = durationpb.New(discoTarget.ConnectTimeout)
+//			}
+//
+//			transportSocket, err := makeMTLSTransportSocket(cfgSnap, uid, sni)
+//			if err != nil {
+//				return nil, err
+//			}
+//			c.TransportSocket = transportSocket
+//			clusters = append(clusters, &c)
+//		}
+//	}
+//
+//	err := cfgSnap.ConnectProxy.DestinationsUpstream.ForEachKeyE(func(uid proxycfg.UpstreamID) error {
+//		svcConfig, ok := cfgSnap.ConnectProxy.DestinationsUpstream.Get(uid)
+//		if !ok || svcConfig.Destination == nil {
+//			return nil
+//		}
+//
+//		// One Cluster per Destination Address
+//		for _, address := range svcConfig.Destination.Addresses {
+//			name := clusterNameForDestination(cfgSnap, uid.Name, address, uid.NamespaceOrDefault(), uid.PartitionOrDefault())
+//
+//			c := envoy_cluster_v3.Cluster{
+//				Name:           name,
+//				AltStatName:    name,
+//				ConnectTimeout: durationpb.New(5 * time.Second),
+//				CommonLbConfig: &envoy_cluster_v3.Cluster_CommonLbConfig{
+//					HealthyPanicThreshold: &envoy_type_v3.Percent{
+//						Value: 0, // disable panic threshold
+//					},
+//				},
+//				ClusterDiscoveryType: &envoy_cluster_v3.Cluster_Type{Type: envoy_cluster_v3.Cluster_EDS},
+//				EdsClusterConfig: &envoy_cluster_v3.Cluster_EdsClusterConfig{
+//					EdsConfig: &envoy_core_v3.ConfigSource{
+//						ResourceApiVersion: envoy_core_v3.ApiVersion_V3,
+//						ConfigSourceSpecifier: &envoy_core_v3.ConfigSource_Ads{
+//							Ads: &envoy_core_v3.AggregatedConfigSource{},
+//						},
+//					},
+//				},
+//				// Endpoints are managed separately by EDS
+//				// Having an empty config enables outlier detection with default config.
+//				OutlierDetection: &envoy_cluster_v3.OutlierDetection{},
+//			}
+//
+//			// Use the cluster name as the SNI to match on in the terminating gateway
+//			transportSocket, err := makeMTLSTransportSocket(cfgSnap, uid, name)
+//			if err != nil {
+//				return err
+//			}
+//			c.TransportSocket = transportSocket
+//			clusters = append(clusters, &c)
+//		}
+//		return nil
+//	})
+//	if err != nil {
+//		return nil, err
+//	}
+//
+//	return clusters, nil
+//}
+//
+//func makeMTLSTransportSocket(cfgSnap *proxycfg.ConfigSnapshot, uid proxycfg.UpstreamID, sni string) (*envoy_core_v3.TransportSocket, error) {
+//	spiffeID := connect.SpiffeIDService{
+//		Host:       cfgSnap.Roots.TrustDomain,
+//		Partition:  uid.PartitionOrDefault(),
+//		Namespace:  uid.NamespaceOrDefault(),
+//		Datacenter: cfgSnap.Datacenter,
+//		Service:    uid.Name,
+//	}
+//
+//	commonTLSContext := makeCommonTLSContext(
+//		cfgSnap.Leaf(),
+//		cfgSnap.RootPEMs(),
+//		makeTLSParametersFromProxyTLSConfig(cfgSnap.MeshConfigTLSOutgoing()),
+//	)
+//	err := injectSANMatcher(commonTLSContext, spiffeID.URI().String())
+//	if err != nil {
+//		return nil, fmt.Errorf("failed to inject SAN matcher rules for cluster %q: %v", sni, err)
+//	}
+//	tlsContext := envoy_tls_v3.UpstreamTlsContext{
+//		CommonTlsContext: commonTLSContext,
+//		Sni:              sni,
+//	}
+//	transportSocket, err := makeUpstreamTLSTransportSocket(&tlsContext)
+//	if err != nil {
+//		return nil, err
+//	}
+//	return transportSocket, nil
+//}
 
 func clusterNameForDestination(cfgSnap *proxycfg.ConfigSnapshot, name string, address string, namespace string, partition string) string {
 	name = destinationSpecificServiceName(name, address)
@@ -2058,11 +2039,10 @@ func generatePeeredClusterName(uid proxycfg.UpstreamID, tb *pbpeering.PeeringTru
 	}, ".")
 }
 
-type targetClusterData struct {
-	targetID    string
-	clusterName string
-}
-
+//	type targetClusterData struct {
+//		targetID    string
+//		clusterName string
+//	}
 func (s *ResourceGenerator) getTargetClusterName(upstreamsSnapshot *proxycfg.ConfigSnapshotUpstreams, chain *structs.CompiledDiscoveryChain, tid string, forMeshGateway bool, failover bool) string {
 	target := chain.Targets[tid]
 	clusterName := target.Name
@@ -2081,7 +2061,7 @@ func (s *ResourceGenerator) getTargetClusterName(upstreamsSnapshot *proxycfg.Con
 
 		clusterName = generatePeeredClusterName(targetUID, tbs)
 	}
-	clusterName = CustomizeClusterName(clusterName, chain)
+	clusterName = naming.CustomizeClusterName(clusterName, chain)
 	if failover {
 		clusterName = xdscommon.FailoverClusterNamePrefix + clusterName
 	}

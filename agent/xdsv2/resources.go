@@ -5,6 +5,7 @@ package xdsv2
 
 import (
 	"fmt"
+
 	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1"
 	"github.com/hashicorp/go-hclog"
 	"google.golang.org/protobuf/proto"
@@ -15,15 +16,22 @@ import (
 // ResourceGenerator is associated with a single gRPC stream and creates xDS
 // resources for a single client.
 type ResourceGenerator struct {
-	Logger        hclog.Logger
+	Logger hclog.Logger
+	//CfgFetcher     configfetcher.ConfigFetcher
+	IncrementalXDS bool
+
 	ProxyFeatures xdscommon.SupportedProxyFeatures
 }
 
 func NewResourceGenerator(
 	logger hclog.Logger,
+	//cfgFetcher configfetcher.ConfigFetcher,
+	incrementalXDS bool,
 ) *ResourceGenerator {
 	return &ResourceGenerator{
 		Logger: logger,
+		//CfgFetcher:     cfgFetcher,
+		IncrementalXDS: incrementalXDS,
 	}
 }
 
@@ -46,7 +54,14 @@ func (g *ResourceGenerator) AllResourcesFromIR(proxyState *pbmesh.ProxyState) (m
 
 func (pr *ProxyResources) generateXDSResources() error {
 	listeners := make([]proto.Message, 0)
+	clusters := make([]proto.Message, 0)
 	routes := make([]proto.Message, 0)
+	endpoints := make([]proto.Message, 0)
+
+	pr.envoyResources[xdscommon.ListenerType] = listeners
+	pr.envoyResources[xdscommon.ClusterType] = clusters
+	pr.envoyResources[xdscommon.RouteType] = routes
+	pr.envoyResources[xdscommon.EndpointType] = endpoints
 
 	for _, l := range pr.proxyState.Listeners {
 		protoListener, err := pr.makeListener(l)

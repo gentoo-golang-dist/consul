@@ -4,7 +4,7 @@
 //go:build linux
 // +build linux
 
-package platform
+package kernelsupport
 
 import (
 	"fmt"
@@ -20,7 +20,7 @@ var (
 	ipv6SupportedErr error
 )
 
-func SupportsIPv6() (bool, error) {
+func KernelSupportsIPv6() (bool, error) {
 	ipv6SupportOnce.Do(func() {
 		ipv6Supported, ipv6SupportedErr = checkIfKernelSupportsIPv6()
 	})
