@@ -2,12 +2,12 @@ package xdsv2
 
 import (
 	"fmt"
-	"sort"
 	"strconv"
 
 	envoy_core_v3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	envoy_listener_v3 "github.com/envoyproxy/go-control-plane/envoy/config/listener/v3"
 	envoy_rbac_v3 "github.com/envoyproxy/go-control-plane/envoy/config/rbac/v3"
+	envoy_route_v3 "github.com/envoyproxy/go-control-plane/envoy/config/route/v3"
 	envoy_grpc_http1_bridge_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/grpc_http1_bridge/v3"
 	envoy_grpc_stats_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/grpc_stats/v3"
 	envoy_http_router_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/router/v3"
@@ -22,14 +22,13 @@ import (
 	envoy_tls_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/transport_sockets/tls/v3"
 	envoy_matcher_v3 "github.com/envoyproxy/go-control-plane/envoy/type/matcher/v3"
 	envoy_type_v3 "github.com/envoyproxy/go-control-plane/envoy/type/v3"
+	"github.com/hashicorp/consul/envoyextensions/xdscommon"
+	"github.com/hashicorp/consul/lib"
+	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/wrapperspb"
-
-	"github.com/hashicorp/consul/envoyextensions/xdscommon"
-	"github.com/hashicorp/consul/lib"
-	"github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1/pbproxystate"
 )
 
 const (
@@ -40,16 +39,16 @@ const (
 	envoyHttpConnectionManagerFilterName       = "envoy.filters.network.http_connection_manager"
 )
 
-func (pr *ProxyResources) makeListener(listener *pbproxystate.Listener) (*envoy_listener_v3.Listener, error) {
+func (pr *ProxyResources) makeListener(listener *pbmesh.Listener) (*envoy_listener_v3.Listener, error) {
 	envoyListener := &envoy_listener_v3.Listener{}
 
 	// Listener Address
 	var address *envoy_core_v3.Address
 	switch listener.BindAddress.(type) {
-	case *pbproxystate.Listener_HostPort:
-		address = makeIpPortEnvoyAddress(listener.BindAddress.(*pbproxystate.Listener_HostPort))
-	case *pbproxystate.Listener_UnixSocket:
-		address = makeUnixSocketEnvoyAddress(listener.BindAddress.(*pbproxystate.Listener_UnixSocket))
+	case *pbmesh.Listener_IpPort:
+		address = makeIpPortEnvoyAddress(listener.BindAddress.(*pbmesh.Listener_IpPort))
+	case *pbmesh.Listener_UnixSocket:
+		address = makeUnixSocketEnvoyAddress(listener.BindAddress.(*pbmesh.Listener_UnixSocket))
 	default:
 		// This should be impossible to reach because we're using protobufs.
 		return nil, fmt.Errorf("invalid listener bind address type: %t", listener.BindAddress)
@@ -59,19 +58,16 @@ func (pr *ProxyResources) makeListener(listener *pbproxystate.Listener) (*envoy_
 	// Listener Direction
 	var direction envoy_core_v3.TrafficDirection
 	switch listener.Direction {
-	case pbproxystate.Direction_DIRECTION_OUTBOUND:
+	case pbmesh.Direction_DIRECTION_OUTBOUND:
 		direction = envoy_core_v3.TrafficDirection_OUTBOUND
-	case pbproxystate.Direction_DIRECTION_INBOUND:
+	case pbmesh.Direction_DIRECTION_INBOUND:
 		direction = envoy_core_v3.TrafficDirection_INBOUND
-	case pbproxystate.Direction_DIRECTION_UNSPECIFIED:
+	case pbmesh.Direction_DIRECTION_UNSPECIFIED:
 		direction = envoy_core_v3.TrafficDirection_UNSPECIFIED
 	default:
 		return nil, fmt.Errorf("no direction for listener %+v", listener.Name)
 	}
 	envoyListener.TrafficDirection = direction
-
-	// Before creating the filter chains, sort routers by match to avoid draining if the list is provided out of order.
-	sortRouters(listener.Routers)
 
 	// Listener filter chains
 	for _, r := range listener.Routers {
@@ -99,10 +95,7 @@ func (pr *ProxyResources) makeListener(listener *pbproxystate.Listener) (*envoy_
 		envoyListener.ListenerFilters = append(envoyListener.ListenerFilters, listenerFilter)
 	}
 
-	err := addEnvoyListenerConnectionBalanceConfig(listener.BalanceConnections, envoyListener)
-	if err != nil {
-		return nil, err
-	}
+	addEnvoyListenerConnectionBalanceConfig(listener.BalanceConnections, envoyListener)
 
 	envoyListener.Name = listener.Name
 	envoyListener.Address = address
@@ -120,36 +113,34 @@ func makeEnvoyConnectionLimitFilter(maxInboundConns uint64) (*envoy_listener_v3.
 	return makeEnvoyFilter("envoy.filters.network.connection_limit", cfg)
 }
 
-func addEnvoyListenerConnectionBalanceConfig(balanceType pbproxystate.BalanceConnections, listener *envoy_listener_v3.Listener) error {
+func addEnvoyListenerConnectionBalanceConfig(balanceType pbmesh.BalanceConnections, listener *envoy_listener_v3.Listener) {
 	switch balanceType {
-	case pbproxystate.BalanceConnections_BALANCE_CONNECTIONS_DEFAULT:
+	case pbmesh.BalanceConnections_BALANCE_CONNECTIONS_DEFAULT:
 		// Default with no balancing.
-		return nil
-	case pbproxystate.BalanceConnections_BALANCE_CONNECTIONS_EXACT:
+	case pbmesh.BalanceConnections_BALANCE_CONNECTIONS_EXACT:
 		listener.ConnectionBalanceConfig = &envoy_listener_v3.Listener_ConnectionBalanceConfig{
 			BalanceType: &envoy_listener_v3.Listener_ConnectionBalanceConfig_ExactBalance_{},
 		}
-		return nil
 	default:
-		// This should be impossible using protobufs.
-		return fmt.Errorf("unsupported connection balance option: %+v", balanceType)
+		// TODO: add logging
+		//s.Logger.Warn("ignoring invalid connection balance option", "value", balanceType)
 	}
 }
 
-func makeIpPortEnvoyAddress(address *pbproxystate.Listener_HostPort) *envoy_core_v3.Address {
+func makeIpPortEnvoyAddress(address *pbmesh.Listener_IpPort) *envoy_core_v3.Address {
 	return &envoy_core_v3.Address{
 		Address: &envoy_core_v3.Address_SocketAddress{
 			SocketAddress: &envoy_core_v3.SocketAddress{
-				Address: address.HostPort.Host,
+				Address: address.IpPort.Ip,
 				PortSpecifier: &envoy_core_v3.SocketAddress_PortValue{
-					PortValue: address.HostPort.Port,
+					PortValue: address.IpPort.Port,
 				},
 			},
 		},
 	}
 }
 
-func makeUnixSocketEnvoyAddress(address *pbproxystate.Listener_UnixSocket) *envoy_core_v3.Address {
+func makeUnixSocketEnvoyAddress(address *pbmesh.Listener_UnixSocket) *envoy_core_v3.Address {
 	modeInt, err := strconv.ParseUint(address.UnixSocket.Mode, 0, 32)
 	if err != nil {
 		modeInt = 0
@@ -164,7 +155,7 @@ func makeUnixSocketEnvoyAddress(address *pbproxystate.Listener_UnixSocket) *envo
 	}
 }
 
-func (pr *ProxyResources) makeEnvoyListenerFilterChain(router *pbproxystate.Router) (*envoy_listener_v3.FilterChain, error) {
+func (pr *ProxyResources) makeEnvoyListenerFilterChain(router *pbmesh.Router) (*envoy_listener_v3.FilterChain, error) {
 	envoyFilterChain := &envoy_listener_v3.FilterChain{}
 
 	if router == nil {
@@ -180,14 +171,14 @@ func (pr *ProxyResources) makeEnvoyListenerFilterChain(router *pbproxystate.Rout
 	// Router Destination
 	var envoyFilters []*envoy_listener_v3.Filter
 	switch router.Destination.(type) {
-	case *pbproxystate.Router_L4:
-		l4Filters, err := pr.makeEnvoyResourcesForL4Destination(router.Destination.(*pbproxystate.Router_L4))
+	case *pbmesh.Router_L4:
+		l4Filters, err := pr.makeEnvoyResourcesForL4Destination(router.Destination.(*pbmesh.Router_L4))
 		if err != nil {
 			return nil, err
 		}
 		envoyFilters = append(envoyFilters, l4Filters...)
-	case *pbproxystate.Router_L7:
-		l7 := router.Destination.(*pbproxystate.Router_L7)
+	case *pbmesh.Router_L7:
+		l7 := router.Destination.(*pbmesh.Router_L7)
 		l7Filters, err := pr.makeEnvoyResourcesForL7Destination(l7)
 		if err != nil {
 			return nil, err
@@ -198,8 +189,8 @@ func (pr *ProxyResources) makeEnvoyListenerFilterChain(router *pbproxystate.Rout
 			router.InboundTls.AlpnProtocols = getAlpnProtocols(l7.L7.Protocol)
 		}
 		envoyFilters = append(envoyFilters, l7Filters...)
-	case *pbproxystate.Router_Sni:
-		sniFilters, err := pr.makeEnvoyResourcesForSNIDestination(router.Destination.(*pbproxystate.Router_Sni))
+	case *pbmesh.Router_Sni:
+		sniFilters, err := pr.makeEnvoyResourcesForSNIDestination(router.Destination.(*pbmesh.Router_Sni))
 		if err != nil {
 			return nil, err
 		}
@@ -221,7 +212,7 @@ func (pr *ProxyResources) makeEnvoyListenerFilterChain(router *pbproxystate.Rout
 	return envoyFilterChain, err
 }
 
-func makeEnvoyFilterChainMatch(routerMatch *pbproxystate.Match) *envoy_listener_v3.FilterChainMatch {
+func makeEnvoyFilterChainMatch(routerMatch *pbmesh.Match) *envoy_listener_v3.FilterChainMatch {
 	var envoyFilterChainMatch *envoy_listener_v3.FilterChainMatch
 	if routerMatch != nil {
 		envoyFilterChainMatch = &envoy_listener_v3.FilterChainMatch{}
@@ -229,15 +220,14 @@ func makeEnvoyFilterChainMatch(routerMatch *pbproxystate.Match) *envoy_listener_
 		envoyFilterChainMatch.DestinationPort = routerMatch.DestinationPort
 
 		if len(routerMatch.ServerNames) > 0 {
-			var serverNames []string
+			serverNames := make([]string, 0)
 			for _, n := range routerMatch.ServerNames {
 				serverNames = append(serverNames, n)
 			}
 			envoyFilterChainMatch.ServerNames = serverNames
 		}
 		if len(routerMatch.PrefixRanges) > 0 {
-			sortPrefixRanges(routerMatch.PrefixRanges)
-			var ranges []*envoy_core_v3.CidrRange
+			ranges := make([]*envoy_core_v3.CidrRange, 0)
 			for _, r := range routerMatch.PrefixRanges {
 				cidrRange := &envoy_core_v3.CidrRange{
 					PrefixLen:     r.PrefixLen,
@@ -248,7 +238,7 @@ func makeEnvoyFilterChainMatch(routerMatch *pbproxystate.Match) *envoy_listener_
 			envoyFilterChainMatch.PrefixRanges = ranges
 		}
 		if len(routerMatch.SourcePrefixRanges) > 0 {
-			var ranges []*envoy_core_v3.CidrRange
+			ranges := make([]*envoy_core_v3.CidrRange, 0)
 			for _, r := range routerMatch.SourcePrefixRanges {
 				cidrRange := &envoy_core_v3.CidrRange{
 					PrefixLen:     r.PrefixLen,
@@ -262,7 +252,7 @@ func makeEnvoyFilterChainMatch(routerMatch *pbproxystate.Match) *envoy_listener_
 	return envoyFilterChainMatch
 }
 
-func (pr *ProxyResources) makeEnvoyResourcesForSNIDestination(sni *pbproxystate.Router_Sni) ([]*envoy_listener_v3.Filter, error) {
+func (pr *ProxyResources) makeEnvoyResourcesForSNIDestination(sni *pbmesh.Router_Sni) ([]*envoy_listener_v3.Filter, error) {
 	var envoyFilters []*envoy_listener_v3.Filter
 	sniFilter, err := makeEnvoyFilter("envoy.filters.network.sni_cluster", &envoy_sni_cluster_v3.SniCluster{})
 	if err != nil {
@@ -280,8 +270,9 @@ func (pr *ProxyResources) makeEnvoyResourcesForSNIDestination(sni *pbproxystate.
 	return envoyFilters, err
 }
 
-func (pr *ProxyResources) makeEnvoyResourcesForL4Destination(l4 *pbproxystate.Router_L4) ([]*envoy_listener_v3.Filter, error) {
-	err := pr.makeEnvoyClusterFromL4Destination(l4.L4.Name)
+func (pr *ProxyResources) makeEnvoyResourcesForL4Destination(l4 *pbmesh.Router_L4) ([]*envoy_listener_v3.Filter, error) {
+	// TODO(proxystate): In a future PR this will create clusters and add it to ProxyResources.proxyState
+	err := pr.makeCluster(l4.L4.Name)
 	if err != nil {
 		return nil, err
 	}
@@ -289,7 +280,15 @@ func (pr *ProxyResources) makeEnvoyResourcesForL4Destination(l4 *pbproxystate.Ro
 	return envoyFilters, err
 }
 
-func (pr *ProxyResources) makeEnvoyResourcesForL7Destination(l7 *pbproxystate.Router_L7) ([]*envoy_listener_v3.Filter, error) {
+func (pr *ProxyResources) makeCluster(name string) error {
+	return nil
+}
+
+func (pr *ProxyResources) makeEnvoyResourcesForL7Destination(l7 *pbmesh.Router_L7) ([]*envoy_listener_v3.Filter, error) {
+
+	// todo: how do we know whether to insert a static route or not in the l7 destination?
+	//if staticRouteConfig, ok := pr.proxyState.Routes[l7.L7.Name]; !ok {
+	//	return nil, fmt.Errorf("route is not found in the route map")
 	envoyFilters, err := pr.makeL7Filters(l7.L7)
 	if err != nil {
 		return nil, err
@@ -297,25 +296,36 @@ func (pr *ProxyResources) makeEnvoyResourcesForL7Destination(l7 *pbproxystate.Ro
 	return envoyFilters, err
 }
 
-func getAlpnProtocols(protocol pbproxystate.L7Protocol) []string {
+func (pr *ProxyResources) makeRoute(name string) (*envoy_route_v3.RouteConfiguration, error) {
+	// TODO(proxystate): This should eventually add routes to ProxyResources
+	_, ok := pr.proxyState.Routes[name]
+	if !ok {
+		// This should not happen with a valid proxy state.
+		return nil, fmt.Errorf("could not find route in ProxyState: %s", name)
+
+	}
+	return nil, nil
+}
+
+func getAlpnProtocols(protocol pbmesh.L7Protocol) []string {
 	var alpnProtocols []string
 
 	switch protocol {
-	case pbproxystate.L7Protocol_L7_PROTOCOL_GRPC, pbproxystate.L7Protocol_L7_PROTOCOL_HTTP2:
+	case pbmesh.L7Protocol_L7_PROTOCOL_GRPC, pbmesh.L7Protocol_L7_PROTOCOL_HTTP2:
 		alpnProtocols = append(alpnProtocols, "h2", "http/1.1")
-	case pbproxystate.L7Protocol_L7_PROTOCOL_HTTP:
+	case pbmesh.L7Protocol_L7_PROTOCOL_HTTP:
 		alpnProtocols = append(alpnProtocols, "http/1.1")
 	}
 
 	return alpnProtocols
 }
 
-func makeL4Filters(l4 *pbproxystate.L4Destination) ([]*envoy_listener_v3.Filter, error) {
+func makeL4Filters(l4 *pbmesh.L4Destination) ([]*envoy_listener_v3.Filter, error) {
 	var envoyFilters []*envoy_listener_v3.Filter
 	if l4 != nil {
 		// Add rbac filter. RBAC filter needs to be added first so any
 		// unauthorized connections will get rejected.
-		// TODO(proxystate): Intentions will be added in the future.
+		// TODO(proxystate): Add logic for when there are intentions.
 		if l4.AddEmptyIntention {
 			rbacFilter, err := makeEmptyRBACNetworkFilter()
 			if err != nil {
@@ -359,25 +369,29 @@ func makeEmptyRBACNetworkFilter() (*envoy_listener_v3.Filter, error) {
 	return filter, nil
 }
 
-// TODO: Forward client cert details will be added as part of L7 listeners task.
-func (pr *ProxyResources) makeL7Filters(l7 *pbproxystate.L7Destination) ([]*envoy_listener_v3.Filter, error) {
+// TODO: http2 protocol options
+// TODO: forward client cert details
+// TODO: intentions
+// todo(ishustava): this should probably just be a route object instead of the private config type. Should route object contain
+//
+//	information about whether it's static or not?
+func (pr *ProxyResources) makeL7Filters(l7 *pbmesh.L7Destination) ([]*envoy_listener_v3.Filter, error) {
 	var envoyFilters []*envoy_listener_v3.Filter
 	var httpConnMgr *envoy_http_v3.HttpConnectionManager
 
-	if l7 != nil {
-		// TODO: Intentions will be added in the future.
-		if l7.MaxInboundConnections > 0 {
-			connLimitFilter, err := makeEnvoyConnectionLimitFilter(l7.MaxInboundConnections)
-			if err != nil {
-				return nil, err
-			}
-			envoyFilters = append(envoyFilters, connLimitFilter)
-		}
-		envoyHttpRouter, err := makeEnvoyHTTPFilter("envoy.filters.http.router", &envoy_http_router_v3.Router{})
+	if l7.MaxInboundConnections > 0 {
+		connLimitFilter, err := makeEnvoyConnectionLimitFilter(l7.MaxInboundConnections)
 		if err != nil {
 			return nil, err
 		}
+		envoyFilters = append(envoyFilters, connLimitFilter)
+	}
+	envoyHttpRouter, err := makeEnvoyHTTPFilter("envoy.filters.http.envoyRouter", &envoy_http_router_v3.Router{})
+	if err != nil {
+		return nil, err
+	}
 
+	if l7 != nil {
 		httpConnMgr = &envoy_http_v3.HttpConnectionManager{
 			StatPrefix: l7.StatPrefix,
 			CodecType:  envoy_http_v3.HttpConnectionManager_AUTO,
@@ -389,10 +403,6 @@ func (pr *ProxyResources) makeL7Filters(l7 *pbproxystate.L7Destination) ([]*envo
 				// explicitly propagates trace headers that indicate this should be
 				// sampled.
 				RandomSampling: &envoy_type_v3.Percent{Value: 0.0},
-			},
-			// Explicitly enable WebSocket upgrades for all HTTP listeners
-			UpgradeConfigs: []*envoy_http_v3.HttpConnectionManager_UpgradeConfig{
-				{UpgradeType: "websocket"},
 			},
 		}
 
@@ -422,13 +432,16 @@ func (pr *ProxyResources) makeL7Filters(l7 *pbproxystate.L7Destination) ([]*envo
 			}
 		}
 
+		// TODO: forward client cert details
+		// TODO: intentions
+
 		// Add http2 protocol options
-		if l7.Protocol == pbproxystate.L7Protocol_L7_PROTOCOL_HTTP2 || l7.Protocol == pbproxystate.L7Protocol_L7_PROTOCOL_GRPC {
+		if l7.Protocol == pbmesh.L7Protocol_L7_PROTOCOL_HTTP2 || l7.Protocol == pbmesh.L7Protocol_L7_PROTOCOL_GRPC {
 			httpConnMgr.Http2ProtocolOptions = &envoy_core_v3.Http2ProtocolOptions{}
 		}
 
 		// Add grpc envoy http filters.
-		if l7.Protocol == pbproxystate.L7Protocol_L7_PROTOCOL_GRPC {
+		if l7.Protocol == pbmesh.L7Protocol_L7_PROTOCOL_GRPC {
 			grpcHttp1Bridge, err := makeEnvoyHTTPFilter(
 				"envoy.filters.http.grpc_http1_bridge",
 				&envoy_grpc_http1_bridge_v3.Config{},
@@ -459,25 +472,26 @@ func (pr *ProxyResources) makeL7Filters(l7 *pbproxystate.L7Destination) ([]*envo
 			}, httpConnMgr.HttpFilters...)
 		}
 
-		httpFilter, err := makeEnvoyFilter(envoyHttpConnectionManagerFilterName, httpConnMgr)
-		if err != nil {
-			return nil, err
-		}
-		envoyFilters = append(envoyFilters, httpFilter)
 	}
+	httpFilter, err := makeEnvoyFilter(envoyHttpConnectionManagerFilterName, httpConnMgr)
+	if err != nil {
+		return nil, err
+	}
+	envoyFilters = append(envoyFilters, httpFilter)
 	return envoyFilters, nil
+
 }
 
-func (pr *ProxyResources) makeEnvoyTLSParameters(defaultParams *pbproxystate.TLSParameters, overrideParams *pbproxystate.TLSParameters) *envoy_tls_v3.TlsParameters {
+func (pr *ProxyResources) makeEnvoyTLSParameters(defaultParams *pbmesh.TLSParameters, overrideParams *pbmesh.TLSParameters) *envoy_tls_v3.TlsParameters {
 	tlsParams := &envoy_tls_v3.TlsParameters{}
 
 	if overrideParams != nil {
-		if overrideParams.MinVersion != pbproxystate.TLSVersion_TLS_VERSION_UNSPECIFIED {
+		if overrideParams.MinVersion != pbmesh.TLSVersion_TLS_VERSION_UNSPECIFIED {
 			if minVersion, ok := envoyTLSVersions[overrideParams.MinVersion]; ok {
 				tlsParams.TlsMinimumProtocolVersion = minVersion
 			}
 		}
-		if overrideParams.MaxVersion != pbproxystate.TLSVersion_TLS_VERSION_UNSPECIFIED {
+		if overrideParams.MaxVersion != pbmesh.TLSVersion_TLS_VERSION_UNSPECIFIED {
 			if maxVersion, ok := envoyTLSVersions[overrideParams.MaxVersion]; ok {
 				tlsParams.TlsMaximumProtocolVersion = maxVersion
 			}
@@ -489,12 +503,12 @@ func (pr *ProxyResources) makeEnvoyTLSParameters(defaultParams *pbproxystate.TLS
 	}
 
 	if defaultParams != nil {
-		if defaultParams.MinVersion != pbproxystate.TLSVersion_TLS_VERSION_UNSPECIFIED {
+		if defaultParams.MinVersion != pbmesh.TLSVersion_TLS_VERSION_UNSPECIFIED {
 			if minVersion, ok := envoyTLSVersions[defaultParams.MinVersion]; ok {
 				tlsParams.TlsMinimumProtocolVersion = minVersion
 			}
 		}
-		if defaultParams.MaxVersion != pbproxystate.TLSVersion_TLS_VERSION_UNSPECIFIED {
+		if defaultParams.MaxVersion != pbmesh.TLSVersion_TLS_VERSION_UNSPECIFIED {
 			if maxVersion, ok := envoyTLSVersions[defaultParams.MaxVersion]; ok {
 				tlsParams.TlsMaximumProtocolVersion = maxVersion
 			}
@@ -509,7 +523,7 @@ func (pr *ProxyResources) makeEnvoyTLSParameters(defaultParams *pbproxystate.TLS
 
 }
 
-func (pr *ProxyResources) makeEnvoyTransportSocket(ts *pbproxystate.TransportSocket) (*envoy_core_v3.TransportSocket, error) {
+func (pr *ProxyResources) makeEnvoyTransportSocket(ts *pbmesh.TransportSocket) (*envoy_core_v3.TransportSocket, error) {
 	if ts == nil {
 		return nil, nil
 	}
@@ -517,7 +531,7 @@ func (pr *ProxyResources) makeEnvoyTransportSocket(ts *pbproxystate.TransportSoc
 
 	// Create connection TLS. Listeners should only look at inbound TLS.
 	switch ts.ConnectionTls.(type) {
-	case *pbproxystate.TransportSocket_InboundMesh:
+	case *pbmesh.TransportSocket_InboundMesh:
 		downstreamContext := &envoy_tls_v3.DownstreamTlsContext{}
 		downstreamContext.CommonTlsContext = commonTLSContext
 		// Set TLS Parameters.
@@ -531,7 +545,7 @@ func (pr *ProxyResources) makeEnvoyTransportSocket(ts *pbproxystate.TransportSoc
 			// if tls is nil but connection tls is provided, then the proxy state is misconfigured
 			return nil, fmt.Errorf("proxyState.Tls is required to generate router's transport socket")
 		}
-		im := ts.ConnectionTls.(*pbproxystate.TransportSocket_InboundMesh).InboundMesh
+		im := ts.ConnectionTls.(*pbmesh.TransportSocket_InboundMesh).InboundMesh
 		leaf, ok := pr.proxyState.LeafCertificates[im.IdentityKey]
 		if !ok {
 			return nil, fmt.Errorf("failed to create transport socket: leaf certificate %q not found", im.IdentityKey)
@@ -565,13 +579,18 @@ func (pr *ProxyResources) makeEnvoyTransportSocket(ts *pbproxystate.TransportSoc
 			}
 
 			for _, peerName := range im.ValidationContext.TrustBundlePeerNameKeys {
+				// Look up the trust domain in the map
+				trustDomain, ok := pr.proxyState.Tls.TrustDomains[peerName]
+				if !ok {
+					return nil, fmt.Errorf("failed to create transport socket: provided bundle name does not exist in trust domain map: %s", peerName)
+				}
 				// Look up the trust bundle ca in the map.
 				tb, ok := pr.proxyState.TrustBundles[peerName]
 				if !ok {
 					return nil, fmt.Errorf("failed to create transport socket: provided bundle name does not exist in trust bundle map: %s", peerName)
 				}
 				cfg.TrustDomains = append(cfg.TrustDomains, &envoy_tls_v3.SPIFFECertValidatorConfig_TrustDomain{
-					Name: tb.TrustDomain,
+					Name: trustDomain,
 					TrustBundle: &envoy_core_v3.DataSource{
 						Specifier: &envoy_core_v3.DataSource_InlineString{
 							InlineString: RootPEMsAsString(tb.Roots),
@@ -579,8 +598,6 @@ func (pr *ProxyResources) makeEnvoyTransportSocket(ts *pbproxystate.TransportSoc
 					},
 				})
 			}
-			// Sort the trust domains so the output is stable.
-			sortTrustDomains(cfg.TrustDomains)
 
 			spiffeConfig, err := anypb.New(cfg)
 			if err != nil {
@@ -603,14 +620,14 @@ func (pr *ProxyResources) makeEnvoyTransportSocket(ts *pbproxystate.TransportSoc
 			return nil, err
 		}
 		return transportSocket, nil
-	case *pbproxystate.TransportSocket_InboundNonMesh:
+	case *pbmesh.TransportSocket_InboundNonMesh:
 		downstreamContext := &envoy_tls_v3.DownstreamTlsContext{}
 		downstreamContext.CommonTlsContext = commonTLSContext
 		// Set TLS Parameters
 		tlsParams := pr.makeEnvoyTLSParameters(pr.proxyState.Tls.InboundTlsParameters, ts.TlsParameters)
 		commonTLSContext.TlsParams = tlsParams
 		// For non-mesh, we don't care about validation context as currently we don't support mTLS for non-mesh connections.
-		nonMeshTLS := ts.ConnectionTls.(*pbproxystate.TransportSocket_InboundNonMesh).InboundNonMesh
+		nonMeshTLS := ts.ConnectionTls.(*pbmesh.TransportSocket_InboundNonMesh).InboundNonMesh
 		err := pr.addNonMeshCertConfig(commonTLSContext, nonMeshTLS)
 		if err != nil {
 			return nil, fmt.Errorf("failed to create transport socket: %w", err)
@@ -620,7 +637,7 @@ func (pr *ProxyResources) makeEnvoyTransportSocket(ts *pbproxystate.TransportSoc
 			return nil, err
 		}
 		return transportSocket, nil
-	case *pbproxystate.TransportSocket_OutboundMesh:
+	case *pbmesh.TransportSocket_OutboundMesh:
 		upstreamContext := &envoy_tls_v3.UpstreamTlsContext{}
 		upstreamContext.CommonTlsContext = commonTLSContext
 		// Set TLS Parameters
@@ -632,10 +649,10 @@ func (pr *ProxyResources) makeEnvoyTransportSocket(ts *pbproxystate.TransportSoc
 			// if tls is nil but connection tls is provided, then the proxy state is misconfigured
 			return nil, fmt.Errorf("proxyState.Tls is required to generate router's transport socket")
 		}
-		om := ts.GetOutboundMesh()
+		om := ts.ConnectionTls.(*pbmesh.TransportSocket_OutboundMesh).OutboundMesh
 		leaf, ok := pr.proxyState.LeafCertificates[om.IdentityKey]
 		if !ok {
-			return nil, fmt.Errorf("leaf %s not found in proxyState", om.IdentityKey)
+			return nil, fmt.Errorf("leaf")
 		}
 		err := pr.makeEnvoyCertConfig(commonTLSContext, leaf)
 		if err != nil {
@@ -684,7 +701,7 @@ func (pr *ProxyResources) makeEnvoyTransportSocket(ts *pbproxystate.TransportSoc
 
 }
 
-func (pr *ProxyResources) makeEnvoyCertConfig(common *envoy_tls_v3.CommonTlsContext, certificate *pbproxystate.LeafCertificate) error {
+func (pr *ProxyResources) makeEnvoyCertConfig(common *envoy_tls_v3.CommonTlsContext, certificate *pbmesh.LeafCertificate) error {
 	if certificate == nil {
 		return fmt.Errorf("no leaf certificate provided")
 	}
@@ -705,7 +722,7 @@ func (pr *ProxyResources) makeEnvoyCertConfig(common *envoy_tls_v3.CommonTlsCont
 	return nil
 }
 
-func (pr *ProxyResources) makeEnvoySDSCertConfig(common *envoy_tls_v3.CommonTlsContext, certificate *pbproxystate.SDSCertificate) error {
+func (pr *ProxyResources) makeEnvoySDSCertConfig(common *envoy_tls_v3.CommonTlsContext, certificate *pbmesh.SDSCertificate) error {
 	if certificate == nil {
 		return fmt.Errorf("no SDS certificate provided")
 	}
@@ -738,17 +755,17 @@ func (pr *ProxyResources) makeEnvoySDSCertConfig(common *envoy_tls_v3.CommonTlsC
 	return nil
 }
 
-func (pr *ProxyResources) addNonMeshCertConfig(common *envoy_tls_v3.CommonTlsContext, tls *pbproxystate.InboundNonMeshTLS) error {
+func (pr *ProxyResources) addNonMeshCertConfig(common *envoy_tls_v3.CommonTlsContext, tls *pbmesh.InboundNonMeshTLS) error {
 	if tls == nil {
 		return fmt.Errorf("no inbound non-mesh TLS provided")
 	}
 
 	switch tls.Identity.(type) {
-	case *pbproxystate.InboundNonMeshTLS_LeafKey:
-		leafKey := tls.Identity.(*pbproxystate.InboundNonMeshTLS_LeafKey).LeafKey
+	case *pbmesh.InboundNonMeshTLS_LeafKey:
+		leafKey := tls.Identity.(*pbmesh.InboundNonMeshTLS_LeafKey).LeafKey
 		leaf, ok := pr.proxyState.LeafCertificates[leafKey]
 		if !ok {
-			return fmt.Errorf("leaf key %s not found in leaf certificate map", leafKey)
+			return fmt.Errorf("leaf key %s not found in leaf certificate map")
 		}
 		common.TlsCertificates = []*envoy_tls_v3.TlsCertificate{
 			{
@@ -764,8 +781,8 @@ func (pr *ProxyResources) addNonMeshCertConfig(common *envoy_tls_v3.CommonTlsCon
 				},
 			},
 		}
-	case *pbproxystate.InboundNonMeshTLS_Sds:
-		c := tls.Identity.(*pbproxystate.InboundNonMeshTLS_Sds).Sds
+	case *pbmesh.InboundNonMeshTLS_Sds:
+		c := tls.Identity.(*pbmesh.InboundNonMeshTLS_Sds).Sds
 		common.TlsCertificateSdsSecretConfigs = []*envoy_tls_v3.SdsSecretConfig{
 			{
 				Name: c.CertResource,
@@ -810,18 +827,18 @@ func makeTransportSocket(name string, config proto.Message) (*envoy_core_v3.Tran
 	}, nil
 }
 
-func makeEnvoyListenerFilter(c pbproxystate.Capability) (*envoy_listener_v3.ListenerFilter, error) {
+func makeEnvoyListenerFilter(c pbmesh.Capability) (*envoy_listener_v3.ListenerFilter, error) {
 	var lf proto.Message
 	var name string
 
 	switch c {
-	case pbproxystate.Capability_CAPABILITY_TRANSPARENT:
+	case pbmesh.Capability_CAPABILITY_TRANSPARENT:
 		lf = &envoy_original_dst_v3.OriginalDst{}
 		name = envoyOriginalDestinationListenerFilterName
-	case pbproxystate.Capability_CAPABILITY_L4_TLS_INSPECTION:
+	case pbmesh.Capability_CAPABILITY_L4_TLS_INSPECTION:
 		name = envoyTLSInspectorListenerFilterName
 		lf = &envoy_tls_inspector_v3.TlsInspector{}
-	case pbproxystate.Capability_CAPABILITY_L7_PROTOCOL_INSPECTION:
+	case pbmesh.Capability_CAPABILITY_L7_PROTOCOL_INSPECTION:
 		name = envoyHttpInspectorListenerFilterName
 		lf = &envoy_extensions_filters_listener_http_inspector_v3.HttpInspector{}
 	default:
@@ -870,22 +887,22 @@ func RootPEMsAsString(rootPEMs []string) string {
 	return rootPEMsString
 }
 
-func marshalEnvoyTLSCipherSuiteStrings(cipherSuites []pbproxystate.TLSCipherSuite) []string {
-	envoyTLSCipherSuiteStrings := map[pbproxystate.TLSCipherSuite]string{
-		pbproxystate.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_ECDSA_AES128_GCM_SHA256: "ECDHE-ECDSA-AES128-GCM-SHA256",
-		pbproxystate.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_ECDSA_CHACHA20_POLY1305: "ECDHE-ECDSA-CHACHA20-POLY1305",
-		pbproxystate.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_RSA_AES128_GCM_SHA256:   "ECDHE-RSA-AES128-GCM-SHA256",
-		pbproxystate.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_RSA_CHACHA20_POLY1305:   "ECDHE-RSA-CHACHA20-POLY1305",
-		pbproxystate.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_ECDSA_AES128_SHA:        "ECDHE-ECDSA-AES128-SHA",
-		pbproxystate.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_RSA_AES128_SHA:          "ECDHE-RSA-AES128-SHA",
-		pbproxystate.TLSCipherSuite_TLS_CIPHER_SUITE_AES128_GCM_SHA256:             "AES128-GCM-SHA256",
-		pbproxystate.TLSCipherSuite_TLS_CIPHER_SUITE_AES128_SHA:                    "AES128-SHA",
-		pbproxystate.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_ECDSA_AES256_GCM_SHA384: "ECDHE-ECDSA-AES256-GCM-SHA384",
-		pbproxystate.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_RSA_AES256_GCM_SHA384:   "ECDHE-RSA-AES256-GCM-SHA384",
-		pbproxystate.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_ECDSA_AES256_SHA:        "ECDHE-ECDSA-AES256-SHA",
-		pbproxystate.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_RSA_AES256_SHA:          "ECDHE-RSA-AES256-SHA",
-		pbproxystate.TLSCipherSuite_TLS_CIPHER_SUITE_AES256_GCM_SHA384:             "AES256-GCM-SHA384",
-		pbproxystate.TLSCipherSuite_TLS_CIPHER_SUITE_AES256_SHA:                    "AES256-SHA",
+func marshalEnvoyTLSCipherSuiteStrings(cipherSuites []pbmesh.TLSCipherSuite) []string {
+	envoyTLSCipherSuiteStrings := map[pbmesh.TLSCipherSuite]string{
+		pbmesh.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_ECDSA_AES128_GCM_SHA256: "ECDHE-ECDSA-AES128-GCM-SHA256",
+		pbmesh.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_ECDSA_CHACHA20_POLY1305: "ECDHE-ECDSA-CHACHA20-POLY1305",
+		pbmesh.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_RSA_AES128_GCM_SHA256:   "ECDHE-RSA-AES128-GCM-SHA256",
+		pbmesh.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_RSA_CHACHA20_POLY1305:   "ECDHE-RSA-CHACHA20-POLY1305",
+		pbmesh.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_ECDSA_AES128_SHA:        "ECDHE-ECDSA-AES128-SHA",
+		pbmesh.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_RSA_AES128_SHA:          "ECDHE-RSA-AES128-SHA",
+		pbmesh.TLSCipherSuite_TLS_CIPHER_SUITE_AES128_GCM_SHA256:             "AES128-GCM-SHA256",
+		pbmesh.TLSCipherSuite_TLS_CIPHER_SUITE_AES128_SHA:                    "AES128-SHA",
+		pbmesh.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_ECDSA_AES256_GCM_SHA384: "ECDHE-ECDSA-AES256-GCM-SHA384",
+		pbmesh.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_RSA_AES256_GCM_SHA384:   "ECDHE-RSA-AES256-GCM-SHA384",
+		pbmesh.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_ECDSA_AES256_SHA:        "ECDHE-ECDSA-AES256-SHA",
+		pbmesh.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_RSA_AES256_SHA:          "ECDHE-RSA-AES256-SHA",
+		pbmesh.TLSCipherSuite_TLS_CIPHER_SUITE_AES256_GCM_SHA384:             "AES256-GCM-SHA384",
+		pbmesh.TLSCipherSuite_TLS_CIPHER_SUITE_AES256_SHA:                    "AES256-SHA",
 	}
 
 	var cipherSuiteStrings []string
@@ -899,69 +916,10 @@ func marshalEnvoyTLSCipherSuiteStrings(cipherSuites []pbproxystate.TLSCipherSuit
 	return cipherSuiteStrings
 }
 
-var envoyTLSVersions = map[pbproxystate.TLSVersion]envoy_tls_v3.TlsParameters_TlsProtocol{
-	pbproxystate.TLSVersion_TLS_VERSION_AUTO: envoy_tls_v3.TlsParameters_TLS_AUTO,
-	pbproxystate.TLSVersion_TLS_VERSION_1_0:  envoy_tls_v3.TlsParameters_TLSv1_0,
-	pbproxystate.TLSVersion_TLS_VERSION_1_1:  envoy_tls_v3.TlsParameters_TLSv1_1,
-	pbproxystate.TLSVersion_TLS_VERSION_1_2:  envoy_tls_v3.TlsParameters_TLSv1_2,
-	pbproxystate.TLSVersion_TLS_VERSION_1_3:  envoy_tls_v3.TlsParameters_TLSv1_3,
-}
-
-// Sort the trust domains so that the output is stable.
-// This benefits tests but also prevents Envoy from mistakenly thinking the listener
-// changed and needs to be drained only because this ordering is different.
-func sortTrustDomains(trustDomains []*envoy_tls_v3.SPIFFECertValidatorConfig_TrustDomain) {
-	sort.Slice(trustDomains, func(i int, j int) bool {
-		return trustDomains[i].Name < trustDomains[j].Name
-	})
-}
-
-// sortRouters stable sorts routers with a Match to avoid draining if the list is provided out of order.
-// xdsv1 used to sort the filter chains on outbound listeners, so this adds that functionality by sorting routers with matches.
-func sortRouters(routers []*pbproxystate.Router) {
-	if routers == nil {
-		return
-	}
-	sort.SliceStable(routers, func(i, j int) bool {
-		si := ""
-		sj := ""
-		if routers[i].Match != nil {
-			if len(routers[i].Match.PrefixRanges) > 0 {
-				si += routers[i].Match.PrefixRanges[0].AddressPrefix +
-					"/" + routers[i].Match.PrefixRanges[0].PrefixLen.String() +
-					":" + routers[i].Match.DestinationPort.String()
-			}
-			if len(routers[i].Match.ServerNames) > 0 {
-				si += routers[i].Match.ServerNames[0] +
-					":" + routers[i].Match.DestinationPort.String()
-			} else {
-				si += routers[i].Match.DestinationPort.String()
-			}
-		}
-
-		if routers[j].Match != nil {
-			if len(routers[j].Match.PrefixRanges) > 0 {
-				sj += routers[j].Match.PrefixRanges[0].AddressPrefix +
-					"/" + routers[j].Match.PrefixRanges[0].PrefixLen.String() +
-					":" + routers[j].Match.DestinationPort.String()
-			}
-			if len(routers[j].Match.ServerNames) > 0 {
-				sj += routers[j].Match.ServerNames[0] +
-					":" + routers[j].Match.DestinationPort.String()
-			} else {
-				sj += routers[j].Match.DestinationPort.String()
-			}
-		}
-
-		return si < sj
-	})
-}
-
-func sortPrefixRanges(prefixRanges []*pbproxystate.CidrRange) {
-	if prefixRanges == nil {
-		return
-	}
-	sort.SliceStable(prefixRanges, func(i, j int) bool {
-		return prefixRanges[i].AddressPrefix < prefixRanges[j].AddressPrefix
-	})
+var envoyTLSVersions = map[pbmesh.TLSVersion]envoy_tls_v3.TlsParameters_TlsProtocol{
+	pbmesh.TLSVersion_TLS_VERSION_AUTO: envoy_tls_v3.TlsParameters_TLS_AUTO,
+	pbmesh.TLSVersion_TLS_VERSION_1_0:  envoy_tls_v3.TlsParameters_TLSv1_0,
+	pbmesh.TLSVersion_TLS_VERSION_1_1:  envoy_tls_v3.TlsParameters_TLSv1_1,
+	pbmesh.TLSVersion_TLS_VERSION_1_2:  envoy_tls_v3.TlsParameters_TLSv1_2,
+	pbmesh.TLSVersion_TLS_VERSION_1_3:  envoy_tls_v3.TlsParameters_TLSv1_3,
 }
