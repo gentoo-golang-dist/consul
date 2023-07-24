@@ -6,12 +6,13 @@ package proxystateconverter
 import (
 	"fmt"
 
+	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/agent/xds/configfetcher"
 	"github.com/hashicorp/consul/envoyextensions/xdscommon"
+	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1"
 	"github.com/hashicorp/go-hclog"
 
 	"github.com/hashicorp/consul/agent/proxycfg"
-	pbproxystate "github.com/hashicorp/consul/proto-public/pbproxystate/v1alpha1"
 )
 
 // ResourceGenerator is associated with a single gRPC stream and creates xDS
@@ -21,8 +22,8 @@ type ResourceGenerator struct {
 	CfgFetcher     configfetcher.ConfigFetcher
 	IncrementalXDS bool
 
-	ProxyFeatures  xdscommon.SupportedProxyFeatures
-	fullProxyState *pbproxystate.FullProxyState
+	ProxyFeatures xdscommon.SupportedProxyFeatures
+	proxyState    *pbmesh.ProxyState
 }
 
 func NewResourceGenerator(
@@ -37,25 +38,29 @@ func NewResourceGenerator(
 	}
 }
 
-func (g *ResourceGenerator) ProxyStateFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) (*pbproxystate.FullProxyState, error) {
+func (g *ResourceGenerator) ProxyStateFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) (*pbmesh.ProxyState, error) {
 	err := g.resourcesFromSnapshot(cfgSnap)
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate FullProxyState: %v", err)
 	}
 
-	return g.fullProxyState, nil
+	return g.proxyState, nil
 }
 
 func (g *ResourceGenerator) resourcesFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) error {
-	g.fullProxyState = &pbproxystate.FullProxyState{
-		ProxyState: &pbproxystate.ProxyState{
-			Listeners: make([]*pbproxystate.Listener, 0),
-			Clusters:  make(map[string]*pbproxystate.Cluster),
-			Routes:    make(map[string]*pbproxystate.Route),
-			Endpoints: make(map[string]*pbproxystate.Endpoints),
-		},
+	g.proxyState = &pbmesh.ProxyState{
+		Listeners: make([]*pbmesh.Listener, 0),
+		Clusters:  make(map[string]*pbmesh.Cluster),
+		Routes:    make(map[string]*pbmesh.Route),
+		Endpoints: make(map[string]*pbmesh.Endpoints),
 	}
-	err := g.listenersFromSnapshot(cfgSnap)
+
+	err := g.tlsConfigFromSnapshot(cfgSnap)
+	if err != nil {
+		return err
+	}
+
+	err = g.listenersFromSnapshot(cfgSnap)
 	if err != nil {
 		return err
 	}
@@ -63,4 +68,67 @@ func (g *ResourceGenerator) resourcesFromSnapshot(cfgSnap *proxycfg.ConfigSnapsh
 	//g.clustersFromSnapshot(cfgSnap)
 	//g.endpointsFromSnapshot(cfgSnap)
 	//g.secretsFromSnapshot(cfgSnap)
+	return nil
+}
+
+const localPeerKey = "local"
+
+func (g *ResourceGenerator) tlsConfigFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) error {
+	proxyStateTLS := &pbmesh.TLS{}
+	proxyStateTLS.TrustDomains = make(map[string]string)
+
+	// Set the TLS in the top level proxyState
+	g.proxyState.Tls = proxyStateTLS
+
+	// Add local trust bundle
+	proxyStateTLS.TrustDomains[localPeerKey] = cfgSnap.Roots.TrustDomain
+	g.proxyState.TrustBundles[localPeerKey] = &pbmesh.TrustBundle{
+		Roots: []string{cfgSnap.RootPEMs()},
+	}
+
+	// Add peered trust bundles for remote peers that will dial this proxy.
+	for _, peeringTrustBundle := range cfgSnap.PeeringTrustBundles() {
+		proxyStateTLS.TrustDomains[peeringTrustBundle.PeerName] = peeringTrustBundle.GetTrustDomain()
+		g.proxyState.TrustBundles[peeringTrustBundle.PeerName] = &pbmesh.TrustBundle{
+			Roots: peeringTrustBundle.RootPEMs,
+		}
+	}
+
+	// Add upstream peer trust bundles for dialing upstreams in remote peers.
+	upstreamsSnapshot, err := cfgSnap.ToConfigSnapshotUpstreams()
+	if err != nil {
+		if !(cfgSnap.Kind == structs.ServiceKindMeshGateway || cfgSnap.Kind == structs.ServiceKindTerminatingGateway) {
+			return err
+		}
+	}
+	if upstreamsSnapshot != nil {
+		upstreamsSnapshot.UpstreamPeerTrustBundles.ForEachKeyE(func(k proxycfg.PeerName) error {
+			tbs, _ := upstreamsSnapshot.UpstreamPeerTrustBundles.Get(k)
+			proxyStateTLS.TrustDomains[k] = tbs.TrustDomain
+			g.proxyState.TrustBundles[k] = &pbmesh.TrustBundle{
+				Roots: tbs.RootPEMs,
+			}
+			return nil
+		})
+	}
+
+	if cfgSnap.MeshConfigTLSOutgoing() != nil {
+		proxyStateTLS.OutboundTlsParameters = makeTLSParametersFromTLSConfig(cfgSnap.MeshConfigTLSOutgoing().TLSMinVersion,
+			cfgSnap.MeshConfigTLSOutgoing().TLSMaxVersion, cfgSnap.MeshConfigTLSOutgoing().CipherSuites)
+	}
+
+	if cfgSnap.MeshConfigTLSIncoming() != nil {
+		proxyStateTLS.InboundTlsParameters = makeTLSParametersFromTLSConfig(cfgSnap.MeshConfigTLSIncoming().TLSMinVersion,
+			cfgSnap.MeshConfigTLSIncoming().TLSMaxVersion, cfgSnap.MeshConfigTLSIncoming().CipherSuites)
+	}
+
+	if cfgSnap.Leaf() != nil {
+		// TODO(proxystate): actually use a uuid here?
+		g.proxyState.LeafCertificates["local_leaf"] = &pbmesh.LeafCertificate{
+			Cert: cfgSnap.Leaf().CertPEM,
+			Key:  cfgSnap.Leaf().PrivateKeyPEM,
+		}
+	}
+
+	return nil
 }

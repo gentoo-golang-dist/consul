@@ -4,7 +4,11 @@
 //go:build linux
 // +build linux
 
+<<<<<<<< HEAD:agent/xds/platform/net_linux.go
 package platform
+========
+package kernelsupport
+>>>>>>>> 6feee11f50 (proxystate: listeners converter and xds compiles):agent/xds/kernelsupport/net_linux.go
 
 import (
 	"fmt"
@@ -20,7 +24,11 @@ var (
 	ipv6SupportedErr error
 )
 
+<<<<<<<< HEAD:agent/xds/platform/net_linux.go
 func SupportsIPv6() (bool, error) {
+========
+func KernelSupportsIPv6() (bool, error) {
+>>>>>>>> 6feee11f50 (proxystate: listeners converter and xds compiles):agent/xds/kernelsupport/net_linux.go
 	ipv6SupportOnce.Do(func() {
 		ipv6Supported, ipv6SupportedErr = checkIfKernelSupportsIPv6()
 	})

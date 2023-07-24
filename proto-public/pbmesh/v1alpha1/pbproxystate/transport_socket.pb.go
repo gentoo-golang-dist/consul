@@ -1013,7 +1013,7 @@ func (x *TrustBundle) GetTrustDomain() string {
 	if x != nil {
 		return x.TrustDomain
 	}
-	return ""
+	return nil
 }
 
 func (x *TrustBundle) GetRoots() []string {

@@ -71,7 +71,7 @@ func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 	// This outboundListener is exclusively used when transparent proxy mode is active.
 	// In that situation there is a single listener where we are redirecting outbound traffic,
 	// and each upstream gets a filter chain attached to that listener.
-	var outboundListener *pbproxystate.Listener
+	var outboundListener *pbmesh.Listener
 
 	if cfgSnap.Proxy.Mode == structs.ProxyModeTransparent {
 		port := iptables.DefaultTProxyOutboundPort
@@ -740,7 +740,7 @@ type makeListenerOpts struct {
 	upstream  *structs.Upstream
 }
 
-func makeListener(opts makeListenerOpts) *pbproxystate.Listener {
+func makeListener(opts makeListenerOpts) *pbmesh.Listener {
 	if opts.upstream != nil && opts.upstream.LocalBindPort == 0 && opts.upstream.LocalBindSocketPath != "" {
 		opts.path = opts.upstream.LocalBindSocketPath
 		opts.mode = opts.upstream.LocalBindSocketMode
@@ -755,7 +755,7 @@ func makeListener(opts makeListenerOpts) *pbproxystate.Listener {
 	return makeListenerWithDefault(opts)
 }
 
-func makeListenerWithDefault(opts makeListenerOpts) *pbproxystate.Listener {
+func makeListenerWithDefault(opts makeListenerOpts) *pbmesh.Listener {
 	if opts.addr == "" {
 		opts.addr = "127.0.0.1"
 	}
@@ -765,7 +765,7 @@ func makeListenerWithDefault(opts makeListenerOpts) *pbproxystate.Listener {
 	//	// Since access logging is non-essential for routing, warn and move on
 	//	opts.logger.Warn("error generating access log xds", err)
 	//}
-	return &pbproxystate.Listener{
+	return &pbmesh.Listener{
 		Name: fmt.Sprintf("%s:%s:%d", opts.name, opts.addr, opts.port),
 		//AccessLog:        accessLog,
 		BindAddress: &pbproxystate.Listener_HostPort{
@@ -785,7 +785,7 @@ func makePipeListener(opts makeListenerOpts) *pbproxystate.Listener {
 	//	// Since access logging is non-essential for routing, warn and move on
 	//	opts.logger.Warn("error generating access log xds", err)
 	//}
-	return &pbproxystate.Listener{
+	return &pbmesh.Listener{
 		Name: fmt.Sprintf("%s:%s", opts.name, opts.path),
 		//AccessLog:        accessLog,
 		BindAddress: &pbproxystate.Listener_UnixSocket{
@@ -1247,7 +1247,7 @@ func (g *Converter) makeUpstreamRouter(opts routerOpts) (*pbproxystate.Router, e
 		opts.statPrefix = "upstream."
 	}
 
-	router := &pbproxystate.Router{}
+	router := &pbmesh.Router{}
 
 	err := g.addRouterDestination(destinationOpts{
 		useRDS:     opts.useRDS,
