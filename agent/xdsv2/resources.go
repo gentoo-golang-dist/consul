@@ -6,6 +6,7 @@ package xdsv2
 import (
 	"fmt"
 
+	"github.com/davecgh/go-spew/spew"
 	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1"
 	"github.com/hashicorp/go-hclog"
 	"google.golang.org/protobuf/proto"
@@ -25,7 +26,7 @@ type ResourceGenerator struct {
 
 func NewResourceGenerator(
 	logger hclog.Logger,
-	//cfgFetcher configfetcher.ConfigFetcher,
+//cfgFetcher configfetcher.ConfigFetcher,
 	incrementalXDS bool,
 ) *ResourceGenerator {
 	return &ResourceGenerator{
@@ -58,11 +59,6 @@ func (pr *ProxyResources) generateXDSResources() error {
 	routes := make([]proto.Message, 0)
 	endpoints := make([]proto.Message, 0)
 
-	pr.envoyResources[xdscommon.ListenerType] = listeners
-	pr.envoyResources[xdscommon.ClusterType] = clusters
-	pr.envoyResources[xdscommon.RouteType] = routes
-	pr.envoyResources[xdscommon.EndpointType] = endpoints
-
 	for _, l := range pr.proxyState.Listeners {
 		protoListener, err := pr.makeListener(l)
 		// TODO: aggregate errors for listeners and still return any properly formed listeners.
@@ -71,6 +67,12 @@ func (pr *ProxyResources) generateXDSResources() error {
 		}
 		listeners = append(listeners, protoListener)
 	}
+
+	pr.envoyResources[xdscommon.ListenerType] = listeners
+	pr.envoyResources[xdscommon.ClusterType] = clusters
+	pr.envoyResources[xdscommon.RouteType] = routes
+	pr.envoyResources[xdscommon.EndpointType] = endpoints
+	spew.Dump(pr.envoyResources)
 
 	return nil
 }

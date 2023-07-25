@@ -87,6 +87,7 @@ func (s *ResourceGenerator) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.
 	var outboundListener *pbmesh.Listener
 
 	if cfgSnap.Proxy.Mode == structs.ProxyModeTransparent {
+		outboundListener = &pbmesh.Listener{}
 		port := iptables.DefaultTProxyOutboundPort
 		if cfgSnap.Proxy.TransparentProxy.OutboundListenerPort != 0 {
 			port = cfgSnap.Proxy.TransparentProxy.OutboundListenerPort
@@ -1300,6 +1301,12 @@ func (s *ResourceGenerator) makeInboundListener(cfgSnap *proxycfg.ConfigSnapshot
 	}
 
 	if useHTTPFilter {
+		l7Dest := localAppRouter.GetL7()
+		if l7Dest == nil {
+			return nil, fmt.Errorf("l7 destination on inbound listener should not be empty")
+		}
+		l7Dest.AddEmptyIntention = true
+
 		// TODO(proxystate): add intentions and jwt auth
 		//jwtFilter, jwtFilterErr := makeJWTAuthFilter(cfgSnap.JWTProviders, cfgSnap.ConnectProxy.Intentions)
 		//if jwtFilterErr != nil {
@@ -1327,17 +1334,12 @@ func (s *ResourceGenerator) makeInboundListener(cfgSnap *proxycfg.ConfigSnapshot
 
 		meshConfig := cfgSnap.MeshConfig()
 		includeXFCC := meshConfig == nil || meshConfig.HTTP == nil || !meshConfig.HTTP.SanitizeXForwardedClientCert
-		l7Dest := localAppRouter.GetL7()
-		if l7Dest == nil {
-			return nil, fmt.Errorf("l7 destination on inbound listener should not be empty")
-		}
 		l7Dest.IncludeXfcc = includeXFCC
 		l7Dest.Protocol = l7Protocols[cfg.Protocol]
 		if cfg.MaxInboundConnections > 0 {
 			l7Dest.MaxInboundConnections = uint64(cfg.MaxInboundConnections)
 		}
 	} else {
-		// TODO(proxystate): add intentions to l4 destination. This is currently done in finalizePublicListenerFromConfig.
 		l4Dest := localAppRouter.GetL4()
 		if l4Dest == nil {
 			return nil, fmt.Errorf("l4 destination on inbound listener should not be empty")
@@ -1346,6 +1348,9 @@ func (s *ResourceGenerator) makeInboundListener(cfgSnap *proxycfg.ConfigSnapshot
 		if cfg.MaxInboundConnections > 0 {
 			l4Dest.MaxInboundConnections = uint64(cfg.MaxInboundConnections)
 		}
+
+		// TODO(proxystate): add intentions to l4 destination. This is currently done in finalizePublicListenerFromConfig.
+		l4Dest.AddEmptyIntention = true
 	}
 	l.Routers = append(l.Routers, localAppRouter)
 
