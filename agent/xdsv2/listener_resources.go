@@ -369,29 +369,25 @@ func makeEmptyRBACNetworkFilter() (*envoy_listener_v3.Filter, error) {
 	return filter, nil
 }
 
-// TODO: http2 protocol options
 // TODO: forward client cert details
-// TODO: intentions
-// todo(ishustava): this should probably just be a route object instead of the private config type. Should route object contain
-//
-//	information about whether it's static or not?
 func (pr *ProxyResources) makeL7Filters(l7 *pbmesh.L7Destination) ([]*envoy_listener_v3.Filter, error) {
 	var envoyFilters []*envoy_listener_v3.Filter
 	var httpConnMgr *envoy_http_v3.HttpConnectionManager
 
-	if l7.MaxInboundConnections > 0 {
-		connLimitFilter, err := makeEnvoyConnectionLimitFilter(l7.MaxInboundConnections)
+	if l7 != nil {
+		// TODO: intentions
+		if l7.MaxInboundConnections > 0 {
+			connLimitFilter, err := makeEnvoyConnectionLimitFilter(l7.MaxInboundConnections)
+			if err != nil {
+				return nil, err
+			}
+			envoyFilters = append(envoyFilters, connLimitFilter)
+		}
+		envoyHttpRouter, err := makeEnvoyHTTPFilter("envoy.filters.http.router", &envoy_http_router_v3.Router{})
 		if err != nil {
 			return nil, err
 		}
-		envoyFilters = append(envoyFilters, connLimitFilter)
-	}
-	envoyHttpRouter, err := makeEnvoyHTTPFilter("envoy.filters.http.envoyRouter", &envoy_http_router_v3.Router{})
-	if err != nil {
-		return nil, err
-	}
 
-	if l7 != nil {
 		httpConnMgr = &envoy_http_v3.HttpConnectionManager{
 			StatPrefix: l7.StatPrefix,
 			CodecType:  envoy_http_v3.HttpConnectionManager_AUTO,

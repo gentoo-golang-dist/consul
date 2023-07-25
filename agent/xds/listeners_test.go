@@ -128,7 +128,8 @@ func makeListenerDiscoChainTests(enterprise bool) []listenerTestCase {
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "external-sni", enterprise, nil, nil)
 			},
-			alsoRunTestForV2: true,
+			// TODO why does this work
+			useV2: true,
 		},
 		{
 			name: "connect-proxy-with-chain-and-overrides",
@@ -239,7 +240,7 @@ func TestListenersFromSnapshot(t *testing.T) {
 					},
 				})
 			},
-			alsoRunTestForV2: true,
+			useV2: true,
 		},
 		{
 			name: "connect-proxy-with-tls-incoming-min-version",
@@ -259,7 +260,7 @@ func TestListenersFromSnapshot(t *testing.T) {
 					},
 				})
 			},
-			alsoRunTestForV2: true,
+			useV2: true,
 		},
 		{
 			name: "connect-proxy-with-tls-incoming-max-version",
@@ -279,7 +280,7 @@ func TestListenersFromSnapshot(t *testing.T) {
 					},
 				})
 			},
-			alsoRunTestForV2: true,
+			useV2: true,
 		},
 		{
 			name: "connect-proxy-with-tls-incoming-cipher-suites",
@@ -302,7 +303,7 @@ func TestListenersFromSnapshot(t *testing.T) {
 					},
 				})
 			},
-			alsoRunTestForV2: true,
+			useV2: true,
 		},
 		{
 			name: "grpc-public-listener",
@@ -319,7 +320,7 @@ func TestListenersFromSnapshot(t *testing.T) {
 					ns.Proxy.Config["bind_address"] = "127.0.0.2"
 				}, nil)
 			},
-			alsoRunTestForV2: true,
+			useV2: true,
 		},
 		{
 			name: "listener-bind-port",
@@ -328,7 +329,7 @@ func TestListenersFromSnapshot(t *testing.T) {
 					ns.Proxy.Config["bind_port"] = 8888
 				}, nil)
 			},
-			alsoRunTestForV2: true,
+			useV2: true,
 		},
 		{
 			name: "listener-bind-address-port",
@@ -338,7 +339,7 @@ func TestListenersFromSnapshot(t *testing.T) {
 					ns.Proxy.Config["bind_port"] = 8888
 				}, nil)
 			},
-			alsoRunTestForV2: true,
+			useV2: true,
 		},
 		{
 			name: "listener-unix-domain-socket",
@@ -350,7 +351,7 @@ func TestListenersFromSnapshot(t *testing.T) {
 					ns.Proxy.Upstreams[0].LocalBindSocketMode = "0640"
 				}, nil)
 			},
-			alsoRunTestForV2: true,
+			useV2: true,
 		},
 		{
 			name: "listener-max-inbound-connections",
@@ -359,7 +360,7 @@ func TestListenersFromSnapshot(t *testing.T) {
 					ns.Proxy.Config["max_inbound_connections"] = 222
 				}, nil)
 			},
-			alsoRunTestForV2: true,
+			useV2: true,
 		},
 		{
 			name: "http2-public-listener",
@@ -376,7 +377,7 @@ func TestListenersFromSnapshot(t *testing.T) {
 					ns.Proxy.Config["balance_inbound_connections"] = "exact_balance"
 				}, nil)
 			},
-			alsoRunTestForV2: true,
+			useV2: true,
 		},
 		{
 			name: "listener-balance-outbound-connections-bind-port",
@@ -385,7 +386,7 @@ func TestListenersFromSnapshot(t *testing.T) {
 					ns.Proxy.Upstreams[0].Config["balance_outbound_connections"] = "exact_balance"
 				}, nil)
 			},
-			alsoRunTestForV2: true,
+			useV2: true,
 		},
 		{
 			name: "http-public-listener",

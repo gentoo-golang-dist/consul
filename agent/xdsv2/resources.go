@@ -6,6 +6,7 @@ package xdsv2
 import (
 	"fmt"
 
+	"github.com/davecgh/go-spew/spew"
 	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1"
 	"github.com/hashicorp/go-hclog"
 	"google.golang.org/protobuf/proto"
@@ -25,7 +26,7 @@ type ResourceGenerator struct {
 
 func NewResourceGenerator(
 	logger hclog.Logger,
-	//cfgFetcher configfetcher.ConfigFetcher,
+//cfgFetcher configfetcher.ConfigFetcher,
 	incrementalXDS bool,
 ) *ResourceGenerator {
 	return &ResourceGenerator{
@@ -57,11 +58,6 @@ func (pr *ProxyResources) generateXDSResources() error {
 	clusters := make([]proto.Message, 0)
 	routes := make([]proto.Message, 0)
 	endpoints := make([]proto.Message, 0)
-
-	pr.envoyResources[xdscommon.ListenerType] = listeners
-	pr.envoyResources[xdscommon.ClusterType] = clusters
-	pr.envoyResources[xdscommon.RouteType] = routes
-	pr.envoyResources[xdscommon.EndpointType] = endpoints
 
 	for _, l := range pr.proxyState.Listeners {
 		protoListener, err := pr.makeListener(l)
