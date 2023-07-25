@@ -579,18 +579,13 @@ func (pr *ProxyResources) makeEnvoyTransportSocket(ts *pbmesh.TransportSocket) (
 			}
 
 			for _, peerName := range im.ValidationContext.TrustBundlePeerNameKeys {
-				// Look up the trust domain in the map
-				trustDomain, ok := pr.proxyState.Tls.TrustDomains[peerName]
-				if !ok {
-					return nil, fmt.Errorf("failed to create transport socket: provided bundle name does not exist in trust domain map: %s", peerName)
-				}
 				// Look up the trust bundle ca in the map.
 				tb, ok := pr.proxyState.TrustBundles[peerName]
 				if !ok {
 					return nil, fmt.Errorf("failed to create transport socket: provided bundle name does not exist in trust bundle map: %s", peerName)
 				}
 				cfg.TrustDomains = append(cfg.TrustDomains, &envoy_tls_v3.SPIFFECertValidatorConfig_TrustDomain{
-					Name: trustDomain,
+					Name: tb.TrustDomain,
 					TrustBundle: &envoy_core_v3.DataSource{
 						Specifier: &envoy_core_v3.DataSource_InlineString{
 							InlineString: RootPEMsAsString(tb.Roots),
