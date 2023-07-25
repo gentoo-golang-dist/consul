@@ -75,22 +75,23 @@ const localPeerKey = "local"
 
 func (g *ResourceGenerator) tlsConfigFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) error {
 	proxyStateTLS := &pbmesh.TLS{}
-	proxyStateTLS.TrustDomains = make(map[string]string)
+	g.proxyState.TrustBundles = make(map[string]*pbmesh.TrustBundle)
+	g.proxyState.LeafCertificates = make(map[string]*pbmesh.LeafCertificate)
 
 	// Set the TLS in the top level proxyState
 	g.proxyState.Tls = proxyStateTLS
 
 	// Add local trust bundle
-	proxyStateTLS.TrustDomains[localPeerKey] = cfgSnap.Roots.TrustDomain
 	g.proxyState.TrustBundles[localPeerKey] = &pbmesh.TrustBundle{
-		Roots: []string{cfgSnap.RootPEMs()},
+		TrustDomain: cfgSnap.Roots.TrustDomain,
+		Roots:       []string{cfgSnap.RootPEMs()},
 	}
 
 	// Add peered trust bundles for remote peers that will dial this proxy.
 	for _, peeringTrustBundle := range cfgSnap.PeeringTrustBundles() {
-		proxyStateTLS.TrustDomains[peeringTrustBundle.PeerName] = peeringTrustBundle.GetTrustDomain()
 		g.proxyState.TrustBundles[peeringTrustBundle.PeerName] = &pbmesh.TrustBundle{
-			Roots: peeringTrustBundle.RootPEMs,
+			TrustDomain: peeringTrustBundle.GetTrustDomain(),
+			Roots:       peeringTrustBundle.RootPEMs,
 		}
 	}
 
@@ -104,9 +105,9 @@ func (g *ResourceGenerator) tlsConfigFromSnapshot(cfgSnap *proxycfg.ConfigSnapsh
 	if upstreamsSnapshot != nil {
 		upstreamsSnapshot.UpstreamPeerTrustBundles.ForEachKeyE(func(k proxycfg.PeerName) error {
 			tbs, _ := upstreamsSnapshot.UpstreamPeerTrustBundles.Get(k)
-			proxyStateTLS.TrustDomains[k] = tbs.TrustDomain
 			g.proxyState.TrustBundles[k] = &pbmesh.TrustBundle{
-				Roots: tbs.RootPEMs,
+				TrustDomain: tbs.TrustDomain,
+				Roots:       tbs.RootPEMs,
 			}
 			return nil
 		})

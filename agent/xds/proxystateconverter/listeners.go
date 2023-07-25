@@ -1156,7 +1156,7 @@ func (s *ResourceGenerator) createInboundMeshTLS(cfgSnap *proxycfg.ConfigSnapsho
 		s.Logger.Warn("failed to parse Connect.Proxy.Config", "error", err)
 	}
 
-	// Add all trust bundle names, including local.
+	// Add all trust bundle peer names, including local.
 	trustBundlePeerNames := []string{"local"}
 	for _, tb := range cfgSnap.PeeringTrustBundles() {
 		trustBundlePeerNames = append(trustBundlePeerNames, tb.PeerName)
