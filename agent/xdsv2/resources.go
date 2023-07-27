@@ -6,7 +6,6 @@ package xdsv2
 import (
 	"fmt"
 
-	"github.com/davecgh/go-spew/spew"
 	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1"
 	"github.com/hashicorp/go-hclog"
 	"google.golang.org/protobuf/proto"
@@ -26,7 +25,7 @@ type ResourceGenerator struct {
 
 func NewResourceGenerator(
 	logger hclog.Logger,
-//cfgFetcher configfetcher.ConfigFetcher,
+	//cfgFetcher configfetcher.ConfigFetcher,
 	incrementalXDS bool,
 ) *ResourceGenerator {
 	return &ResourceGenerator{
