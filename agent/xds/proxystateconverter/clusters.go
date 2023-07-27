@@ -20,7 +20,7 @@ const (
 )
 
 //// clustersFromSnapshot returns the xDS API representation of the "clusters" in the snapshot.
-//func (s *ResourceGenerator) clustersFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
+//func (s *ProxyStateConverter) clustersFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
 //	if cfgSnap == nil {
 //		return nil, errors.New("nil config given")
 //	}
@@ -59,7 +59,7 @@ const (
 //
 //// clustersFromSnapshot returns the xDS API representation of the "clusters"
 //// (upstreams) in the snapshot.
-//func (s *ResourceGenerator) clustersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
+//func (s *ProxyStateConverter) clustersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
 //	// This sizing is a lower bound.
 //	clusters := make([]proto.Message, 0, len(cfgSnap.ConnectProxy.DiscoveryChain)+1)
 //
@@ -491,7 +491,7 @@ func destinationSpecificServiceName(name string, address string) string {
 // // for a mesh gateway. This will include 1 cluster per remote datacenter as well as
 // // 1 cluster for each service subset.
 //
-//	func (s *ResourceGenerator) clustersFromSnapshotMeshGateway(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
+//	func (s *ProxyStateConverter) clustersFromSnapshotMeshGateway(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
 //		keys := cfgSnap.MeshGateway.GatewayKeys()
 //
 //		// Allocation count (this is a lower bound - all subset specific clusters will be appended):
@@ -604,7 +604,7 @@ func destinationSpecificServiceName(name string, address string) string {
 //		return false
 //	}
 //
-//	func (s *ResourceGenerator) makePeerServerClusters(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
+//	func (s *ProxyStateConverter) makePeerServerClusters(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
 //		if cfgSnap.Kind != structs.ServiceKindMeshGateway {
 //			return nil, fmt.Errorf("unsupported gateway kind %q", cfgSnap.Kind)
 //		}
@@ -638,7 +638,7 @@ func destinationSpecificServiceName(name string, address string) string {
 // // clustersFromSnapshotTerminatingGateway returns the xDS API representation of the "clusters"
 // // for a terminating gateway. This will include 1 cluster per Destination associated with this terminating gateway.
 //
-//	func (s *ResourceGenerator) clustersFromSnapshotTerminatingGateway(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
+//	func (s *ProxyStateConverter) clustersFromSnapshotTerminatingGateway(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
 //		res := []proto.Message{}
 //		gwClusters, err := s.makeGatewayServiceClusters(cfgSnap, cfgSnap.TerminatingGateway.ServiceGroups, cfgSnap.TerminatingGateway.ServiceResolvers)
 //		if err != nil {
@@ -655,7 +655,7 @@ func destinationSpecificServiceName(name string, address string) string {
 //		return res, nil
 //	}
 //
-// func (s *ResourceGenerator) makeGatewayServiceClusters(
+// func (s *ProxyStateConverter) makeGatewayServiceClusters(
 //
 //	cfgSnap *proxycfg.ConfigSnapshot,
 //	services map[structs.ServiceName]structs.CheckServiceNodes,
@@ -759,7 +759,7 @@ func destinationSpecificServiceName(name string, address string) string {
 //		return clusters, nil
 //	}
 //
-//	func (s *ResourceGenerator) makeGatewayOutgoingClusterPeeringServiceClusters(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
+//	func (s *ProxyStateConverter) makeGatewayOutgoingClusterPeeringServiceClusters(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
 //		if cfgSnap.Kind != structs.ServiceKindMeshGateway {
 //			return nil, fmt.Errorf("unsupported gateway kind %q", cfgSnap.Kind)
 //		}
@@ -821,7 +821,7 @@ func destinationSpecificServiceName(name string, address string) string {
 //		return clusters, nil
 //	}
 //
-//	func (s *ResourceGenerator) makeDestinationClusters(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
+//	func (s *ProxyStateConverter) makeDestinationClusters(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
 //		serviceConfigs := cfgSnap.TerminatingGateway.ServiceConfigs
 //
 //		clusters := make([]proto.Message, 0, len(cfgSnap.TerminatingGateway.DestinationServices))
@@ -856,7 +856,7 @@ func destinationSpecificServiceName(name string, address string) string {
 //		return clusters, nil
 //	}
 //
-//	func (s *ResourceGenerator) injectGatewayServiceAddons(cfgSnap *proxycfg.ConfigSnapshot, c *envoy_cluster_v3.Cluster, svc structs.ServiceName, lb *structs.LoadBalancer) error {
+//	func (s *ProxyStateConverter) injectGatewayServiceAddons(cfgSnap *proxycfg.ConfigSnapshot, c *envoy_cluster_v3.Cluster, svc structs.ServiceName, lb *structs.LoadBalancer) error {
 //		switch cfgSnap.Kind {
 //		case structs.ServiceKindMeshGateway:
 //			// We can't apply hash based LB config to mesh gateways because they rely on inspecting HTTP attributes
@@ -893,7 +893,7 @@ func destinationSpecificServiceName(name string, address string) string {
 //		return nil
 //	}
 //
-//	func (s *ResourceGenerator) injectGatewayDestinationAddons(cfgSnap *proxycfg.ConfigSnapshot, c *envoy_cluster_v3.Cluster, svc structs.ServiceName) error {
+//	func (s *ProxyStateConverter) injectGatewayDestinationAddons(cfgSnap *proxycfg.ConfigSnapshot, c *envoy_cluster_v3.Cluster, svc structs.ServiceName) error {
 //		switch cfgSnap.Kind {
 //		case structs.ServiceKindTerminatingGateway:
 //			// Context used for TLS origination to the cluster
@@ -919,7 +919,7 @@ func destinationSpecificServiceName(name string, address string) string {
 //		return nil
 //	}
 //
-//	func (s *ResourceGenerator) clustersFromSnapshotIngressGateway(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
+//	func (s *ProxyStateConverter) clustersFromSnapshotIngressGateway(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
 //		var clusters []proto.Message
 //		createdClusters := make(map[proxycfg.UpstreamID]bool)
 //		for listenerKey, upstreams := range cfgSnap.IngressGateway.Upstreams {
@@ -959,7 +959,7 @@ func destinationSpecificServiceName(name string, address string) string {
 //		return clusters, nil
 //	}
 //
-//	func (s *ResourceGenerator) clustersFromSnapshotAPIGateway(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
+//	func (s *ProxyStateConverter) clustersFromSnapshotAPIGateway(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
 //		var clusters []proto.Message
 //		createdClusters := make(map[proxycfg.UpstreamID]bool)
 //		readyListeners := getReadyListeners(cfgSnap)
@@ -997,7 +997,7 @@ func destinationSpecificServiceName(name string, address string) string {
 //		return clusters, nil
 //	}
 //
-//	func (s *ResourceGenerator) configIngressUpstreamCluster(c *envoy_cluster_v3.Cluster, cfgSnap *proxycfg.ConfigSnapshot, listenerKey proxycfg.IngressListenerKey, u *structs.Upstream) {
+//	func (s *ProxyStateConverter) configIngressUpstreamCluster(c *envoy_cluster_v3.Cluster, cfgSnap *proxycfg.ConfigSnapshot, listenerKey proxycfg.IngressListenerKey, u *structs.Upstream) {
 //		var threshold *envoy_cluster_v3.CircuitBreakers_Thresholds
 //		setThresholdLimit := func(limitType string, limit int) {
 //			if limit <= 0 {
@@ -1055,7 +1055,7 @@ func destinationSpecificServiceName(name string, address string) string {
 //		c.OutlierDetection = outlierDetection
 //	}
 //
-//	func (s *ResourceGenerator) makeAppCluster(cfgSnap *proxycfg.ConfigSnapshot, name, pathProtocol string, port int) (*envoy_cluster_v3.Cluster, error) {
+//	func (s *ProxyStateConverter) makeAppCluster(cfgSnap *proxycfg.ConfigSnapshot, name, pathProtocol string, port int) (*envoy_cluster_v3.Cluster, error) {
 //		var c *envoy_cluster_v3.Cluster
 //		var err error
 //
@@ -1119,7 +1119,7 @@ func destinationSpecificServiceName(name string, address string) string {
 //		return c, err
 //	}
 //
-// func (s *ResourceGenerator) makeUpstreamClusterForPeerService(
+// func (s *ProxyStateConverter) makeUpstreamClusterForPeerService(
 //
 //	uid proxycfg.UpstreamID,
 //	upstreamConfig structs.UpstreamConfig,
@@ -1248,7 +1248,7 @@ func destinationSpecificServiceName(name string, address string) string {
 //		return c, nil
 //	}
 //
-//	func (s *ResourceGenerator) makeUpstreamClusterForPreparedQuery(upstream structs.Upstream, cfgSnap *proxycfg.ConfigSnapshot) (*envoy_cluster_v3.Cluster, error) {
+//	func (s *ProxyStateConverter) makeUpstreamClusterForPreparedQuery(upstream structs.Upstream, cfgSnap *proxycfg.ConfigSnapshot) (*envoy_cluster_v3.Cluster, error) {
 //		var c *envoy_cluster_v3.Cluster
 //		var err error
 //
@@ -1365,7 +1365,7 @@ func destinationSpecificServiceName(name string, address string) string {
 //		return cfg
 //	}
 //
-// func (s *ResourceGenerator) makeUpstreamClustersForDiscoveryChain(
+// func (s *ProxyStateConverter) makeUpstreamClustersForDiscoveryChain(
 //
 //	uid proxycfg.UpstreamID,
 //	upstream *structs.Upstream,
@@ -1565,7 +1565,7 @@ func destinationSpecificServiceName(name string, address string) string {
 //		return out, nil
 //	}
 //
-//	func (s *ResourceGenerator) makeExportedUpstreamClustersForMeshGateway(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
+//	func (s *ProxyStateConverter) makeExportedUpstreamClustersForMeshGateway(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
 //		// NOTE: Despite the mesh gateway already having one cluster per service
 //		// (and subset) in the local datacenter we cannot reliably use those to
 //		// send inbound peered traffic targeting a discovery chain.
@@ -1696,7 +1696,7 @@ func destinationSpecificServiceName(name string, address string) string {
 //
 // // makeGatewayCluster creates an Envoy cluster for a mesh or terminating gateway
 //
-//	func (s *ResourceGenerator) makeGatewayCluster(snap *proxycfg.ConfigSnapshot, opts clusterOpts) *envoy_cluster_v3.Cluster {
+//	func (s *ProxyStateConverter) makeGatewayCluster(snap *proxycfg.ConfigSnapshot, opts clusterOpts) *envoy_cluster_v3.Cluster {
 //		cfg, err := config.ParseGatewayConfig(snap.Proxy.Config)
 //		if err != nil {
 //			// Don't hard fail on a config typo, just warn. The parse func returns
@@ -1842,7 +1842,7 @@ func destinationSpecificServiceName(name string, address string) string {
 // // makeExternalIPCluster creates an Envoy cluster for routing to IP addresses outside of Consul
 // // This is used by terminating gateways for Destinations
 //
-//	func (s *ResourceGenerator) makeExternalIPCluster(snap *proxycfg.ConfigSnapshot, opts clusterOpts) *envoy_cluster_v3.Cluster {
+//	func (s *ProxyStateConverter) makeExternalIPCluster(snap *proxycfg.ConfigSnapshot, opts clusterOpts) *envoy_cluster_v3.Cluster {
 //		cfg, err := config.ParseGatewayConfig(snap.Proxy.Config)
 //		if err != nil {
 //			// Don't hard fail on a config typo, just warn. The parse func returns
@@ -1882,7 +1882,7 @@ func destinationSpecificServiceName(name string, address string) string {
 // // makeExternalHostnameCluster creates an Envoy cluster for hostname endpoints that will be resolved with DNS
 // // This is used by both terminating gateways for Destinations, and Mesh Gateways for peering control plane traffice
 //
-//	func (s *ResourceGenerator) makeExternalHostnameCluster(snap *proxycfg.ConfigSnapshot, opts clusterOpts) *envoy_cluster_v3.Cluster {
+//	func (s *ProxyStateConverter) makeExternalHostnameCluster(snap *proxycfg.ConfigSnapshot, opts clusterOpts) *envoy_cluster_v3.Cluster {
 //		cfg, err := config.ParseGatewayConfig(snap.Proxy.Config)
 //		if err != nil {
 //			// Don't hard fail on a config typo, just warn. The parse func returns
@@ -2017,7 +2017,7 @@ func destinationSpecificServiceName(name string, address string) string {
 //		return nil
 //	}
 //
-//	func (s *ResourceGenerator) setHttp2ProtocolOptions(c *envoy_cluster_v3.Cluster) error {
+//	func (s *ProxyStateConverter) setHttp2ProtocolOptions(c *envoy_cluster_v3.Cluster) error {
 //		cfg := &envoy_upstreams_v3.HttpProtocolOptions{
 //			UpstreamProtocolOptions: &envoy_upstreams_v3.HttpProtocolOptions_ExplicitHttpConfig_{
 //				ExplicitHttpConfig: &envoy_upstreams_v3.HttpProtocolOptions_ExplicitHttpConfig{
@@ -2054,7 +2054,7 @@ func generatePeeredClusterName(uid proxycfg.UpstreamID, tb *pbpeering.PeeringTru
 //		targetID    string
 //		clusterName string
 //	}
-func (s *ResourceGenerator) getTargetClusterName(upstreamsSnapshot *proxycfg.ConfigSnapshotUpstreams, chain *structs.CompiledDiscoveryChain, tid string, forMeshGateway bool, failover bool) string {
+func (s *ProxyStateConverter) getTargetClusterName(upstreamsSnapshot *proxycfg.ConfigSnapshotUpstreams, chain *structs.CompiledDiscoveryChain, tid string, forMeshGateway bool, failover bool) string {
 	target := chain.Targets[tid]
 	clusterName := target.Name
 	targetUID := proxycfg.NewUpstreamIDFromTargetID(tid)

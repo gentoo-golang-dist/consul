@@ -1307,12 +1307,12 @@ func TestListenersFromSnapshot(t *testing.T) {
 
 					var listeners []proto.Message
 					if tt.useV2 {
-						g := xdsv2.ResourceGenerator{Logger: testutil.Logger(t)}
-						converter := proxystateconverter.NewResourceGenerator(testutil.Logger(t), nil, false)
+						generator := xdsv2.NewResourceGenerator(testutil.Logger(t))
+						converter := proxystateconverter.NewConverter(testutil.Logger(t), nil)
 						proxyState, err := converter.ProxyStateFromSnapshot(snap)
 						require.NoError(t, err)
 
-						res, err := g.AllResourcesFromIR(proxyState)
+						res, err := generator.AllResourcesFromIR(proxyState)
 						require.NoError(t, err)
 
 						listeners = res[xdscommon.ListenerType]
