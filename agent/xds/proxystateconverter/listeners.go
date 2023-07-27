@@ -87,13 +87,10 @@ func (s *ResourceGenerator) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.
 	var outboundListener *pbmesh.Listener
 
 	if cfgSnap.Proxy.Mode == structs.ProxyModeTransparent {
-		outboundListener = &pbmesh.Listener{}
 		port := iptables.DefaultTProxyOutboundPort
 		if cfgSnap.Proxy.TransparentProxy.OutboundListenerPort != 0 {
 			port = cfgSnap.Proxy.TransparentProxy.OutboundListenerPort
 		}
-
-		outboundListener.Capabilities = append(outboundListener.Capabilities, pbmesh.Capability_CAPABILITY_TRANSPARENT)
 
 		opts := makeListenerOpts{
 			name: xdscommon.OutboundListenerName,
@@ -104,6 +101,10 @@ func (s *ResourceGenerator) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.
 			logger:    s.Logger,
 		}
 		outboundListener = makeListener(opts)
+		if outboundListener.Capabilities == nil {
+			outboundListener.Capabilities = []pbmesh.Capability{}
+		}
+		outboundListener.Capabilities = append(outboundListener.Capabilities, pbmesh.Capability_CAPABILITY_TRANSPARENT)
 	}
 
 	// TODO(proxystate): tracing escape hatch should be added to the top level in proxystate, and used in xds generation.
@@ -494,28 +495,28 @@ func (s *ResourceGenerator) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.
 		sort.SliceStable(outboundListener.Routers, func(i, j int) bool {
 			si := ""
 			sj := ""
-			if len(outboundListener.Routers[i].Match.PrefixRanges) > 0 && outboundListener.Routers[i].Match.DestinationPort != nil {
+			if len(outboundListener.Routers[i].Match.PrefixRanges) > 0 {
 				si += outboundListener.Routers[i].Match.PrefixRanges[0].AddressPrefix +
-					"/" + strconv.Itoa(int(outboundListener.Routers[i].Match.PrefixRanges[0].PrefixLen.Value)) +
-					":" + strconv.Itoa(int(outboundListener.Routers[i].Match.DestinationPort.Value))
+					"/" + outboundListener.Routers[i].Match.PrefixRanges[0].PrefixLen.String() +
+					":" + outboundListener.Routers[i].Match.DestinationPort.String()
 			}
-			if len(outboundListener.Routers[i].Match.ServerNames) > 0 && outboundListener.Routers[i].Match.DestinationPort != nil {
+			if len(outboundListener.Routers[i].Match.ServerNames) > 0 {
 				si += outboundListener.Routers[i].Match.ServerNames[0] +
-					":" + strconv.Itoa(int(outboundListener.Routers[i].Match.DestinationPort.Value))
-			} else if outboundListener.Routers[i].Match.DestinationPort != nil {
-				si += strconv.Itoa(int(outboundListener.Routers[i].Match.DestinationPort.Value))
+					":" + outboundListener.Routers[i].Match.DestinationPort.String()
+			} else {
+				si += outboundListener.Routers[i].Match.DestinationPort.String()
 			}
 
-			if len(outboundListener.Routers[j].Match.PrefixRanges) > 0 && outboundListener.Routers[j].Match.DestinationPort != nil {
+			if len(outboundListener.Routers[j].Match.PrefixRanges) > 0 {
 				sj += outboundListener.Routers[j].Match.PrefixRanges[0].AddressPrefix +
-					"/" + strconv.Itoa(int(outboundListener.Routers[i].Match.PrefixRanges[0].PrefixLen.Value)) +
-					":" + strconv.Itoa(int(outboundListener.Routers[i].Match.DestinationPort.Value))
+					"/" + outboundListener.Routers[j].Match.PrefixRanges[0].PrefixLen.String() +
+					":" + outboundListener.Routers[j].Match.DestinationPort.String()
 			}
-			if len(outboundListener.Routers[j].Match.ServerNames) > 0 && outboundListener.Routers[j].Match.DestinationPort != nil {
+			if len(outboundListener.Routers[j].Match.ServerNames) > 0 {
 				sj += outboundListener.Routers[j].Match.ServerNames[0] +
-					":" + strconv.Itoa(int(outboundListener.Routers[i].Match.DestinationPort.Value))
-			} else if outboundListener.Routers[j].Match.DestinationPort != nil {
-				sj += strconv.Itoa(int(outboundListener.Routers[i].Match.DestinationPort.Value))
+					":" + outboundListener.Routers[j].Match.DestinationPort.String()
+			} else {
+				sj += outboundListener.Routers[j].Match.DestinationPort.String()
 			}
 
 			return si < sj
