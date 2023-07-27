@@ -1320,7 +1320,7 @@ func (s *ResourceGenerator) makeInboundListener(cfgSnap *proxycfg.ConfigSnapshot
 	}
 	l.Routers = append(l.Routers, localAppRouter)
 
-	err = s.finalizePublicListenerFromConfig(l, cfgSnap, useHTTPFilter)
+	err = s.finalizePublicListenerFromConfig(l, cfgSnap)
 	if err != nil {
 		return nil, fmt.Errorf("failed to attach Consul filters and TLS context to custom public listener: %v", err)
 	}
@@ -1374,7 +1374,7 @@ func makePermissiveRouter(cfgSnap *proxycfg.ConfigSnapshot, opts destinationOpts
 
 // finalizePublicListenerFromConfig is used for best-effort injection of Consul filter-chains onto listeners.
 // This include L4 authorization filters and TLS context.
-func (s *ResourceGenerator) finalizePublicListenerFromConfig(l *pbmesh.Listener, cfgSnap *proxycfg.ConfigSnapshot, useHTTPFilter bool) error {
+func (s *ResourceGenerator) finalizePublicListenerFromConfig(l *pbmesh.Listener, cfgSnap *proxycfg.ConfigSnapshot) error {
 	// TODO(proxystate): L4 intentions will be added in the future.
 	//if !useHTTPFilter {
 	//	// Best-effort injection of L4 intentions

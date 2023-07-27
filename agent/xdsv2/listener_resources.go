@@ -303,6 +303,7 @@ func (pr *ProxyResources) makeEnvoyResourcesForL7Destination(l7 *pbmesh.Router_L
 }
 
 func (pr *ProxyResources) makeRoute(name string) (*envoy_route_v3.RouteConfiguration, error) {
+	var route envoy_route_v3.RouteConfiguration
 	// TODO(proxystate): This will make routes in the future. This function should distinguish between static routes
 	// inlined into listeners and non-static routes that should be added as top level Envoy resources.
 	_, ok := pr.proxyState.Routes[name]
@@ -311,7 +312,7 @@ func (pr *ProxyResources) makeRoute(name string) (*envoy_route_v3.RouteConfigura
 		return nil, fmt.Errorf("could not find route in ProxyState: %s", name)
 
 	}
-	return nil, nil
+	return route, nil
 }
 
 func getAlpnProtocols(protocol pbmesh.L7Protocol) []string {
@@ -647,7 +648,7 @@ func (pr *ProxyResources) makeEnvoyTransportSocket(ts *pbmesh.TransportSocket) (
 		om := ts.ConnectionTls.(*pbmesh.TransportSocket_OutboundMesh).OutboundMesh
 		leaf, ok := pr.proxyState.LeafCertificates[om.IdentityKey]
 		if !ok {
-			return nil, fmt.Errorf("leaf")
+			return nil, fmt.Errorf("leaf %s not found in proxyState", om.IdentityKey)
 		}
 		err := pr.makeEnvoyCertConfig(commonTLSContext, leaf)
 		if err != nil {
@@ -760,7 +761,7 @@ func (pr *ProxyResources) addNonMeshCertConfig(common *envoy_tls_v3.CommonTlsCon
 		leafKey := tls.Identity.(*pbmesh.InboundNonMeshTLS_LeafKey).LeafKey
 		leaf, ok := pr.proxyState.LeafCertificates[leafKey]
 		if !ok {
-			return fmt.Errorf("leaf key %s not found in leaf certificate map")
+			return fmt.Errorf("leaf key %s not found in leaf certificate map", leafKey)
 		}
 		common.TlsCertificates = []*envoy_tls_v3.TlsCertificate{
 			{
