@@ -2,6 +2,7 @@ package xdsv2
 
 import (
 	"fmt"
+	"sort"
 	"strconv"
 
 	envoy_core_v3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
@@ -69,6 +70,9 @@ func (pr *ProxyResources) makeListener(listener *pbmesh.Listener) (*envoy_listen
 	}
 	envoyListener.TrafficDirection = direction
 
+	// Before creating the filter chains, sort routers by match to avoid draining if the list is provided out of order.
+	sortRouters(listener.Routers)
+
 	// Listener filter chains
 	for _, r := range listener.Routers {
 		filterChain, err := pr.makeEnvoyListenerFilterChain(r)
@@ -95,7 +99,10 @@ func (pr *ProxyResources) makeListener(listener *pbmesh.Listener) (*envoy_listen
 		envoyListener.ListenerFilters = append(envoyListener.ListenerFilters, listenerFilter)
 	}
 
-	addEnvoyListenerConnectionBalanceConfig(listener.BalanceConnections, envoyListener)
+	err := addEnvoyListenerConnectionBalanceConfig(listener.BalanceConnections, envoyListener)
+	if err != nil {
+		return nil, err
+	}
 
 	envoyListener.Name = listener.Name
 	envoyListener.Address = address
@@ -113,17 +120,19 @@ func makeEnvoyConnectionLimitFilter(maxInboundConns uint64) (*envoy_listener_v3.
 	return makeEnvoyFilter("envoy.filters.network.connection_limit", cfg)
 }
 
-func addEnvoyListenerConnectionBalanceConfig(balanceType pbmesh.BalanceConnections, listener *envoy_listener_v3.Listener) {
+func addEnvoyListenerConnectionBalanceConfig(balanceType pbmesh.BalanceConnections, listener *envoy_listener_v3.Listener) error {
 	switch balanceType {
 	case pbmesh.BalanceConnections_BALANCE_CONNECTIONS_DEFAULT:
 		// Default with no balancing.
+		return nil
 	case pbmesh.BalanceConnections_BALANCE_CONNECTIONS_EXACT:
 		listener.ConnectionBalanceConfig = &envoy_listener_v3.Listener_ConnectionBalanceConfig{
 			BalanceType: &envoy_listener_v3.Listener_ConnectionBalanceConfig_ExactBalance_{},
 		}
+		return nil
 	default:
-		// TODO: add logging
-		//s.Logger.Warn("ignoring invalid connection balance option", "value", balanceType)
+		// This should be impossible using protobufs.
+		return fmt.Errorf("unsupported connection balance option: %+v", balanceType)
 	}
 }
 
@@ -227,6 +236,7 @@ func makeEnvoyFilterChainMatch(routerMatch *pbmesh.Match) *envoy_listener_v3.Fil
 			envoyFilterChainMatch.ServerNames = serverNames
 		}
 		if len(routerMatch.PrefixRanges) > 0 {
+			sortPrefixRanges(routerMatch.PrefixRanges)
 			ranges := make([]*envoy_core_v3.CidrRange, 0)
 			for _, r := range routerMatch.PrefixRanges {
 				cidrRange := &envoy_core_v3.CidrRange{
@@ -271,7 +281,6 @@ func (pr *ProxyResources) makeEnvoyResourcesForSNIDestination(sni *pbmesh.Router
 }
 
 func (pr *ProxyResources) makeEnvoyResourcesForL4Destination(l4 *pbmesh.Router_L4) ([]*envoy_listener_v3.Filter, error) {
-	// TODO(proxystate): In a future PR this will create clusters and add it to ProxyResources.proxyState
 	err := pr.makeCluster(l4.L4.Name)
 	if err != nil {
 		return nil, err
@@ -280,15 +289,12 @@ func (pr *ProxyResources) makeEnvoyResourcesForL4Destination(l4 *pbmesh.Router_L
 	return envoyFilters, err
 }
 
+// TODO(proxystate): In a future PR this will create clusters and add it to ProxyResources.proxyState
 func (pr *ProxyResources) makeCluster(name string) error {
 	return nil
 }
 
 func (pr *ProxyResources) makeEnvoyResourcesForL7Destination(l7 *pbmesh.Router_L7) ([]*envoy_listener_v3.Filter, error) {
-
-	// todo: how do we know whether to insert a static route or not in the l7 destination?
-	//if staticRouteConfig, ok := pr.proxyState.Routes[l7.L7.Name]; !ok {
-	//	return nil, fmt.Errorf("route is not found in the route map")
 	envoyFilters, err := pr.makeL7Filters(l7.L7)
 	if err != nil {
 		return nil, err
@@ -297,7 +303,8 @@ func (pr *ProxyResources) makeEnvoyResourcesForL7Destination(l7 *pbmesh.Router_L
 }
 
 func (pr *ProxyResources) makeRoute(name string) (*envoy_route_v3.RouteConfiguration, error) {
-	// TODO(proxystate): This should eventually add routes to ProxyResources
+	// TODO(proxystate): This will make routes in the future. This function should distinguish between static routes
+	// inlined into listeners and non-static routes that should be added as top level Envoy resources.
 	_, ok := pr.proxyState.Routes[name]
 	if !ok {
 		// This should not happen with a valid proxy state.
@@ -325,7 +332,7 @@ func makeL4Filters(l4 *pbmesh.L4Destination) ([]*envoy_listener_v3.Filter, error
 	if l4 != nil {
 		// Add rbac filter. RBAC filter needs to be added first so any
 		// unauthorized connections will get rejected.
-		// TODO(proxystate): Add logic for when there are intentions.
+		// TODO(proxystate): Intentions will be added in the future.
 		if l4.AddEmptyIntention {
 			rbacFilter, err := makeEmptyRBACNetworkFilter()
 			if err != nil {
@@ -369,13 +376,13 @@ func makeEmptyRBACNetworkFilter() (*envoy_listener_v3.Filter, error) {
 	return filter, nil
 }
 
-// TODO: forward client cert details
+// TODO: Forward client cert details will be added as part of L7 listeners task.
 func (pr *ProxyResources) makeL7Filters(l7 *pbmesh.L7Destination) ([]*envoy_listener_v3.Filter, error) {
 	var envoyFilters []*envoy_listener_v3.Filter
 	var httpConnMgr *envoy_http_v3.HttpConnectionManager
 
 	if l7 != nil {
-		// TODO: intentions
+		// TODO: Intentions will be added in the future.
 		if l7.MaxInboundConnections > 0 {
 			connLimitFilter, err := makeEnvoyConnectionLimitFilter(l7.MaxInboundConnections)
 			if err != nil {
@@ -427,9 +434,6 @@ func (pr *ProxyResources) makeL7Filters(l7 *pbmesh.L7Destination) ([]*envoy_list
 				},
 			}
 		}
-
-		// TODO: forward client cert details
-		// TODO: intentions
 
 		// Add http2 protocol options
 		if l7.Protocol == pbmesh.L7Protocol_L7_PROTOCOL_HTTP2 || l7.Protocol == pbmesh.L7Protocol_L7_PROTOCOL_GRPC {
@@ -913,4 +917,54 @@ var envoyTLSVersions = map[pbmesh.TLSVersion]envoy_tls_v3.TlsParameters_TlsProto
 	pbmesh.TLSVersion_TLS_VERSION_1_1:  envoy_tls_v3.TlsParameters_TLSv1_1,
 	pbmesh.TLSVersion_TLS_VERSION_1_2:  envoy_tls_v3.TlsParameters_TLSv1_2,
 	pbmesh.TLSVersion_TLS_VERSION_1_3:  envoy_tls_v3.TlsParameters_TLSv1_3,
+}
+
+// sortRouters stable sorts routers with a Match to avoid draining if the list is provided out of order.
+// xdsv1 used to sort the filter chains on outbound listeners, so this adds that functionality by sorting routers with matches.
+func sortRouters(routers []*pbmesh.Router) {
+	if routers == nil {
+		return
+	}
+	sort.SliceStable(routers, func(i, j int) bool {
+		si := ""
+		sj := ""
+		if routers[i].Match != nil {
+			if len(routers[i].Match.PrefixRanges) > 0 {
+				si += routers[i].Match.PrefixRanges[0].AddressPrefix +
+					"/" + routers[i].Match.PrefixRanges[0].PrefixLen.String() +
+					":" + routers[i].Match.DestinationPort.String()
+			}
+			if len(routers[i].Match.ServerNames) > 0 {
+				si += routers[i].Match.ServerNames[0] +
+					":" + routers[i].Match.DestinationPort.String()
+			} else {
+				si += routers[i].Match.DestinationPort.String()
+			}
+		}
+
+		if routers[j].Match != nil {
+			if len(routers[j].Match.PrefixRanges) > 0 {
+				sj += routers[j].Match.PrefixRanges[0].AddressPrefix +
+					"/" + routers[j].Match.PrefixRanges[0].PrefixLen.String() +
+					":" + routers[j].Match.DestinationPort.String()
+			}
+			if len(routers[j].Match.ServerNames) > 0 {
+				sj += routers[j].Match.ServerNames[0] +
+					":" + routers[j].Match.DestinationPort.String()
+			} else {
+				sj += routers[j].Match.DestinationPort.String()
+			}
+		}
+
+		return si < sj
+	})
+}
+
+func sortPrefixRanges(prefixRanges []*pbmesh.CidrRange) {
+	if prefixRanges == nil {
+		return
+	}
+	sort.SliceStable(prefixRanges, func(i, j int) bool {
+		return prefixRanges[i].AddressPrefix < prefixRanges[j].AddressPrefix
+	})
 }

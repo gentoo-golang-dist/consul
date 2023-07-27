@@ -1317,8 +1317,6 @@ func TestListenersFromSnapshot(t *testing.T) {
 
 						listeners = res[xdscommon.ListenerType]
 					} else {
-						// TODO(proxystate): REMOVE THIS SKIP BEFORE MERGING
-						t.Skipf("skipping because test case is not using xds v2")
 						// Need server just for logger dependency
 						g := NewResourceGenerator(testutil.Logger(t), nil, false)
 						g.ProxyFeatures = sf

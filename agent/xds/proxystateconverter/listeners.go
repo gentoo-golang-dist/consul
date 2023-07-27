@@ -9,7 +9,6 @@ import (
 	"net"
 	"net/url"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -60,7 +59,7 @@ func (s *ResourceGenerator) listenersFromSnapshot(cfgSnap *proxycfg.ConfigSnapsh
 		structs.ServiceKindMeshGateway,
 		structs.ServiceKindIngressGateway,
 		structs.ServiceKindAPIGateway:
-		// TODO(proxystate): finish gateways
+		// TODO(proxystate): gateway support will be added in the future
 		//return s.listenersFromSnapshotGateway(cfgSnap)
 	default:
 		return fmt.Errorf("Invalid service kind: %v", cfgSnap.Kind)
@@ -107,7 +106,7 @@ func (s *ResourceGenerator) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.
 		outboundListener.Capabilities = append(outboundListener.Capabilities, pbmesh.Capability_CAPABILITY_TRANSPARENT)
 	}
 
-	// TODO(proxystate): tracing escape hatch should be added to the top level in proxystate, and used in xds generation.
+	// TODO(proxystate): tracing escape hatch will be added in the future. It will be added to the top level in proxystate, and used in xds generation.
 	//proxyCfg, err := config.ParseProxyConfig(cfgSnap.Proxy.Config)
 	//if err != nil {
 	//	// Don't hard fail on a config typo, just warn. The parse func returns
@@ -490,38 +489,6 @@ func (s *ResourceGenerator) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.
 
 		outboundListener.Routers = append(outboundListener.Routers, passthroughRouters...)
 
-		// TODO(proxystate): move to xds
-		// Filter chains are stable sorted to avoid draining if the list is provided out of order
-		sort.SliceStable(outboundListener.Routers, func(i, j int) bool {
-			si := ""
-			sj := ""
-			if len(outboundListener.Routers[i].Match.PrefixRanges) > 0 {
-				si += outboundListener.Routers[i].Match.PrefixRanges[0].AddressPrefix +
-					"/" + outboundListener.Routers[i].Match.PrefixRanges[0].PrefixLen.String() +
-					":" + outboundListener.Routers[i].Match.DestinationPort.String()
-			}
-			if len(outboundListener.Routers[i].Match.ServerNames) > 0 {
-				si += outboundListener.Routers[i].Match.ServerNames[0] +
-					":" + outboundListener.Routers[i].Match.DestinationPort.String()
-			} else {
-				si += outboundListener.Routers[i].Match.DestinationPort.String()
-			}
-
-			if len(outboundListener.Routers[j].Match.PrefixRanges) > 0 {
-				sj += outboundListener.Routers[j].Match.PrefixRanges[0].AddressPrefix +
-					"/" + outboundListener.Routers[j].Match.PrefixRanges[0].PrefixLen.String() +
-					":" + outboundListener.Routers[j].Match.DestinationPort.String()
-			}
-			if len(outboundListener.Routers[j].Match.ServerNames) > 0 {
-				sj += outboundListener.Routers[j].Match.ServerNames[0] +
-					":" + outboundListener.Routers[j].Match.DestinationPort.String()
-			} else {
-				sj += outboundListener.Routers[j].Match.DestinationPort.String()
-			}
-
-			return si < sj
-		})
-
 		// Add a catch-all filter chain that acts as a TCP proxy to destinations outside the mesh
 		if meshConf := cfgSnap.MeshConfig(); meshConf == nil ||
 			!meshConf.TransparentProxy.MeshDestinationsOnly {
@@ -650,11 +617,6 @@ func makeRouterMatchFromAddrs(addrs map[string]struct{}) *pbmesh.Match {
 		})
 	}
 
-	// The match rules are stable sorted to avoid draining if the list is provided out of order
-	sort.SliceStable(ranges, func(i, j int) bool {
-		return ranges[i].AddressPrefix < ranges[j].AddressPrefix
-	})
-
 	return &pbmesh.Match{
 		PrefixRanges: ranges,
 	}
@@ -762,105 +724,105 @@ func parseCheckPath(check structs.CheckType) (structs.ExposePath, error) {
 }
 
 // listenersFromSnapshotGateway returns the "listener" for a terminating-gateway or mesh-gateway service
-func (s *ResourceGenerator) listenersFromSnapshotGateway(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
-	cfg, err := config.ParseGatewayConfig(cfgSnap.Proxy.Config)
-	if err != nil {
-		// Don't hard fail on a config typo, just warn. The parse func returns
-		// default config if there is an error so it's safe to continue.
-		s.Logger.Warn("failed to parse Connect.Proxy.Config", "error", err)
-	}
-
-	// We'll collect all of the desired listeners first, and deduplicate them later.
-	type namedAddress struct {
-		name string
-		structs.ServiceAddress
-	}
-	addrs := make([]namedAddress, 0)
-
-	var resources []proto.Message
-	if !cfg.NoDefaultBind {
-		addr := cfgSnap.Address
-		if addr == "" {
-			addr = "0.0.0.0"
-		}
-
-		a := structs.ServiceAddress{
-			Address: addr,
-			Port:    cfgSnap.Port,
-		}
-		addrs = append(addrs, namedAddress{name: "default", ServiceAddress: a})
-	}
-
-	if cfg.BindTaggedAddresses {
-		for name, addrCfg := range cfgSnap.TaggedAddresses {
-			a := structs.ServiceAddress{
-				Address: addrCfg.Address,
-				Port:    addrCfg.Port,
-			}
-			addrs = append(addrs, namedAddress{name: name, ServiceAddress: a})
-		}
-	}
-
-	for name, addrCfg := range cfg.BindAddresses {
-		a := structs.ServiceAddress{
-			Address: addrCfg.Address,
-			Port:    addrCfg.Port,
-		}
-		addrs = append(addrs, namedAddress{name: name, ServiceAddress: a})
-	}
-
-	// Prevent invalid configurations of binding to the same port/addr twice
-	// including with the any addresses
-	//
-	// Sort the list and then if two items share a service address, take the
-	// first one to ensure we generate one listener per address and it's
-	// stable.
-	sort.Slice(addrs, func(i, j int) bool {
-		return addrs[i].name < addrs[j].name
-	})
-
-	// Make listeners and deduplicate on the fly.
-	seen := make(map[structs.ServiceAddress]bool)
-	for _, a := range addrs {
-		if seen[a.ServiceAddress] {
-			continue
-		}
-		seen[a.ServiceAddress] = true
-
-		var l *envoy_listener_v3.Listener
-
-		// TODO(proxystate): gateways
-		switch cfgSnap.Kind {
-		//case structs.ServiceKindTerminatingGateway:
-		//	l, err = s.makeTerminatingGatewayListener(cfgSnap, a.name, a.Address, a.Port)
-		//	if err != nil {
-		//		return nil, err
-		//	}
-		//case structs.ServiceKindAPIGateway:
-		//	listeners, err := s.makeAPIGatewayListeners(a.Address, cfgSnap)
-		//	if err != nil {
-		//		return nil, err
-		//	}
-		//
-		//	resources = append(resources, listeners...)
-		//case structs.ServiceKindIngressGateway:
-		//	listeners, err := s.makeIngressGatewayListeners(a.Address, cfgSnap)
-		//	if err != nil {
-		//		return nil, err
-		//	}
-		//	resources = append(resources, listeners...)
-		//case structs.ServiceKindMeshGateway:
-		//	l, err = s.makeMeshGatewayListener(a.name, a.Address, a.Port, cfgSnap)
-		//	if err != nil {
-		//		return nil, err
-		//	}
-		}
-		if l != nil {
-			resources = append(resources, l)
-		}
-	}
-	return resources, err
-}
+// TODO(proxystate): Gateway support will be added in the future.
+//func (s *ResourceGenerator) listenersFromSnapshotGateway(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
+//	cfg, err := config.ParseGatewayConfig(cfgSnap.Proxy.Config)
+//	if err != nil {
+//		// Don't hard fail on a config typo, just warn. The parse func returns
+//		// default config if there is an error so it's safe to continue.
+//		s.Logger.Warn("failed to parse Connect.Proxy.Config", "error", err)
+//	}
+//
+//	// We'll collect all of the desired listeners first, and deduplicate them later.
+//	type namedAddress struct {
+//		name string
+//		structs.ServiceAddress
+//	}
+//	addrs := make([]namedAddress, 0)
+//
+//	var resources []proto.Message
+//	if !cfg.NoDefaultBind {
+//		addr := cfgSnap.Address
+//		if addr == "" {
+//			addr = "0.0.0.0"
+//		}
+//
+//		a := structs.ServiceAddress{
+//			Address: addr,
+//			Port:    cfgSnap.Port,
+//		}
+//		addrs = append(addrs, namedAddress{name: "default", ServiceAddress: a})
+//	}
+//
+//	if cfg.BindTaggedAddresses {
+//		for name, addrCfg := range cfgSnap.TaggedAddresses {
+//			a := structs.ServiceAddress{
+//				Address: addrCfg.Address,
+//				Port:    addrCfg.Port,
+//			}
+//			addrs = append(addrs, namedAddress{name: name, ServiceAddress: a})
+//		}
+//	}
+//
+//	for name, addrCfg := range cfg.BindAddresses {
+//		a := structs.ServiceAddress{
+//			Address: addrCfg.Address,
+//			Port:    addrCfg.Port,
+//		}
+//		addrs = append(addrs, namedAddress{name: name, ServiceAddress: a})
+//	}
+//
+//	// Prevent invalid configurations of binding to the same port/addr twice
+//	// including with the any addresses
+//	//
+//	// Sort the list and then if two items share a service address, take the
+//	// first one to ensure we generate one listener per address and it's
+//	// stable.
+//	sort.Slice(addrs, func(i, j int) bool {
+//		return addrs[i].name < addrs[j].name
+//	})
+//
+//	// Make listeners and deduplicate on the fly.
+//	seen := make(map[structs.ServiceAddress]bool)
+//	for _, a := range addrs {
+//		if seen[a.ServiceAddress] {
+//			continue
+//		}
+//		seen[a.ServiceAddress] = true
+//
+//		var l *envoy_listener_v3.Listener
+//
+//		switch cfgSnap.Kind {
+//		case structs.ServiceKindTerminatingGateway:
+//			l, err = s.makeTerminatingGatewayListener(cfgSnap, a.name, a.Address, a.Port)
+//			if err != nil {
+//				return nil, err
+//			}
+//		case structs.ServiceKindAPIGateway:
+//			listeners, err := s.makeAPIGatewayListeners(a.Address, cfgSnap)
+//			if err != nil {
+//				return nil, err
+//			}
+//
+//			resources = append(resources, listeners...)
+//		case structs.ServiceKindIngressGateway:
+//			listeners, err := s.makeIngressGatewayListeners(a.Address, cfgSnap)
+//			if err != nil {
+//				return nil, err
+//			}
+//			resources = append(resources, listeners...)
+//		case structs.ServiceKindMeshGateway:
+//			l, err = s.makeMeshGatewayListener(a.name, a.Address, a.Port, cfgSnap)
+//			if err != nil {
+//				return nil, err
+//			}
+//		}
+//		if l != nil {
+//			resources = append(resources, l)
+//		}
+//	}
+//	return resources, err
+//}
 
 // makeListener returns a listener with name and bind details set. Filters must
 // be added before it's useful.
@@ -904,7 +866,7 @@ func makeListenerWithDefault(opts makeListenerOpts) *pbmesh.Listener {
 	if opts.addr == "" {
 		opts.addr = "127.0.0.1"
 	}
-	// TODO(proxystate): access logs will be added to top level IR, and used by xds code generation.
+	// TODO(proxystate): Access logs will be added in the future. It will be added to top level IR, and used by xds code generation.
 	//accessLog, err := accesslogs.MakeAccessLogs(&opts.accessLogs, true)
 	//if err != nil && opts.logger != nil {
 	//	// Since access logging is non-essential for routing, warn and move on
@@ -924,7 +886,7 @@ func makeListenerWithDefault(opts makeListenerOpts) *pbmesh.Listener {
 }
 
 func makePipeListener(opts makeListenerOpts) *pbmesh.Listener {
-	// TODO(proxystate): access logs will be added to top level IR, and used by xds code generation.
+	// TODO(proxystate): Access logs will be added in the future. It will be added to top level IR, and used by xds code generation.
 	//accessLog, err := accesslogs.MakeAccessLogs(&opts.accessLogs, true)
 	//if err != nil && opts.logger != nil {
 	//	// Since access logging is non-essential for routing, warn and move on
@@ -952,18 +914,19 @@ func makePipeListener(opts makeListenerOpts) *pbmesh.Listener {
 // immediately. It's also probably not a bad thing to support long-term since
 // any config generated by other systems will likely be in canonical protobuf
 // from rather than our slight variant in JSON/hcl.
-func makeListenerFromUserConfig(configJSON string) (*envoy_listener_v3.Listener, error) {
-	// Type field is present so decode it as a anypb.Any
-	var any anypb.Any
-	if err := protojson.Unmarshal([]byte(configJSON), &any); err != nil {
-		return nil, err
-	}
-	var l envoy_listener_v3.Listener
-	if err := proto.Unmarshal(any.Value, &l); err != nil {
-		return nil, err
-	}
-	return &l, nil
-}
+// TODO(proxystate): Escape hatches will be added in the future.
+//func makeListenerFromUserConfig(configJSON string) (*envoy_listener_v3.Listener, error) {
+//	// Type field is present so decode it as a anypb.Any
+//	var any anypb.Any
+//	if err := protojson.Unmarshal([]byte(configJSON), &any); err != nil {
+//		return nil, err
+//	}
+//	var l envoy_listener_v3.Listener
+//	if err := proto.Unmarshal(any.Value, &l); err != nil {
+//		return nil, err
+//	}
+//	return &l, nil
+//}
 
 func (s *ResourceGenerator) injectConnectionBalanceConfig(balanceType string, listener *envoy_listener_v3.Listener) {
 	switch balanceType {
@@ -978,7 +941,7 @@ func (s *ResourceGenerator) injectConnectionBalanceConfig(balanceType string, li
 	}
 }
 
-// TODO(proxystate): add back when we do intentions
+// TODO(proxystate): Intentions will be added in the future
 // Ensure that the first filter in each filter chain of a public listener is
 // the authz filter to prevent unauthorized access.
 //func (s *ResourceGenerator) injectConnectFilters(cfgSnap *proxycfg.ConfigSnapshot, listener *envoy_listener_v3.Listener) error {
@@ -1011,109 +974,111 @@ const (
 	httpConnectionManagerNewName = "envoy.filters.network.http_connection_manager"
 )
 
-func extractRdsResourceNames(listener *envoy_listener_v3.Listener) ([]string, error) {
-	var found []string
-
-	for chainIdx, chain := range listener.FilterChains {
-		for filterIdx, filter := range chain.Filters {
-			if filter.Name != httpConnectionManagerNewName {
-				continue
-			}
-
-			tc, ok := filter.ConfigType.(*envoy_listener_v3.Filter_TypedConfig)
-			if !ok {
-				return nil, fmt.Errorf(
-					"filter chain %d has a %q filter %d with an unsupported config type: %T",
-					chainIdx,
-					filter.Name,
-					filterIdx,
-					filter.ConfigType,
-				)
-			}
-
-			var hcm envoy_http_v3.HttpConnectionManager
-			if err := tc.TypedConfig.UnmarshalTo(&hcm); err != nil {
-				return nil, err
-			}
-
-			if hcm.RouteSpecifier == nil {
-				continue
-			}
-
-			rds, ok := hcm.RouteSpecifier.(*envoy_http_v3.HttpConnectionManager_Rds)
-			if !ok {
-				continue
-			}
-
-			if rds.Rds == nil {
-				continue
-			}
-
-			found = append(found, rds.Rds.RouteConfigName)
-		}
-	}
-
-	return found, nil
-}
+// TODO(proxystate): This will be used when wiring up xds v2 server in the future.
+//func extractRdsResourceNames(listener *envoy_listener_v3.Listener) ([]string, error) {
+//	var found []string
+//
+//	for chainIdx, chain := range listener.FilterChains {
+//		for filterIdx, filter := range chain.Filters {
+//			if filter.Name != httpConnectionManagerNewName {
+//				continue
+//			}
+//
+//			tc, ok := filter.ConfigType.(*envoy_listener_v3.Filter_TypedConfig)
+//			if !ok {
+//				return nil, fmt.Errorf(
+//					"filter chain %d has a %q filter %d with an unsupported config type: %T",
+//					chainIdx,
+//					filter.Name,
+//					filterIdx,
+//					filter.ConfigType,
+//				)
+//			}
+//
+//			var hcm envoy_http_v3.HttpConnectionManager
+//			if err := tc.TypedConfig.UnmarshalTo(&hcm); err != nil {
+//				return nil, err
+//			}
+//
+//			if hcm.RouteSpecifier == nil {
+//				continue
+//			}
+//
+//			rds, ok := hcm.RouteSpecifier.(*envoy_http_v3.HttpConnectionManager_Rds)
+//			if !ok {
+//				continue
+//			}
+//
+//			if rds.Rds == nil {
+//				continue
+//			}
+//
+//			found = append(found, rds.Rds.RouteConfigName)
+//		}
+//	}
+//
+//	return found, nil
+//}
 
 // Locate the existing http connect manager L4 filter and inject our RBAC filter at the top.
-func injectHTTPFilterOnFilterChains(
-	listener *envoy_listener_v3.Listener,
-	authzFilter *envoy_http_v3.HttpFilter,
-) error {
-	for chainIdx, chain := range listener.FilterChains {
-		var (
-			hcmFilter    *envoy_listener_v3.Filter
-			hcmFilterIdx int
-		)
-
-		for filterIdx, filter := range chain.Filters {
-			if filter.Name == httpConnectionManagerOldName ||
-				filter.Name == httpConnectionManagerNewName {
-				hcmFilter = filter
-				hcmFilterIdx = filterIdx
-				break
-			}
-		}
-		if hcmFilter == nil {
-			return fmt.Errorf(
-				"filter chain %d lacks either a %q or %q filter",
-				chainIdx,
-				httpConnectionManagerOldName,
-				httpConnectionManagerNewName,
-			)
-		}
-
-		var hcm envoy_http_v3.HttpConnectionManager
-		tc, ok := hcmFilter.ConfigType.(*envoy_listener_v3.Filter_TypedConfig)
-		if !ok {
-			return fmt.Errorf(
-				"filter chain %d has a %q filter with an unsupported config type: %T",
-				chainIdx,
-				hcmFilter.Name,
-				hcmFilter.ConfigType,
-			)
-		}
-
-		if err := tc.TypedConfig.UnmarshalTo(&hcm); err != nil {
-			return err
-		}
-
-		// Insert our authz filter before any others
-		hcm.HttpFilters = append([]*envoy_http_v3.HttpFilter{
-			authzFilter,
-		}, hcm.HttpFilters...)
-
-		// And persist the modified filter.
-		newFilter, err := makeFilter(hcmFilter.Name, &hcm)
-		if err != nil {
-			return err
-		}
-		chain.Filters[hcmFilterIdx] = newFilter
-	}
-
-	return nil
-}
+// TODO(proxystate): Intentions will be added in the future.
+//func injectHTTPFilterOnFilterChains(
+//	listener *envoy_listener_v3.Listener,
+//	authzFilter *envoy_http_v3.HttpFilter,
+//) error {
+//	for chainIdx, chain := range listener.FilterChains {
+//		var (
+//			hcmFilter    *envoy_listener_v3.Filter
+//			hcmFilterIdx int
+//		)
+//
+//		for filterIdx, filter := range chain.Filters {
+//			if filter.Name == httpConnectionManagerOldName ||
+//				filter.Name == httpConnectionManagerNewName {
+//				hcmFilter = filter
+//				hcmFilterIdx = filterIdx
+//				break
+//			}
+//		}
+//		if hcmFilter == nil {
+//			return fmt.Errorf(
+//				"filter chain %d lacks either a %q or %q filter",
+//				chainIdx,
+//				httpConnectionManagerOldName,
+//				httpConnectionManagerNewName,
+//			)
+//		}
+//
+//		var hcm envoy_http_v3.HttpConnectionManager
+//		tc, ok := hcmFilter.ConfigType.(*envoy_listener_v3.Filter_TypedConfig)
+//		if !ok {
+//			return fmt.Errorf(
+//				"filter chain %d has a %q filter with an unsupported config type: %T",
+//				chainIdx,
+//				hcmFilter.Name,
+//				hcmFilter.ConfigType,
+//			)
+//		}
+//
+//		if err := tc.TypedConfig.UnmarshalTo(&hcm); err != nil {
+//			return err
+//		}
+//
+//		// Insert our authz filter before any others
+//		hcm.HttpFilters = append([]*envoy_http_v3.HttpFilter{
+//			authzFilter,
+//		}, hcm.HttpFilters...)
+//
+//		// And persist the modified filter.
+//		newFilter, err := makeFilter(hcmFilter.Name, &hcm)
+//		if err != nil {
+//			return err
+//		}
+//		chain.Filters[hcmFilterIdx] = newFilter
+//	}
+//
+//	return nil
+//}
 
 // NOTE: This method MUST only be used for connect proxy public listeners,
 // since TLS validation will be done against root certs for all peers
@@ -1200,7 +1165,7 @@ func (s *ResourceGenerator) makeInboundListener(cfgSnap *proxycfg.ConfigSnapshot
 	// This controls if we do L4 or L7 intention checks.
 	useHTTPFilter := structs.IsProtocolHTTPLike(cfg.Protocol)
 
-	// TODO(proxystate): add top level escape hatch
+	// TODO(proxystate): Escape hatches will be added in the future. This one is a top level escape hatch.
 	// Generate and return custom public listener from config if one was provided.
 	//if cfg.PublicListenerJSON != "" {
 	//	l, err = makeListenerFromUserConfig(cfg.PublicListenerJSON)
@@ -1273,7 +1238,7 @@ func (s *ResourceGenerator) makeInboundListener(cfgSnap *proxycfg.ConfigSnapshot
 	l = makeListener(opts)
 	l.BalanceConnections = balanceConnections[cfg.BalanceInboundConnections]
 
-	// TODO(proxystate): add top level escape hatch
+	// TODO(proxystate): Escape hatches will be added in the future. This one is a top level escape hatch.
 	//var tracing *envoy_http_v3.HttpConnectionManager_Tracing
 	//if cfg.ListenerTracingJSON != "" {
 	//	if tracing, err = makeTracingFromUserConfig(cfg.ListenerTracingJSON); err != nil {
@@ -1308,7 +1273,7 @@ func (s *ResourceGenerator) makeInboundListener(cfgSnap *proxycfg.ConfigSnapshot
 		}
 		l7Dest.AddEmptyIntention = true
 
-		// TODO(proxystate): add intentions and jwt auth
+		// TODO(proxystate): L7 Intentions and JWT Auth will be added in the future.
 		//jwtFilter, jwtFilterErr := makeJWTAuthFilter(cfgSnap.JWTProviders, cfgSnap.ConnectProxy.Intentions)
 		//if jwtFilterErr != nil {
 		//	return nil, jwtFilterErr
@@ -1350,7 +1315,7 @@ func (s *ResourceGenerator) makeInboundListener(cfgSnap *proxycfg.ConfigSnapshot
 			l4Dest.MaxInboundConnections = uint64(cfg.MaxInboundConnections)
 		}
 
-		// TODO(proxystate): add intentions to l4 destination. This is currently done in finalizePublicListenerFromConfig.
+		// TODO(proxystate): Intentions will be added to l4 destination in the future. This is currently done in finalizePublicListenerFromConfig.
 		l4Dest.AddEmptyIntention = true
 	}
 	l.Routers = append(l.Routers, localAppRouter)
@@ -1410,7 +1375,7 @@ func makePermissiveRouter(cfgSnap *proxycfg.ConfigSnapshot, opts destinationOpts
 // finalizePublicListenerFromConfig is used for best-effort injection of Consul filter-chains onto listeners.
 // This include L4 authorization filters and TLS context.
 func (s *ResourceGenerator) finalizePublicListenerFromConfig(l *pbmesh.Listener, cfgSnap *proxycfg.ConfigSnapshot, useHTTPFilter bool) error {
-	// TODO(proxystate): intentions
+	// TODO(proxystate): L4 intentions will be added in the future.
 	//if !useHTTPFilter {
 	//	// Best-effort injection of L4 intentions
 	//	if err := s.injectConnectFilters(cfgSnap, l); err != nil {
@@ -1461,7 +1426,7 @@ func (s *ResourceGenerator) makeExposedCheckListener(cfgSnap *proxycfg.ConfigSna
 
 	filterName := fmt.Sprintf("exposed_path_filter_%s_%d", strippedPath, path.ListenerPort)
 
-	destinationOpts := destinationOpts{
+	destOpts := destinationOpts{
 		useRDS:           false,
 		protocol:         path.Protocol,
 		filterName:       filterName,
@@ -1476,7 +1441,7 @@ func (s *ResourceGenerator) makeExposedCheckListener(cfgSnap *proxycfg.ConfigSna
 	}
 
 	router := &pbmesh.Router{}
-	err = s.addRouterDestination(destinationOpts, router)
+	err = s.addRouterDestination(destOpts, router)
 	if err != nil {
 		return nil, err
 	}
@@ -1518,7 +1483,7 @@ func (s *ResourceGenerator) makeExposedCheckListener(cfgSnap *proxycfg.ConfigSna
 	return l, err
 }
 
-// TODO(proxystate): commented out gateway functions since that will be a separate task
+// TODO(proxystate): Gateway support will be added in the future.
 //func (s *ResourceGenerator) makeTerminatingGatewayListener(
 //	cfgSnap *proxycfg.ConfigSnapshot,
 //	name, addr string,
@@ -2133,13 +2098,6 @@ func (g *ResourceGenerator) makeUpstreamRouter(opts routerOpts) (*pbmesh.Router,
 	if err != nil {
 		return nil, err
 	}
-
-	// TODO(proxystate): never used
-	//transportSocket, err := makeDownstreamTLSTransportSocket(opts.tlsContext)
-	//if err != nil {
-	//	return nil, err
-	//}
-	//router.InboundTls = transportSocket
 
 	return router, nil
 }
