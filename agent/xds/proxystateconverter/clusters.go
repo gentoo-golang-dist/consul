@@ -24,7 +24,7 @@ const (
 )
 
 //// clustersFromSnapshot returns the xDS API representation of the "clusters" in the snapshot.
-//func (s *ResourceGenerator) clustersFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
+//func (s *ProxyStateConverter) clustersFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
 //	if cfgSnap == nil {
 //		return nil, errors.New("nil config given")
 //	}
@@ -63,7 +63,7 @@ const (
 //
 //// clustersFromSnapshot returns the xDS API representation of the "clusters"
 //// (upstreams) in the snapshot.
-//func (s *ResourceGenerator) clustersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
+//func (s *ProxyStateConverter) clustersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
 //	// This sizing is a lower bound.
 //	clusters := make([]proto.Message, 0, len(cfgSnap.ConnectProxy.DiscoveryChain)+1)
 //
@@ -2043,7 +2043,7 @@ func generatePeeredClusterName(uid proxycfg.UpstreamID, tb *pbpeering.PeeringTru
 //		targetID    string
 //		clusterName string
 //	}
-func (s *ResourceGenerator) getTargetClusterName(upstreamsSnapshot *proxycfg.ConfigSnapshotUpstreams, chain *structs.CompiledDiscoveryChain, tid string, forMeshGateway bool, failover bool) string {
+func (s *ProxyStateConverter) getTargetClusterName(upstreamsSnapshot *proxycfg.ConfigSnapshotUpstreams, chain *structs.CompiledDiscoveryChain, tid string, forMeshGateway bool, failover bool) string {
 	target := chain.Targets[tid]
 	clusterName := target.Name
 	targetUID := proxycfg.NewUpstreamIDFromTargetID(tid)

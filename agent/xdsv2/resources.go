@@ -16,22 +16,15 @@ import (
 // ResourceGenerator is associated with a single gRPC stream and creates xDS
 // resources for a single client.
 type ResourceGenerator struct {
-	Logger hclog.Logger
-	//CfgFetcher     configfetcher.ConfigFetcher
-	IncrementalXDS bool
-
+	Logger        hclog.Logger
 	ProxyFeatures xdscommon.SupportedProxyFeatures
 }
 
 func NewResourceGenerator(
 	logger hclog.Logger,
-	//cfgFetcher configfetcher.ConfigFetcher,
-	incrementalXDS bool,
 ) *ResourceGenerator {
 	return &ResourceGenerator{
 		Logger: logger,
-		//CfgFetcher:     cfgFetcher,
-		IncrementalXDS: incrementalXDS,
 	}
 }
 

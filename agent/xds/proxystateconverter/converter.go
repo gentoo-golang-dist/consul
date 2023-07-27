@@ -6,17 +6,16 @@ package proxystateconverter
 import (
 	"fmt"
 
-	"github.com/hashicorp/go-hclog"
-
-	"github.com/hashicorp/consul/agent/proxycfg"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/agent/xds/configfetcher"
 	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1"
-	"github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1/pbproxystate"
+	"github.com/hashicorp/go-hclog"
+
+	"github.com/hashicorp/consul/agent/proxycfg"
 )
 
-// Converter converts a single snapshot into a ProxyState.
-type Converter struct {
+// ProxyStateConverter converts a single snapshot into a ProxyState.
+type ProxyStateConverter struct {
 	Logger     hclog.Logger
 	CfgFetcher configfetcher.ConfigFetcher
 	proxyState *pbmesh.ProxyState
@@ -25,20 +24,14 @@ type Converter struct {
 func NewConverter(
 	logger hclog.Logger,
 	cfgFetcher configfetcher.ConfigFetcher,
-) *Converter {
-	return &Converter{
+) *ProxyStateConverter {
+	return &ProxyStateConverter{
 		Logger:     logger,
 		CfgFetcher: cfgFetcher,
-		proxyState: &pbmesh.ProxyState{
-			Listeners: make([]*pbproxystate.Listener, 0),
-			Clusters:  make(map[string]*pbproxystate.Cluster),
-			Routes:    make(map[string]*pbproxystate.Route),
-			Endpoints: make(map[string]*pbproxystate.Endpoints),
-		},
 	}
 }
 
-func (g *Converter) ProxyStateFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) (*pbmesh.ProxyState, error) {
+func (g *ProxyStateConverter) ProxyStateFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) (*pbmesh.ProxyState, error) {
 	err := g.resourcesFromSnapshot(cfgSnap)
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate FullProxyState: %v", err)
@@ -47,7 +40,14 @@ func (g *Converter) ProxyStateFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) (*p
 	return g.proxyState, nil
 }
 
-func (g *Converter) resourcesFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) error {
+func (g *ProxyStateConverter) resourcesFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) error {
+	g.proxyState = &pbmesh.ProxyState{
+		Listeners: make([]*pbmesh.Listener, 0),
+		Clusters:  make(map[string]*pbmesh.Cluster),
+		Routes:    make(map[string]*pbmesh.Route),
+		Endpoints: make(map[string]*pbmesh.Endpoints),
+	}
+
 	err := g.tlsConfigFromSnapshot(cfgSnap)
 	if err != nil {
 		return err
@@ -77,23 +77,23 @@ func (g *Converter) resourcesFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) erro
 
 const localPeerKey = "local"
 
-func (g *Converter) tlsConfigFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) error {
-	proxyStateTLS := &pbproxystate.TLS{}
-	g.proxyState.TrustBundles = make(map[string]*pbproxystate.TrustBundle)
-	g.proxyState.LeafCertificates = make(map[string]*pbproxystate.LeafCertificate)
+func (g *ProxyStateConverter) tlsConfigFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) error {
+	proxyStateTLS := &pbmesh.TLS{}
+	g.proxyState.TrustBundles = make(map[string]*pbmesh.TrustBundle)
+	g.proxyState.LeafCertificates = make(map[string]*pbmesh.LeafCertificate)
 
 	// Set the TLS in the top level proxyState
 	g.proxyState.Tls = proxyStateTLS
 
 	// Add local trust bundle
-	g.proxyState.TrustBundles[localPeerKey] = &pbproxystate.TrustBundle{
+	g.proxyState.TrustBundles[localPeerKey] = &pbmesh.TrustBundle{
 		TrustDomain: cfgSnap.Roots.TrustDomain,
 		Roots:       []string{cfgSnap.RootPEMs()},
 	}
 
 	// Add peered trust bundles for remote peers that will dial this proxy.
 	for _, peeringTrustBundle := range cfgSnap.PeeringTrustBundles() {
-		g.proxyState.TrustBundles[peeringTrustBundle.PeerName] = &pbproxystate.TrustBundle{
+		g.proxyState.TrustBundles[peeringTrustBundle.PeerName] = &pbmesh.TrustBundle{
 			TrustDomain: peeringTrustBundle.GetTrustDomain(),
 			Roots:       peeringTrustBundle.RootPEMs,
 		}
@@ -108,12 +108,10 @@ func (g *Converter) tlsConfigFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) erro
 	}
 	if upstreamsSnapshot != nil {
 		upstreamsSnapshot.UpstreamPeerTrustBundles.ForEachKeyE(func(k proxycfg.PeerName) error {
-			tbs, ok := upstreamsSnapshot.UpstreamPeerTrustBundles.Get(k)
-			if ok {
-				g.proxyState.TrustBundles[k] = &pbproxystate.TrustBundle{
-					TrustDomain: tbs.TrustDomain,
-					Roots:       tbs.RootPEMs,
-				}
+			tbs, _ := upstreamsSnapshot.UpstreamPeerTrustBundles.Get(k)
+			g.proxyState.TrustBundles[k] = &pbmesh.TrustBundle{
+				TrustDomain: tbs.TrustDomain,
+				Roots:       tbs.RootPEMs,
 			}
 			return nil
 		})

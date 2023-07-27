@@ -297,7 +297,9 @@ func (pr *ProxyResources) makeEnvoyResourcesForL7Destination(l7 *pbmesh.Router_L
 }
 
 func (pr *ProxyResources) makeRoute(name string) (*envoy_route_v3.RouteConfiguration, error) {
-	// TODO(proxystate): This should eventually add routes to ProxyResources
+	var route *envoy_route_v3.RouteConfiguration
+	// TODO(proxystate): This will make routes in the future. This function should distinguish between static routes
+	// inlined into listeners and non-static routes that should be added as top level Envoy resources.
 	_, ok := pr.proxyState.Routes[name]
 	if !ok {
 		// This should not happen with a valid proxy state.
