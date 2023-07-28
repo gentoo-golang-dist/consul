@@ -36,7 +36,7 @@ message Upstream {
   // listen_addr is the address where Envoy will listen for requests to this upstream.
   // It can provided either as an ip:port or as a Unix domain socket.
   oneof listen_addr {
-    IPPortAddress ip_port = 4;
+    IPPortAddress host_port = 4;
     UnixSocketAddress unix = 5;
   }
 }
