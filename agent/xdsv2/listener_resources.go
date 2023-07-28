@@ -46,8 +46,8 @@ func (pr *ProxyResources) makeListener(listener *pbmesh.Listener) (*envoy_listen
 	// Listener Address
 	var address *envoy_core_v3.Address
 	switch listener.BindAddress.(type) {
-	case *pbmesh.Listener_IpPort:
-		address = makeIpPortEnvoyAddress(listener.BindAddress.(*pbmesh.Listener_IpPort))
+	case *pbmesh.Listener_HostPort:
+		address = makeIpPortEnvoyAddress(listener.BindAddress.(*pbmesh.Listener_HostPort))
 	case *pbmesh.Listener_UnixSocket:
 		address = makeUnixSocketEnvoyAddress(listener.BindAddress.(*pbmesh.Listener_UnixSocket))
 	default:
@@ -136,13 +136,13 @@ func addEnvoyListenerConnectionBalanceConfig(balanceType pbmesh.BalanceConnectio
 	}
 }
 
-func makeIpPortEnvoyAddress(address *pbmesh.Listener_IpPort) *envoy_core_v3.Address {
+func makeIpPortEnvoyAddress(address *pbmesh.Listener_HostPort) *envoy_core_v3.Address {
 	return &envoy_core_v3.Address{
 		Address: &envoy_core_v3.Address_SocketAddress{
 			SocketAddress: &envoy_core_v3.SocketAddress{
-				Address: address.IpPort.Ip,
+				Address: address.HostPort.Host,
 				PortSpecifier: &envoy_core_v3.SocketAddress_PortValue{
-					PortValue: address.IpPort.Port,
+					PortValue: address.HostPort.Port,
 				},
 			},
 		},

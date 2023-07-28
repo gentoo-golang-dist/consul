@@ -875,9 +875,9 @@ func makeListenerWithDefault(opts makeListenerOpts) *pbmesh.Listener {
 	return &pbmesh.Listener{
 		Name: fmt.Sprintf("%s:%s:%d", opts.name, opts.addr, opts.port),
 		//AccessLog:        accessLog,
-		BindAddress: &pbmesh.Listener_IpPort{
-			IpPort: &pbmesh.IPPortAddress{
-				Ip:   opts.addr,
+		BindAddress: &pbmesh.Listener_HostPort{
+			HostPort: &pbmesh.HostPortAddress{
+				Host: opts.addr,
 				Port: uint32(opts.port),
 			},
 		},
@@ -2416,7 +2416,6 @@ func (g *ProxyStateConverter) makeL7Destination(opts destinationOpts) (*pbmesh.L
 
 		// Create static route object
 		route := &pbmesh.Route{
-			Name: opts.routeName,
 			VirtualHosts: []*pbmesh.VirtualHost{
 				{
 					Name:    opts.filterName,
@@ -2428,7 +2427,7 @@ func (g *ProxyStateConverter) makeL7Destination(opts destinationOpts) (*pbmesh.L
 			},
 		}
 		// Save the route to proxy state.
-		g.proxyState.Routes[route.Name] = route
+		g.proxyState.Routes[opts.routeName] = route
 	}
 
 	dest.Protocol = l7Protocols[opts.protocol]
