@@ -27,7 +27,11 @@ message Cluster {
 message FailoverGroup {
   // endpoint_groups is an ordered list of which groups to failover to.
   repeated EndpointGroup endpoint_groups = 1;
+<<<<<<< HEAD:proto-public/pbmesh/v1alpha1/pbproxystate/cluster.proto
   FailoverGroupConfig config = 2;
+=======
+  FailoverGroupConfig config = 3;
+>>>>>>> d8eb43e3f7 (proxystate: update protos):proto-public/pbmesh/v1alpha1/cluster.proto
 }
 
 message FailoverGroupConfig {
