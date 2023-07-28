@@ -898,7 +898,7 @@ func makePipeListener(opts makeListenerOpts) *pbmesh.Listener {
 		BindAddress: &pbmesh.Listener_UnixSocket{
 			UnixSocket: &pbmesh.UnixSocketAddress{Path: opts.path, Mode: opts.mode},
 		},
-		Direction: pbmesh.Direction(opts.direction),
+		Direction: opts.direction,
 	}
 }
 
@@ -2268,7 +2268,6 @@ func (g *ProxyStateConverter) addRouterDestination(opts destinationOpts, router 
 		}
 		return nil
 	}
-	return nil
 }
 
 func makeTLSInspectorListenerFilter() (*envoy_listener_v3.ListenerFilter, error) {
