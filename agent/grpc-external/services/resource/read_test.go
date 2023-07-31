@@ -29,19 +29,19 @@ func TestRead_InputValidation(t *testing.T) {
 
 	testCases := map[string]func(artistId, recordlabelId *pbresource.ID) *pbresource.ID{
 		"no id": func(artistId, recordLabelId *pbresource.ID) *pbresource.ID { return nil },
-		"no type": func(artistId, recordLabelId *pbresource.ID) *pbresource.ID {
+		"no type": func(artistId, _ *pbresource.ID) *pbresource.ID {
 			artistId.Type = nil
 			return artistId
 		},
-		"no tenancy": func(artistId, recordLabelId *pbresource.ID) *pbresource.ID {
+		"no tenancy": func(artistId, _ *pbresource.ID) *pbresource.ID {
 			artistId.Tenancy = nil
 			return artistId
 		},
-		"no name": func(artistId, recordLabelId *pbresource.ID) *pbresource.ID {
+		"no name": func(artistId, _ *pbresource.ID) *pbresource.ID {
 			artistId.Name = ""
 			return artistId
 		},
-		"partition scope with non-empty namespace": func(artistId, recordLabelId *pbresource.ID) *pbresource.ID {
+		"partition scope with non-empty namespace": func(_, recordLabelId *pbresource.ID) *pbresource.ID {
 			recordLabelId.Tenancy.Namespace = "ishouldnothaveanamespace"
 			return recordLabelId
 		},
@@ -81,19 +81,19 @@ func TestRead_ResourceNotFound(t *testing.T) {
 	for desc, tc := range readTestCases() {
 		t.Run(desc, func(t *testing.T) {
 			tenancyCases := map[string]func(artistId, recordlabelId *pbresource.ID) *pbresource.ID{
-				"resource not found by name": func(artistId, recordLabelId *pbresource.ID) *pbresource.ID {
+				"resource not found by name": func(artistId, _ *pbresource.ID) *pbresource.ID {
 					artistId.Name = "bogusname"
 					return artistId
 				},
-				"partiton not found when namespace scoped": func(artistId, recordLabelId *pbresource.ID) *pbresource.ID {
+				"partiton not found when namespace scoped": func(artistId, _ *pbresource.ID) *pbresource.ID {
 					artistId.Tenancy.Partition = "boguspartition"
 					return artistId
 				},
-				"namespace not found when namespace scoped": func(artistId, recordLabelId *pbresource.ID) *pbresource.ID {
+				"namespace not found when namespace scoped": func(artistId, _ *pbresource.ID) *pbresource.ID {
 					artistId.Tenancy.Namespace = "bogusnamespace"
 					return artistId
 				},
-				"partition not found when partition scoped": func(artistId, recordLabelId *pbresource.ID) *pbresource.ID {
+				"partition not found when partition scoped": func(_, recordLabelId *pbresource.ID) *pbresource.ID {
 					recordLabelId.Tenancy.Partition = "boguspartition"
 					return recordLabelId
 				},
@@ -157,23 +157,23 @@ func TestRead_Success(t *testing.T) {
 				"namespaced resource provides nonempty partition and namespace": func(artistId, recordLabelId *pbresource.ID) *pbresource.ID {
 					return artistId
 				},
-				"namespaced resource inherits tokens namespace when empty": func(artistId, recordLabelId *pbresource.ID) *pbresource.ID {
+				"namespaced resource inherits tokens namespace when empty": func(artistId, _ *pbresource.ID) *pbresource.ID {
 					artistId.Tenancy.Namespace = ""
 					return artistId
 				},
-				"namespaced resource inherits tokens partition when empty": func(artistId, recordLabelId *pbresource.ID) *pbresource.ID {
+				"namespaced resource inherits tokens partition when empty": func(artistId, _ *pbresource.ID) *pbresource.ID {
 					artistId.Tenancy.Partition = ""
 					return artistId
 				},
-				"namespaced resource inherits tokens partition and namespace when empty": func(artistId, recordLabelId *pbresource.ID) *pbresource.ID {
+				"namespaced resource inherits tokens partition and namespace when empty": func(artistId, _ *pbresource.ID) *pbresource.ID {
 					artistId.Tenancy.Namespace = ""
 					artistId.Tenancy.Partition = ""
 					return artistId
 				},
-				"partitioned resource provdes nonempty partition": func(artistId, recordLabelId *pbresource.ID) *pbresource.ID {
+				"partitioned resource provdes nonempty partition": func(_, recordLabelId *pbresource.ID) *pbresource.ID {
 					return recordLabelId
 				},
-				"partitioned resource inherits tokens partition when empty": func(artistId, recordLabelId *pbresource.ID) *pbresource.ID {
+				"partitioned resource inherits tokens partition when empty": func(_, recordLabelId *pbresource.ID) *pbresource.ID {
 					recordLabelId.Tenancy.Partition = ""
 					return recordLabelId
 				},
