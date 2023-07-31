@@ -21,11 +21,11 @@ func applyTenancyDefaults(reg *resource.Registration, _ *acl.EnterpriseMeta, id 
 	}
 
 	if (reg.Scope == resource.ScopeNamespace || reg.Scope == resource.ScopePartition) && id.Tenancy.Partition == "" {
-		id.Tenancy.Partition = acl.DefaultPartitionName
+		id.Tenancy.Partition = "default"
 	}
 
 	if reg.Scope == resource.ScopeNamespace && id.Tenancy.Namespace == "" {
-		id.Tenancy.Namespace = acl.DefaultNamespaceName
+		id.Tenancy.Namespace = "default"
 	}
 	return nil
 }

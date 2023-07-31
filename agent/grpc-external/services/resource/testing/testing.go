@@ -8,7 +8,6 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
-	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/acl/resolver"
 	svc "github.com/hashicorp/consul/agent/grpc-external/services/resource"
 	internal "github.com/hashicorp/consul/agent/grpc-internal"
@@ -39,8 +38,8 @@ func RunResourceService(t *testing.T, registerFns ...func(resource.Registry)) pb
 	server := grpc.NewServer()
 
 	mockTenancyBridge := svc.NewMockTenancyBridge(t)
-	mockTenancyBridge.On("PartitionExists", acl.DefaultPartitionName).Return(true, nil)
-	mockTenancyBridge.On("NamespaceExists", acl.DefaultPartitionName, acl.DefaultNamespaceName).Return(true, nil)
+	mockTenancyBridge.On("PartitionExists", "default").Return(true, nil)
+	mockTenancyBridge.On("NamespaceExists", "default", "default").Return(true, nil)
 
 	svc.NewServer(svc.Config{
 		Backend:         backend,
