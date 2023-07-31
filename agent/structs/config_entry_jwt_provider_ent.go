@@ -5,7 +5,16 @@
 
 package structs
 
-func (e *JWTProviderConfigEntry) validatePartition() error {
-	// No-op. This function is only used to ensure partitions are not allowed in OSS.
+import (
+	"fmt"
+
+	"github.com/hashicorp/consul/acl"
+)
+
+func (e *JWTProviderConfigEntry) validatePartitionAndNamespace() error {
+	if e.NamespaceOrDefault() != acl.DefaultNamespaceName {
+		return fmt.Errorf("Invalid namespace %q, jwt config entries can only be set in the default namespace", e.Namespace)
+	}
+
 	return nil
 }
