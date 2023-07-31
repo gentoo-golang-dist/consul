@@ -8,6 +8,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/acl/resolver"
 	svc "github.com/hashicorp/consul/agent/grpc-external/services/resource"
 	internal "github.com/hashicorp/consul/agent/grpc-internal"
@@ -18,7 +19,8 @@ import (
 )
 
 // RunResourceService runs a Resource Service for the duration of the test and
-// returns a client to interact with it. ACLs will be disabled.
+// returns a client to interact with it. ACLs will be disabled and only the
+// default partition and namespace are available.
 func RunResourceService(t *testing.T, registerFns ...func(resource.Registry)) pbresource.ResourceServiceClient {
 	t.Helper()
 
@@ -36,11 +38,16 @@ func RunResourceService(t *testing.T, registerFns ...func(resource.Registry)) pb
 
 	server := grpc.NewServer()
 
+	mockTenancyBridge := svc.NewMockTenancyBridge(t)
+	mockTenancyBridge.On("PartitionExists", acl.DefaultPartitionName).Return(true, nil)
+	mockTenancyBridge.On("NamespaceExists", acl.DefaultPartitionName, acl.DefaultNamespaceName).Return(true, nil)
+
 	svc.NewServer(svc.Config{
-		Backend:     backend,
-		Registry:    registry,
-		Logger:      testutil.Logger(t),
-		ACLResolver: resolver.DANGER_NO_AUTH{},
+		Backend:         backend,
+		Registry:        registry,
+		Logger:          testutil.Logger(t),
+		ACLResolver:     resolver.DANGER_NO_AUTH{},
+		V1TenancyBridge: mockTenancyBridge,
 	}).Register(server)
 
 	pipe := internal.NewPipeListener()
