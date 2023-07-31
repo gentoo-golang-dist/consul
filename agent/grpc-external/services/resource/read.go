@@ -16,28 +16,39 @@ import (
 )
 
 func (s *Server) Read(ctx context.Context, req *pbresource.ReadRequest) (*pbresource.ReadResponse, error) {
+	// Light first pass validation based on what user passed in and not much more.
 	if err := validateReadRequest(req); err != nil {
 		return nil, err
 	}
 
-	// check type exists
+	// Check type exists.
 	reg, err := s.resolveType(req.Id.Type)
 	if err != nil {
 		return nil, err
 	}
 
-	authz, err := s.getAuthorizer(tokenFromContext(ctx))
+	authz, tokenEntMeta, authzContext, err := s.getAuthorizer(tokenFromContext(ctx))
 	if err != nil {
 		return nil, err
 	}
 
-	// check acls
-	err = reg.ACLs.Read(authz, req.Id)
+	// Fill in tenancy defaults if missing based on associated token.
+	if err = applyTenancyDefaults(reg, tokenEntMeta, req.Id); err != nil {
+		return nil, err
+	}
+
+	// ACL check comes before tenancy existence checks to not leak tenancy "existence".
+	err = reg.ACLs.Read(authz, authzContext, req.Id)
 	switch {
 	case acl.IsErrPermissionDenied(err):
 		return nil, status.Error(codes.PermissionDenied, err.Error())
 	case err != nil:
 		return nil, status.Errorf(codes.Internal, "failed read acl: %v", err)
+	}
+
+	// Check tenancy exists.
+	if err = validateTenancy(reg, s.V1TenancyBridge, req.Id); err != nil {
+		return nil, err
 	}
 
 	resource, err := s.Backend.Read(ctx, readConsistencyFrom(ctx), req.Id)
@@ -61,5 +72,6 @@ func validateReadRequest(req *pbresource.ReadRequest) error {
 	if err := validateId(req.Id, "id"); err != nil {
 		return err
 	}
+
 	return nil
 }
