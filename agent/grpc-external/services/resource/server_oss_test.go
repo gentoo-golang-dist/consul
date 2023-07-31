@@ -11,3 +11,7 @@ import "github.com/hashicorp/consul/acl"
 func fillEntMeta(entMeta *acl.EnterpriseMeta) {
 	return
 }
+
+func fillAuthorizerContext(authzContext *acl.AuthorizerContext) {
+	return
+}

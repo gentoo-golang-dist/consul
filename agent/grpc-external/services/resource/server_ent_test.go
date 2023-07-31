@@ -12,3 +12,8 @@ func fillEntMeta(entMeta *acl.EnterpriseMeta) {
 	entMeta.Partition = acl.DefaultPartitionName
 	entMeta.Namespace = acl.DefaultNamespaceName
 }
+
+func fillAuthorizerContext(authzContext *acl.AuthorizerContext) {
+	authzContext.Partition = acl.DefaultPartitionName
+	authzContext.Namespace = acl.DefaultNamespaceName
+}

@@ -62,9 +62,16 @@ func testServer(t *testing.T) *Server {
 	mockACLResolver.On("ResolveTokenAndDefaultMeta", mock.Anything, mock.Anything, mock.Anything).
 		Return(testutils.ACLsDisabled(t), nil).
 		Run(func(args mock.Arguments) {
-			// Caller expecting passed in tokenEntMeta to be filled in.
+			// Caller expecting passed in tokenEntMeta and authorizerContext to be filled in.
 			tokenEntMeta := args.Get(1).(*acl.EnterpriseMeta)
-			fillEntMeta(tokenEntMeta)
+			if tokenEntMeta != nil {
+				fillEntMeta(tokenEntMeta)
+			}
+
+			authzContext := args.Get(2).(*acl.AuthorizerContext)
+			if authzContext != nil {
+				fillAuthorizerContext(authzContext)
+			}
 		})
 
 	// Mock the V1 tenancy bridge since we can't use the real thing.
