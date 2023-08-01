@@ -23,7 +23,6 @@ import (
 )
 
 func TestRead_InputValidation(t *testing.T) {
-
 	server := testServer(t)
 	client := testClient(t, server)
 	demo.RegisterTypes(server.Registry)
