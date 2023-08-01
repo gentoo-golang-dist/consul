@@ -13,14 +13,7 @@ import (
 	"strings"
 	"time"
 
-	envoy_core_v3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
-	envoy_listener_v3 "github.com/envoyproxy/go-control-plane/envoy/config/listener/v3"
-	envoy_extensions_filters_listener_http_inspector_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/listener/http_inspector/v3"
-	envoy_tls_inspector_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/listener/tls_inspector/v3"
-	envoy_connection_limit_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/connection_limit/v3"
 	envoy_http_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/http_connection_manager/v3"
-	envoy_sni_cluster_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/sni_cluster/v3"
-	envoy_tls_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/transport_sockets/tls/v3"
 	"github.com/google/uuid"
 	"github.com/hashicorp/consul/agent/xds/config"
 	"github.com/hashicorp/consul/agent/xds/naming"
@@ -28,9 +21,6 @@ import (
 	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1"
 
 	"github.com/hashicorp/go-hclog"
-	"google.golang.org/protobuf/encoding/protojson"
-	"google.golang.org/protobuf/proto"
-	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
@@ -39,12 +29,9 @@ import (
 	"github.com/hashicorp/consul/agent/proxycfg"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/envoyextensions/xdscommon"
-	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/sdk/iptables"
 	"github.com/hashicorp/consul/types"
 )
-
-const virtualIPTag = "virtual"
 
 // listenersFromSnapshot returns the xDS API representation of the "listeners" in the snapshot.
 func (s *Converter) listenersFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) error {
@@ -166,12 +153,14 @@ func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 		// Generate the upstream listeners for when they are explicitly set with a local bind port or socket path
 		if upstreamCfg != nil && upstreamCfg.HasLocalPortOrSocket() {
 			router, err := s.makeUpstreamRouter(routerOpts{
+				// TODO(proxystate): access logs and tracing will be added in the future.
 				//accessLogs:  &cfgSnap.Proxy.AccessLogs,
 				routeName:   uid.EnvoyID(),
 				clusterName: clusterName,
 				filterName:  filterName,
 				protocol:    cfg.Protocol,
 				useRDS:      useRDS,
+				//tracing:     tracing,
 			})
 			if err != nil {
 				return err
@@ -244,7 +233,7 @@ func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 			// We only match on this virtual IP if the upstream is in the proxy's partition.
 			// This is because the IP is not guaranteed to be unique across k8s clusters.
 			if acl.EqualPartitions(e.Node.PartitionOrDefault(), cfgSnap.ProxyID.PartitionOrDefault()) {
-				if vip := e.Service.TaggedAddresses[virtualIPTag]; vip.Address != "" {
+				if vip := e.Service.TaggedAddresses[naming.VirtualIPTag]; vip.Address != "" {
 					uniqueAddrs[vip.Address] = struct{}{}
 				}
 			}
@@ -436,7 +425,7 @@ func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 			// The virtualIPTag is used by consul-k8s to store the ClusterIP for a service.
 			// For services imported from a peer,the partition will be equal in all cases.
 			if acl.EqualPartitions(e.Node.PartitionOrDefault(), cfgSnap.ProxyID.PartitionOrDefault()) {
-				if vip := e.Service.TaggedAddresses[virtualIPTag]; vip.Address != "" {
+				if vip := e.Service.TaggedAddresses[naming.VirtualIPTag]; vip.Address != "" {
 					uniqueAddrs[vip.Address] = struct{}{}
 				}
 			}
@@ -723,106 +712,9 @@ func parseCheckPath(check structs.CheckType) (structs.ExposePath, error) {
 	return path, nil
 }
 
-// listenersFromSnapshotGateway returns the "listener" for a terminating-gateway or mesh-gateway service
 // TODO(proxystate): Gateway support will be added in the future.
-//func (s *Converter) listenersFromSnapshotGateway(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
-//	cfg, err := config.ParseGatewayConfig(cfgSnap.Proxy.Config)
-//	if err != nil {
-//		// Don't hard fail on a config typo, just warn. The parse func returns
-//		// default config if there is an error so it's safe to continue.
-//		s.Logger.Warn("failed to parse Connect.Proxy.Config", "error", err)
-//	}
-//
-//	// We'll collect all of the desired listeners first, and deduplicate them later.
-//	type namedAddress struct {
-//		name string
-//		structs.ServiceAddress
-//	}
-//	addrs := make([]namedAddress, 0)
-//
-//	var resources []proto.Message
-//	if !cfg.NoDefaultBind {
-//		addr := cfgSnap.Address
-//		if addr == "" {
-//			addr = "0.0.0.0"
-//		}
-//
-//		a := structs.ServiceAddress{
-//			Address: addr,
-//			Port:    cfgSnap.Port,
-//		}
-//		addrs = append(addrs, namedAddress{name: "default", ServiceAddress: a})
-//	}
-//
-//	if cfg.BindTaggedAddresses {
-//		for name, addrCfg := range cfgSnap.TaggedAddresses {
-//			a := structs.ServiceAddress{
-//				Address: addrCfg.Address,
-//				Port:    addrCfg.Port,
-//			}
-//			addrs = append(addrs, namedAddress{name: name, ServiceAddress: a})
-//		}
-//	}
-//
-//	for name, addrCfg := range cfg.BindAddresses {
-//		a := structs.ServiceAddress{
-//			Address: addrCfg.Address,
-//			Port:    addrCfg.Port,
-//		}
-//		addrs = append(addrs, namedAddress{name: name, ServiceAddress: a})
-//	}
-//
-//	// Prevent invalid configurations of binding to the same port/addr twice
-//	// including with the any addresses
-//	//
-//	// Sort the list and then if two items share a service address, take the
-//	// first one to ensure we generate one listener per address and it's
-//	// stable.
-//	sort.Slice(addrs, func(i, j int) bool {
-//		return addrs[i].name < addrs[j].name
-//	})
-//
-//	// Make listeners and deduplicate on the fly.
-//	seen := make(map[structs.ServiceAddress]bool)
-//	for _, a := range addrs {
-//		if seen[a.ServiceAddress] {
-//			continue
-//		}
-//		seen[a.ServiceAddress] = true
-//
-//		var l *envoy_listener_v3.Listener
-//
-//		switch cfgSnap.Kind {
-//		case structs.ServiceKindTerminatingGateway:
-//			l, err = s.makeTerminatingGatewayListener(cfgSnap, a.name, a.Address, a.Port)
-//			if err != nil {
-//				return nil, err
-//			}
-//		case structs.ServiceKindAPIGateway:
-//			listeners, err := s.makeAPIGatewayListeners(a.Address, cfgSnap)
-//			if err != nil {
-//				return nil, err
-//			}
-//
-//			resources = append(resources, listeners...)
-//		case structs.ServiceKindIngressGateway:
-//			listeners, err := s.makeIngressGatewayListeners(a.Address, cfgSnap)
-//			if err != nil {
-//				return nil, err
-//			}
-//			resources = append(resources, listeners...)
-//		case structs.ServiceKindMeshGateway:
-//			l, err = s.makeMeshGatewayListener(a.name, a.Address, a.Port, cfgSnap)
-//			if err != nil {
-//				return nil, err
-//			}
-//		}
-//		if l != nil {
-//			resources = append(resources, l)
-//		}
-//	}
-//	return resources, err
-//}
+// Functions to add from agent/xds/listeners.go:
+// func listenersFromSnapshotGateway
 
 // makeListener returns a listener with name and bind details set. Filters must
 // be added before it's useful.
@@ -902,189 +794,32 @@ func makePipeListener(opts makeListenerOpts) *pbmesh.Listener {
 	}
 }
 
-// makeListenerFromUserConfig returns the listener config decoded from an
-// arbitrary proto3 json format string or an error if it's invalid.
-//
-// For now we only support embedding in JSON strings because of the hcl parsing
-// pain (see Background section in the comment for decode.HookWeakDecodeFromSlice).
-// This may be fixed in decode.HookWeakDecodeFromSlice in the future.
-//
-// When we do that we can support just nesting the config directly into the
-// JSON/hcl naturally but this is a stop-gap that gets us an escape hatch
-// immediately. It's also probably not a bad thing to support long-term since
-// any config generated by other systems will likely be in canonical protobuf
-// from rather than our slight variant in JSON/hcl.
 // TODO(proxystate): Escape hatches will be added in the future.
-//func makeListenerFromUserConfig(configJSON string) (*envoy_listener_v3.Listener, error) {
-//	// Type field is present so decode it as a anypb.Any
-//	var any anypb.Any
-//	if err := protojson.Unmarshal([]byte(configJSON), &any); err != nil {
-//		return nil, err
-//	}
-//	var l envoy_listener_v3.Listener
-//	if err := proto.Unmarshal(any.Value, &l); err != nil {
-//		return nil, err
-//	}
-//	return &l, nil
-//}
-
-func (s *Converter) injectConnectionBalanceConfig(balanceType string, listener *envoy_listener_v3.Listener) {
-	switch balanceType {
-	case "":
-		// Default with no balancing.
-	case structs.ConnectionExactBalance:
-		listener.ConnectionBalanceConfig = &envoy_listener_v3.Listener_ConnectionBalanceConfig{
-			BalanceType: &envoy_listener_v3.Listener_ConnectionBalanceConfig_ExactBalance_{},
-		}
-	default:
-		s.Logger.Warn("ignoring invalid connection balance option", "value", balanceType)
-	}
-}
+// Functions to add from agent/xds/listeners.go:
+// func makeListenerFromUserConfig
 
 // TODO(proxystate): Intentions will be added in the future
-// Ensure that the first filter in each filter chain of a public listener is
-// the authz filter to prevent unauthorized access.
-//func (s *Converter) injectConnectFilters(cfgSnap *proxycfg.ConfigSnapshot, listener *envoy_listener_v3.Listener) error {
-//	authzFilter, err := makeRBACNetworkFilter(
-//		cfgSnap.ConnectProxy.Intentions,
-//		cfgSnap.IntentionDefaultAllow,
-//		rbacLocalInfo{
-//			trustDomain: cfgSnap.Roots.TrustDomain,
-//			datacenter:  cfgSnap.Datacenter,
-//			partition:   cfgSnap.ProxyID.PartitionOrDefault(),
-//		},
-//		cfgSnap.ConnectProxy.InboundPeerTrustBundles,
-//	)
-//	if err != nil {
-//		return err
-//	}
-//
-//	for idx := range listener.FilterChains {
-//		// Insert our authz filter before any others
-//		listener.FilterChains[idx].Filters =
-//			append([]*envoy_listener_v3.Filter{
-//				authzFilter,
-//			}, listener.FilterChains[idx].Filters...)
-//	}
-//	return nil
-//}
+// Functions to add from agent/xds/listeners.go:
+// func injectConnectFilters
 
-const (
-	httpConnectionManagerOldName = "envoy.http_connection_manager"
-	httpConnectionManagerNewName = "envoy.filters.network.http_connection_manager"
-)
+// TODO(proxystate): httpConnectionManager constants will need to be added when used for listeners L7 in the future.
+// Constants to add from agent/xds/listeners.go:
+// const httpConnectionManagerOldName
+// const httpConnectionManagerNewName
 
-// TODO(proxystate): This will be used when wiring up xds v2 server in the future.
-//func extractRdsResourceNames(listener *envoy_listener_v3.Listener) ([]string, error) {
-//	var found []string
-//
-//	for chainIdx, chain := range listener.FilterChains {
-//		for filterIdx, filter := range chain.Filters {
-//			if filter.Name != httpConnectionManagerNewName {
-//				continue
-//			}
-//
-//			tc, ok := filter.ConfigType.(*envoy_listener_v3.Filter_TypedConfig)
-//			if !ok {
-//				return nil, fmt.Errorf(
-//					"filter chain %d has a %q filter %d with an unsupported config type: %T",
-//					chainIdx,
-//					filter.Name,
-//					filterIdx,
-//					filter.ConfigType,
-//				)
-//			}
-//
-//			var hcm envoy_http_v3.HttpConnectionManager
-//			if err := tc.TypedConfig.UnmarshalTo(&hcm); err != nil {
-//				return nil, err
-//			}
-//
-//			if hcm.RouteSpecifier == nil {
-//				continue
-//			}
-//
-//			rds, ok := hcm.RouteSpecifier.(*envoy_http_v3.HttpConnectionManager_Rds)
-//			if !ok {
-//				continue
-//			}
-//
-//			if rds.Rds == nil {
-//				continue
-//			}
-//
-//			found = append(found, rds.Rds.RouteConfigName)
-//		}
-//	}
-//
-//	return found, nil
-//}
+// TODO(proxystate): Extracting RDS resource names will be used when wiring up xds v2 server in the future.
+// Functions to add from agent/xds/listeners.go:
+// func extractRdsResourceNames
 
-// Locate the existing http connect manager L4 filter and inject our RBAC filter at the top.
 // TODO(proxystate): Intentions will be added in the future.
-//func injectHTTPFilterOnFilterChains(
-//	listener *envoy_listener_v3.Listener,
-//	authzFilter *envoy_http_v3.HttpFilter,
-//) error {
-//	for chainIdx, chain := range listener.FilterChains {
-//		var (
-//			hcmFilter    *envoy_listener_v3.Filter
-//			hcmFilterIdx int
-//		)
-//
-//		for filterIdx, filter := range chain.Filters {
-//			if filter.Name == httpConnectionManagerOldName ||
-//				filter.Name == httpConnectionManagerNewName {
-//				hcmFilter = filter
-//				hcmFilterIdx = filterIdx
-//				break
-//			}
-//		}
-//		if hcmFilter == nil {
-//			return fmt.Errorf(
-//				"filter chain %d lacks either a %q or %q filter",
-//				chainIdx,
-//				httpConnectionManagerOldName,
-//				httpConnectionManagerNewName,
-//			)
-//		}
-//
-//		var hcm envoy_http_v3.HttpConnectionManager
-//		tc, ok := hcmFilter.ConfigType.(*envoy_listener_v3.Filter_TypedConfig)
-//		if !ok {
-//			return fmt.Errorf(
-//				"filter chain %d has a %q filter with an unsupported config type: %T",
-//				chainIdx,
-//				hcmFilter.Name,
-//				hcmFilter.ConfigType,
-//			)
-//		}
-//
-//		if err := tc.TypedConfig.UnmarshalTo(&hcm); err != nil {
-//			return err
-//		}
-//
-//		// Insert our authz filter before any others
-//		hcm.HttpFilters = append([]*envoy_http_v3.HttpFilter{
-//			authzFilter,
-//		}, hcm.HttpFilters...)
-//
-//		// And persist the modified filter.
-//		newFilter, err := makeFilter(hcmFilter.Name, &hcm)
-//		if err != nil {
-//			return err
-//		}
-//		chain.Filters[hcmFilterIdx] = newFilter
-//	}
-//
-//	return nil
-//}
+// Functions to add from agent/xds/listeners.go:
+// func injectHTTPFilterOnFilterChains
 
 // NOTE: This method MUST only be used for connect proxy public listeners,
 // since TLS validation will be done against root certs for all peers
 // that might dial this proxy.
 func (s *Converter) injectConnectTLSForPublicListener(cfgSnap *proxycfg.ConfigSnapshot, listener *pbmesh.Listener) error {
-	transportSocket, err := s.createInboundMeshTLS(cfgSnap)
+	transportSocket, err := s.createInboundMeshMTLS(cfgSnap)
 	if err != nil {
 		return err
 	}
@@ -1108,7 +843,7 @@ func getAlpnProtocols(protocol string) []string {
 	return alpnProtocols
 }
 
-func (s *Converter) createInboundMeshTLS(cfgSnap *proxycfg.ConfigSnapshot) (*pbmesh.TransportSocket, error) {
+func (s *Converter) createInboundMeshMTLS(cfgSnap *proxycfg.ConfigSnapshot) (*pbmesh.TransportSocket, error) {
 	switch cfgSnap.Kind {
 	case structs.ServiceKindConnectProxy:
 	case structs.ServiceKindMeshGateway:
@@ -1484,582 +1219,12 @@ func (s *Converter) makeExposedCheckListener(cfgSnap *proxycfg.ConfigSnapshot, c
 }
 
 // TODO(proxystate): Gateway support will be added in the future.
-//func (s *Converter) makeTerminatingGatewayListener(
-//	cfgSnap *proxycfg.ConfigSnapshot,
-//	name, addr string,
-//	port int,
-//) (*envoy_listener_v3.Listener, error) {
-//
-//	listenerOpts := makeListenerOpts{
-//		name:       name,
-//		accessLogs: cfgSnap.Proxy.AccessLogs,
-//		addr:       addr,
-//		port:       port,
-//		direction:  envoy_core_v3.TrafficDirection_INBOUND,
-//		logger:     s.Logger,
-//	}
-//	l := makeListener(listenerOpts)
-//
-//	tlsInspector, err := makeTLSInspectorListenerFilter()
-//	if err != nil {
-//		return nil, err
-//	}
-//	l.ListenerFilters = []*envoy_listener_v3.ListenerFilter{tlsInspector}
-//
-//	// Make a FilterChain for each linked service
-//	// Match on the cluster name,
-//	for _, svc := range cfgSnap.TerminatingGateway.ValidServices() {
-//		clusterName := connect.ServiceSNI(svc.Name, "", svc.NamespaceOrDefault(), svc.PartitionOrDefault(), cfgSnap.Datacenter, cfgSnap.Roots.TrustDomain)
-//
-//		// Resolvers are optional.
-//		resolver, hasResolver := cfgSnap.TerminatingGateway.ServiceResolvers[svc]
-//
-//		intentions := cfgSnap.TerminatingGateway.Intentions[svc]
-//		svcConfig := cfgSnap.TerminatingGateway.ServiceConfigs[svc]
-//
-//		cfg, err := config.ParseProxyConfig(svcConfig.ProxyConfig)
-//		if err != nil {
-//			// Don't hard fail on a config typo, just warn. The parse func returns
-//			// default config if there is an error so it's safe to continue.
-//			s.Logger.Warn(
-//				"failed to parse Connect.Proxy.Config for linked service",
-//				"service", svc.String(),
-//				"error", err,
-//			)
-//		}
-//
-//		opts := terminatingGatewayFilterChainOpts{
-//			cluster:    clusterName,
-//			service:    svc,
-//			intentions: intentions,
-//			protocol:   cfg.Protocol,
-//		}
-//
-//		clusterChain, err := s.makeFilterChainTerminatingGateway(cfgSnap, opts)
-//		if err != nil {
-//			return nil, fmt.Errorf("failed to make filter chain for cluster %q: %v", clusterName, err)
-//		}
-//		l.FilterChains = append(l.FilterChains, clusterChain)
-//
-//		// if there is a service-resolver for this service then also setup subset filter chains for it
-//		if hasResolver {
-//			// generate 1 filter chain for each service subset
-//			for subsetName := range resolver.Subsets {
-//				subsetClusterName := connect.ServiceSNI(svc.Name, subsetName, svc.NamespaceOrDefault(), svc.PartitionOrDefault(), cfgSnap.Datacenter, cfgSnap.Roots.TrustDomain)
-//
-//				opts.cluster = subsetClusterName
-//				subsetClusterChain, err := s.makeFilterChainTerminatingGateway(cfgSnap, opts)
-//				if err != nil {
-//					return nil, fmt.Errorf("failed to make filter chain for cluster %q: %v", subsetClusterName, err)
-//				}
-//				l.FilterChains = append(l.FilterChains, subsetClusterChain)
-//			}
-//		}
-//	}
-//
-//	for _, svc := range cfgSnap.TerminatingGateway.ValidDestinations() {
-//		intentions := cfgSnap.TerminatingGateway.Intentions[svc]
-//		svcConfig := cfgSnap.TerminatingGateway.ServiceConfigs[svc]
-//
-//		cfg, err := config.ParseProxyConfig(svcConfig.ProxyConfig)
-//		if err != nil {
-//			// Don't hard fail on a config typo, just warn. The parse func returns
-//			// default config if there is an error so it's safe to continue.
-//			s.Logger.Warn(
-//				"failed to parse Connect.Proxy.Config for linked destination",
-//				"destination", svc.String(),
-//				"error", err,
-//			)
-//		}
-//
-//		var dest *structs.DestinationConfig
-//		dest = &svcConfig.Destination
-//
-//		opts := terminatingGatewayFilterChainOpts{
-//			service:    svc,
-//			intentions: intentions,
-//			protocol:   cfg.Protocol,
-//			port:       dest.Port,
-//		}
-//		for _, address := range dest.Addresses {
-//			clusterName := clusterNameForDestination(cfgSnap, svc.Name, address, svc.NamespaceOrDefault(), svc.PartitionOrDefault())
-//
-//			opts.cluster = clusterName
-//			opts.address = address
-//			clusterChain, err := s.makeFilterChainTerminatingGateway(cfgSnap, opts)
-//			if err != nil {
-//				return nil, fmt.Errorf("failed to make filter chain for cluster %q: %v", clusterName, err)
-//			}
-//			l.FilterChains = append(l.FilterChains, clusterChain)
-//		}
-//
-//	}
-//
-//	// Before we add the fallback, sort these chains by the matched name. All
-//	// of these filter chains are independent, but envoy requires them to be in
-//	// some order. If we put them in a random order then every xDS iteration
-//	// envoy will force the listener to be replaced. Sorting these has no
-//	// effect on how they operate, but it does mean that we won't churn
-//	// listeners at idle.
-//	sort.Slice(l.FilterChains, func(i, j int) bool {
-//		return l.FilterChains[i].FilterChainMatch.ServerNames[0] < l.FilterChains[j].FilterChainMatch.ServerNames[0]
-//	})
-//
-//	// This fallback catch-all filter ensures a listener will be present for health checks to pass
-//	// Envoy will reset these connections since known endpoints are caught by filter chain matches above
-//	filterOpts := listenerFilterOpts{
-//		accessLogs: &cfgSnap.Proxy.AccessLogs,
-//		cluster:    "",
-//		filterName: name,
-//		logger:     s.Logger,
-//		statPrefix: "terminating_gateway.",
-//	}
-//	tcpProxy, err := makeL4Destination(filterOpts)
-//	if err != nil {
-//		return nil, err
-//	}
-//
-//	sniCluster, err := makeSNIClusterFilter()
-//	if err != nil {
-//		return nil, err
-//	}
-//
-//	fallback := &envoy_listener_v3.FilterChain{
-//		Filters: []*envoy_listener_v3.Filter{
-//			sniCluster,
-//			tcpProxy,
-//		},
-//	}
-//	l.FilterChains = append(l.FilterChains, fallback)
-//
-//	return l, nil
-//}
-//
-//type terminatingGatewayFilterChainOpts struct {
-//	cluster    string
-//	service    structs.ServiceName
-//	intentions structs.SimplifiedIntentions
-//	protocol   string
-//	address    string // only valid for destination listeners
-//	port       int    // only valid for destination listeners
-//}
-//
-//func (s *Converter) makeFilterChainTerminatingGateway(cfgSnap *proxycfg.ConfigSnapshot, tgtwyOpts terminatingGatewayFilterChainOpts) (*envoy_listener_v3.FilterChain, error) {
-//	tlsContext := &envoy_tls_v3.DownstreamTlsContext{
-//		CommonTlsContext: makeCommonTLSContext(
-//			cfgSnap.TerminatingGateway.ServiceLeaves[tgtwyOpts.service],
-//			cfgSnap.RootPEMs(),
-//			makeTLSParametersFromProxyTLSConfig(cfgSnap.MeshConfigTLSIncoming()),
-//		),
-//		RequireClientCertificate: &wrapperspb.BoolValue{Value: true},
-//	}
-//	transportSocket, err := makeDownstreamTLSTransportSocket(tlsContext)
-//	if err != nil {
-//		return nil, err
-//	}
-//
-//	filterChain := &envoy_listener_v3.FilterChain{
-//		FilterChainMatch: makeSNIFilterChainMatch(tgtwyOpts.cluster),
-//		Filters:          make([]*envoy_listener_v3.Filter, 0, 3),
-//		TransportSocket:  transportSocket,
-//	}
-//
-//	// This controls if we do L4 or L7 intention checks.
-//	useHTTPFilter := structs.IsProtocolHTTPLike(tgtwyOpts.protocol)
-//
-//	// If this is L4, the first filter we setup is to do intention checks.
-//	if !useHTTPFilter {
-//		authFilter, err := makeRBACNetworkFilter(
-//			tgtwyOpts.intentions,
-//			cfgSnap.IntentionDefaultAllow,
-//			rbacLocalInfo{
-//				trustDomain: cfgSnap.Roots.TrustDomain,
-//				datacenter:  cfgSnap.Datacenter,
-//				partition:   cfgSnap.ProxyID.PartitionOrDefault(),
-//			},
-//			nil, // TODO(peering): verify intentions w peers don't apply to terminatingGateway
-//		)
-//		if err != nil {
-//			return nil, err
-//		}
-//		filterChain.Filters = append(filterChain.Filters, authFilter)
-//	}
-//
-//	proxyCfg, err := config.ParseProxyConfig(cfgSnap.Proxy.Config)
-//	if err != nil {
-//		// Don't hard fail on a config typo, just warn. The parse func returns
-//		// default config if there is an error so it's safe to continue.
-//		s.Logger.Warn("failed to parse Connect.Proxy.Config", "error", err)
-//	}
-//	var tracing *envoy_http_v3.HttpConnectionManager_Tracing
-//	if proxyCfg.ListenerTracingJSON != "" {
-//		if tracing, err = makeTracingFromUserConfig(proxyCfg.ListenerTracingJSON); err != nil {
-//			s.Logger.Warn("failed to parse ListenerTracingJSON config", "error", err)
-//		}
-//	}
-//
-//	// Lastly we setup the actual proxying component. For L4 this is a straight
-//	// tcp proxy. For L7 this is a very hands-off HTTP proxy just to inject an
-//	// HTTP filter to do intention checks here instead.
-//	opts := listenerFilterOpts{
-//		protocol:   tgtwyOpts.protocol,
-//		filterName: fmt.Sprintf("%s.%s.%s.%s", tgtwyOpts.service.Name, tgtwyOpts.service.NamespaceOrDefault(), tgtwyOpts.service.PartitionOrDefault(), cfgSnap.Datacenter),
-//		routeName:  tgtwyOpts.cluster, // Set cluster name for route config since each will have its own
-//		cluster:    tgtwyOpts.cluster,
-//		statPrefix: "upstream.",
-//		routePath:  "",
-//		tracing:    tracing,
-//		accessLogs: &cfgSnap.Proxy.AccessLogs,
-//		logger:     s.Logger,
-//	}
-//
-//	if useHTTPFilter {
-//		var err error
-//		rbacFilter, err := makeRBACHTTPFilter(
-//			tgtwyOpts.intentions,
-//			cfgSnap.IntentionDefaultAllow,
-//			rbacLocalInfo{
-//				trustDomain: cfgSnap.Roots.TrustDomain,
-//				datacenter:  cfgSnap.Datacenter,
-//				partition:   cfgSnap.ProxyID.PartitionOrDefault(),
-//			},
-//			nil, // TODO(peering): verify intentions w peers don't apply to terminatingGateway
-//		)
-//		if err != nil {
-//			return nil, err
-//		}
-//
-//		opts.httpAuthzFilters = []*envoy_http_v3.HttpFilter{rbacFilter}
-//
-//		opts.cluster = ""
-//		opts.useRDS = true
-//
-//		if meshConfig := cfgSnap.MeshConfig(); meshConfig == nil || meshConfig.HTTP == nil || !meshConfig.HTTP.SanitizeXForwardedClientCert {
-//			opts.forwardClientDetails = true
-//			// This assumes that we have a client cert (mTLS) (implied by the context of this function)
-//			opts.forwardClientPolicy = envoy_http_v3.HttpConnectionManager_APPEND_FORWARD
-//		}
-//	}
-//
-//	filter, err := makeListenerFilter(opts)
-//	if err != nil {
-//		s.Logger.Error("failed to make listener", "cluster", tgtwyOpts.cluster, "error", err)
-//		return nil, err
-//	}
-//	filterChain.Filters = append(filterChain.Filters, filter)
-//
-//	return filterChain, nil
-//}
-//
-//func (s *Converter) makeMeshGatewayListener(name, addr string, port int, cfgSnap *proxycfg.ConfigSnapshot) (*envoy_listener_v3.Listener, error) {
-//	tlsInspector, err := makeTLSInspectorListenerFilter()
-//	if err != nil {
-//		return nil, err
-//	}
-//
-//	sniCluster, err := makeSNIClusterFilter()
-//	if err != nil {
-//		return nil, err
-//	}
-//
-//	// The cluster name here doesn't matter as the sni_cluster
-//	// filter will fill it in for us.
-//	filterOpts := listenerFilterOpts{
-//		accessLogs: &cfgSnap.Proxy.AccessLogs,
-//		cluster:    "",
-//		filterName: name,
-//		logger:     s.Logger,
-//		statPrefix: "mesh_gateway_local.",
-//	}
-//	tcpProxy, err := makeL4Destination(filterOpts)
-//	if err != nil {
-//		return nil, err
-//	}
-//
-//	sniClusterChain := &envoy_listener_v3.FilterChain{
-//		Filters: []*envoy_listener_v3.Filter{
-//			sniCluster,
-//			tcpProxy,
-//		},
-//	}
-//
-//	opts := makeListenerOpts{
-//		name:       name,
-//		accessLogs: cfgSnap.Proxy.AccessLogs,
-//		addr:       addr,
-//		port:       port,
-//		direction:  envoy_core_v3.TrafficDirection_UNSPECIFIED,
-//		logger:     s.Logger,
-//	}
-//	l := makeListener(opts)
-//	l.ListenerFilters = []*envoy_listener_v3.ListenerFilter{tlsInspector}
-//
-//	for _, svc := range cfgSnap.MeshGatewayValidExportedServices() {
-//		peerNames := cfgSnap.MeshGateway.ExportedServicesWithPeers[svc]
-//		chain := cfgSnap.MeshGateway.DiscoveryChain[svc]
-//
-//		filterChain, err := s.makeMeshGatewayPeerFilterChain(cfgSnap, svc, peerNames, chain)
-//		if err != nil {
-//			return nil, err
-//		} else if filterChain == nil {
-//			continue
-//		}
-//
-//		l.FilterChains = append(l.FilterChains, filterChain)
-//	}
-//
-//	// We need 1 Filter Chain per remote cluster
-//	keys := cfgSnap.MeshGateway.GatewayKeys()
-//	for _, key := range keys {
-//		if key.Matches(cfgSnap.Datacenter, cfgSnap.ProxyID.PartitionOrEmpty()) {
-//			continue // skip local
-//		}
-//
-//		clusterName := connect.GatewaySNI(key.Datacenter, key.Partition, cfgSnap.Roots.TrustDomain)
-//		filterName := fmt.Sprintf("%s.%s", name, key.String())
-//
-//		filterOpts := listenerFilterOpts{
-//			accessLogs: &cfgSnap.Proxy.AccessLogs,
-//			cluster:    clusterName,
-//			filterName: filterName,
-//			logger:     s.Logger,
-//			statPrefix: "mesh_gateway_remote.",
-//		}
-//		dcTCPProxy, err := makeL4Destination(filterOpts)
-//		if err != nil {
-//			return nil, err
-//		}
-//
-//		l.FilterChains = append(l.FilterChains, &envoy_listener_v3.FilterChain{
-//			FilterChainMatch: &envoy_listener_v3.FilterChainMatch{
-//				ServerNames: []string{fmt.Sprintf("*.%s", clusterName)},
-//			},
-//			Filters: []*envoy_listener_v3.Filter{
-//				dcTCPProxy,
-//			},
-//		})
-//	}
-//
-//	// --------
-//	// WAN Federation over mesh gateways
-//	// --------
-//
-//	if cfgSnap.ProxyID.InDefaultPartition() &&
-//		cfgSnap.ServiceMeta[structs.MetaWANFederationKey] == "1" &&
-//		cfgSnap.ServerSNIFn != nil {
-//
-//		for _, key := range keys {
-//			if key.Datacenter == cfgSnap.Datacenter {
-//				continue // skip local
-//			}
-//			clusterName := cfgSnap.ServerSNIFn(key.Datacenter, "")
-//			filterName := fmt.Sprintf("%s.%s", name, key.String())
-//			filterOpts := listenerFilterOpts{
-//				accessLogs: &cfgSnap.Proxy.AccessLogs,
-//				cluster:    clusterName,
-//				filterName: filterName,
-//				logger:     s.Logger,
-//				statPrefix: "mesh_gateway_remote.",
-//			}
-//			dcTCPProxy, err := makeL4Destination(filterOpts)
-//			if err != nil {
-//				return nil, err
-//			}
-//
-//			l.FilterChains = append(l.FilterChains, &envoy_listener_v3.FilterChain{
-//				FilterChainMatch: &envoy_listener_v3.FilterChainMatch{
-//					ServerNames: []string{fmt.Sprintf("*.%s", clusterName)},
-//				},
-//				Filters: []*envoy_listener_v3.Filter{
-//					dcTCPProxy,
-//				},
-//			})
-//		}
-//
-//		// Wildcard all flavors to each server.
-//		servers, _ := cfgSnap.MeshGateway.WatchedLocalServers.Get(structs.ConsulServiceName)
-//		for _, srv := range servers {
-//			clusterName := cfgSnap.ServerSNIFn(cfgSnap.Datacenter, srv.Node.Node)
-//
-//			filterName := fmt.Sprintf("%s.%s", name, cfgSnap.Datacenter)
-//			filterOpts := listenerFilterOpts{
-//				accessLogs: &cfgSnap.Proxy.AccessLogs,
-//				cluster:    clusterName,
-//				filterName: filterName,
-//				logger:     s.Logger,
-//				statPrefix: "mesh_gateway_local_server.",
-//			}
-//			dcTCPProxy, err := makeL4Destination(filterOpts)
-//			if err != nil {
-//				return nil, err
-//			}
-//
-//			l.FilterChains = append(l.FilterChains, &envoy_listener_v3.FilterChain{
-//				FilterChainMatch: &envoy_listener_v3.FilterChainMatch{
-//					ServerNames: []string{clusterName},
-//				},
-//				Filters: []*envoy_listener_v3.Filter{
-//					dcTCPProxy,
-//				},
-//			})
-//		}
-//	}
-//
-//	// --------
-//	// Peering control plane
-//	// --------
-//
-//	// Create a single filter chain for local servers to be dialed by peers.
-//	// When peering through gateways we load balance across the local servers. They cannot be addressed individually.
-//	if cfgSnap.MeshConfig().PeerThroughMeshGateways() {
-//		servers, _ := cfgSnap.MeshGateway.WatchedLocalServers.Get(structs.ConsulServiceName)
-//
-//		// Peering control-plane traffic can only ever be handled by the local leader.
-//		// We avoid routing to read replicas since they will never be Raft voters.
-//		if haveVoters(servers) {
-//			clusterName := connect.PeeringServerSAN(cfgSnap.Datacenter, cfgSnap.Roots.TrustDomain)
-//			filterName := fmt.Sprintf("%s.%s", name, cfgSnap.Datacenter)
-//
-//			filterOpts := listenerFilterOpts{
-//				accessLogs: &cfgSnap.Proxy.AccessLogs,
-//				cluster:    clusterName,
-//				filterName: filterName,
-//				logger:     s.Logger,
-//				statPrefix: "mesh_gateway_local_peering_server.",
-//			}
-//			filter, err := makeL4Destination(filterOpts)
-//			if err != nil {
-//				return nil, err
-//			}
-//
-//			l.FilterChains = append(l.FilterChains, &envoy_listener_v3.FilterChain{
-//				FilterChainMatch: &envoy_listener_v3.FilterChainMatch{
-//					ServerNames: []string{clusterName},
-//				},
-//				Filters: []*envoy_listener_v3.Filter{
-//					filter,
-//				},
-//			})
-//		}
-//	}
-//
-//	// Create a filter chain per outbound peer server cluster. Listen for the SNI provided
-//	// as the peer's ServerName.
-//	var peerServerFilterChains []*envoy_listener_v3.FilterChain
-//	for name := range cfgSnap.MeshGateway.PeerServers {
-//
-//		filterOpts := listenerFilterOpts{
-//			accessLogs: &cfgSnap.Proxy.AccessLogs,
-//			cluster:    name,
-//			filterName: name,
-//			logger:     s.Logger,
-//			statPrefix: "mesh_gateway_remote_peering_servers.",
-//		}
-//		dcTCPProxy, err := makeL4Destination(filterOpts)
-//		if err != nil {
-//			return nil, err
-//		}
-//
-//		peerServerFilterChains = append(peerServerFilterChains, &envoy_listener_v3.FilterChain{
-//			FilterChainMatch: makeSNIFilterChainMatch(name),
-//			Filters: []*envoy_listener_v3.Filter{
-//				dcTCPProxy,
-//			},
-//		})
-//	}
-//
-//	// Sort so the output is stable and the listener doesn't get drained
-//	sort.Slice(peerServerFilterChains, func(i, j int) bool {
-//		return peerServerFilterChains[i].FilterChainMatch.ServerNames[0] < peerServerFilterChains[j].FilterChainMatch.ServerNames[0]
-//	})
-//	l.FilterChains = append(l.FilterChains, peerServerFilterChains...)
-//
-//	// This needs to get tacked on at the end as it has no
-//	// matching and will act as a catch all
-//	l.FilterChains = append(l.FilterChains, sniClusterChain)
-//
-//	return l, nil
-//}
-//
-//func (s *Converter) makeMeshGatewayPeerFilterChain(
-//	cfgSnap *proxycfg.ConfigSnapshot,
-//	svc structs.ServiceName,
-//	peerNames []string,
-//	chain *structs.CompiledDiscoveryChain,
-//) (*envoy_listener_v3.FilterChain, error) {
-//	var (
-//		useHTTPFilter = structs.IsProtocolHTTPLike(chain.Protocol)
-//		// RDS, Envoy's Route Discovery Service, is only used for HTTP services.
-//		useRDS = useHTTPFilter
-//	)
-//
-//	if useHTTPFilter && cfgSnap.MeshGateway.Leaf == nil {
-//		return nil, nil // ignore; not ready
-//	}
-//
-//	var clusterName string
-//	if !useRDS {
-//		// When not using RDS we must generate a cluster name to attach to the filter chain.
-//		// With RDS, cluster names get attached to the dynamic routes instead.
-//		target, err := simpleChainTarget(chain)
-//		if err != nil {
-//			return nil, err
-//		}
-//		clusterName = meshGatewayExportedClusterNamePrefix + naming.CustomizeClusterName(target.Name, chain)
-//	}
-//
-//	uid := proxycfg.NewUpstreamIDFromServiceName(svc)
-//
-//	filterName := fmt.Sprintf("%s.%s.%s.%s", chain.ServiceName, chain.Namespace, chain.Partition, chain.Datacenter)
-//
-//	filterChain, err := s.makeUpstreamRouter(routerOpts{
-//		accessLogs:           &cfgSnap.Proxy.AccessLogs,
-//		routeName:            uid.EnvoyID(),
-//		clusterName:          clusterName,
-//		filterName:           filterName,
-//		protocol:             chain.Protocol,
-//		useRDS:               useRDS,
-//		statPrefix:           "mesh_gateway_local_peered.",
-//		forwardClientDetails: true,
-//		forwardClientPolicy:  envoy_http_v3.HttpConnectionManager_SANITIZE_SET,
-//	})
-//	if err != nil {
-//		return nil, err
-//	}
-//
-//	var peeredServerNames []string
-//	for _, peerName := range peerNames {
-//		peeredSNI := connect.PeeredServiceSNI(
-//			svc.Name,
-//			svc.NamespaceOrDefault(),
-//			svc.PartitionOrDefault(),
-//			peerName,
-//			cfgSnap.Roots.TrustDomain,
-//		)
-//		peeredServerNames = append(peeredServerNames, peeredSNI)
-//	}
-//	filterChain.FilterChainMatch = &envoy_listener_v3.FilterChainMatch{
-//		ServerNames: peeredServerNames,
-//	}
-//
-//	if useHTTPFilter {
-//		// We only terminate TLS if we're doing an L7 proxy.
-//		var peerBundles []*pbpeering.PeeringTrustBundle
-//		for _, bundle := range cfgSnap.MeshGateway.PeeringTrustBundles {
-//			if stringslice.Contains(peerNames, bundle.PeerName) {
-//				peerBundles = append(peerBundles, bundle)
-//			}
-//		}
-//
-//		peeredTransportSocket, err := createDownstreamTransportSocketForConnectTLS(cfgSnap, peerBundles)
-//		if err != nil {
-//			return nil, err
-//		}
-//		filterChain.TransportSocket = peeredTransportSocket
-//	}
-//
-//	return filterChain, nil
-//}
+// Functions and types to convert from agent/xds/listeners.go:
+// func makeTerminatingGatewayListener
+// type terminatingGatewayFilterChainOpts
+// func makeFilterChainTerminatingGateway
+// func makeMeshGatewayListener
+// func makeMeshGatewayPeerFilterChain
 
 type routerOpts struct {
 	//accessLogs           *structs.AccessLogsConfig
@@ -2068,10 +1233,9 @@ type routerOpts struct {
 	filterName  string
 	protocol    string
 	useRDS      bool
-	//tlsContext           *envoy_tls_v3.DownstreamTlsContext
-	statPrefix           string
-	forwardClientDetails bool
-	forwardClientPolicy  envoy_http_v3.HttpConnectionManager_ForwardClientCertDetails
+	statPrefix  string
+	//forwardClientDetails bool
+	//forwardClientPolicy  envoy_http_v3.HttpConnectionManager_ForwardClientCertDetails
 	//tracing              *envoy_http_v3.HttpConnectionManager_Tracing
 }
 
@@ -2083,14 +1247,14 @@ func (g *Converter) makeUpstreamRouter(opts routerOpts) (*pbmesh.Router, error) 
 	router := &pbmesh.Router{}
 
 	err := g.addRouterDestination(destinationOpts{
-		useRDS:               opts.useRDS,
-		protocol:             opts.protocol,
-		filterName:           opts.filterName,
-		routeName:            opts.routeName,
-		cluster:              opts.clusterName,
-		statPrefix:           opts.statPrefix,
-		forwardClientDetails: opts.forwardClientDetails,
-		forwardClientPolicy:  opts.forwardClientPolicy,
+		useRDS:     opts.useRDS,
+		protocol:   opts.protocol,
+		filterName: opts.filterName,
+		routeName:  opts.routeName,
+		cluster:    opts.clusterName,
+		statPrefix: opts.statPrefix,
+		//forwardClientDetails: opts.forwardClientDetails,
+		//forwardClientPolicy:  opts.forwardClientPolicy,
 		//tracing:              opts.tracing,
 		//accessLogs:           opts.accessLogs,
 		logger: g.Logger,
@@ -2270,27 +1434,6 @@ func (g *Converter) addRouterDestination(opts destinationOpts, router *pbmesh.Ro
 	}
 }
 
-func makeTLSInspectorListenerFilter() (*envoy_listener_v3.ListenerFilter, error) {
-	return makeEnvoyListenerFilter("envoy.filters.listener.tls_inspector", &envoy_tls_inspector_v3.TlsInspector{})
-}
-
-func makeHTTPInspectorListenerFilter() (*envoy_listener_v3.ListenerFilter, error) {
-	return makeEnvoyListenerFilter("envoy.filters.listener.http_inspector", &envoy_extensions_filters_listener_http_inspector_v3.HttpInspector{})
-}
-
-func makeSNIFilterChainMatch(sniMatches ...string) *envoy_listener_v3.FilterChainMatch {
-	if sniMatches == nil {
-		return nil
-	}
-	return &envoy_listener_v3.FilterChainMatch{
-		ServerNames: sniMatches,
-	}
-}
-
-func makeSNIClusterFilter() (*envoy_listener_v3.Filter, error) {
-	return makeFilter("envoy.filters.network.sni_cluster", &envoy_sni_cluster_v3.SniCluster{})
-}
-
 func makeL4Destination(opts destinationOpts) (*pbmesh.L4Destination, error) {
 	// TODO(proxystate): implement access logs at top level
 	//accessLogs, err := accesslogs.MakeAccessLogs(opts.accessLogs, false)
@@ -2306,32 +1449,11 @@ func makeL4Destination(opts destinationOpts) (*pbmesh.L4Destination, error) {
 	return l4Dest, nil
 }
 
-func makeConnectionLimitFilter(limit int) (*envoy_listener_v3.Filter, error) {
-	cfg := &envoy_connection_limit_v3.ConnectionLimit{
-		StatPrefix:     "inbound_connection_limit",
-		MaxConnections: wrapperspb.UInt64(uint64(limit)),
-	}
-	return makeFilter("envoy.filters.network.connection_limit", cfg)
-}
-
 func makeStatPrefix(prefix, filterName string) string {
 	// Replace colons here because Envoy does that in the metrics for the actual
 	// clusters but doesn't in the stat prefix here while dashboards assume they
 	// will match.
 	return fmt.Sprintf("%s%s", prefix, strings.Replace(filterName, ":", "_", -1))
-}
-
-func makeTracingFromUserConfig(configJSON string) (*envoy_http_v3.HttpConnectionManager_Tracing, error) {
-	// Type field is present so decode it as a anypb.Any
-	var any anypb.Any
-	if err := protojson.Unmarshal([]byte(configJSON), &any); err != nil {
-		return nil, err
-	}
-	var t envoy_http_v3.HttpConnectionManager_Tracing
-	if err := proto.Unmarshal(any.Value, &t); err != nil {
-		return nil, err
-	}
-	return &t, nil
 }
 
 func (g *Converter) makeL7Destination(opts destinationOpts) (*pbmesh.L7Destination, error) {
@@ -2432,9 +1554,7 @@ func (g *Converter) makeL7Destination(opts destinationOpts) (*pbmesh.L7Destinati
 
 	dest.Protocol = l7Protocols[opts.protocol]
 
-	dest.IncludeXfcc = opts.forwardClientDetails
-	// TODO(proxystate) need to include xfcc policy
-	//dest.XfccPolicy = opts.forwardClientPolicy
+	// TODO(proxystate) need to include xfcc policy in future L7 task
 	//// Note the default leads to setting HttpConnectionManager_SANITIZE
 	//if opts.forwardClientDetails {
 	//	cfg.ForwardClientCertDetails = opts.forwardClientPolicy
@@ -2452,12 +1572,12 @@ func (g *Converter) makeL7Destination(opts destinationOpts) (*pbmesh.L7Destinati
 	// chain of a public listener is the authz filter to prevent unauthorized
 	// access and that every filter chain uses our TLS certs.
 	if len(opts.httpAuthzFilters) > 0 {
-		// TODO(proxystate): support intentions
+		// TODO(proxystate) support intentions in the future
 		dest.Intentions = make([]*pbmesh.L7Intention, 0)
 		//cfg.HttpFilters = append(opts.httpAuthzFilters, cfg.HttpFilters...)
 	}
 
-	// TODO(proxystate): add grpc http filters in xds
+	// TODO(proxystate) add grpc http filters in xds in future L7 task
 	//if opts.protocol == "grpc" {
 	//	grpcHttp1Bridge, err := makeEnvoyHTTPFilter(
 	//		"envoy.filters.http.grpc_http1_bridge",
@@ -2490,161 +1610,6 @@ func (g *Converter) makeL7Destination(opts destinationOpts) (*pbmesh.L7Destinati
 	//}
 
 	return dest, nil
-}
-
-func makeEnvoyListenerFilter(name string, cfg proto.Message) (*envoy_listener_v3.ListenerFilter, error) {
-	any, err := anypb.New(cfg)
-	if err != nil {
-		return nil, err
-	}
-	return &envoy_listener_v3.ListenerFilter{
-		Name:       name,
-		ConfigType: &envoy_listener_v3.ListenerFilter_TypedConfig{TypedConfig: any},
-	}, nil
-}
-
-func makeFilter(name string, cfg proto.Message) (*envoy_listener_v3.Filter, error) {
-	any, err := anypb.New(cfg)
-	if err != nil {
-		return nil, err
-	}
-
-	return &envoy_listener_v3.Filter{
-		Name:       name,
-		ConfigType: &envoy_listener_v3.Filter_TypedConfig{TypedConfig: any},
-	}, nil
-}
-
-func makeEnvoyHTTPFilter(name string, cfg proto.Message) (*envoy_http_v3.HttpFilter, error) {
-	any, err := anypb.New(cfg)
-	if err != nil {
-		return nil, err
-	}
-
-	return &envoy_http_v3.HttpFilter{
-		Name:       name,
-		ConfigType: &envoy_http_v3.HttpFilter_TypedConfig{TypedConfig: any},
-	}, nil
-}
-
-func makeCommonTLSContext(
-	leaf *structs.IssuedCert,
-	rootPEMs string,
-	tlsParams *envoy_tls_v3.TlsParameters,
-) *envoy_tls_v3.CommonTlsContext {
-	if rootPEMs == "" {
-		return nil
-	}
-	if tlsParams == nil {
-		tlsParams = &envoy_tls_v3.TlsParameters{}
-	}
-
-	return &envoy_tls_v3.CommonTlsContext{
-		TlsParams: tlsParams,
-		TlsCertificates: []*envoy_tls_v3.TlsCertificate{
-			{
-				CertificateChain: &envoy_core_v3.DataSource{
-					Specifier: &envoy_core_v3.DataSource_InlineString{
-						InlineString: lib.EnsureTrailingNewline(leaf.CertPEM),
-					},
-				},
-				PrivateKey: &envoy_core_v3.DataSource{
-					Specifier: &envoy_core_v3.DataSource_InlineString{
-						InlineString: lib.EnsureTrailingNewline(leaf.PrivateKeyPEM),
-					},
-				},
-			},
-		},
-		ValidationContextType: &envoy_tls_v3.CommonTlsContext_ValidationContext{
-			ValidationContext: &envoy_tls_v3.CertificateValidationContext{
-				// TODO(banks): later for L7 support we may need to configure ALPN here.
-				TrustedCa: &envoy_core_v3.DataSource{
-					Specifier: &envoy_core_v3.DataSource_InlineString{
-						InlineString: rootPEMs,
-					},
-				},
-			},
-		},
-	}
-}
-
-func makeDownstreamTLSTransportSocket(tlsContext *envoy_tls_v3.DownstreamTlsContext) (*envoy_core_v3.TransportSocket, error) {
-	if tlsContext == nil {
-		return nil, nil
-	}
-	return makeTransportSocket("tls", tlsContext)
-}
-
-func makeUpstreamTLSTransportSocket(tlsContext *envoy_tls_v3.UpstreamTlsContext) (*envoy_core_v3.TransportSocket, error) {
-	if tlsContext == nil {
-		return nil, nil
-	}
-	return makeTransportSocket("tls", tlsContext)
-}
-
-func makeTransportSocket(name string, config proto.Message) (*envoy_core_v3.TransportSocket, error) {
-	any, err := anypb.New(config)
-	if err != nil {
-		return nil, err
-	}
-	return &envoy_core_v3.TransportSocket{
-		Name: name,
-		ConfigType: &envoy_core_v3.TransportSocket_TypedConfig{
-			TypedConfig: any,
-		},
-	}, nil
-}
-
-func makeCommonTLSContextFromFiles(caFile, certFile, keyFile string) *envoy_tls_v3.CommonTlsContext {
-	ctx := envoy_tls_v3.CommonTlsContext{
-		TlsParams: &envoy_tls_v3.TlsParameters{},
-	}
-
-	// Verify certificate of peer if caFile is specified
-	if caFile != "" {
-		ctx.ValidationContextType = &envoy_tls_v3.CommonTlsContext_ValidationContext{
-			ValidationContext: &envoy_tls_v3.CertificateValidationContext{
-				TrustedCa: &envoy_core_v3.DataSource{
-					Specifier: &envoy_core_v3.DataSource_Filename{
-						Filename: caFile,
-					},
-				},
-			},
-		}
-	}
-
-	// Present certificate for mTLS if cert and key files are specified
-	if certFile != "" && keyFile != "" {
-		ctx.TlsCertificates = []*envoy_tls_v3.TlsCertificate{
-			{
-				CertificateChain: &envoy_core_v3.DataSource{
-					Specifier: &envoy_core_v3.DataSource_Filename{
-						Filename: certFile,
-					},
-				},
-				PrivateKey: &envoy_core_v3.DataSource{
-					Specifier: &envoy_core_v3.DataSource_Filename{
-						Filename: keyFile,
-					},
-				},
-			},
-		}
-	}
-
-	return &ctx
-}
-
-func validateListenerTLSConfig(tlsMinVersion types.TLSVersion, cipherSuites []types.TLSCipherSuite) error {
-	// Validate. Configuring cipher suites is only applicable to connections negotiated
-	// via TLS 1.2 or earlier. Other cases shouldn't be possible as we validate them at
-	// input but be resilient to bugs later.
-	if len(cipherSuites) != 0 {
-		if _, ok := tlsVersionsWithConfigurableCipherSuites[tlsMinVersion]; !ok {
-			return fmt.Errorf("configuring CipherSuites is only applicable to connections negotiated with TLS 1.2 or earlier, TLSMinVersion is set to %s in config", tlsMinVersion)
-		}
-	}
-
-	return nil
 }
 
 var tlsVersionsWithConfigurableCipherSuites = map[types.TLSVersion]struct{}{

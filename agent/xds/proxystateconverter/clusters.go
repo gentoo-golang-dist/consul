@@ -11,7 +11,6 @@ import (
 	"github.com/hashicorp/consul/agent/proxycfg"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/agent/xds/naming"
-	"github.com/hashicorp/consul/envoyextensions/xdscommon"
 	"github.com/hashicorp/consul/proto/private/pbpeering"
 )
 
@@ -68,9 +67,6 @@ func (s *Converter) getTargetClusterName(upstreamsSnapshot *proxycfg.ConfigSnaps
 		clusterName = generatePeeredClusterName(targetUID, tbs)
 	}
 	clusterName = naming.CustomizeClusterName(clusterName, chain)
-	if failover {
-		clusterName = xdscommon.FailoverClusterNamePrefix + clusterName
-	}
 	if forMeshGateway {
 		clusterName = meshGatewayExportedClusterNamePrefix + clusterName
 	}
