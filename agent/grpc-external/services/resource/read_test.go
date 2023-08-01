@@ -86,16 +86,19 @@ func TestRead_ResourceNotFound(t *testing.T) {
 					return artistId
 				},
 				"partiton not found when namespace scoped": func(artistId, _ *pbresource.ID) *pbresource.ID {
-					artistId.Tenancy.Partition = "boguspartition"
-					return artistId
+					id := clone(artistId)
+					id.Tenancy.Partition = "boguspartition"
+					return id
 				},
 				"namespace not found when namespace scoped": func(artistId, _ *pbresource.ID) *pbresource.ID {
-					artistId.Tenancy.Namespace = "bogusnamespace"
-					return artistId
+					id := clone(artistId)
+					id.Tenancy.Namespace = "bogusnamespace"
+					return id
 				},
 				"partition not found when partition scoped": func(_, recordLabelId *pbresource.ID) *pbresource.ID {
-					recordLabelId.Tenancy.Partition = "boguspartition"
-					return recordLabelId
+					id := clone(recordLabelId)
+					id.Tenancy.Partition = "boguspartition"
+					return id
 				},
 			}
 			for tenancyDesc, modFn := range tenancyCases {
@@ -158,24 +161,28 @@ func TestRead_Success(t *testing.T) {
 					return artistId
 				},
 				"namespaced resource inherits tokens namespace when empty": func(artistId, _ *pbresource.ID) *pbresource.ID {
-					artistId.Tenancy.Namespace = ""
-					return artistId
+					id := clone(artistId)
+					id.Tenancy.Namespace = ""
+					return id
 				},
 				"namespaced resource inherits tokens partition when empty": func(artistId, _ *pbresource.ID) *pbresource.ID {
-					artistId.Tenancy.Partition = ""
-					return artistId
+					id := clone(artistId)
+					id.Tenancy.Partition = ""
+					return id
 				},
 				"namespaced resource inherits tokens partition and namespace when empty": func(artistId, _ *pbresource.ID) *pbresource.ID {
-					artistId.Tenancy.Namespace = ""
-					artistId.Tenancy.Partition = ""
-					return artistId
+					id := clone(artistId)
+					id.Tenancy.Partition = ""
+					id.Tenancy.Namespace = ""
+					return id
 				},
 				"partitioned resource provdes nonempty partition": func(_, recordLabelId *pbresource.ID) *pbresource.ID {
 					return recordLabelId
 				},
 				"partitioned resource inherits tokens partition when empty": func(_, recordLabelId *pbresource.ID) *pbresource.ID {
-					recordLabelId.Tenancy.Partition = ""
-					return recordLabelId
+					id := clone(recordLabelId)
+					id.Tenancy.Partition = ""
+					return id
 				},
 			}
 			for tenancyDesc, modFn := range tenancyCases {
@@ -196,8 +203,7 @@ func TestRead_Success(t *testing.T) {
 
 					// Each tenancy test case picks which resource to use based on the resource type's scope.
 					req := &pbresource.ReadRequest{Id: modFn(artist.Id, recordLabel.Id)}
-
-					rsp, err := client.Read(testContext(t), req)
+					rsp, err := client.Read(tc.ctx, req)
 					require.NoError(t, err)
 
 					switch {
