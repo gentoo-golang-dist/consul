@@ -8,7 +8,6 @@ import (
 	envoy_core_v3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	envoy_listener_v3 "github.com/envoyproxy/go-control-plane/envoy/config/listener/v3"
 	envoy_rbac_v3 "github.com/envoyproxy/go-control-plane/envoy/config/rbac/v3"
-	envoy_route_v3 "github.com/envoyproxy/go-control-plane/envoy/config/route/v3"
 	envoy_grpc_http1_bridge_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/grpc_http1_bridge/v3"
 	envoy_grpc_stats_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/grpc_stats/v3"
 	envoy_http_router_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/router/v3"
@@ -289,30 +288,12 @@ func (pr *ProxyResources) makeEnvoyResourcesForL4Destination(l4 *pbmesh.Router_L
 	return envoyFilters, err
 }
 
-// TODO(proxystate): In a future PR this will create clusters and add it to ProxyResources.proxyState
-func (pr *ProxyResources) makeCluster(name string) error {
-	return nil
-}
-
 func (pr *ProxyResources) makeEnvoyResourcesForL7Destination(l7 *pbmesh.Router_L7) ([]*envoy_listener_v3.Filter, error) {
 	envoyFilters, err := pr.makeL7Filters(l7.L7)
 	if err != nil {
 		return nil, err
 	}
 	return envoyFilters, err
-}
-
-func (pr *ProxyResources) makeRoute(name string) (*envoy_route_v3.RouteConfiguration, error) {
-	var route *envoy_route_v3.RouteConfiguration
-	// TODO(proxystate): This will make routes in the future. This function should distinguish between static routes
-	// inlined into listeners and non-static routes that should be added as top level Envoy resources.
-	_, ok := pr.proxyState.Routes[name]
-	if !ok {
-		// This should not happen with a valid proxy state.
-		return nil, fmt.Errorf("could not find route in ProxyState: %s", name)
-
-	}
-	return route, nil
 }
 
 func getAlpnProtocols(protocol pbmesh.L7Protocol) []string {

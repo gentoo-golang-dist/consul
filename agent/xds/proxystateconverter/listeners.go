@@ -23,8 +23,8 @@ import (
 	envoy_tls_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/transport_sockets/tls/v3"
 	"github.com/google/uuid"
 	"github.com/hashicorp/consul/agent/xds/config"
-	"github.com/hashicorp/consul/agent/xds/constants"
-	"github.com/hashicorp/consul/agent/xds/kernelsupport"
+	"github.com/hashicorp/consul/agent/xds/naming"
+	"github.com/hashicorp/consul/agent/xds/platform"
 	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1"
 
 	"github.com/hashicorp/go-hclog"
@@ -47,7 +47,7 @@ import (
 const virtualIPTag = "virtual"
 
 // listenersFromSnapshot returns the xDS API representation of the "listeners" in the snapshot.
-func (s *ProxyStateConverter) listenersFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) error {
+func (s *Converter) listenersFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) error {
 	if cfgSnap == nil {
 		return errors.New("nil config given")
 	}
@@ -68,7 +68,7 @@ func (s *ProxyStateConverter) listenersFromSnapshot(cfgSnap *proxycfg.ConfigSnap
 }
 
 // listenersFromSnapshotConnectProxy returns the "listeners" for a connect proxy service
-func (s *ProxyStateConverter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSnapshot) error {
+func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSnapshot) error {
 	// This is the list of listeners we add to. It will be empty to start.
 	listeners := s.proxyState.Listeners
 	var err error
@@ -495,8 +495,8 @@ func (s *ProxyStateConverter) listenersFromSnapshotConnectProxy(cfgSnap *proxycf
 
 			upstreamRouter, err := s.makeUpstreamRouter(routerOpts{
 				//accessLogs:  &cfgSnap.Proxy.AccessLogs,
-				clusterName: constants.OriginalDestinationClusterName,
-				filterName:  constants.OriginalDestinationClusterName,
+				clusterName: naming.OriginalDestinationClusterName,
+				filterName:  naming.OriginalDestinationClusterName,
 				protocol:    "tcp",
 			})
 			if err != nil {
@@ -725,7 +725,7 @@ func parseCheckPath(check structs.CheckType) (structs.ExposePath, error) {
 
 // listenersFromSnapshotGateway returns the "listener" for a terminating-gateway or mesh-gateway service
 // TODO(proxystate): Gateway support will be added in the future.
-//func (s *ProxyStateConverter) listenersFromSnapshotGateway(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
+//func (s *Converter) listenersFromSnapshotGateway(cfgSnap *proxycfg.ConfigSnapshot) ([]proto.Message, error) {
 //	cfg, err := config.ParseGatewayConfig(cfgSnap.Proxy.Config)
 //	if err != nil {
 //		// Don't hard fail on a config typo, just warn. The parse func returns
@@ -928,7 +928,7 @@ func makePipeListener(opts makeListenerOpts) *pbmesh.Listener {
 //	return &l, nil
 //}
 
-func (s *ProxyStateConverter) injectConnectionBalanceConfig(balanceType string, listener *envoy_listener_v3.Listener) {
+func (s *Converter) injectConnectionBalanceConfig(balanceType string, listener *envoy_listener_v3.Listener) {
 	switch balanceType {
 	case "":
 		// Default with no balancing.
@@ -944,7 +944,7 @@ func (s *ProxyStateConverter) injectConnectionBalanceConfig(balanceType string, 
 // TODO(proxystate): Intentions will be added in the future
 // Ensure that the first filter in each filter chain of a public listener is
 // the authz filter to prevent unauthorized access.
-//func (s *ProxyStateConverter) injectConnectFilters(cfgSnap *proxycfg.ConfigSnapshot, listener *envoy_listener_v3.Listener) error {
+//func (s *Converter) injectConnectFilters(cfgSnap *proxycfg.ConfigSnapshot, listener *envoy_listener_v3.Listener) error {
 //	authzFilter, err := makeRBACNetworkFilter(
 //		cfgSnap.ConnectProxy.Intentions,
 //		cfgSnap.IntentionDefaultAllow,
@@ -1083,7 +1083,7 @@ const (
 // NOTE: This method MUST only be used for connect proxy public listeners,
 // since TLS validation will be done against root certs for all peers
 // that might dial this proxy.
-func (s *ProxyStateConverter) injectConnectTLSForPublicListener(cfgSnap *proxycfg.ConfigSnapshot, listener *pbmesh.Listener) error {
+func (s *Converter) injectConnectTLSForPublicListener(cfgSnap *proxycfg.ConfigSnapshot, listener *pbmesh.Listener) error {
 	transportSocket, err := s.createInboundMeshTLS(cfgSnap)
 	if err != nil {
 		return err
@@ -1108,7 +1108,7 @@ func getAlpnProtocols(protocol string) []string {
 	return alpnProtocols
 }
 
-func (s *ProxyStateConverter) createInboundMeshTLS(cfgSnap *proxycfg.ConfigSnapshot) (*pbmesh.TransportSocket, error) {
+func (s *Converter) createInboundMeshTLS(cfgSnap *proxycfg.ConfigSnapshot) (*pbmesh.TransportSocket, error) {
 	switch cfgSnap.Kind {
 	case structs.ServiceKindConnectProxy:
 	case structs.ServiceKindMeshGateway:
@@ -1150,7 +1150,7 @@ func (s *ProxyStateConverter) createInboundMeshTLS(cfgSnap *proxycfg.ConfigSnaps
 	return ts, nil
 }
 
-func (s *ProxyStateConverter) makeInboundListener(cfgSnap *proxycfg.ConfigSnapshot, name string) (*pbmesh.Listener, error) {
+func (s *Converter) makeInboundListener(cfgSnap *proxycfg.ConfigSnapshot, name string) (*pbmesh.Listener, error) {
 	l := &pbmesh.Listener{}
 	l.Routers = make([]*pbmesh.Router, 0)
 	var err error
@@ -1374,7 +1374,7 @@ func makePermissiveRouter(cfgSnap *proxycfg.ConfigSnapshot, opts destinationOpts
 
 // finalizePublicListenerFromConfig is used for best-effort injection of Consul filter-chains onto listeners.
 // This include L4 authorization filters and TLS context.
-func (s *ProxyStateConverter) finalizePublicListenerFromConfig(l *pbmesh.Listener, cfgSnap *proxycfg.ConfigSnapshot) error {
+func (s *Converter) finalizePublicListenerFromConfig(l *pbmesh.Listener, cfgSnap *proxycfg.ConfigSnapshot) error {
 	// TODO(proxystate): L4 intentions will be added in the future.
 	//if !useHTTPFilter {
 	//	// Best-effort injection of L4 intentions
@@ -1391,7 +1391,7 @@ func (s *ProxyStateConverter) finalizePublicListenerFromConfig(l *pbmesh.Listene
 	return nil
 }
 
-func (s *ProxyStateConverter) makeExposedCheckListener(cfgSnap *proxycfg.ConfigSnapshot, cluster string, path structs.ExposePath) (*pbmesh.Listener, error) {
+func (s *Converter) makeExposedCheckListener(cfgSnap *proxycfg.ConfigSnapshot, cluster string, path structs.ExposePath) (*pbmesh.Listener, error) {
 	cfg, err := config.ParseProxyConfig(cfgSnap.Proxy.Config)
 	if err != nil {
 		// Don't hard fail on a config typo, just warn. The parse func returns
@@ -1465,7 +1465,7 @@ func (s *ProxyStateConverter) makeExposedCheckListener(cfgSnap *proxycfg.ConfigS
 			&pbmesh.CidrRange{AddressPrefix: advertise, PrefixLen: &wrapperspb.UInt32Value{Value: uint32(advertiseLen)}},
 		)
 
-		if ok, err := kernelsupport.KernelSupportsIPv6(); err != nil {
+		if ok, err := platform.SupportsIPv6(); err != nil {
 			return nil, err
 		} else if ok {
 			ranges = append(ranges,
@@ -1484,7 +1484,7 @@ func (s *ProxyStateConverter) makeExposedCheckListener(cfgSnap *proxycfg.ConfigS
 }
 
 // TODO(proxystate): Gateway support will be added in the future.
-//func (s *ProxyStateConverter) makeTerminatingGatewayListener(
+//func (s *Converter) makeTerminatingGatewayListener(
 //	cfgSnap *proxycfg.ConfigSnapshot,
 //	name, addr string,
 //	port int,
@@ -1644,7 +1644,7 @@ func (s *ProxyStateConverter) makeExposedCheckListener(cfgSnap *proxycfg.ConfigS
 //	port       int    // only valid for destination listeners
 //}
 //
-//func (s *ProxyStateConverter) makeFilterChainTerminatingGateway(cfgSnap *proxycfg.ConfigSnapshot, tgtwyOpts terminatingGatewayFilterChainOpts) (*envoy_listener_v3.FilterChain, error) {
+//func (s *Converter) makeFilterChainTerminatingGateway(cfgSnap *proxycfg.ConfigSnapshot, tgtwyOpts terminatingGatewayFilterChainOpts) (*envoy_listener_v3.FilterChain, error) {
 //	tlsContext := &envoy_tls_v3.DownstreamTlsContext{
 //		CommonTlsContext: makeCommonTLSContext(
 //			cfgSnap.TerminatingGateway.ServiceLeaves[tgtwyOpts.service],
@@ -1751,7 +1751,7 @@ func (s *ProxyStateConverter) makeExposedCheckListener(cfgSnap *proxycfg.ConfigS
 //	return filterChain, nil
 //}
 //
-//func (s *ProxyStateConverter) makeMeshGatewayListener(name, addr string, port int, cfgSnap *proxycfg.ConfigSnapshot) (*envoy_listener_v3.Listener, error) {
+//func (s *Converter) makeMeshGatewayListener(name, addr string, port int, cfgSnap *proxycfg.ConfigSnapshot) (*envoy_listener_v3.Listener, error) {
 //	tlsInspector, err := makeTLSInspectorListenerFilter()
 //	if err != nil {
 //		return nil, err
@@ -1981,7 +1981,7 @@ func (s *ProxyStateConverter) makeExposedCheckListener(cfgSnap *proxycfg.ConfigS
 //	return l, nil
 //}
 //
-//func (s *ProxyStateConverter) makeMeshGatewayPeerFilterChain(
+//func (s *Converter) makeMeshGatewayPeerFilterChain(
 //	cfgSnap *proxycfg.ConfigSnapshot,
 //	svc structs.ServiceName,
 //	peerNames []string,
@@ -2075,7 +2075,7 @@ type routerOpts struct {
 	//tracing              *envoy_http_v3.HttpConnectionManager_Tracing
 }
 
-func (g *ProxyStateConverter) makeUpstreamRouter(opts routerOpts) (*pbmesh.Router, error) {
+func (g *Converter) makeUpstreamRouter(opts routerOpts) (*pbmesh.Router, error) {
 	if opts.statPrefix == "" {
 		opts.statPrefix = "upstream."
 	}
@@ -2117,7 +2117,7 @@ func simpleChainTarget(chain *structs.CompiledDiscoveryChain) (*structs.Discover
 	return chain.Targets[targetID], nil
 }
 
-func (s *ProxyStateConverter) getAndModifyUpstreamConfigForListener(
+func (s *Converter) getAndModifyUpstreamConfigForListener(
 	uid proxycfg.UpstreamID,
 	u *structs.Upstream,
 	chain *structs.CompiledDiscoveryChain,
@@ -2174,7 +2174,7 @@ func (s *ProxyStateConverter) getAndModifyUpstreamConfigForListener(
 	return cfg
 }
 
-func (s *ProxyStateConverter) getAndModifyUpstreamConfigForPeeredListener(
+func (s *Converter) getAndModifyUpstreamConfigForPeeredListener(
 	uid proxycfg.UpstreamID,
 	u *structs.Upstream,
 	peerMeta structs.PeeringServiceMeta,
@@ -2240,7 +2240,7 @@ type destinationOpts struct {
 	useRDS bool
 }
 
-func (g *ProxyStateConverter) addRouterDestination(opts destinationOpts, router *pbmesh.Router) error {
+func (g *Converter) addRouterDestination(opts destinationOpts, router *pbmesh.Router) error {
 	switch opts.protocol {
 	case "grpc", "http2", "http":
 		dest, err := g.makeL7Destination(opts)
@@ -2334,7 +2334,7 @@ func makeTracingFromUserConfig(configJSON string) (*envoy_http_v3.HttpConnection
 	return &t, nil
 }
 
-func (g *ProxyStateConverter) makeL7Destination(opts destinationOpts) (*pbmesh.L7Destination, error) {
+func (g *Converter) makeL7Destination(opts destinationOpts) (*pbmesh.L7Destination, error) {
 	dest := &pbmesh.L7Destination{}
 
 	// TODO(proxystate) access logs will be added to proxystate top level and in xds generation
