@@ -14,8 +14,8 @@ import (
 	"github.com/hashicorp/consul/agent/proxycfg"
 )
 
-// ProxyStateConverter converts a single snapshot into a ProxyState.
-type ProxyStateConverter struct {
+// Converter converts a single snapshot into a ProxyState.
+type Converter struct {
 	Logger     hclog.Logger
 	CfgFetcher configfetcher.ConfigFetcher
 	proxyState *pbmesh.ProxyState
@@ -24,14 +24,14 @@ type ProxyStateConverter struct {
 func NewConverter(
 	logger hclog.Logger,
 	cfgFetcher configfetcher.ConfigFetcher,
-) *ProxyStateConverter {
-	return &ProxyStateConverter{
+) *Converter {
+	return &Converter{
 		Logger:     logger,
 		CfgFetcher: cfgFetcher,
 	}
 }
 
-func (g *ProxyStateConverter) ProxyStateFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) (*pbmesh.ProxyState, error) {
+func (g *Converter) ProxyStateFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) (*pbmesh.ProxyState, error) {
 	err := g.resourcesFromSnapshot(cfgSnap)
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate FullProxyState: %v", err)
@@ -40,7 +40,7 @@ func (g *ProxyStateConverter) ProxyStateFromSnapshot(cfgSnap *proxycfg.ConfigSna
 	return g.proxyState, nil
 }
 
-func (g *ProxyStateConverter) resourcesFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) error {
+func (g *Converter) resourcesFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) error {
 	g.proxyState = &pbmesh.ProxyState{
 		Listeners: make([]*pbmesh.Listener, 0),
 		Clusters:  make(map[string]*pbmesh.Cluster),
@@ -77,7 +77,7 @@ func (g *ProxyStateConverter) resourcesFromSnapshot(cfgSnap *proxycfg.ConfigSnap
 
 const localPeerKey = "local"
 
-func (g *ProxyStateConverter) tlsConfigFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) error {
+func (g *Converter) tlsConfigFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) error {
 	proxyStateTLS := &pbmesh.TLS{}
 	g.proxyState.TrustBundles = make(map[string]*pbmesh.TrustBundle)
 	g.proxyState.LeafCertificates = make(map[string]*pbmesh.LeafCertificate)

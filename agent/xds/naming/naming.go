@@ -16,7 +16,6 @@ const (
 	// connections to destinations outside of the catalog when in transparent
 	// proxy mode.
 	OriginalDestinationClusterName = "original-destination"
-	VirtualIPTag                   = "virtual"
 )
 
 func CustomizeClusterName(clusterName string, chain *structs.CompiledDiscoveryChain) string {

@@ -4,8 +4,8 @@
 //go:build !linux
 // +build !linux
 
-package kernelsupport
+package platform
 
-func KernelSupportsIPv6() (bool, error) {
+func SupportsIPv6() (bool, error) {
 	return true, nil
 }
