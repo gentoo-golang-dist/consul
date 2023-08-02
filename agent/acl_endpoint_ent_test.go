@@ -883,8 +883,8 @@ func TestACLEndpoint_Enterprise_PolicyList(t *testing.T) {
 		require.NotNil(t, raw)
 		policies, ok := raw.(structs.ACLPolicyListStubs)
 		require.True(t, ok)
-		// global-management + the 2 we just inserted and the 1 inserted when creating the fooACLRead token + 2 namespace-management
-		require.Len(t, policies, 6)
+		// builtin policies + the 2 we just inserted and the 1 inserted when creating the fooACLRead token + 2 namespace-management
+		require.Len(t, policies, len(structs.ACLBuiltinPolicies)+5)
 	})
 
 	t.Run("acl-filtered", func(t *testing.T) {
