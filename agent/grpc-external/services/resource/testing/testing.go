@@ -38,8 +38,8 @@ func RunResourceService(t *testing.T, registerFns ...func(resource.Registry)) pb
 	server := grpc.NewServer()
 
 	mockTenancyBridge := &svc.MockTenancyBridge{}
-	mockTenancyBridge.On("PartitionExists", "default").Return(true, nil)
-	mockTenancyBridge.On("NamespaceExists", "default", "default").Return(true, nil)
+	mockTenancyBridge.On("PartitionExists", resource.DefaultPartitionName).Return(true, nil)
+	mockTenancyBridge.On("NamespaceExists", resource.DefaultPartitionName, resource.DefaultNamespaceName).Return(true, nil)
 
 	svc.NewServer(svc.Config{
 		Backend:         backend,

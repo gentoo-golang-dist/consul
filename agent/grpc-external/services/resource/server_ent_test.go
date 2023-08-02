@@ -8,14 +8,15 @@ package resource
 
 import (
 	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/internal/resource"
 )
 
 func fillEntMeta(entMeta *acl.EnterpriseMeta) {
-	entMeta.Partition = "default"
-	entMeta.Namespace = "default"
+	entMeta.Partition = resource.DefaultPartitionName
+	entMeta.Namespace = resource.DefaultNamespaceName
 }
 
 func fillAuthorizerContext(authzContext *acl.AuthorizerContext) {
-	authzContext.Partition = "default"
-	authzContext.Namespace = "default"
+	authzContext.Partition = resource.DefaultPartitionName
+	authzContext.Namespace = resource.DefaultNamespaceName
 }

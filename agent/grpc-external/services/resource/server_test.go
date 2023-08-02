@@ -76,8 +76,8 @@ func testServer(t *testing.T) *Server {
 
 	// Mock the V1 tenancy bridge since we can't use the real thing.
 	mockTenancyBridge := &MockTenancyBridge{}
-	mockTenancyBridge.On("PartitionExists", "default").Return(true, nil)
-	mockTenancyBridge.On("NamespaceExists", "default", "default").Return(true, nil)
+	mockTenancyBridge.On("PartitionExists", resource.DefaultPartitionName).Return(true, nil)
+	mockTenancyBridge.On("NamespaceExists", resource.DefaultPartitionName, resource.DefaultNamespaceName).Return(true, nil)
 	mockTenancyBridge.On("PartitionExists", mock.Anything).Return(false, nil)
 	mockTenancyBridge.On("NamespaceExists", mock.Anything, mock.Anything).Return(false, nil)
 

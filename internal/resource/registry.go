@@ -20,6 +20,11 @@ var (
 	kindRegexp         = regexp.MustCompile(`^[A-Z][A-Za-z\d]+$`)
 )
 
+const (
+	DefaultPartitionName = "default"
+	DefaultNamespaceName = "default"
+)
+
 // Scope describes the tenancy scope of a resource.
 type Scope int
 

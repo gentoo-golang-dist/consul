@@ -24,9 +24,9 @@ import (
 var (
 	// TenancyDefault contains the default values for all tenancy units.
 	TenancyDefault = &pbresource.Tenancy{
-		Partition: "default",
+		Partition: resource.DefaultPartitionName,
 		PeerName:  "local",
-		Namespace: "default",
+		Namespace: resource.DefaultNamespaceName,
 	}
 
 	// TypeV1RecordLabel represents a record label which artists are signed to.
@@ -202,7 +202,7 @@ func GenerateV1RecordLabel(name string) (*pbresource.Resource, error) {
 		Id: &pbresource.ID{
 			Type: TypeV1RecordLabel,
 			Tenancy: &pbresource.Tenancy{
-				Partition: "default",
+				Partition: resource.DefaultPartitionName,
 			},
 			Name: name,
 		},
