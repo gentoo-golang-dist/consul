@@ -109,15 +109,13 @@ func readConsistencyFrom(ctx context.Context) storage.ReadConsistency {
 	return storage.EventualConsistency
 }
 
-func (s *Server) getAuthorizer(token string) (acl.Authorizer, *acl.EnterpriseMeta, *acl.AuthorizerContext, error) {
-	// Retrieve token's tenancy to use later for resource tenancy defaults.
-	tokenEntMeta := &acl.EnterpriseMeta{}
+func (s *Server) getAuthorizer(token string, entMeta *acl.EnterpriseMeta) (acl.Authorizer, *acl.AuthorizerContext, error) {
 	authzContext := &acl.AuthorizerContext{}
-	authz, err := s.ACLResolver.ResolveTokenAndDefaultMeta(token, tokenEntMeta, authzContext)
+	authz, err := s.ACLResolver.ResolveTokenAndDefaultMeta(token, entMeta, authzContext)
 	if err != nil {
-		return nil, nil, nil, status.Errorf(codes.Internal, "failed getting authorizer: %v", err)
+		return nil, nil, status.Errorf(codes.Internal, "failed getting authorizer: %v", err)
 	}
-	return authz, tokenEntMeta, authzContext, nil
+	return authz, authzContext, nil
 }
 
 func isGRPCStatusError(err error) bool {
@@ -145,24 +143,24 @@ func validateId(id *pbresource.ID, errorPrefix string) error {
 	return nil
 }
 
-func validateTenancy(reg *resource.Registration, v1Bridge TenancyBridge, id *pbresource.ID) error {
+func tenancyExists(reg *resource.Registration, v1Bridge TenancyBridge, tenancy *pbresource.Tenancy) error {
 	if reg.Scope == resource.ScopePartition || reg.Scope == resource.ScopeNamespace {
-		exists, err := v1Bridge.PartitionExists(id.Tenancy.Partition)
+		exists, err := v1Bridge.PartitionExists(tenancy.Partition)
 		switch {
 		case err != nil:
 			return err
 		case !exists:
-			return status.Errorf(codes.NotFound, "partition resource not found: %v", id.Tenancy.Partition)
+			return status.Errorf(codes.NotFound, "partition resource not found: %v", tenancy.Partition)
 		}
 	}
 
 	if reg.Scope == resource.ScopeNamespace {
-		exists, err := v1Bridge.NamespaceExists(id.Tenancy.Partition, id.Tenancy.Namespace)
+		exists, err := v1Bridge.NamespaceExists(tenancy.Partition, tenancy.Namespace)
 		switch {
 		case err != nil:
 			return err
 		case !exists:
-			return status.Errorf(codes.NotFound, "namespace resource not found: %v", id.Tenancy.Namespace)
+			return status.Errorf(codes.NotFound, "namespace resource not found: %v", tenancy.Namespace)
 		}
 	}
 	return nil

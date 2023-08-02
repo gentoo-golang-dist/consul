@@ -10,26 +10,21 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/internal/resource"
 	"github.com/hashicorp/consul/proto-public/pbresource"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 )
 
-func applyTenancyDefaults(reg *resource.Registration, tokenEntMeta *acl.EnterpriseMeta, id *pbresource.ID) error {
-	// Delayed validation due to dependency on registration.
-	if reg.Scope == resource.ScopePartition && id.Tenancy.Namespace != "" {
-		return status.Errorf(codes.InvalidArgument, "partition scoped resource %s cannot have a namespace. got: %s", resource.ToGVK(id.Type), id.Tenancy.Namespace)
+func v2TenancyToV1EntMeta(tenancy *pbresource.Tenancy) *acl.EnterpriseMeta {
+	return &acl.EnterpriseMeta{
+		Partition: tenancy.Partition,
+		Namespace: tenancy.Namespace,
+	}
+}
+
+func v1EntMetaToV2Tenancy(reg *resource.Registration, entMeta *acl.EnterpriseMeta, tenancy *pbresource.Tenancy) {
+	if (reg.Scope == resource.ScopeNamespace || reg.Scope == resource.ScopePartition) && tenancy.Partition == "" {
+		tenancy.Partition = entMeta.Partition
 	}
 
-	if (reg.Scope == resource.ScopeNamespace || reg.Scope == resource.ScopePartition) && id.Tenancy.Partition == "" {
-		id.Tenancy.Partition = tokenEntMeta.Partition
+	if reg.Scope == resource.ScopeNamespace && tenancy.Namespace == "" {
+		tenancy.Namespace = entMeta.Namespace
 	}
-
-	if reg.Scope == resource.ScopeNamespace && id.Tenancy.Namespace == "" {
-		if tokenEntMeta.Partition == id.Tenancy.Partition {
-			id.Tenancy.Namespace = tokenEntMeta.Namespace
-		} else {
-			id.Tenancy.Namespace = acl.DefaultNamespaceName
-		}
-	}
-	return nil
 }
