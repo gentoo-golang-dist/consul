@@ -23,7 +23,7 @@ func (s *Server) Read(ctx context.Context, req *pbresource.ReadRequest) (*pbreso
 		return nil, err
 	}
 
-	// acl.EnterpriseMeta acl.AuthorizerContext follow rules for V1 resources since they integrate with the V1 acl subsystem
+	// acl.EnterpriseMeta acl.AuthorizerContext follow rules for V1 resources since they integrate with the V1 acl subsystem.
 	// pbresource.Tenacy follows rules for V2 resources and the Resource service.
 	// Example:
 	//
@@ -34,6 +34,8 @@ func (s *Server) Read(ctx context.Context, req *pbresource.ReadRequest) (*pbreso
 	//   An ENT namespace scoped resource:
 	//      V1: EnterpriseMeta{Partition: "default", Namespace: "default"}
 	//      V2: Tenancy {Partition: "default", Namespace: "default"}
+	//
+	// It is necessary to convert back and forth depending on which component supports which version, V1 or V2.
 	entMeta := v2TenancyToV1EntMeta(req.Id.Tenancy)
 	authz, authzContext, err := s.getAuthorizer(tokenFromContext(ctx), entMeta)
 	if err != nil {
@@ -51,8 +53,8 @@ func (s *Server) Read(ctx context.Context, req *pbresource.ReadRequest) (*pbreso
 		return nil, status.Errorf(codes.Internal, "failed read acl: %v", err)
 	}
 
-	// Check tenancy exists.
-	if err = tenancyExists(reg, s.V1TenancyBridge, req.Id.Tenancy); err != nil {
+	// Check V1 tenancy exists for the V2 resource.
+	if err = v1TenancyExists(reg, s.V1TenancyBridge, req.Id.Tenancy); err != nil {
 		return nil, err
 	}
 
