@@ -140,6 +140,8 @@ func validateId(id *pbresource.ID, errorPrefix string) error {
 	if field != "" {
 		return status.Errorf(codes.InvalidArgument, "%s.%s is required", errorPrefix, field)
 	}
+	resource.Normalize(id.Tenancy)
+
 	return nil
 }
 

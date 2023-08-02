@@ -5,6 +5,7 @@ package resource
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/mock"
@@ -160,6 +161,12 @@ func TestRead_Success(t *testing.T) {
 				"namespaced resource provides nonempty partition and namespace": func(artistId, recordLabelId *pbresource.ID) *pbresource.ID {
 					return artistId
 				},
+				"namespaced resource provides uppercase namespace and partition": func(artistId, recordLabelId *pbresource.ID) *pbresource.ID {
+					id := clone(artistId)
+					id.Tenancy.Partition = strings.ToUpper(artistId.Tenancy.Partition)
+					id.Tenancy.Namespace = strings.ToUpper(artistId.Tenancy.Namespace)
+					return id
+				},
 				"namespaced resource inherits tokens namespace when empty": func(artistId, _ *pbresource.ID) *pbresource.ID {
 					id := clone(artistId)
 					id.Tenancy.Namespace = ""
@@ -176,8 +183,13 @@ func TestRead_Success(t *testing.T) {
 					id.Tenancy.Namespace = ""
 					return id
 				},
-				"partitioned resource provdes nonempty partition": func(_, recordLabelId *pbresource.ID) *pbresource.ID {
+				"partitioned resource provides nonempty partition": func(_, recordLabelId *pbresource.ID) *pbresource.ID {
 					return recordLabelId
+				},
+				"partitioned resource provides uppercase partition": func(_, recordLabelId *pbresource.ID) *pbresource.ID {
+					id := clone(recordLabelId)
+					id.Tenancy.Partition = strings.ToUpper(recordLabelId.Tenancy.Partition)
+					return id
 				},
 				"partitioned resource inherits tokens partition when empty": func(_, recordLabelId *pbresource.ID) *pbresource.ID {
 					id := clone(recordLabelId)
