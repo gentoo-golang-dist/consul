@@ -6,12 +6,12 @@ package proxystateconverter
 import (
 	"fmt"
 
-	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/agent/xds/configfetcher"
-	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1"
 	"github.com/hashicorp/go-hclog"
 
 	"github.com/hashicorp/consul/agent/proxycfg"
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/agent/xds/configfetcher"
+	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1"
 )
 
 // Converter converts a single snapshot into a ProxyState.
@@ -28,6 +28,12 @@ func NewConverter(
 	return &Converter{
 		Logger:     logger,
 		CfgFetcher: cfgFetcher,
+		proxyState: &pbmesh.ProxyState{
+			Listeners: make([]*pbmesh.Listener, 0),
+			Clusters:  make(map[string]*pbmesh.Cluster),
+			Routes:    make(map[string]*pbmesh.Route),
+			Endpoints: make(map[string]*pbmesh.Endpoints),
+		},
 	}
 }
 
@@ -41,13 +47,6 @@ func (g *Converter) ProxyStateFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) (*p
 }
 
 func (g *Converter) resourcesFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) error {
-	g.proxyState = &pbmesh.ProxyState{
-		Listeners: make([]*pbmesh.Listener, 0),
-		Clusters:  make(map[string]*pbmesh.Cluster),
-		Routes:    make(map[string]*pbmesh.Route),
-		Endpoints: make(map[string]*pbmesh.Endpoints),
-	}
-
 	err := g.tlsConfigFromSnapshot(cfgSnap)
 	if err != nil {
 		return err
@@ -108,10 +107,12 @@ func (g *Converter) tlsConfigFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) erro
 	}
 	if upstreamsSnapshot != nil {
 		upstreamsSnapshot.UpstreamPeerTrustBundles.ForEachKeyE(func(k proxycfg.PeerName) error {
-			tbs, _ := upstreamsSnapshot.UpstreamPeerTrustBundles.Get(k)
-			g.proxyState.TrustBundles[k] = &pbmesh.TrustBundle{
-				TrustDomain: tbs.TrustDomain,
-				Roots:       tbs.RootPEMs,
+			tbs, ok := upstreamsSnapshot.UpstreamPeerTrustBundles.Get(k)
+			if ok {
+				g.proxyState.TrustBundles[k] = &pbmesh.TrustBundle{
+					TrustDomain: tbs.TrustDomain,
+					Roots:       tbs.RootPEMs,
+				}
 			}
 			return nil
 		})
