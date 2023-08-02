@@ -2877,8 +2877,8 @@ func TestACLEndpoint_Enterprise_PolicyList(t *testing.T) {
 
 		err = msgpackrpc.CallWithCodec(s.codec, "ACL.PolicyList", &req, &resp)
 		require.NoError(t, err)
-		// global-management + the 2 we just inserted and the 1 inserted when creating the fooACLRead token + 2 for the foo/bar namespaces
-		require.Len(t, resp.Policies, 6)
+		// builtin policies + the 2 we just inserted and the 1 inserted when creating the fooACLRead token + 2 for the foo/bar namespaces
+		require.Len(t, resp.Policies, len(structs.ACLBuiltinPolicies)+5)
 	})
 
 	// We don't test acl filtering by partition because we don't support wildcard in the partition field.

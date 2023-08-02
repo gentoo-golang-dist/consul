@@ -993,8 +993,7 @@ func testHelperDumpMemDB(t *testing.T, srv *Server) map[string][]interface{} {
 			}
 		case "acl-policies":
 			policy := item.(*structs.ACLPolicy)
-
-			if policy.ID == structs.ACLPolicyGlobalManagementID {
+			if _, ok := structs.ACLBuiltinPolicies[policy.ID]; ok {
 				return true
 			}
 		}

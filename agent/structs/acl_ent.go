@@ -11,36 +11,41 @@ import (
 	"github.com/hashicorp/consul/acl"
 )
 
+var (
+	EnterpriseACLPolicyGlobalManagement = fmt.Sprintf(enterpriseACLPolicyGlobal, "write")
+	EnterpriseACLPolicyGlobalReadOnly   = fmt.Sprintf(enterpriseACLPolicyGlobal, "read")
+)
+
 const (
 	ACLTokenServiceProvider ACLTokenIDType = "managed-service-provider"
 
-	EnterpriseACLPolicyGlobalManagement = `
+	enterpriseACLPolicyGlobal = `
 partition_prefix "" {
-	mesh = "write"
-	peering = "write"
+	mesh = "%[1]s"
+	peering = "%[1]s"
 	namespace "default" {
 		node_prefix "" {
-			policy = "write"
+			policy = "%[1]s"
 		}
 		agent_prefix "" {
-			policy = "write"
+			policy = "%[1]s"
 		}
 	}
 	namespace_prefix "" {
-		acl = "write"
+		acl = "%[1]s"
 		key_prefix "" {
-			policy = "write"
+			policy = "%[1]s"
 		}
 		node_prefix "" {
 			# node policy is restricted to read within a namespace
 			policy = "read"
 		}
 		session_prefix "" {
-			policy = "write"
+			policy = "%[1]s"
 		}
 		service_prefix "" {
-			policy = "write"
-			intentions = "write"
+			policy = "%[1]s"
+			intentions = "%[1]s"
 		}
 	}
 }
