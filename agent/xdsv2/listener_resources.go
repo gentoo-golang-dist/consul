@@ -22,13 +22,14 @@ import (
 	envoy_tls_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/transport_sockets/tls/v3"
 	envoy_matcher_v3 "github.com/envoyproxy/go-control-plane/envoy/type/matcher/v3"
 	envoy_type_v3 "github.com/envoyproxy/go-control-plane/envoy/type/v3"
-	"github.com/hashicorp/consul/envoyextensions/xdscommon"
-	"github.com/hashicorp/consul/lib"
-	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/wrapperspb"
+
+	"github.com/hashicorp/consul/envoyextensions/xdscommon"
+	"github.com/hashicorp/consul/lib"
+	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1"
 )
 
 const (
@@ -228,7 +229,7 @@ func makeEnvoyFilterChainMatch(routerMatch *pbmesh.Match) *envoy_listener_v3.Fil
 		envoyFilterChainMatch.DestinationPort = routerMatch.DestinationPort
 
 		if len(routerMatch.ServerNames) > 0 {
-			serverNames := make([]string, 0)
+			var serverNames []string
 			for _, n := range routerMatch.ServerNames {
 				serverNames = append(serverNames, n)
 			}
@@ -236,7 +237,7 @@ func makeEnvoyFilterChainMatch(routerMatch *pbmesh.Match) *envoy_listener_v3.Fil
 		}
 		if len(routerMatch.PrefixRanges) > 0 {
 			sortPrefixRanges(routerMatch.PrefixRanges)
-			ranges := make([]*envoy_core_v3.CidrRange, 0)
+			var ranges []*envoy_core_v3.CidrRange
 			for _, r := range routerMatch.PrefixRanges {
 				cidrRange := &envoy_core_v3.CidrRange{
 					PrefixLen:     r.PrefixLen,
@@ -247,7 +248,7 @@ func makeEnvoyFilterChainMatch(routerMatch *pbmesh.Match) *envoy_listener_v3.Fil
 			envoyFilterChainMatch.PrefixRanges = ranges
 		}
 		if len(routerMatch.SourcePrefixRanges) > 0 {
-			ranges := make([]*envoy_core_v3.CidrRange, 0)
+			var ranges []*envoy_core_v3.CidrRange
 			for _, r := range routerMatch.SourcePrefixRanges {
 				cidrRange := &envoy_core_v3.CidrRange{
 					PrefixLen:     r.PrefixLen,
@@ -389,6 +390,10 @@ func (pr *ProxyResources) makeL7Filters(l7 *pbmesh.L7Destination) ([]*envoy_list
 				// sampled.
 				RandomSampling: &envoy_type_v3.Percent{Value: 0.0},
 			},
+			// Explicitly enable WebSocket upgrades for all HTTP listeners
+			UpgradeConfigs: []*envoy_http_v3.HttpConnectionManager_UpgradeConfig{
+				{UpgradeType: "websocket"},
+			},
 		}
 
 		routeConfig, err := pr.makeRoute(l7.Name)
@@ -454,14 +459,13 @@ func (pr *ProxyResources) makeL7Filters(l7 *pbmesh.L7Destination) ([]*envoy_list
 			}, httpConnMgr.HttpFilters...)
 		}
 
+		httpFilter, err := makeEnvoyFilter(envoyHttpConnectionManagerFilterName, httpConnMgr)
+		if err != nil {
+			return nil, err
+		}
+		envoyFilters = append(envoyFilters, httpFilter)
 	}
-	httpFilter, err := makeEnvoyFilter(envoyHttpConnectionManagerFilterName, httpConnMgr)
-	if err != nil {
-		return nil, err
-	}
-	envoyFilters = append(envoyFilters, httpFilter)
 	return envoyFilters, nil
-
 }
 
 func (pr *ProxyResources) makeEnvoyTLSParameters(defaultParams *pbmesh.TLSParameters, overrideParams *pbmesh.TLSParameters) *envoy_tls_v3.TlsParameters {
@@ -575,6 +579,8 @@ func (pr *ProxyResources) makeEnvoyTransportSocket(ts *pbmesh.TransportSocket) (
 					},
 				})
 			}
+			// Sort the trust domains so the output is stable.
+			sortTrustDomains(cfg.TrustDomains)
 
 			spiffeConfig, err := anypb.New(cfg)
 			if err != nil {
@@ -899,6 +905,15 @@ var envoyTLSVersions = map[pbmesh.TLSVersion]envoy_tls_v3.TlsParameters_TlsProto
 	pbmesh.TLSVersion_TLS_VERSION_1_1:  envoy_tls_v3.TlsParameters_TLSv1_1,
 	pbmesh.TLSVersion_TLS_VERSION_1_2:  envoy_tls_v3.TlsParameters_TLSv1_2,
 	pbmesh.TLSVersion_TLS_VERSION_1_3:  envoy_tls_v3.TlsParameters_TLSv1_3,
+}
+
+// Sort the trust domains so that the output is stable.
+// This benefits tests but also prevents Envoy from mistakenly thinking the listener
+// changed and needs to be drained only because this ordering is different.
+func sortTrustDomains(trustDomains []*envoy_tls_v3.SPIFFECertValidatorConfig_TrustDomain) {
+	sort.Slice(trustDomains, func(i int, j int) bool {
+		return trustDomains[i].Name < trustDomains[j].Name
+	})
 }
 
 // sortRouters stable sorts routers with a Match to avoid draining if the list is provided out of order.

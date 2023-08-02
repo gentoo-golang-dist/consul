@@ -11,10 +11,6 @@ import (
 	"testing"
 	"text/template"
 
-	"github.com/hashicorp/consul/agent/xds/configfetcher"
-	"github.com/hashicorp/consul/agent/xds/proxystateconverter"
-	"github.com/hashicorp/consul/agent/xds/testcommon"
-	"github.com/hashicorp/consul/agent/xdsv2"
 	"github.com/stretchr/testify/assert"
 	"google.golang.org/protobuf/proto"
 
@@ -128,7 +124,6 @@ func makeListenerDiscoChainTests(enterprise bool) []listenerTestCase {
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "external-sni", enterprise, nil, nil)
 			},
-			// TODO why does this work
 			useV2: true,
 		},
 		{
@@ -1306,27 +1301,15 @@ func TestListenersFromSnapshot(t *testing.T) {
 					testcommon.SetupTLSRootsAndLeaf(t, snap)
 
 					var listeners []proto.Message
-					if tt.useV2 {
-						generator := xdsv2.NewResourceGenerator(testutil.Logger(t))
-						converter := proxystateconverter.NewConverter(testutil.Logger(t), nil)
-						proxyState, err := converter.ProxyStateFromSnapshot(snap)
-						require.NoError(t, err)
 
-						res, err := generator.AllResourcesFromIR(proxyState)
-						require.NoError(t, err)
-
-						listeners = res[xdscommon.ListenerType]
-					} else {
-						// Need server just for logger dependency
-						g := NewResourceGenerator(testutil.Logger(t), nil, false)
-						g.ProxyFeatures = sf
-						if tt.generatorSetup != nil {
-							tt.generatorSetup(g)
-						}
-						listeners, err = g.listenersFromSnapshot(snap)
-						require.NoError(t, err)
+					// Need server just for logger dependency
+					g := NewResourceGenerator(testutil.Logger(t), nil, false)
+					g.ProxyFeatures = sf
+					if tt.generatorSetup != nil {
+						tt.generatorSetup(g)
 					}
-
+					listeners, err = g.listenersFromSnapshot(snap)
+					require.NoError(t, err)
 					// The order of listeners returned via LDS isn't relevant, so it's safe
 					// to sort these for the purposes of test comparisons.
 					sort.Slice(listeners, func(i, j int) bool {
@@ -1348,7 +1331,7 @@ func TestListenersFromSnapshot(t *testing.T) {
 						require.JSONEq(t, expectedJSON, gotJSON)
 					})
 
-					if tt.alsoRunTestForV2 {
+					if tt.useV2 {
 						generator := xdsv2.NewResourceGenerator(testutil.Logger(t))
 						converter := proxystateconverter.NewConverter(testutil.Logger(t), nil)
 						proxyState, err := converter.ProxyStateFromSnapshot(snap)
@@ -1364,7 +1347,7 @@ func TestListenersFromSnapshot(t *testing.T) {
 							return listeners[i].(*envoy_listener_v3.Listener).Name < listeners[j].(*envoy_listener_v3.Listener).Name
 						})
 
-						r, err := response.CreateResponse(xdscommon.ListenerType, "00000001", "00000001", listeners)
+						r, err := createResponse(xdscommon.ListenerType, "00000001", "00000001", listeners)
 						require.NoError(t, err)
 
 						t.Run("current-xdsv2", func(t *testing.T) {

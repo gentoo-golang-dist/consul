@@ -14,7 +14,8 @@ import (
 	"time"
 
 	envoy_http_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/http_connection_manager/v3"
-	"github.com/google/uuid"
+	"github.com/hashicorp/go-uuid"
+
 	"github.com/hashicorp/consul/agent/xds/config"
 	"github.com/hashicorp/consul/agent/xds/naming"
 	"github.com/hashicorp/consul/agent/xds/platform"
@@ -33,7 +34,7 @@ import (
 	"github.com/hashicorp/consul/types"
 )
 
-// listenersFromSnapshot returns the xDS API representation of the "listeners" in the snapshot.
+// listenersFromSnapshot adds listeners to pbmesh.ProxyState using the config snapshot.
 func (s *Converter) listenersFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) error {
 	if cfgSnap == nil {
 		return errors.New("nil config given")
@@ -142,7 +143,7 @@ func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 				return err
 			}
 
-			clusterName = s.getTargetClusterName(upstreamsSnapshot, chain, target.ID, false, false)
+			clusterName = s.getTargetClusterName(upstreamsSnapshot, chain, target.ID, false)
 			if clusterName == "" {
 				continue
 			}
@@ -716,8 +717,8 @@ func parseCheckPath(check structs.CheckType) (structs.ExposePath, error) {
 // Functions to add from agent/xds/listeners.go:
 // func listenersFromSnapshotGateway
 
-// makeListener returns a listener with name and bind details set. Filters must
-// be added before it's useful.
+// makeListener returns a listener with name and bind details set. Routers and destinations
+// must be added before it's useful.
 //
 // Note on names: Envoy listeners attempt graceful transitions of connections
 // when their config changes but that means they can't have their bind address
@@ -864,7 +865,7 @@ func (s *Converter) createInboundMeshMTLS(cfgSnap *proxycfg.ConfigSnapshot) (*pb
 		trustBundlePeerNames = append(trustBundlePeerNames, tb.PeerName)
 	}
 	// Arbitrary UUID to reference the identity by.
-	uuid := uuid.NewString()
+	uuid, err := uuid.GenerateUUID()
 	// Create the transport socket
 	ts := &pbmesh.TransportSocket{}
 	ts.ConnectionTls = &pbmesh.TransportSocket_InboundMesh{
@@ -1060,7 +1061,7 @@ func (s *Converter) makeInboundListener(cfgSnap *proxycfg.ConfigSnapshot, name s
 		return nil, fmt.Errorf("failed to attach Consul filters and TLS context to custom public listener: %v", err)
 	}
 
-	// When permissive mTLS mode is enabled, include an additional filter chain
+	// When permissive mTLS mode is enabled, include an additional router
 	// that matches on the `destination_port == <service port>`. Traffic sent
 	// directly to the service port is passed through to the application
 	// unmodified.
@@ -1107,8 +1108,7 @@ func makePermissiveRouter(cfgSnap *proxycfg.ConfigSnapshot, opts destinationOpts
 	return router, nil
 }
 
-// finalizePublicListenerFromConfig is used for best-effort injection of Consul filter-chains onto listeners.
-// This include L4 authorization filters and TLS context.
+// finalizePublicListenerFromConfig is used for best-effort injection of L4 intentions and TLS onto listeners.
 func (s *Converter) finalizePublicListenerFromConfig(l *pbmesh.Listener, cfgSnap *proxycfg.ConfigSnapshot) error {
 	// TODO(proxystate): L4 intentions will be added in the future.
 	//if !useHTTPFilter {
