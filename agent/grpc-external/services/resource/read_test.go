@@ -86,7 +86,7 @@ func TestRead_ResourceNotFound(t *testing.T) {
 					artistId.Name = "bogusname"
 					return artistId
 				},
-				"partiton not found when namespace scoped": func(artistId, _ *pbresource.ID) *pbresource.ID {
+				"partition not found when namespace scoped": func(artistId, _ *pbresource.ID) *pbresource.ID {
 					id := clone(artistId)
 					id.Tenancy.Partition = "boguspartition"
 					return id
