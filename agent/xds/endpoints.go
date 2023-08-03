@@ -6,6 +6,7 @@ package xds
 import (
 	"errors"
 	"fmt"
+	"github.com/hashicorp/consul/agent/xds/response"
 	"strconv"
 
 	"github.com/hashicorp/consul/agent/xds/response"
