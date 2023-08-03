@@ -77,6 +77,8 @@ type Cluster struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
+	// name is the name of the cluster.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// group is either a failover group or endpoint group. If this cluster needs to failover to other clusters, use the failover group. If this cluster routes directly to endpoints, use the endpoint group.
 	//
 	// Types that are assignable to Group:
@@ -85,11 +87,9 @@ type Cluster struct {
 	//	*Cluster_EndpointGroup
 	Group isCluster_Group `protobuf_oneof:"group"`
 	// escape_hatch_cluster_json configures a user configured escape hatch cluster.
-	EscapeHatchClusterJson string `protobuf:"bytes,3,opt,name=escape_hatch_cluster_json,json=escapeHatchClusterJson,proto3" json:"escape_hatch_cluster_json,omitempty"`
-	// alt_stat_name is the name used for observability in place of cluster name if provided.
-	AltStatName string `protobuf:"bytes,4,opt,name=alt_stat_name,json=altStatName,proto3" json:"alt_stat_name,omitempty"`
-	// protocol is the local path protocol or the service protocol.
-	Protocol string `protobuf:"bytes,5,opt,name=protocol,proto3" json:"protocol,omitempty"`
+	EscapeHatchClusterJson string `protobuf:"bytes,4,opt,name=escape_hatch_cluster_json,json=escapeHatchClusterJson,proto3" json:"escape_hatch_cluster_json,omitempty"`
+	// alt_stat_name is the name used for observability in place of cluster name if provided
+	AltStatName string `protobuf:"bytes,5,opt,name=alt_stat_name,json=altStatName,proto3" json:"alt_stat_name,omitempty"`
 }
 
 func (x *Cluster) Reset() {
@@ -122,6 +122,13 @@ func (x *Cluster) ProtoReflect() protoreflect.Message {
 // Deprecated: Use Cluster.ProtoReflect.Descriptor instead.
 func (*Cluster) Descriptor() ([]byte, []int) {
 	return file_pbmesh_v1alpha1_pbproxystate_cluster_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *Cluster) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
 }
 
 func (m *Cluster) GetGroup() isCluster_Group {
@@ -159,23 +166,16 @@ func (x *Cluster) GetAltStatName() string {
 	return ""
 }
 
-func (x *Cluster) GetProtocol() string {
-	if x != nil {
-		return x.Protocol
-	}
-	return ""
-}
-
 type isCluster_Group interface {
 	isCluster_Group()
 }
 
 type Cluster_FailoverGroup struct {
-	FailoverGroup *FailoverGroup `protobuf:"bytes,1,opt,name=failover_group,json=failoverGroup,proto3,oneof"`
+	FailoverGroup *FailoverGroup `protobuf:"bytes,2,opt,name=failover_group,json=failoverGroup,proto3,oneof"`
 }
 
 type Cluster_EndpointGroup struct {
-	EndpointGroup *EndpointGroup `protobuf:"bytes,2,opt,name=endpoint_group,json=endpointGroup,proto3,oneof"`
+	EndpointGroup *EndpointGroup `protobuf:"bytes,3,opt,name=endpoint_group,json=endpointGroup,proto3,oneof"`
 }
 
 func (*Cluster_FailoverGroup) isCluster_Group() {}

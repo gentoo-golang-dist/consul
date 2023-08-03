@@ -4,17 +4,30 @@
 package proxystateconverter
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
 	"github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1/pbproxystate"
 	"github.com/hashicorp/go-hclog"
 	"strings"
+	"time"
+
+	"github.com/hashicorp/consul/agent/xds/config"
+	"github.com/hashicorp/consul/agent/xds/naming"
+	"github.com/hashicorp/consul/agent/xds/response"
+	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1"
+
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/anypb"
+	"google.golang.org/protobuf/types/known/durationpb"
+	"google.golang.org/protobuf/types/known/wrapperspb"
 
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/proxycfg"
 	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/agent/xds/naming"
+	"github.com/hashicorp/consul/envoyextensions/xdscommon"
 	"github.com/hashicorp/consul/proto/private/pbpeering"
 )
 
@@ -22,15 +35,377 @@ const (
 	meshGatewayExportedClusterNamePrefix = "exported~"
 )
 
+// clustersFromSnapshot returns the xDS API representation of the "clusters" in the snapshot.
+func (s *Converter) clustersFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) error {
+	if cfgSnap == nil {
+		return errors.New("nil config given")
+	}
+
+	switch cfgSnap.Kind {
+	case structs.ServiceKindConnectProxy:
+		return s.clustersFromSnapshotConnectProxy(cfgSnap)
+	// TODO(proxystate): Terminating Gateways will be added in the future.
+	//case structs.ServiceKindTerminatingGateway:
+	//	err := s.clustersFromSnapshotTerminatingGateway(cfgSnap)
+	//	if err != nil {
+	//		return err
+	//	}
+	//	return nil
+	// TODO(proxystate): Mesh Gateways will be added in the future.
+	//case structs.ServiceKindMeshGateway:
+	//	err := s.clustersFromSnapshotMeshGateway(cfgSnap)
+	//	if err != nil {
+	//		return err
+	//	}
+	//	return nil
+	// TODO(proxystate): Ingress Gateways will be added in the future.
+	//case structs.ServiceKindIngressGateway:
+	//	err := s.clustersFromSnapshotIngressGateway(cfgSnap)
+	//	if err != nil {
+	//		return err
+	//	}
+	//	return nil
+	// TODO(proxystate): API Gateways will be added in the future.
+	//case structs.ServiceKindAPIGateway:
+	//	res, err := s.clustersFromSnapshotAPIGateway(cfgSnap)
+	//	if err != nil {
+	//		return err
+	//	}
+	//	return nil
+	default:
+		return fmt.Errorf("Invalid service kind: %v", cfgSnap.Kind)
+	}
+}
+
+// clustersFromSnapshot returns the xDS API representation of the "clusters"
+// (upstreams) in the snapshot.
+func (s *Converter) clustersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSnapshot) error {
+	// This is the list of listeners we add to. It will be empty to start.
+	clusters := s.proxyState.Clusters
+	var err error
+
+	// Include the "app" cluster for the public listener
+	appCluster, err := s.makeAppCluster(cfgSnap, xdscommon.LocalAppClusterName, "", cfgSnap.Proxy.LocalServicePort)
+	if err != nil {
+		return err
+	}
+	clusters[appCluster.GetName()] = appCluster
+
+	if cfgSnap.Proxy.Mode == structs.ProxyModeTransparent {
+		passthroughs, err := makePassthroughClusters(cfgSnap)
+		if err != nil {
+			return fmt.Errorf("failed to make passthrough clusters for transparent proxy: %v", err)
+		}
+		for _, cluster := range passthroughs {
+			clusters[cluster.GetName()] = cluster
+		}
+	}
+
+	// NOTE: Any time we skip a chain below we MUST also skip that discovery chain in endpoints.go
+	// so that the sets of endpoints generated matches the sets of clusters.
+	for uid, chain := range cfgSnap.ConnectProxy.DiscoveryChain {
+		upstream, skip := cfgSnap.ConnectProxy.GetUpstream(uid, &cfgSnap.ProxyID.EnterpriseMeta)
+		if skip {
+			continue
+		}
+
+		upstreamClusters, err := s.makeUpstreamClustersForDiscoveryChain(
+			uid,
+			upstream,
+			chain,
+			cfgSnap,
+			false,
+		)
+		if err != nil {
+			return err
+		}
+
+		for _, cluster := range upstreamClusters {
+			clusters[cluster.GetName()] = cluster
+		}
+	}
+
+	// TODO(proxystate): Cluster Peering will be added in the future.
+	//// NOTE: Any time we skip an upstream below we MUST also skip that same
+	//// upstream in endpoints.go so that the sets of endpoints generated matches
+	//// the sets of clusters.
+	//for _, uid := range cfgSnap.ConnectProxy.PeeredUpstreamIDs() {
+	//	upstream, skip := cfgSnap.ConnectProxy.GetUpstream(uid, &cfgSnap.ProxyID.EnterpriseMeta)
+	//	if skip {
+	//		continue
+	//	}
+	//
+	//	peerMeta, found := cfgSnap.ConnectProxy.UpstreamPeerMeta(uid)
+	//	if !found {
+	//		s.Logger.Warn("failed to fetch upstream peering metadata for cluster", "uid", uid)
+	//	}
+	//	cfg := s.getAndModifyUpstreamConfigForPeeredListener(uid, upstream, peerMeta)
+	//
+	//	upstreamCluster, err := s.makeUpstreamClusterForPeerService(uid, cfg, peerMeta, cfgSnap)
+	//	if err != nil {
+	//		return err
+	//	}
+	//	clusters[upstreamCluster.GetName()] = upstreamCluster
+	//}
+
+	// TODO(proxystate): L7 Intentions and JWT Auth will be added in the future.
+	//// add clusters for jwt-providers
+	//for _, prov := range cfgSnap.JWTProviders {
+	//	//skip cluster creation for local providers
+	//	if prov.JSONWebKeySet == nil || prov.JSONWebKeySet.Remote == nil {
+	//		continue
+	//	}
+	//
+	//	cluster, err := makeJWTProviderCluster(prov)
+	//	if err != nil {
+	//		s.Logger.Warn("failed to make jwt-provider cluster", "provider name", prov.Name, "error", err)
+	//		continue
+	//	}
+	//
+	//	clusters[cluster.GetName()] = cluster
+	//}
+
+	// TODO(jm): add in prepared queries
+	//for _, u := range cfgSnap.Proxy.Upstreams {
+	//	if u.DestinationType != structs.UpstreamDestTypePreparedQuery {
+	//		continue
+	//	}
+	//
+	//	upstreamCluster, err := s.makeUpstreamClusterForPreparedQuery(u, cfgSnap)
+	//	if err != nil {
+	//		return err
+	//	}
+	//	clusters[upstreamCluster.GetName()] = upstreamCluster
+	//}
+
+	cfgSnap.Proxy.Expose.Finalize()
+	paths := cfgSnap.Proxy.Expose.Paths
+
+	// Add service health checks to the list of paths to create clusters for if needed
+	if cfgSnap.Proxy.Expose.Checks {
+		psid := structs.NewServiceID(cfgSnap.Proxy.DestinationServiceID, &cfgSnap.ProxyID.EnterpriseMeta)
+		for _, check := range cfgSnap.ConnectProxy.WatchedServiceChecks[psid] {
+			p, err := parseCheckPath(check)
+			if err != nil {
+				s.Logger.Warn("failed to create cluster for", "check", check.CheckID, "error", err)
+				continue
+			}
+			paths = append(paths, p)
+		}
+	}
+
+	// Create a new cluster if we need to expose a port that is different from the service port
+	for _, path := range paths {
+		if path.LocalPathPort == cfgSnap.Proxy.LocalServicePort {
+			continue
+		}
+		c, err := s.makeAppCluster(cfgSnap, makeExposeClusterName(path.LocalPathPort), path.Protocol, path.LocalPathPort)
+		if err != nil {
+			s.Logger.Warn("failed to make local cluster", "path", path.Path, "error", err)
+			continue
+		}
+		clusters[c.GetName()] = c
+	}
+
+	s.proxyState.Clusters = clusters
+	return nil
+}
+
+// TODO(proxystate): L7 Intentions and JWT Auth will be added in the future.
+// Functions to add from agent/xds/clusters.go:
+// func makeJWTProviderCluster
+// func makeJWKSDiscoveryClusterType
+// func makeJWTCertValidationContext
+// func parseJWTRemoteURL
+
 func makeExposeClusterName(destinationPort int) string {
 	return fmt.Sprintf("exposed_cluster_%d", destinationPort)
 }
 
-func clusterNameForDestination(cfgSnap *proxycfg.ConfigSnapshot, name string, address string, namespace string, partition string) string {
-	name = destinationSpecificServiceName(name, address)
-	sni := connect.ServiceSNI(name, "", namespace, partition, cfgSnap.Datacenter, cfgSnap.Roots.TrustDomain)
+// In transparent proxy mode there are potentially multiple passthrough clusters added.
+// The first is for destinations outside of Consul's catalog. This is for a plain TCP proxy.
+// All of these use Envoy's ORIGINAL_DST listener filter, which forwards to the original
+// destination address (before the iptables redirection).
+// The rest are for destinations inside the mesh, which require certificates for mTLS.
+func makePassthroughClusters(cfgSnap *proxycfg.ConfigSnapshot) ([]*pbmesh.Cluster, error) {
+	// This size is an upper bound.
+	clusters := make([]*pbmesh.Cluster, 0, len(cfgSnap.ConnectProxy.PassthroughUpstreams)+1)
+	if meshConf := cfgSnap.MeshConfig(); meshConf == nil ||
+		!meshConf.TransparentProxy.MeshDestinationsOnly {
 
-	// Prefixed with destination to distinguish from non-passthrough clusters for the same upstream.
+		clusters = append(clusters, &pbmesh.Cluster{
+			Name: naming.OriginalDestinationClusterName,
+			Group: &pbmesh.Cluster_EndpointGroup{
+				EndpointGroup: &pbmesh.EndpointGroup{
+					Group: &pbmesh.EndpointGroup_Passthrough{
+						Passthrough: &pbmesh.PassthroughEndpointGroup{
+							Config: &pbmesh.PassthroughEndpointGroupConfig{
+								ConnectTimeout: durationpb.New(5 * time.Second),
+							},
+						},
+					},
+				},
+			},
+		})
+		//clusters = append(clusters, &envoy_cluster_v3.Cluster{
+		//	Name: naming.OriginalDestinationClusterName,
+		//	ClusterDiscoveryType: &envoy_cluster_v3.Cluster_Type{
+		//		Type: envoy_cluster_v3.Cluster_ORIGINAL_DST,
+		//	},
+		//	LbPolicy:       envoy_cluster_v3.Cluster_CLUSTER_PROVIDED,
+		//	ConnectTimeout: durationpb.New(5 * time.Second),
+		//})
+	}
+
+	for uid, chain := range cfgSnap.ConnectProxy.DiscoveryChain {
+		targetMap, ok := cfgSnap.ConnectProxy.PassthroughUpstreams[uid]
+		if !ok {
+			continue
+		}
+
+		for targetID := range targetMap {
+			uid := proxycfg.NewUpstreamIDFromTargetID(targetID)
+
+			sni := connect.ServiceSNI(
+				uid.Name, "", uid.NamespaceOrDefault(),
+				uid.PartitionOrDefault(), cfgSnap.Datacenter,
+				cfgSnap.Roots.TrustDomain)
+
+			// Prefixed with passthrough to distinguish from non-passthrough clusters for the same upstream.
+			name := "passthrough~" + sni
+
+			c := pbmesh.Cluster{
+				Name: name,
+				Group: &pbmesh.Cluster_EndpointGroup{
+					EndpointGroup: &pbmesh.EndpointGroup{
+						Group: &pbmesh.EndpointGroup_Passthrough{
+							Passthrough: &pbmesh.PassthroughEndpointGroup{
+								Config: &pbmesh.PassthroughEndpointGroupConfig{
+									ConnectTimeout: durationpb.New(5 * time.Second),
+								},
+							},
+						},
+					},
+				},
+				// TODO(JM):  Implement these in xds2 with assumptions based on
+				// pass through
+				//ClusterDiscoveryType: &envoy_cluster_v3.Cluster_Type{
+				//	Type: envoy_cluster_v3.Cluster_ORIGINAL_DST,
+				//},
+				//LbPolicy: envoy_cluster_v3.Cluster_CLUSTER_PROVIDED,
+			}
+
+			if discoTarget, ok := chain.Targets[targetID]; ok && discoTarget.ConnectTimeout > 0 {
+				c.GetGroup().(*pbmesh.Cluster_EndpointGroup).EndpointGroup.GetGroup().(*pbmesh.EndpointGroup_Passthrough).Passthrough.GetConfig().
+					ConnectTimeout = durationpb.New(discoTarget.ConnectTimeout)
+			}
+
+			//transportSocket, err := makeMTLSTransportSocket(cfgSnap, uid, sni)
+			transportSocket := &pbmesh.TransportSocket_OutboundMesh{
+				OutboundMesh: &pbmesh.OutboundMeshMTLS{
+					//TODO(jm): this was just forced.
+					IdentityKey: uid.Name,
+					ValidationContext: &pbmesh.MeshOutboundValidationContext{
+						SpiffeIds:              []string{getSpiffeID(cfgSnap, uid)},
+						TrustBundlePeerNameKey: "TODO(jm): replace me",
+					},
+				},
+			}
+			c.GetGroup().(*pbmesh.Cluster_EndpointGroup).EndpointGroup.GetGroup().(*pbmesh.EndpointGroup_Passthrough).Passthrough.OutboundTls.ConnectionTls = transportSocket
+
+			clusters = append(clusters, &c)
+		}
+	}
+
+	err := cfgSnap.ConnectProxy.DestinationsUpstream.ForEachKeyE(func(uid proxycfg.UpstreamID) error {
+		svcConfig, ok := cfgSnap.ConnectProxy.DestinationsUpstream.Get(uid)
+		if !ok || svcConfig.Destination == nil {
+			return nil
+		}
+
+		// One Cluster per Destination Address
+		for _, address := range svcConfig.Destination.Addresses {
+			name := clusterNameForDestination(cfgSnap, uid.Name, address, uid.NamespaceOrDefault(), uid.PartitionOrDefault())
+
+			c := &pbmesh.Cluster{
+				Name:        name,
+				AltStatName: name,
+				Group: &pbmesh.Cluster_EndpointGroup{
+					EndpointGroup: &pbmesh.EndpointGroup{
+						Group: &pbmesh.EndpointGroup_Dynamic{
+							Dynamic: &pbmesh.DynamicEndpointGroup{
+								Config: &pbmesh.DynamicEndpointGroupConfig{
+									ConnectTimeout: durationpb.New(5 * time.Second),
+									// Endpoints are managed separately by EDS
+									// Having an empty config enables outlier detection with default config.
+									OutlierDetection: &pbmesh.OutlierDetection{},
+								},
+							},
+						},
+					},
+				},
+				// TODO(jm): this is not accounted for
+				//CommonLbConfig: &envoy_cluster_v3.Cluster_CommonLbConfig{
+				//	HealthyPanicThreshold: &pbmesh.Percent{
+				//		Value: 0, // disable panic threshold
+				//	},
+				//},
+				// TODO(jm) configure in xdsv2
+				//ClusterDiscoveryType: &envoy_cluster_v3.Cluster_Type{Type: envoy_cluster_v3.Cluster_EDS},
+				//EdsClusterConfig: &envoy_cluster_v3.Cluster_EdsClusterConfig{
+				//	EdsConfig: &envoy_core_v3.ConfigSource{
+				//		ResourceApiVersion: envoy_core_v3.ApiVersion_V3,
+				//		ConfigSourceSpecifier: &envoy_core_v3.ConfigSource_Ads{
+				//			Ads: &envoy_core_v3.AggregatedConfigSource{},
+				//		},
+				//	},
+				//},
+			}
+
+			// TODO(JM): implement this in xdsv2.  Use the cluster name as the SNI to match on in the terminating gateway
+			transportSocket := &pbmesh.TransportSocket_OutboundMesh{
+				OutboundMesh: &pbmesh.OutboundMeshMTLS{
+					//TODO(jm): this was just forced.
+					IdentityKey: uid.Name,
+					ValidationContext: &pbmesh.MeshOutboundValidationContext{
+						SpiffeIds:              []string{getSpiffeID(cfgSnap, uid)},
+						TrustBundlePeerNameKey: "TODO(jm): replace me",
+					},
+				},
+			}
+			c.GetGroup().(*pbmesh.Cluster_EndpointGroup).EndpointGroup.GetDynamic().OutboundTls.ConnectionTls = transportSocket
+			clusters = append(clusters, c)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return clusters, nil
+}
+
+func getSpiffeID(cfgSnap *proxycfg.ConfigSnapshot, uid proxycfg.UpstreamID) string {
+	spiffeIDService := &connect.SpiffeIDService{
+		Host:       cfgSnap.Roots.TrustDomain,
+		Partition:  uid.PartitionOrDefault(),
+		Namespace:  uid.NamespaceOrDefault(),
+		Datacenter: cfgSnap.Datacenter,
+		Service:    uid.Name,
+	}
+	return spiffeIDService.URI().String()
+}
+
+// TODO(jm): implement in xdsv2: func makeMTLSTransportSocket
+
+func clusterNameForDestination(cfgSnap *proxycfg.ConfigSnapshot, name string,
+	address string, namespace string, partition string) string {
+	name = destinationSpecificServiceName(name, address)
+	sni := connect.ServiceSNI(name, "", namespace, partition,
+		cfgSnap.Datacenter, cfgSnap.Roots.TrustDomain)
+
+	// Prefixed with destination to distinguish from non-passthrough clusters
+	// for the same upstream.
 	return "destination." + sni
 }
 
@@ -1611,4 +1986,70 @@ func (s *Converter) getTargetClusterName(upstreamsSnapshot *proxycfg.ConfigSnaps
 		clusterName = meshGatewayExportedClusterNamePrefix + clusterName
 	}
 	return clusterName
+}
+
+// Return an pbmesh.OutlierDetection populated by the values from structs.PassiveHealthCheck.
+// If all values are zero a default empty OutlierDetection will be returned to
+// enable outlier detection with default values.
+//   - If override is not nil, it will overwrite the values from p, e.g., ingress gateway defaults
+//   - allowZero is added to handle the legacy case where connect-proxy and mesh gateway can set 0
+//     for EnforcingConsecutive5xx. Due to the definition of proto of PassiveHealthCheck, ingress
+//     gateway's EnforcingConsecutive5xx must be > 0.
+func makeOutlierDetection(p *structs.PassiveHealthCheck, override *structs.PassiveHealthCheck, allowZero bool) *pbmesh.OutlierDetection {
+	od := &pbmesh.OutlierDetection{}
+	if p != nil {
+
+		if p.Interval != 0 {
+			od.Interval = durationpb.New(p.Interval)
+		}
+		if p.MaxFailures != 0 {
+			od.Consecutive_5Xx = &wrapperspb.UInt32Value{Value: p.MaxFailures}
+		}
+
+		if p.EnforcingConsecutive5xx != nil {
+			// NOTE: EnforcingConsecutive5xx must be greater than 0 for ingress-gateway
+			if *p.EnforcingConsecutive5xx != 0 {
+				od.EnforcingConsecutive_5Xx = &wrapperspb.UInt32Value{Value: *p.EnforcingConsecutive5xx}
+			} else if allowZero {
+				od.EnforcingConsecutive_5Xx = &wrapperspb.UInt32Value{Value: *p.EnforcingConsecutive5xx}
+			}
+		}
+
+		if p.MaxEjectionPercent != nil {
+			od.MaxEjectionPercent = &wrapperspb.UInt32Value{Value: *p.MaxEjectionPercent}
+		}
+		if p.BaseEjectionTime != nil {
+			od.BaseEjectionTime = durationpb.New(*p.BaseEjectionTime)
+		}
+	}
+
+	if override == nil {
+		return od
+	}
+
+	// override the default outlier detection value
+	if override.Interval != 0 {
+		od.Interval = durationpb.New(override.Interval)
+	}
+	if override.MaxFailures != 0 {
+		od.Consecutive_5Xx = &wrapperspb.UInt32Value{Value: override.MaxFailures}
+	}
+
+	if override.EnforcingConsecutive5xx != nil {
+		// NOTE: EnforcingConsecutive5xx must be great than 0 for ingress-gateway
+		if *override.EnforcingConsecutive5xx != 0 {
+			od.EnforcingConsecutive_5Xx = &wrapperspb.UInt32Value{Value: *override.EnforcingConsecutive5xx}
+		}
+		// Because only ingress gateways have overrides and they cannot have a value of 0, there is no allowZero
+		// override case to handle
+	}
+
+	if override.MaxEjectionPercent != nil {
+		od.MaxEjectionPercent = &wrapperspb.UInt32Value{Value: *override.MaxEjectionPercent}
+	}
+	if override.BaseEjectionTime != nil {
+		od.BaseEjectionTime = durationpb.New(*override.BaseEjectionTime)
+	}
+
+	return od
 }
