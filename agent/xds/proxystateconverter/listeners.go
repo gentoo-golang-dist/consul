@@ -866,6 +866,9 @@ func (s *Converter) createInboundMeshMTLS(cfgSnap *proxycfg.ConfigSnapshot) (*pb
 	}
 	// Arbitrary UUID to reference the identity by.
 	uuid, err := uuid.GenerateUUID()
+	if err != nil {
+		return nil, err
+	}
 	// Create the transport socket
 	ts := &pbproxystate.TransportSocket{}
 	ts.ConnectionTls = &pbproxystate.TransportSocket_InboundMesh{
