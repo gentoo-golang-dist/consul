@@ -10,6 +10,9 @@ on:
       # Push events on the main branch
       - main
       - release/**
+    paths:
+      # run build workflow when we add a new dependency
+      - go.mod
   workflow_dispatch:
 
 env:
@@ -84,17 +87,18 @@ jobs:
     strategy:
       matrix:
         include:
-          - {go: "1.20.6", goos: "linux", goarch: "386", gotags: "consulent"}
-          - {go: "1.20.6", goos: "linux", goarch: "amd64", gotags: "consulent"}
-          - {go: "1.20.6", goos: "linux", goarch: "arm", gotags: "consulent"}
-          - {go: "1.20.6", goos: "linux", goarch: "arm64", gotags: "consulent"}
-          - {go: "1.20.6", goos: "freebsd", goarch: "386", gotags: "consulent"}
-          - {go: "1.20.6", goos: "freebsd", goarch: "amd64", gotags: "consulent"}
-          - {go: "1.20.6", goos: "windows", goarch: "386", gotags: "consulent"}
-          - {go: "1.20.6", goos: "windows", goarch: "amd64", gotags: "consulent"}
-          - {go: "1.20.6", goos: "solaris", goarch: "amd64", gotags: "consulent"}
-          - {go: "1.20.6", goos: "linux", goarch: "amd64", gotags: "consulent,fips", env: "CGO_ENABLED=1 GOEXPERIMENT=boringcrypto", fips: ".fips1402", pkg_suffix: "-fips"}
-          - {go: "1.20.6", goos: "linux", goarch: "arm64", gotags: "consulent,fips", env: "CGO_ENABLED=1 GOEXPERIMENT=boringcrypto CC=aarch64-linux-gnu-gcc", fips: ".fips1402", pkg_suffix: "-fips"}
+          - {go: "1.20.7", goos: "linux", goarch: "386", gotags: "consulent"}
+          - {go: "1.20.7", goos: "linux", goarch: "amd64", gotags: "consulent"}
+          - {go: "1.20.7", goos: "linux", goarch: "arm", gotags: "consulent"}
+          - {go: "1.20.7", goos: "linux", goarch: "arm64", gotags: "consulent"}
+          - {go: "1.20.7", goos: "freebsd", goarch: "386", gotags: "consulent"}
+          - {go: "1.20.7", goos: "freebsd", goarch: "amd64", gotags: "consulent"}
+          - {go: "1.20.7", goos: "windows", goarch: "386", gotags: "consulent"}
+          - {go: "1.20.7", goos: "windows", goarch: "amd64", gotags: "consulent"}
+          - {go: "1.20.7", goos: "solaris", goarch: "amd64", gotags: "consulent"}
+          - {go: "1.20.7", goos: "linux", goarch: "amd64", gotags: "consulent,fips", env: "CGO_ENABLED=1 GOEXPERIMENT=boringcrypto", fips: ".fips1402", pkg_suffix: "-fips"}
+          - {go: "1.20.7", goos: "linux", goarch: "arm64", gotags: "consulent,fips", env: "CGO_ENABLED=1 GOEXPERIMENT=boringcrypto CC=aarch64-linux-gnu-gcc", fips: ".fips1402", pkg_suffix: "-fips"}
+          - {go: "1.20.7", goos: "windows", goarch: "amd64", gotags: "consulent,fips", fips: ".fips1402" }
       fail-fast: true
 
     name: Go ${{ matrix.go }} ${{ matrix.goos }} ${{ matrix.goarch }} ${{ matrix.fips }} build
@@ -129,13 +133,43 @@ jobs:
           mv ui/packages/consul-ui/dist agent/uiserver/
 
       - name: CGO Dependencies
+        if: ${{ matrix.goarch == 'arm64' && matrix.fips == '.fips1402' }}
         run: |
-          if [[ "${{ matrix.fips }}" == ".fips1402" ]] && [[ "${{ matrix.goarch }}" == "arm64" ]]
-          then
-            sudo apt-get update --allow-releaseinfo-change-suite --allow-releaseinfo-change-version && sudo apt-get install -y gcc-aarch64-linux-gnu
-          fi
+          sudo apt-get update --allow-releaseinfo-change-suite --allow-releaseinfo-change-version && sudo apt-get install -y gcc-aarch64-linux-gnu
+
+      - name: Windows FIPS Go build
+        if: ${{ matrix.goos == 'windows' && matrix.fips == '.fips1402' }}
+        env:
+          PRODUCT_VERSION: ${{ needs.set-product-version.outputs.product-version }}
+          PRERELEASE_VERSION: ${{ needs.set-product-version.outputs.pre-version }}
+          CGO_ENABLED: "1"
+          GOLDFLAGS: "${{needs.set-product-version.outputs.shared-ldflags}}"
+        uses: hashicorp/actions-go-build@v0.1.7
+        with:
+          product_name: consul-enterprise
+          zip_name: consul_${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
+          product_version: ${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}
+          go_version: ${{ matrix.go }}
+          os: ${{ matrix.goos }}
+          arch: ${{ matrix.goarch }}
+          reproducible: nope
+          instructions: |-
+            # Uninstall standard Go and use microsoft/go instead
+            rm -rf /home/runner/actions-runner/_work/_tool/go
+            curl https://aka.ms/golang/release/latest/go${{ matrix.go }}-1.linux-amd64.tar.gz -Lo go${{ matrix.go }}-1.linux-amd64.tar.gz
+            tar -C $HOME -xf go${{ matrix.go }}-1.linux-amd64.tar.gz
+            chmod +x $HOME/go/bin
+            export PATH=$HOME/go/bin:$PATH
+            curl -o $TARGET_DIR/EULA.txt https://eula.hashicorp.com/EULA.txt
+            curl -o $TARGET_DIR//TermsOfEvaluation.txt https://eula.hashicorp.com/TermsOfEvaluation.txt
+            mkdir -p .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}
+            cp $TARGET_DIR/EULA.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/EULA.txt
+            cp $TARGET_DIR/TermsOfEvaluation.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/TermsOfEvaluation.txt
+            go version
+            GOEXPERIMENT=cngcrypto go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o "$BIN_PATH" -trimpath -buildvcs=false
 
       - name: Go Build
+        if: ${{ matrix.goos != 'windows' || matrix.fips != '.fips1402' }}
         env:
           PRODUCT_VERSION: ${{ needs.set-product-version.outputs.product-version }}
           PRERELEASE_VERSION: ${{ needs.set-product-version.outputs.pre-version }}
@@ -195,84 +229,6 @@ jobs:
           name: ${{ env.DEB_PACKAGE }}
           path: out/${{ env.DEB_PACKAGE }}
 
-
-  build-fips-windows:
-    needs: set-product-version
-    runs-on: ['self-hosted', 'ondemand', 'ubuntu2204'] # x-compile
-    strategy:
-      matrix:
-        go: [ "1.20.4" ]
-        goos: [ windows ]
-        goarch: [ "amd64", "arm64" ]
-        gotags: [ "consulent,fips" ]
-        fips: [ ".fips1402" ]
-      fail-fast: true
-
-    name: Go ${{ matrix.go }} ${{ matrix.goos }} ${{ matrix.goarch }} ${{ matrix.fips }} build
-    steps:
-      - uses: actions/checkout@c85c95e3d7251135ab7dc9ce3241c5835cc595a9 # v3.5.3
-
-      # NOTE: This step is specifically needed for ENT. It allows us to access the required private HashiCorp repos.
-      - name: Setup Git
-        run: git config --global url."https://${{ secrets.ELEVATED_GITHUB_TOKEN }}:@github.com".insteadOf "https://github.com"
-
-      - name: Setup with node and yarn
-        uses: actions/setup-node@e33196f7422957bea03ed53f6fbb155025ffc7b8 # v3.7.0
-        with:
-          node-version: '14'
-          cache-dependency-path: 'ui/yarn.lock'
-
-      - name: Install Yarn
-        run: |
-          npm install -g yarn
-
-      - name: Build UI
-        run: |
-          CONSUL_VERSION=${{ needs.set-product-version.outputs.product-version }}
-          CONSUL_BINARY_TYPE=${CONSUL_BINARY_TYPE}
-          CONSUL_COPYRIGHT_YEAR=$(git show -s --format=%cd --date=format:%Y HEAD)
-          echo "consul_version is ${CONSUL_VERSION}"
-          echo "consul binary type is ${CONSUL_BINARY_TYPE}"
-          echo "consul copyright year is ${CONSUL_COPYRIGHT_YEAR}"
-          cd ui && make && cd ..
-          rm -rf agent/uiserver/dist
-          mv ui/packages/consul-ui/dist agent/uiserver/
-
-      - name: Go Build
-        env:
-          PRODUCT_VERSION: ${{ needs.set-product-version.outputs.product-version }}
-          PRERELEASE_VERSION: ${{ needs.set-product-version.outputs.pre-version }}
-          CGO_ENABLED: "1"
-          GOLDFLAGS: "${{needs.set-product-version.outputs.shared-ldflags}}"
-        uses: hashicorp/actions-go-build@v0.1.7
-        with:
-          product_name: consul-enterprise
-          zip_name: consul_${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
-          product_version: ${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}
-          go_version: ${{ matrix.go }}
-          os: ${{ matrix.goos }}
-          arch: ${{ matrix.goarch }}
-          reproducible: nope
-          instructions: |-
-            # Uninstall standard Go and use microsoft/go instead
-            rm -rf /home/runner/actions-runner/_work/_tool/go
-            curl https://aka.ms/golang/release/latest/go${{ matrix.go }}-1.linux-amd64.tar.gz -Lo go${{ matrix.go }}-1.linux-amd64.tar.gz
-            tar -C $HOME -xf go${{ matrix.go }}-1.linux-amd64.tar.gz
-            chmod +x $HOME/go/bin
-            export PATH=$HOME/go/bin:$PATH
-            if [[ "${{ matrix.goarch }}" == "arm64" ]]
-
-            then
-              sudo apt-get update --allow-releaseinfo-change-suite --allow-releaseinfo-change-version && sudo apt-get install -y gcc-aarch64-linux-gnu
-            fi
-
-            curl -o $TARGET_DIR/EULA.txt https://eula.hashicorp.com/EULA.txt
-            curl -o $TARGET_DIR//TermsOfEvaluation.txt https://eula.hashicorp.com/TermsOfEvaluation.txt
-            mkdir -p .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}
-            cp $TARGET_DIR/EULA.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/EULA.txt
-            cp $TARGET_DIR/TermsOfEvaluation.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/TermsOfEvaluation.txt
-            GOEXPERIMENT=cngcrypto go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o "$BIN_PATH" -trimpath -buildvcs=false
-
   build-s390x:
     needs: set-product-version
     if: ${{ endsWith(github.repository, '-enterprise') }}
@@ -280,7 +236,7 @@ jobs:
     strategy:
       matrix:
         include:
-          - {go: "1.20.6", goos: "linux", goarch: "s390x", gotags: "consulent"}
+          - {go: "1.20.7", goos: "linux", goarch: "s390x", gotags: "consulent"}
       fail-fast: true
 
     name: Go ${{ matrix.go }} ${{ matrix.goos }} ${{ matrix.goarch }} build
@@ -347,7 +303,7 @@ jobs:
       matrix:
         goos: [ darwin ]
         goarch: [ "amd64", "arm64" ]
-        go: [ "1.20.6" ]
+        go: [ "1.20.7" ]
         gotags: [ "consulent,netcgo" ]
       fail-fast: true
 
@@ -671,8 +627,8 @@ jobs:
           - { arch: "armhf" }
           - { arch: "amd64" }
           - { arch: "arm64" }
-          - { arch: "amd64", fips: ".fips1402" }
-          - { arch: "arm64", fips: ".fips1402" }
+          - { arch: "amd64", fips: ".fips1402", pkg_suffix: "-fips" }
+          - { arch: "arm64", fips: ".fips1402", pkg_suffix: "-fips" }
       fail-fast: true
     env:
       version: "${{ needs.set-product-version.outputs.product-version }}+ent${{ matrix.fips }}"
@@ -687,7 +643,7 @@ jobs:
 
       - name: Set package name
         run: |
-          echo "pkg_name=consul-enterprise_${{ env.pkg_version }}-1_${{ matrix.arch }}.deb" >> $GITHUB_ENV
+          echo "pkg_name=consul-enterprise${{ matrix.pkg_suffix }}_${{ env.pkg_version }}-1_${{ matrix.arch }}.deb" >> $GITHUB_ENV
 
       - name: Download workflow artifacts
         uses: actions/download-artifact@9bc31d5ccc31df68ecc42ccf4149144866c47d8a # v3.0.2
@@ -712,7 +668,7 @@ jobs:
         include:
           - { arch: "i386" }
           - { arch: "x86_64" }
-          - { arch: "x86_64", fips: ".fips1402" }
+          - { arch: "x86_64", fips: ".fips1402", pkg_suffix: "-fips"}
         # TODO(eculver): re-enable when there is a smaller verification container available
           # - { arch: "armv7hl" }
           # - { arch: "aarch64" }
@@ -729,7 +685,7 @@ jobs:
 
       - name: Set package name
         run: |
-          echo "pkg_name=consul-enterprise-${{ env.pkg_version }}-1.${{ matrix.arch }}.rpm" >> $GITHUB_ENV
+          echo "pkg_name=consul-enterprise${{ matrix.pkg_suffix }}-${{ env.pkg_version }}-1.${{ matrix.arch }}.rpm" >> $GITHUB_ENV
 
       - name: Download workflow artifacts
         uses: actions/download-artifact@9bc31d5ccc31df68ecc42ccf4149144866c47d8a # v3.0.2
