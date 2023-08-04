@@ -272,8 +272,7 @@ func (pr *ProxyResources) makeEnvoyResourcesForSNIDestination(sni *pbmesh.Router
 }
 
 func (pr *ProxyResources) makeEnvoyResourcesForL4Destination(l4 *pbmesh.Router_L4) ([]*envoy_listener_v3.Filter, error) {
-	// TODO(proxystate): In a future PR this will create clusters and add it to ProxyResources.proxyState
-	err := pr.makeCluster(l4.L4.Name)
+	err := pr.makeEnvoyClusterFromL4Destination(l4.L4.Name)
 	if err != nil {
 		return nil, err
 	}
@@ -631,7 +630,7 @@ func (pr *ProxyResources) makeEnvoyTransportSocket(ts *pbmesh.TransportSocket) (
 			// if tls is nil but connection tls is provided, then the proxy state is misconfigured
 			return nil, fmt.Errorf("proxyState.Tls is required to generate router's transport socket")
 		}
-		om := ts.ConnectionTls.(*pbmesh.TransportSocket_OutboundMesh).OutboundMesh
+		om := ts.GetOutboundMesh()
 		leaf, ok := pr.proxyState.LeafCertificates[om.IdentityKey]
 		if !ok {
 			return nil, fmt.Errorf("leaf")

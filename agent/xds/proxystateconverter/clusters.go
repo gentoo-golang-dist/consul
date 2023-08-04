@@ -92,7 +92,7 @@ func (s *Converter) clustersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSna
 	clusters[appCluster.GetName()] = appCluster
 
 	if cfgSnap.Proxy.Mode == structs.ProxyModeTransparent {
-		passthroughs, err := makePassthroughClusters(cfgSnap)
+		passthroughs, err := s.makePassthroughClusters(cfgSnap)
 		if err != nil {
 			return fmt.Errorf("failed to make passthrough clusters for transparent proxy: %v", err)
 		}
@@ -165,18 +165,17 @@ func (s *Converter) clustersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSna
 	//	clusters[cluster.GetName()] = cluster
 	//}
 
-	// TODO(jm): add in prepared queries
-	//for _, u := range cfgSnap.Proxy.Upstreams {
-	//	if u.DestinationType != structs.UpstreamDestTypePreparedQuery {
-	//		continue
-	//	}
-	//
-	//	upstreamCluster, err := s.makeUpstreamClusterForPreparedQuery(u, cfgSnap)
-	//	if err != nil {
-	//		return err
-	//	}
-	//	clusters[upstreamCluster.GetName()] = upstreamCluster
-	//}
+	for _, u := range cfgSnap.Proxy.Upstreams {
+		if u.DestinationType != structs.UpstreamDestTypePreparedQuery {
+			continue
+		}
+
+		upstreamCluster, err := s.makeUpstreamClusterForPreparedQuery(u, cfgSnap)
+		if err != nil {
+			return err
+		}
+		clusters[upstreamCluster.GetName()] = upstreamCluster
+	}
 
 	cfgSnap.Proxy.Expose.Finalize()
 	paths := cfgSnap.Proxy.Expose.Paths
@@ -227,7 +226,7 @@ func makeExposeClusterName(destinationPort int) string {
 // All of these use Envoy's ORIGINAL_DST listener filter, which forwards to the original
 // destination address (before the iptables redirection).
 // The rest are for destinations inside the mesh, which require certificates for mTLS.
-func makePassthroughClusters(cfgSnap *proxycfg.ConfigSnapshot) ([]*pbmesh.Cluster, error) {
+func (s *Converter) makePassthroughClusters(cfgSnap *proxycfg.ConfigSnapshot) ([]*pbmesh.Cluster, error) {
 	// This size is an upper bound.
 	clusters := make([]*pbmesh.Cluster, 0, len(cfgSnap.ConnectProxy.PassthroughUpstreams)+1)
 	if meshConf := cfgSnap.MeshConfig(); meshConf == nil ||
@@ -296,22 +295,15 @@ func makePassthroughClusters(cfgSnap *proxycfg.ConfigSnapshot) ([]*pbmesh.Cluste
 			}
 
 			if discoTarget, ok := chain.Targets[targetID]; ok && discoTarget.ConnectTimeout > 0 {
-				c.GetGroup().(*pbmesh.Cluster_EndpointGroup).EndpointGroup.GetGroup().(*pbmesh.EndpointGroup_Passthrough).Passthrough.GetConfig().
+				c.GetEndpointGroup().GetPassthrough().GetConfig().
 					ConnectTimeout = durationpb.New(discoTarget.ConnectTimeout)
 			}
 
-			//transportSocket, err := makeMTLSTransportSocket(cfgSnap, uid, sni)
-			transportSocket := &pbmesh.TransportSocket_OutboundMesh{
-				OutboundMesh: &pbmesh.OutboundMeshMTLS{
-					//TODO(jm): this was just forced.
-					IdentityKey: uid.Name,
-					ValidationContext: &pbmesh.MeshOutboundValidationContext{
-						SpiffeIds:              []string{getSpiffeID(cfgSnap, uid)},
-						TrustBundlePeerNameKey: "TODO(jm): replace me",
-					},
-				},
+			transportSocket, err := s.createOutboundMeshMTLS(cfgSnap, uid, []string{getSpiffeID(cfgSnap, uid)}, sni)
+			if err != nil {
+				return nil, err
 			}
-			c.GetGroup().(*pbmesh.Cluster_EndpointGroup).EndpointGroup.GetGroup().(*pbmesh.EndpointGroup_Passthrough).Passthrough.OutboundTls.ConnectionTls = transportSocket
+			c.GetEndpointGroup().GetPassthrough().OutboundTls = transportSocket
 
 			clusters = append(clusters, &c)
 		}
@@ -344,36 +336,16 @@ func makePassthroughClusters(cfgSnap *proxycfg.ConfigSnapshot) ([]*pbmesh.Cluste
 						},
 					},
 				},
-				// TODO(jm): this is not accounted for
-				//CommonLbConfig: &envoy_cluster_v3.Cluster_CommonLbConfig{
-				//	HealthyPanicThreshold: &pbmesh.Percent{
-				//		Value: 0, // disable panic threshold
-				//	},
-				//},
-				// TODO(jm) configure in xdsv2
-				//ClusterDiscoveryType: &envoy_cluster_v3.Cluster_Type{Type: envoy_cluster_v3.Cluster_EDS},
-				//EdsClusterConfig: &envoy_cluster_v3.Cluster_EdsClusterConfig{
-				//	EdsConfig: &envoy_core_v3.ConfigSource{
-				//		ResourceApiVersion: envoy_core_v3.ApiVersion_V3,
-				//		ConfigSourceSpecifier: &envoy_core_v3.ConfigSource_Ads{
-				//			Ads: &envoy_core_v3.AggregatedConfigSource{},
-				//		},
-				//	},
-				//},
 			}
-
-			// TODO(JM): implement this in xdsv2.  Use the cluster name as the SNI to match on in the terminating gateway
-			transportSocket := &pbmesh.TransportSocket_OutboundMesh{
-				OutboundMesh: &pbmesh.OutboundMeshMTLS{
-					//TODO(jm): this was just forced.
-					IdentityKey: uid.Name,
-					ValidationContext: &pbmesh.MeshOutboundValidationContext{
-						SpiffeIds:              []string{getSpiffeID(cfgSnap, uid)},
-						TrustBundlePeerNameKey: "TODO(jm): replace me",
-					},
-				},
+			sni := connect.ServiceSNI(
+				uid.Name, "", uid.NamespaceOrDefault(),
+				uid.PartitionOrDefault(), cfgSnap.Datacenter,
+				cfgSnap.Roots.TrustDomain)
+			transportSocket, err := s.createOutboundMeshMTLS(cfgSnap, uid, []string{getSpiffeID(cfgSnap, uid)}, sni)
+			if err != nil {
+				return err
 			}
-			c.GetGroup().(*pbmesh.Cluster_EndpointGroup).EndpointGroup.GetDynamic().OutboundTls.ConnectionTls = transportSocket
+			c.GetEndpointGroup().GetDynamic().OutboundTls = transportSocket
 			clusters = append(clusters, c)
 		}
 		return nil
