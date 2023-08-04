@@ -13,7 +13,7 @@ func (pr *ProxyResources) makeEnvoyClusterFromL4Destination(name string) error {
 	return nil
 }
 
-func getEnvoyClusterTypeFromClusterResource(cluster *pbmesh.Cluster) *envoy_cluster_v3.Cluster_Type {
+func getEnvoyClusterType(cluster *pbmesh.Cluster) *envoy_cluster_v3.Cluster_Type {
 	if cluster.GetEndpointGroup().GetDynamic() != nil {
 		return &envoy_cluster_v3.Cluster_Type{Type: envoy_cluster_v3.Cluster_EDS}
 	} else if cluster.GetEndpointGroup().GetPassthrough() != nil {
@@ -22,24 +22,49 @@ func getEnvoyClusterTypeFromClusterResource(cluster *pbmesh.Cluster) *envoy_clus
 	return &envoy_cluster_v3.Cluster_Type{Type: envoy_cluster_v3.Cluster_STATIC}
 }
 
-func getEnvoyOutlierFromDynamicEndpointGroupConfig(config *pbmesh.DynamicEndpointGroupConfig) *envoy_cluster_v3.OutlierDetection {
-	return &envoy_cluster_v3.OutlierDetection{}
+func getEnvoyOutlierDetection(outlierDetection *pbmesh.OutlierDetection) *envoy_cluster_v3.OutlierDetection {
+	if outlierDetection == nil {
+		return &envoy_cluster_v3.OutlierDetection{}
+	}
+	return &envoy_cluster_v3.OutlierDetection{
+		BaseEjectionTime:         outlierDetection.GetBaseEjectionTime(),
+		Consecutive_5Xx:          outlierDetection.GetConsecutive_5Xx(),
+		EnforcingConsecutive_5Xx: outlierDetection.GetEnforcingConsecutive_5Xx(),
+		Interval:                 outlierDetection.GetInterval(),
+		MaxEjectionPercent:       outlierDetection.GetMaxEjectionPercent(),
+	}
 }
 
-func getEnvoyCircuitBreakersFromDynamicEndpointGroupConfig(config *pbmesh.DynamicEndpointGroupConfig) *envoy_cluster_v3.CircuitBreakers {
-	return &envoy_cluster_v3.CircuitBreakers{}
+func getEnvoyCircuitBreakers(circuitBreakers *pbmesh.CircuitBreakers) *envoy_cluster_v3.CircuitBreakers {
+	if circuitBreakers == nil {
+		return nil
+	}
+	if circuitBreakers.GetUpstreamLimits() == nil {
+		return &envoy_cluster_v3.CircuitBreakers{}
+	}
+	return &envoy_cluster_v3.CircuitBreakers{
+		Thresholds: []*envoy_cluster_v3.CircuitBreakers_Thresholds{
+			&envoy_cluster_v3.CircuitBreakers_Thresholds{
+				MaxConnections:     circuitBreakers.GetUpstreamLimits().GetMaxConnections(),
+				MaxPendingRequests: circuitBreakers.GetUpstreamLimits().GetMaxPendingRequests(),
+				MaxRequests:        circuitBreakers.GetUpstreamLimits().GetMaxConcurrentRequests(),
+			},
+		},
+	}
 }
 
 func (pr *ProxyResources) makeEnvoyCluster(cluster *pbmesh.Cluster, endpoints []*pbmesh.Endpoint) (*envoy_cluster_v3.Cluster, error) {
-	clusterDiscoveryType := getEnvoyClusterTypeFromClusterResource(cluster)
+	clusterDiscoveryType := getEnvoyClusterType(cluster)
 	envoyCluster := &envoy_cluster_v3.Cluster{
 		Name:                 cluster.GetName(),
 		ClusterDiscoveryType: clusterDiscoveryType,
 		AltStatName:          cluster.GetAltStatName(),
 	}
 	if clusterDiscoveryType.Type == envoy_cluster_v3.Cluster_STATIC {
+		staticConfig := cluster.GetEndpointGroup().GetStatic().GetConfig()
 		envoyCluster.LoadAssignment = makeEnvoyClusterLoadAssignment(cluster.GetName(), endpoints)
-		envoyCluster.ConnectTimeout = cluster.GetEndpointGroup().GetStatic().GetConfig().GetConnectTimeout()
+		envoyCluster.ConnectTimeout = staticConfig.GetConnectTimeout()
+		envoyCluster.CircuitBreakers = getEnvoyCircuitBreakers(staticConfig.GetCircuitBreakers())
 	} else if clusterDiscoveryType.Type == envoy_cluster_v3.Cluster_EDS {
 		dynamic := cluster.GetEndpointGroup().GetDynamic()
 		dynamicConfig := dynamic.GetConfig()
@@ -64,8 +89,8 @@ func (pr *ProxyResources) makeEnvoyCluster(cluster *pbmesh.Cluster, endpoints []
 			return nil, err
 		}
 		envoyCluster.TransportSocket = ts
-		envoyCluster.CircuitBreakers = getEnvoyCircuitBreakersFromDynamicEndpointGroupConfig(dynamicConfig)
-		envoyCluster.OutlierDetection = getEnvoyOutlierFromDynamicEndpointGroupConfig(dynamicConfig)
+		envoyCluster.CircuitBreakers = getEnvoyCircuitBreakers(dynamicConfig.GetCircuitBreakers())
+		envoyCluster.OutlierDetection = getEnvoyOutlierDetection(dynamicConfig.GetOutlierDetection())
 	}
 
 	return envoyCluster, nil
