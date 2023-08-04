@@ -64,14 +64,12 @@ func makeClusterDiscoChainTests(enterprise bool) []clusterTestCase {
 						})
 				}, nil)
 			},
-			alsoRunTestForV2: true,
 		},
 		{
 			name: "connect-proxy-with-chain",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "simple", enterprise, nil, nil)
 			},
-			alsoRunTestForV2: true,
 		},
 		{
 			name: "connect-proxy-with-chain-http2",
@@ -80,98 +78,84 @@ func makeClusterDiscoChainTests(enterprise bool) []clusterTestCase {
 					ns.Proxy.Upstreams[0].Config["protocol"] = "http2"
 				}, nil)
 			},
-			alsoRunTestForV2: true,
 		},
 		{
 			name: "connect-proxy-with-chain-external-sni",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "external-sni", enterprise, nil, nil)
 			},
-			alsoRunTestForV2: true,
 		},
 		{
 			name: "connect-proxy-with-chain-and-overrides",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "simple-with-overrides", enterprise, nil, nil)
 			},
-			alsoRunTestForV2: true,
 		},
 		{
 			name: "connect-proxy-with-chain-and-failover",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "failover", enterprise, nil, nil)
 			},
-			alsoRunTestForV2: true,
 		},
 		{
 			name: "connect-proxy-with-tcp-chain-failover-through-remote-gateway",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "failover-through-remote-gateway", enterprise, nil, nil)
 			},
-			alsoRunTestForV2: true,
 		},
 		{
 			name: "connect-proxy-with-tcp-chain-failover-through-remote-gateway-triggered",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "failover-through-remote-gateway-triggered", enterprise, nil, nil)
 			},
-			alsoRunTestForV2: true,
 		},
 		{
 			name: "connect-proxy-with-tcp-chain-double-failover-through-remote-gateway",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "failover-through-double-remote-gateway", enterprise, nil, nil)
 			},
-			alsoRunTestForV2: true,
 		},
 		{
 			name: "connect-proxy-with-tcp-chain-double-failover-through-remote-gateway-triggered",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "failover-through-double-remote-gateway-triggered", enterprise, nil, nil)
 			},
-			alsoRunTestForV2: true,
 		},
 		{
 			name: "connect-proxy-with-tcp-chain-failover-through-local-gateway",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "failover-through-local-gateway", enterprise, nil, nil)
 			},
-			alsoRunTestForV2: true,
 		},
 		{
 			name: "connect-proxy-with-tcp-chain-failover-through-local-gateway-triggered",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "failover-through-local-gateway-triggered", enterprise, nil, nil)
 			},
-			alsoRunTestForV2: true,
 		},
 		{
 			name: "connect-proxy-with-tcp-chain-double-failover-through-local-gateway",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "failover-through-double-local-gateway", enterprise, nil, nil)
 			},
-			alsoRunTestForV2: true,
 		},
 		{
 			name: "connect-proxy-with-tcp-chain-double-failover-through-local-gateway-triggered",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "failover-through-double-local-gateway-triggered", enterprise, nil, nil)
 			},
-			alsoRunTestForV2: true,
 		},
 		{
 			name: "splitter-with-resolver-redirect",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "splitter-with-resolver-redirect-multidc", enterprise, nil, nil)
 			},
-			alsoRunTestForV2: true,
 		},
 		{
 			name: "connect-proxy-lb-in-resolver",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "lb-resolver", enterprise, nil, nil)
 			},
-			alsoRunTestForV2: true,
 		},
 	}
 }
@@ -268,139 +252,135 @@ func TestClustersFromSnapshot(t *testing.T) {
 			},
 			alsoRunTestForV2: true,
 		},
-		//	{
-		//		name: "connect-proxy-with-jwt-config-entry-with-local",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshot(t, nil, []proxycfg.UpdateEvent{
-		//				{
-		//					CorrelationID: "jwt-provider",
-		//					Result: &structs.IndexedConfigEntries{
-		//						Kind: "jwt-provider",
-		//						Entries: []structs.ConfigEntry{
-		//							&structs.JWTProviderConfigEntry{
-		//								Name: "okta",
-		//								JSONWebKeySet: &structs.JSONWebKeySet{
-		//									Local: &structs.LocalJWKS{
-		//										JWKS: "xxx",
-		//									},
-		//								},
-		//							},
-		//						},
-		//					},
-		//				},
-		//			})
-		//		},
-		//	},
-		//	{
-		//		name: "connect-proxy-with-jwt-config-entry-with-remote-jwks",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshot(t, nil, []proxycfg.UpdateEvent{
-		//				{
-		//					CorrelationID: "jwt-provider",
-		//					Result: &structs.IndexedConfigEntries{
-		//						Kind: "jwt-provider",
-		//						Entries: []structs.ConfigEntry{
-		//							&structs.JWTProviderConfigEntry{
-		//								Name: "okta",
-		//								JSONWebKeySet: &structs.JSONWebKeySet{
-		//									Remote: &structs.RemoteJWKS{
-		//										RequestTimeoutMs:    1000,
-		//										FetchAsynchronously: true,
-		//										URI:                 "https://test.test.com",
-		//										JWKSCluster: &structs.JWKSCluster{
-		//											DiscoveryType:  structs.DiscoveryTypeStatic,
-		//											ConnectTimeout: time.Duration(5) * time.Second,
-		//											TLSCertificates: &structs.JWKSTLSCertificate{
-		//												TrustedCA: &structs.JWKSTLSCertTrustedCA{
-		//													Filename: "mycert.crt",
-		//												},
-		//											},
-		//										},
-		//									},
-		//								},
-		//							},
-		//						},
-		//					},
-		//				},
-		//			})
-		//		},
-		//	},
-		//{
-		//	name: "custom-local-app",
-		//	create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//		return proxycfg.TestConfigSnapshot(t, func(ns *structs.NodeService) {
-		//			ns.Proxy.Config["envoy_local_cluster_json"] =
-		//				customAppClusterJSON(t, customClusterJSONOptions{
-		//					Name: "mylocal",
-		//				})
-		//		}, nil)
-		//	},
-		//	alsoRunTestForV2: true,
-		//},
-		//	{
-		//		name: "custom-upstream",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshot(t, func(ns *structs.NodeService) {
-		//				ns.Proxy.Upstreams[0].Config["envoy_cluster_json"] =
-		//					customAppClusterJSON(t, customClusterJSONOptions{
-		//						Name: "myservice",
-		//					})
-		//			}, nil)
-		//		},
-		//	    alsoRunTestForV2: true,
-		//	},
-		//	{
-		//		name:               "custom-upstream-ignores-tls",
-		//		overrideGoldenName: "custom-upstream", // should be the same
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshot(t, func(ns *structs.NodeService) {
-		//				ns.Proxy.Upstreams[0].Config["envoy_cluster_json"] =
-		//					customAppClusterJSON(t, customClusterJSONOptions{
-		//						Name: "myservice",
-		//						// Attempt to override the TLS context should be ignored
-		//						TLSContext: `"allowRenegotiation": false`,
-		//					})
-		//			}, nil)
-		//		},
-		//	    alsoRunTestForV2: true,
-		//	},
-		//	{
-		//		name: "custom-upstream-with-prepared-query",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshot(t, func(ns *structs.NodeService) {
-		//				for i := range ns.Proxy.Upstreams {
-		//
-		//					switch ns.Proxy.Upstreams[i].DestinationName {
-		//					case "db":
-		//						if ns.Proxy.Upstreams[i].Config == nil {
-		//							ns.Proxy.Upstreams[i].Config = map[string]interface{}{}
-		//						}
-		//
-		//						uid := proxycfg.NewUpstreamID(&ns.Proxy.Upstreams[i])
-		//
-		//						// Triggers an override with the presence of the escape hatch listener
-		//						ns.Proxy.Upstreams[i].DestinationType = structs.UpstreamDestTypePreparedQuery
-		//
-		//						ns.Proxy.Upstreams[i].Config["envoy_cluster_json"] =
-		//							customClusterJSON(t, customClusterJSONOptions{
-		//								Name: uid.EnvoyID() + ":custom-upstream",
-		//							})
-		//
-		//					// Also test that http2 options are triggered.
-		//					// A separate upstream without an override is required to test
-		//					case "geo-cache":
-		//						if ns.Proxy.Upstreams[i].Config == nil {
-		//							ns.Proxy.Upstreams[i].Config = map[string]interface{}{}
-		//						}
-		//						ns.Proxy.Upstreams[i].Config["protocol"] = "http2"
-		//					default:
-		//						continue
-		//					}
-		//				}
-		//			}, nil)
-		//		},
-		//	    alsoRunTestForV2: true,
-		//	},
+		{
+			name: "connect-proxy-with-jwt-config-entry-with-local",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot(t, nil, []proxycfg.UpdateEvent{
+					{
+						CorrelationID: "jwt-provider",
+						Result: &structs.IndexedConfigEntries{
+							Kind: "jwt-provider",
+							Entries: []structs.ConfigEntry{
+								&structs.JWTProviderConfigEntry{
+									Name: "okta",
+									JSONWebKeySet: &structs.JSONWebKeySet{
+										Local: &structs.LocalJWKS{
+											JWKS: "xxx",
+										},
+									},
+								},
+							},
+						},
+					},
+				})
+			},
+		},
+		{
+			name: "connect-proxy-with-jwt-config-entry-with-remote-jwks",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot(t, nil, []proxycfg.UpdateEvent{
+					{
+						CorrelationID: "jwt-provider",
+						Result: &structs.IndexedConfigEntries{
+							Kind: "jwt-provider",
+							Entries: []structs.ConfigEntry{
+								&structs.JWTProviderConfigEntry{
+									Name: "okta",
+									JSONWebKeySet: &structs.JSONWebKeySet{
+										Remote: &structs.RemoteJWKS{
+											RequestTimeoutMs:    1000,
+											FetchAsynchronously: true,
+											URI:                 "https://test.test.com",
+											JWKSCluster: &structs.JWKSCluster{
+												DiscoveryType:  structs.DiscoveryTypeStatic,
+												ConnectTimeout: time.Duration(5) * time.Second,
+												TLSCertificates: &structs.JWKSTLSCertificate{
+													TrustedCA: &structs.JWKSTLSCertTrustedCA{
+														Filename: "mycert.crt",
+													},
+												},
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+				})
+			},
+		},
+		{
+			name: "custom-local-app",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot(t, func(ns *structs.NodeService) {
+					ns.Proxy.Config["envoy_local_cluster_json"] =
+						customAppClusterJSON(t, customClusterJSONOptions{
+							Name: "mylocal",
+						})
+				}, nil)
+			},
+		},
+		{
+			name: "custom-upstream",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot(t, func(ns *structs.NodeService) {
+					ns.Proxy.Upstreams[0].Config["envoy_cluster_json"] =
+						customAppClusterJSON(t, customClusterJSONOptions{
+							Name: "myservice",
+						})
+				}, nil)
+			},
+		},
+		{
+			name:               "custom-upstream-ignores-tls",
+			overrideGoldenName: "custom-upstream", // should be the same
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot(t, func(ns *structs.NodeService) {
+					ns.Proxy.Upstreams[0].Config["envoy_cluster_json"] =
+						customAppClusterJSON(t, customClusterJSONOptions{
+							Name: "myservice",
+							// Attempt to override the TLS context should be ignored
+							TLSContext: `"allowRenegotiation": false`,
+						})
+				}, nil)
+			},
+		},
+		{
+			name: "custom-upstream-with-prepared-query",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot(t, func(ns *structs.NodeService) {
+					for i := range ns.Proxy.Upstreams {
+
+						switch ns.Proxy.Upstreams[i].DestinationName {
+						case "db":
+							if ns.Proxy.Upstreams[i].Config == nil {
+								ns.Proxy.Upstreams[i].Config = map[string]interface{}{}
+							}
+
+							uid := proxycfg.NewUpstreamID(&ns.Proxy.Upstreams[i])
+
+							// Triggers an override with the presence of the escape hatch listener
+							ns.Proxy.Upstreams[i].DestinationType = structs.UpstreamDestTypePreparedQuery
+
+							ns.Proxy.Upstreams[i].Config["envoy_cluster_json"] =
+								customClusterJSON(t, customClusterJSONOptions{
+									Name: uid.EnvoyID() + ":custom-upstream",
+								})
+
+						// Also test that http2 options are triggered.
+						// A separate upstream without an override is required to test
+						case "geo-cache":
+							if ns.Proxy.Upstreams[i].Config == nil {
+								ns.Proxy.Upstreams[i].Config = map[string]interface{}{}
+							}
+							ns.Proxy.Upstreams[i].Config["protocol"] = "http2"
+						default:
+							continue
+						}
+					}
+				}, nil)
+			},
+		},
 		{
 			name: "custom-timeouts",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
@@ -553,421 +533,421 @@ func TestClustersFromSnapshot(t *testing.T) {
 			create:           proxycfg.TestConfigSnapshotGRPCExposeHTTP1,
 			alsoRunTestForV2: true,
 		},
-		//	{
-		//		name: "mesh-gateway",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotMeshGateway(t, "default", nil, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "mesh-gateway-using-federation-states",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotMeshGateway(t, "federation-states", nil, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "mesh-gateway-using-federation-control-plane",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotMeshGateway(t, "mesh-gateway-federation", nil, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "mesh-gateway-no-services",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotMeshGateway(t, "no-services", nil, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "mesh-gateway-service-subsets",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotMeshGateway(t, "service-subsets", nil, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "mesh-gateway-ignore-extra-resolvers",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotMeshGateway(t, "ignore-extra-resolvers", nil, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "mesh-gateway-service-timeouts",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotMeshGateway(t, "service-timeouts", nil, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "mesh-gateway-non-hash-lb-injected",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotMeshGateway(t, "non-hash-lb-injected", nil, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "mesh-gateway-hash-lb-ignored",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotMeshGateway(t, "hash-lb-ignored", nil, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "mesh-gateway-tcp-keepalives",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotMeshGateway(t, "default", func(ns *structs.NodeService) {
-		//				ns.Proxy.Config["envoy_gateway_remote_tcp_enable_keepalive"] = true
-		//				ns.Proxy.Config["envoy_gateway_remote_tcp_keepalive_time"] = 120
-		//				ns.Proxy.Config["envoy_gateway_remote_tcp_keepalive_interval"] = 60
-		//				ns.Proxy.Config["envoy_gateway_remote_tcp_keepalive_probes"] = 7
-		//			}, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "ingress-gateway",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
-		//				"default", nil, nil, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "ingress-gateway-nil-config-entry",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotIngressGateway_NilConfigEntry(t)
-		//		},
-		//	},
-		//	{
-		//		name: "ingress-gateway-with-tls-outgoing-min-version",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp", "default", nil, nil, []proxycfg.UpdateEvent{
-		//				{
-		//					CorrelationID: "mesh",
-		//					Result: &structs.ConfigEntryResponse{
-		//						Entry: &structs.MeshConfigEntry{
-		//							TLS: &structs.MeshTLSConfig{
-		//								Outgoing: &structs.MeshDirectionalTLSConfig{
-		//									TLSMinVersion: types.TLSv1_3,
-		//								},
-		//							},
-		//						},
-		//					},
-		//				},
-		//			})
-		//		},
-		//	},
-		//	{
-		//		name: "ingress-gateway-with-tls-outgoing-max-version",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp", "default", nil, nil, []proxycfg.UpdateEvent{
-		//				{
-		//					CorrelationID: "mesh",
-		//					Result: &structs.ConfigEntryResponse{
-		//						Entry: &structs.MeshConfigEntry{
-		//							TLS: &structs.MeshTLSConfig{
-		//								Outgoing: &structs.MeshDirectionalTLSConfig{
-		//									TLSMaxVersion: types.TLSv1_2,
-		//								},
-		//							},
-		//						},
-		//					},
-		//				},
-		//			})
-		//		},
-		//	},
-		//	{
-		//		name: "ingress-gateway-with-tls-outgoing-cipher-suites",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp", "default", nil, nil, []proxycfg.UpdateEvent{
-		//				{
-		//					CorrelationID: "mesh",
-		//					Result: &structs.ConfigEntryResponse{
-		//						Entry: &structs.MeshConfigEntry{
-		//							TLS: &structs.MeshTLSConfig{
-		//								Outgoing: &structs.MeshDirectionalTLSConfig{
-		//									CipherSuites: []types.TLSCipherSuite{
-		//										types.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
-		//										types.TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256,
-		//									},
-		//								},
-		//							},
-		//						},
-		//					},
-		//				},
-		//			})
-		//		},
-		//	},
-		//	{
-		//		name: "ingress-gateway-no-services",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotIngressGateway(t, false, "tcp",
-		//				"default", nil, nil, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "ingress-with-chain",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
-		//				"simple", nil, nil, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "ingress-with-service-max-connections",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
-		//				"simple", nil,
-		//				func(entry *structs.IngressGatewayConfigEntry) {
-		//					entry.Listeners[0].Services[0].MaxConnections = 4096
-		//				}, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "ingress-with-defaults-service-max-connections",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
-		//				"simple", nil,
-		//				func(entry *structs.IngressGatewayConfigEntry) {
-		//					entry.Defaults = &structs.IngressServiceConfig{
-		//						MaxConnections:        2048,
-		//						MaxPendingRequests:    512,
-		//						MaxConcurrentRequests: 4096,
-		//					}
-		//				}, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "ingress-with-overwrite-defaults-service-max-connections",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
-		//				"simple", nil,
-		//				func(entry *structs.IngressGatewayConfigEntry) {
-		//					entry.Defaults = &structs.IngressServiceConfig{
-		//						MaxConnections:     2048,
-		//						MaxPendingRequests: 512,
-		//					}
-		//					entry.Listeners[0].Services[0].MaxConnections = 4096
-		//					entry.Listeners[0].Services[0].MaxPendingRequests = 2048
-		//				}, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "ingress-with-service-passive-health-check",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
-		//				"simple", nil,
-		//				func(entry *structs.IngressGatewayConfigEntry) {
-		//					entry.Listeners[0].Services[0].MaxConnections = 4096
-		//					entry.Listeners[0].Services[0].PassiveHealthCheck = &structs.PassiveHealthCheck{
-		//						Interval:           5000000000,
-		//						MaxFailures:        10,
-		//						MaxEjectionPercent: uint32ptr(90),
-		//					}
-		//				}, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "ingress-with-defaults-passive-health-check",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
-		//				"simple", nil,
-		//				func(entry *structs.IngressGatewayConfigEntry) {
-		//					enforcingConsecutive5xx := uint32(80)
-		//					entry.Defaults = &structs.IngressServiceConfig{
-		//						MaxConnections:        2048,
-		//						MaxPendingRequests:    512,
-		//						MaxConcurrentRequests: 4096,
-		//						PassiveHealthCheck: &structs.PassiveHealthCheck{
-		//							Interval:                5000000000,
-		//							MaxFailures:             10,
-		//							EnforcingConsecutive5xx: &enforcingConsecutive5xx,
-		//							MaxEjectionPercent:      uint32ptr(90),
-		//						},
-		//					}
-		//				}, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "ingress-with-overwrite-defaults-passive-health-check",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
-		//				"simple", nil,
-		//				func(entry *structs.IngressGatewayConfigEntry) {
-		//					defaultEnforcingConsecutive5xx := uint32(80)
-		//					entry.Defaults = &structs.IngressServiceConfig{
-		//						MaxConnections:     2048,
-		//						MaxPendingRequests: 512,
-		//						PassiveHealthCheck: &structs.PassiveHealthCheck{
-		//							Interval:                5000000000,
-		//							EnforcingConsecutive5xx: &defaultEnforcingConsecutive5xx,
-		//							MaxEjectionPercent:      uint32ptr(80),
-		//						},
-		//					}
-		//					enforcingConsecutive5xx := uint32(50)
-		//					entry.Listeners[0].Services[0].MaxConnections = 4096
-		//					entry.Listeners[0].Services[0].MaxPendingRequests = 2048
-		//					entry.Listeners[0].Services[0].PassiveHealthCheck = &structs.PassiveHealthCheck{
-		//						Interval:                8000000000,
-		//						EnforcingConsecutive5xx: &enforcingConsecutive5xx,
-		//						MaxEjectionPercent:      uint32ptr(90),
-		//						BaseEjectionTime:        durationPtr(12 * time.Second),
-		//					}
-		//				}, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "ingress-with-chain-external-sni",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
-		//				"external-sni", nil, nil, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "ingress-with-chain-and-failover",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
-		//				"failover", nil, nil, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "ingress-with-chain-and-failover-to-cluster-peer",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
-		//				"failover-to-cluster-peer", nil, nil, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "ingress-with-tcp-chain-failover-through-remote-gateway",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
-		//				"failover-through-remote-gateway", nil, nil, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "ingress-with-tcp-chain-failover-through-remote-gateway-triggered",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
-		//				"failover-through-remote-gateway-triggered", nil, nil, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "ingress-with-tcp-chain-double-failover-through-remote-gateway",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
-		//				"failover-through-double-remote-gateway", nil, nil, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "ingress-with-tcp-chain-double-failover-through-remote-gateway-triggered",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
-		//				"failover-through-double-remote-gateway-triggered", nil, nil, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "ingress-with-tcp-chain-failover-through-local-gateway",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
-		//				"failover-through-local-gateway", nil, nil, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "ingress-with-tcp-chain-failover-through-local-gateway-triggered",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
-		//				"failover-through-local-gateway-triggered", nil, nil, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "ingress-with-tcp-chain-double-failover-through-local-gateway",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
-		//				"failover-through-double-local-gateway", nil, nil, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "ingress-with-tcp-chain-double-failover-through-local-gateway-triggered",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
-		//				"failover-through-double-local-gateway-triggered", nil, nil, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "ingress-splitter-with-resolver-redirect",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotIngressGateway(t, true, "http",
-		//				"splitter-with-resolver-redirect-multidc", nil, nil, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "ingress-lb-in-resolver",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotIngressGateway(t, true, "http",
-		//				"lb-resolver", nil, nil, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "terminating-gateway",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotTerminatingGateway(t, true, nil, nil)
-		//		},
-		//	},
-		//	{
-		//		name: "terminating-gateway-no-services",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotTerminatingGateway(t, false, nil, nil)
-		//		},
-		//	},
-		//	{
-		//		name:   "terminating-gateway-service-subsets",
-		//		create: proxycfg.TestConfigSnapshotTerminatingGatewayServiceSubsetsWebAndCache,
-		//	},
-		//	{
-		//		name:   "terminating-gateway-hostname-service-subsets",
-		//		create: proxycfg.TestConfigSnapshotTerminatingGatewayHostnameSubsets,
-		//	},
-		//	{
-		//		name:   "terminating-gateway-sni",
-		//		create: proxycfg.TestConfigSnapshotTerminatingGatewaySNI,
-		//	},
-		//	{
-		//		name:   "terminating-gateway-http2-upstream",
-		//		create: proxycfg.TestConfigSnapshotTerminatingGatewayHTTP2,
-		//	},
-		//	{
-		//		name:   "terminating-gateway-http2-upstream-subsets",
-		//		create: proxycfg.TestConfigSnapshotTerminatingGatewaySubsetsHTTP2,
-		//	},
-		//	{
-		//		name:   "terminating-gateway-ignore-extra-resolvers",
-		//		create: proxycfg.TestConfigSnapshotTerminatingGatewayIgnoreExtraResolvers,
-		//	},
-		//	{
-		//		name:   "terminating-gateway-lb-config",
-		//		create: proxycfg.TestConfigSnapshotTerminatingGatewayLBConfigNoHashPolicies,
-		//	},
-		//	{
-		//		name: "terminating-gateway-tcp-keepalives",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotTerminatingGateway(t, true, func(ns *structs.NodeService) {
-		//				if ns.Proxy.Config == nil {
-		//					ns.Proxy.Config = map[string]interface{}{}
-		//				}
-		//				ns.Proxy.Config["envoy_gateway_remote_tcp_enable_keepalive"] = true
-		//				ns.Proxy.Config["envoy_gateway_remote_tcp_keepalive_time"] = 133
-		//				ns.Proxy.Config["envoy_gateway_remote_tcp_keepalive_interval"] = 27
-		//				ns.Proxy.Config["envoy_gateway_remote_tcp_keepalive_probes"] = 5
-		//			}, nil)
-		//		},
-		//	},
-		//	{
-		//		name:   "ingress-multiple-listeners-duplicate-service",
-		//		create: proxycfg.TestConfigSnapshotIngress_MultipleListenersDuplicateService,
-		//	},
-		//	{
-		//		name:   "transparent-proxy-catalog-destinations-only",
-		//		create: proxycfg.TestConfigSnapshotTransparentProxyCatalogDestinationsOnly,
-		//	},
-		//	{
-		//		name:   "transparent-proxy-dial-instances-directly",
-		//		create: proxycfg.TestConfigSnapshotTransparentProxyDialDirectly,
-		//	},
+		{
+			name: "mesh-gateway",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotMeshGateway(t, "default", nil, nil)
+			},
+		},
+		{
+			name: "mesh-gateway-using-federation-states",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotMeshGateway(t, "federation-states", nil, nil)
+			},
+		},
+		{
+			name: "mesh-gateway-using-federation-control-plane",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotMeshGateway(t, "mesh-gateway-federation", nil, nil)
+			},
+		},
+		{
+			name: "mesh-gateway-no-services",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotMeshGateway(t, "no-services", nil, nil)
+			},
+		},
+		{
+			name: "mesh-gateway-service-subsets",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotMeshGateway(t, "service-subsets", nil, nil)
+			},
+		},
+		{
+			name: "mesh-gateway-ignore-extra-resolvers",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotMeshGateway(t, "ignore-extra-resolvers", nil, nil)
+			},
+		},
+		{
+			name: "mesh-gateway-service-timeouts",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotMeshGateway(t, "service-timeouts", nil, nil)
+			},
+		},
+		{
+			name: "mesh-gateway-non-hash-lb-injected",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotMeshGateway(t, "non-hash-lb-injected", nil, nil)
+			},
+		},
+		{
+			name: "mesh-gateway-hash-lb-ignored",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotMeshGateway(t, "hash-lb-ignored", nil, nil)
+			},
+		},
+		{
+			name: "mesh-gateway-tcp-keepalives",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotMeshGateway(t, "default", func(ns *structs.NodeService) {
+					ns.Proxy.Config["envoy_gateway_remote_tcp_enable_keepalive"] = true
+					ns.Proxy.Config["envoy_gateway_remote_tcp_keepalive_time"] = 120
+					ns.Proxy.Config["envoy_gateway_remote_tcp_keepalive_interval"] = 60
+					ns.Proxy.Config["envoy_gateway_remote_tcp_keepalive_probes"] = 7
+				}, nil)
+			},
+		},
+		{
+			name: "ingress-gateway",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
+					"default", nil, nil, nil)
+			},
+		},
+		{
+			name: "ingress-gateway-nil-config-entry",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotIngressGateway_NilConfigEntry(t)
+			},
+		},
+		{
+			name: "ingress-gateway-with-tls-outgoing-min-version",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp", "default", nil, nil, []proxycfg.UpdateEvent{
+					{
+						CorrelationID: "mesh",
+						Result: &structs.ConfigEntryResponse{
+							Entry: &structs.MeshConfigEntry{
+								TLS: &structs.MeshTLSConfig{
+									Outgoing: &structs.MeshDirectionalTLSConfig{
+										TLSMinVersion: types.TLSv1_3,
+									},
+								},
+							},
+						},
+					},
+				})
+			},
+		},
+		{
+			name: "ingress-gateway-with-tls-outgoing-max-version",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp", "default", nil, nil, []proxycfg.UpdateEvent{
+					{
+						CorrelationID: "mesh",
+						Result: &structs.ConfigEntryResponse{
+							Entry: &structs.MeshConfigEntry{
+								TLS: &structs.MeshTLSConfig{
+									Outgoing: &structs.MeshDirectionalTLSConfig{
+										TLSMaxVersion: types.TLSv1_2,
+									},
+								},
+							},
+						},
+					},
+				})
+			},
+		},
+		{
+			name: "ingress-gateway-with-tls-outgoing-cipher-suites",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp", "default", nil, nil, []proxycfg.UpdateEvent{
+					{
+						CorrelationID: "mesh",
+						Result: &structs.ConfigEntryResponse{
+							Entry: &structs.MeshConfigEntry{
+								TLS: &structs.MeshTLSConfig{
+									Outgoing: &structs.MeshDirectionalTLSConfig{
+										CipherSuites: []types.TLSCipherSuite{
+											types.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
+											types.TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256,
+										},
+									},
+								},
+							},
+						},
+					},
+				})
+			},
+		},
+		{
+			name: "ingress-gateway-no-services",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotIngressGateway(t, false, "tcp",
+					"default", nil, nil, nil)
+			},
+		},
+		{
+			name: "ingress-with-chain",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
+					"simple", nil, nil, nil)
+			},
+		},
+		{
+			name: "ingress-with-service-max-connections",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
+					"simple", nil,
+					func(entry *structs.IngressGatewayConfigEntry) {
+						entry.Listeners[0].Services[0].MaxConnections = 4096
+					}, nil)
+			},
+		},
+		{
+			name: "ingress-with-defaults-service-max-connections",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
+					"simple", nil,
+					func(entry *structs.IngressGatewayConfigEntry) {
+						entry.Defaults = &structs.IngressServiceConfig{
+							MaxConnections:        2048,
+							MaxPendingRequests:    512,
+							MaxConcurrentRequests: 4096,
+						}
+					}, nil)
+			},
+		},
+		{
+			name: "ingress-with-overwrite-defaults-service-max-connections",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
+					"simple", nil,
+					func(entry *structs.IngressGatewayConfigEntry) {
+						entry.Defaults = &structs.IngressServiceConfig{
+							MaxConnections:     2048,
+							MaxPendingRequests: 512,
+						}
+						entry.Listeners[0].Services[0].MaxConnections = 4096
+						entry.Listeners[0].Services[0].MaxPendingRequests = 2048
+					}, nil)
+			},
+		},
+		{
+			name: "ingress-with-service-passive-health-check",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
+					"simple", nil,
+					func(entry *structs.IngressGatewayConfigEntry) {
+						entry.Listeners[0].Services[0].MaxConnections = 4096
+						entry.Listeners[0].Services[0].PassiveHealthCheck = &structs.PassiveHealthCheck{
+							Interval:           5000000000,
+							MaxFailures:        10,
+							MaxEjectionPercent: uint32ptr(90),
+						}
+					}, nil)
+			},
+		},
+		{
+			name: "ingress-with-defaults-passive-health-check",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
+					"simple", nil,
+					func(entry *structs.IngressGatewayConfigEntry) {
+						enforcingConsecutive5xx := uint32(80)
+						entry.Defaults = &structs.IngressServiceConfig{
+							MaxConnections:        2048,
+							MaxPendingRequests:    512,
+							MaxConcurrentRequests: 4096,
+							PassiveHealthCheck: &structs.PassiveHealthCheck{
+								Interval:                5000000000,
+								MaxFailures:             10,
+								EnforcingConsecutive5xx: &enforcingConsecutive5xx,
+								MaxEjectionPercent:      uint32ptr(90),
+							},
+						}
+					}, nil)
+			},
+		},
+		{
+			name: "ingress-with-overwrite-defaults-passive-health-check",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
+					"simple", nil,
+					func(entry *structs.IngressGatewayConfigEntry) {
+						defaultEnforcingConsecutive5xx := uint32(80)
+						entry.Defaults = &structs.IngressServiceConfig{
+							MaxConnections:     2048,
+							MaxPendingRequests: 512,
+							PassiveHealthCheck: &structs.PassiveHealthCheck{
+								Interval:                5000000000,
+								EnforcingConsecutive5xx: &defaultEnforcingConsecutive5xx,
+								MaxEjectionPercent:      uint32ptr(80),
+							},
+						}
+						enforcingConsecutive5xx := uint32(50)
+						entry.Listeners[0].Services[0].MaxConnections = 4096
+						entry.Listeners[0].Services[0].MaxPendingRequests = 2048
+						entry.Listeners[0].Services[0].PassiveHealthCheck = &structs.PassiveHealthCheck{
+							Interval:                8000000000,
+							EnforcingConsecutive5xx: &enforcingConsecutive5xx,
+							MaxEjectionPercent:      uint32ptr(90),
+							BaseEjectionTime:        durationPtr(12 * time.Second),
+						}
+					}, nil)
+			},
+		},
+		{
+			name: "ingress-with-chain-external-sni",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
+					"external-sni", nil, nil, nil)
+			},
+		},
+		{
+			name: "ingress-with-chain-and-failover",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
+					"failover", nil, nil, nil)
+			},
+		},
+		{
+			name: "ingress-with-chain-and-failover-to-cluster-peer",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
+					"failover-to-cluster-peer", nil, nil, nil)
+			},
+		},
+		{
+			name: "ingress-with-tcp-chain-failover-through-remote-gateway",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
+					"failover-through-remote-gateway", nil, nil, nil)
+			},
+		},
+		{
+			name: "ingress-with-tcp-chain-failover-through-remote-gateway-triggered",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
+					"failover-through-remote-gateway-triggered", nil, nil, nil)
+			},
+		},
+		{
+			name: "ingress-with-tcp-chain-double-failover-through-remote-gateway",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
+					"failover-through-double-remote-gateway", nil, nil, nil)
+			},
+		},
+		{
+			name: "ingress-with-tcp-chain-double-failover-through-remote-gateway-triggered",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
+					"failover-through-double-remote-gateway-triggered", nil, nil, nil)
+			},
+		},
+		{
+			name: "ingress-with-tcp-chain-failover-through-local-gateway",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
+					"failover-through-local-gateway", nil, nil, nil)
+			},
+		},
+		{
+			name: "ingress-with-tcp-chain-failover-through-local-gateway-triggered",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
+					"failover-through-local-gateway-triggered", nil, nil, nil)
+			},
+		},
+		{
+			name: "ingress-with-tcp-chain-double-failover-through-local-gateway",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
+					"failover-through-double-local-gateway", nil, nil, nil)
+			},
+		},
+		{
+			name: "ingress-with-tcp-chain-double-failover-through-local-gateway-triggered",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
+					"failover-through-double-local-gateway-triggered", nil, nil, nil)
+			},
+		},
+		{
+			name: "ingress-splitter-with-resolver-redirect",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "http",
+					"splitter-with-resolver-redirect-multidc", nil, nil, nil)
+			},
+		},
+		{
+			name: "ingress-lb-in-resolver",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "http",
+					"lb-resolver", nil, nil, nil)
+			},
+		},
+		{
+			name: "terminating-gateway",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotTerminatingGateway(t, true, nil, nil)
+			},
+		},
+		{
+			name: "terminating-gateway-no-services",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotTerminatingGateway(t, false, nil, nil)
+			},
+		},
+		{
+			name:   "terminating-gateway-service-subsets",
+			create: proxycfg.TestConfigSnapshotTerminatingGatewayServiceSubsetsWebAndCache,
+		},
+		{
+			name:   "terminating-gateway-hostname-service-subsets",
+			create: proxycfg.TestConfigSnapshotTerminatingGatewayHostnameSubsets,
+		},
+		{
+			name:   "terminating-gateway-sni",
+			create: proxycfg.TestConfigSnapshotTerminatingGatewaySNI,
+		},
+		{
+			name:   "terminating-gateway-http2-upstream",
+			create: proxycfg.TestConfigSnapshotTerminatingGatewayHTTP2,
+		},
+		{
+			name:   "terminating-gateway-http2-upstream-subsets",
+			create: proxycfg.TestConfigSnapshotTerminatingGatewaySubsetsHTTP2,
+		},
+		{
+			name:   "terminating-gateway-ignore-extra-resolvers",
+			create: proxycfg.TestConfigSnapshotTerminatingGatewayIgnoreExtraResolvers,
+		},
+		{
+			name:   "terminating-gateway-lb-config",
+			create: proxycfg.TestConfigSnapshotTerminatingGatewayLBConfigNoHashPolicies,
+		},
+		{
+			name: "terminating-gateway-tcp-keepalives",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotTerminatingGateway(t, true, func(ns *structs.NodeService) {
+					if ns.Proxy.Config == nil {
+						ns.Proxy.Config = map[string]interface{}{}
+					}
+					ns.Proxy.Config["envoy_gateway_remote_tcp_enable_keepalive"] = true
+					ns.Proxy.Config["envoy_gateway_remote_tcp_keepalive_time"] = 133
+					ns.Proxy.Config["envoy_gateway_remote_tcp_keepalive_interval"] = 27
+					ns.Proxy.Config["envoy_gateway_remote_tcp_keepalive_probes"] = 5
+				}, nil)
+			},
+		},
+		{
+			name:   "ingress-multiple-listeners-duplicate-service",
+			create: proxycfg.TestConfigSnapshotIngress_MultipleListenersDuplicateService,
+		},
+		{
+			name:   "transparent-proxy-catalog-destinations-only",
+			create: proxycfg.TestConfigSnapshotTransparentProxyCatalogDestinationsOnly,
+		},
+		{
+			name:   "transparent-proxy-dial-instances-directly",
+			create: proxycfg.TestConfigSnapshotTransparentProxyDialDirectly,
+		},
 	}
 
-	//tests = append(tests, makeClusterDiscoChainTests(false)...)
+	tests = append(tests, makeClusterDiscoChainTests(false)...)
 
 	latestEnvoyVersion := xdscommon.EnvoyVersions[0]
 	for _, envoyVersion := range xdscommon.EnvoyVersions {
