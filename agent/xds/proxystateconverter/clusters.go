@@ -543,6 +543,9 @@ func (s *Converter) makeUpstreamClusterForPreparedQuery(upstream structs.Upstrea
 								// Having an empty config enables outlier detection with default config.
 								OutlierDetection:      makeOutlierDetection(cfg.PassiveHealthCheck, nil, true),
 								DisablePanicThreshold: true,
+								CircuitBreakers: &pbmesh.CircuitBreakers{
+									UpstreamLimits: makeUpstreamLimitsIfNeeded(cfg.Limits),
+								},
 							},
 						},
 					},
@@ -646,7 +649,7 @@ func (s *Converter) createOutboundMeshMTLS(cfgSnap *proxycfg.ConfigSnapshot, uid
 		Cert: cfgSnap.Leaf().CertPEM,
 		Key:  cfgSnap.Leaf().PrivateKeyPEM,
 	}
-	ts.TlsParameters = makeTLSParametersFromProxyTLSConfig(cfgSnap.MeshConfigTLSIncoming())
+	ts.TlsParameters = makeTLSParametersFromProxyTLSConfig(cfgSnap.MeshConfigTLSOutgoing())
 	ts.AlpnProtocols = getAlpnProtocols(cfg.Protocol)
 
 	return ts, nil
@@ -949,7 +952,7 @@ func makeUpstreamLimitsIfNeeded(limits *structs.UpstreamLimits) *pbmesh.Upstream
 		upstreamLimits.MaxPendingRequests = response.MakeUint32Value(*limits.MaxPendingRequests)
 	}
 	if limits.MaxConcurrentRequests != nil {
-		upstreamLimits.MaxPendingRequests = response.MakeUint32Value(*limits.MaxConcurrentRequests)
+		upstreamLimits.MaxConcurrentRequests = response.MakeUint32Value(*limits.MaxConcurrentRequests)
 	}
 
 	return upstreamLimits
