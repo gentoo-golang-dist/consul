@@ -243,14 +243,6 @@ func (s *Converter) makePassthroughClusters(cfgSnap *proxycfg.ConfigSnapshot) ([
 				},
 			},
 		})
-		//clusters = append(clusters, &envoy_cluster_v3.Cluster{
-		//	Name: naming.OriginalDestinationClusterName,
-		//	ClusterDiscoveryType: &envoy_cluster_v3.Cluster_Type{
-		//		Type: envoy_cluster_v3.Cluster_ORIGINAL_DST,
-		//	},
-		//	LbPolicy:       envoy_cluster_v3.Cluster_CLUSTER_PROVIDED,
-		//	ConnectTimeout: durationpb.New(5 * time.Second),
-		//})
 	}
 
 	for uid, chain := range cfgSnap.ConnectProxy.DiscoveryChain {
@@ -283,12 +275,6 @@ func (s *Converter) makePassthroughClusters(cfgSnap *proxycfg.ConfigSnapshot) ([
 						},
 					},
 				},
-				// TODO(JM):  Implement these in xds2 with assumptions based on
-				// pass through
-				//ClusterDiscoveryType: &envoy_cluster_v3.Cluster_Type{
-				//	Type: envoy_cluster_v3.Cluster_ORIGINAL_DST,
-				//},
-				//LbPolicy: envoy_cluster_v3.Cluster_CLUSTER_PROVIDED,
 			}
 
 			if discoTarget, ok := chain.Targets[targetID]; ok && discoTarget.ConnectTimeout > 0 {

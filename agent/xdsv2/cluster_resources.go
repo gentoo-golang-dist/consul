@@ -123,39 +123,58 @@ func (pr *ProxyResources) makeEnvoyCluster(cluster *pbmesh.Cluster, endpoints []
 		AltStatName:                   cluster.GetAltStatName(),
 		TypedExtensionProtocolOptions: protocolOptions,
 	}
-	if clusterDiscoveryType.Type == envoy_cluster_v3.Cluster_STATIC {
-		staticConfig := cluster.GetEndpointGroup().GetStatic().GetConfig()
-		envoyCluster.LoadAssignment = makeEnvoyClusterLoadAssignment(cluster.GetName(), endpoints)
-		envoyCluster.ConnectTimeout = staticConfig.GetConnectTimeout()
-		envoyCluster.CircuitBreakers = getEnvoyCircuitBreakers(staticConfig.GetCircuitBreakers())
-	} else if clusterDiscoveryType.Type == envoy_cluster_v3.Cluster_EDS {
-		dynamic := cluster.GetEndpointGroup().GetDynamic()
-		dynamicConfig := dynamic.GetConfig()
-		envoyCluster.ConnectTimeout = cluster.GetEndpointGroup().GetDynamic().GetConfig().GetConnectTimeout()
-		envoyCluster.EdsClusterConfig = &envoy_cluster_v3.Cluster_EdsClusterConfig{
-			EdsConfig: &envoy_core_v3.ConfigSource{
-				ResourceApiVersion: envoy_core_v3.ApiVersion_V3,
-				ConfigSourceSpecifier: &envoy_core_v3.ConfigSource_Ads{
-					Ads: &envoy_core_v3.AggregatedConfigSource{},
-				},
-			},
+	switch clusterDiscoveryType.Type {
+	case envoy_cluster_v3.Cluster_STATIC:
+		{
+			staticConfig := cluster.GetEndpointGroup().GetStatic().GetConfig()
+			envoyCluster.LoadAssignment = makeEnvoyClusterLoadAssignment(cluster.GetName(), endpoints)
+			envoyCluster.ConnectTimeout = staticConfig.GetConnectTimeout()
+			envoyCluster.CircuitBreakers = getEnvoyCircuitBreakers(staticConfig.GetCircuitBreakers())
 		}
-		if !dynamicConfig.DisablePanicThreshold {
-			envoyCluster.CommonLbConfig = &envoy_cluster_v3.Cluster_CommonLbConfig{
-				HealthyPanicThreshold: &envoy_type_v3.Percent{
-					Value: 0, // disable panic threshold
+	case envoy_cluster_v3.Cluster_EDS:
+		{
+			dynamic := cluster.GetEndpointGroup().GetDynamic()
+			dynamicConfig := dynamic.GetConfig()
+			envoyCluster.ConnectTimeout = dynamicConfig.GetConnectTimeout()
+			envoyCluster.EdsClusterConfig = &envoy_cluster_v3.Cluster_EdsClusterConfig{
+				EdsConfig: &envoy_core_v3.ConfigSource{
+					ResourceApiVersion: envoy_core_v3.ApiVersion_V3,
+					ConfigSourceSpecifier: &envoy_core_v3.ConfigSource_Ads{
+						Ads: &envoy_core_v3.AggregatedConfigSource{},
+					},
 				},
 			}
+			if !dynamicConfig.DisablePanicThreshold {
+				envoyCluster.CommonLbConfig = &envoy_cluster_v3.Cluster_CommonLbConfig{
+					HealthyPanicThreshold: &envoy_type_v3.Percent{
+						Value: 0, // disable panic threshold
+					},
+				}
+			}
+			ts, err := pr.makeEnvoyTransportSocket(dynamic.OutboundTls)
+			if err != nil {
+				return nil, err
+			}
+			envoyCluster.TransportSocket = ts
+			envoyCluster.CircuitBreakers = getEnvoyCircuitBreakers(dynamicConfig.GetCircuitBreakers())
+			envoyCluster.OutlierDetection = getEnvoyOutlierDetection(dynamicConfig.GetOutlierDetection())
 		}
-		ts, err := pr.makeEnvoyTransportSocket(dynamic.OutboundTls)
-		if err != nil {
-			return nil, err
+	case envoy_cluster_v3.Cluster_ORIGINAL_DST:
+		{
+			pt := cluster.GetEndpointGroup().GetPassthrough()
+			ptConfig := pt.GetConfig()
+			envoyCluster.ConnectTimeout = ptConfig.GetConnectTimeout()
+			envoyCluster.ClusterDiscoveryType = &envoy_cluster_v3.Cluster_Type{
+				Type: envoy_cluster_v3.Cluster_ORIGINAL_DST,
+			}
+			envoyCluster.LbPolicy = envoy_cluster_v3.Cluster_CLUSTER_PROVIDED
+			ts, err := pr.makeEnvoyTransportSocket(pt.OutboundTls)
+			if err != nil {
+				return nil, err
+			}
+			envoyCluster.TransportSocket = ts
 		}
-		envoyCluster.TransportSocket = ts
-		envoyCluster.CircuitBreakers = getEnvoyCircuitBreakers(dynamicConfig.GetCircuitBreakers())
-		envoyCluster.OutlierDetection = getEnvoyOutlierDetection(dynamicConfig.GetOutlierDetection())
 	}
-
 	return envoyCluster, nil
 }
 

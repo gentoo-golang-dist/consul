@@ -64,12 +64,17 @@ func makeClusterDiscoChainTests(enterprise bool) []clusterTestCase {
 						})
 				}, nil)
 			},
+			// TODO(jm): requires custom cluster work
+			//alsoRunTestForV2: true,
 		},
 		{
 			name: "connect-proxy-with-chain",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "simple", enterprise, nil, nil)
 			},
+			alsoRunTestForV2: true,
+			// TODO(jm): requires routes work
+			//alsoRunTestForV2: true,
 		},
 		{
 			name: "connect-proxy-with-chain-http2",
@@ -78,84 +83,113 @@ func makeClusterDiscoChainTests(enterprise bool) []clusterTestCase {
 					ns.Proxy.Upstreams[0].Config["protocol"] = "http2"
 				}, nil)
 			},
+			alsoRunTestForV2: true,
+			// TODO(jm): requires routes work
+			//alsoRunTestForV2: true,
 		},
 		{
 			name: "connect-proxy-with-chain-external-sni",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "external-sni", enterprise, nil, nil)
 			},
+			// TODO(jm): requires routes work
+			//alsoRunTestForV2: true,
 		},
 		{
 			name: "connect-proxy-with-chain-and-overrides",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "simple-with-overrides", enterprise, nil, nil)
 			},
+			// TODO(jm): requires routes work
+			//alsoRunTestForV2: true,
 		},
 		{
 			name: "connect-proxy-with-chain-and-failover",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "failover", enterprise, nil, nil)
 			},
+			// TODO(jm): requires routes work
+			//alsoRunTestForV2: true,
 		},
 		{
 			name: "connect-proxy-with-tcp-chain-failover-through-remote-gateway",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "failover-through-remote-gateway", enterprise, nil, nil)
 			},
+			// TODO(jm): requires routes work
+			//alsoRunTestForV2: true,
 		},
 		{
 			name: "connect-proxy-with-tcp-chain-failover-through-remote-gateway-triggered",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "failover-through-remote-gateway-triggered", enterprise, nil, nil)
 			},
+			// TODO(jm): requires routes work
+			//alsoRunTestForV2: true,
 		},
 		{
 			name: "connect-proxy-with-tcp-chain-double-failover-through-remote-gateway",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "failover-through-double-remote-gateway", enterprise, nil, nil)
 			},
+			// TODO(jm): requires routes work
+			//alsoRunTestForV2: true,
 		},
 		{
 			name: "connect-proxy-with-tcp-chain-double-failover-through-remote-gateway-triggered",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "failover-through-double-remote-gateway-triggered", enterprise, nil, nil)
 			},
+			// TODO(jm): requires routes work
+			//alsoRunTestForV2: true,
 		},
 		{
 			name: "connect-proxy-with-tcp-chain-failover-through-local-gateway",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "failover-through-local-gateway", enterprise, nil, nil)
 			},
+			// TODO(jm): requires routes work
+			//alsoRunTestForV2: true,
 		},
 		{
 			name: "connect-proxy-with-tcp-chain-failover-through-local-gateway-triggered",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "failover-through-local-gateway-triggered", enterprise, nil, nil)
 			},
+			// TODO(jm): requires routes work
+			//alsoRunTestForV2: true,
 		},
 		{
 			name: "connect-proxy-with-tcp-chain-double-failover-through-local-gateway",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "failover-through-double-local-gateway", enterprise, nil, nil)
 			},
+			// TODO(jm): requires routes work
+			//alsoRunTestForV2: true,
 		},
 		{
 			name: "connect-proxy-with-tcp-chain-double-failover-through-local-gateway-triggered",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "failover-through-double-local-gateway-triggered", enterprise, nil, nil)
 			},
+			// TODO(jm): requires routes work
+			//alsoRunTestForV2: true,
 		},
 		{
 			name: "splitter-with-resolver-redirect",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "splitter-with-resolver-redirect-multidc", enterprise, nil, nil)
 			},
+			// TODO(jm): requires routes work
+			//alsoRunTestForV2: true,
 		},
 		{
 			name: "connect-proxy-lb-in-resolver",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "lb-resolver", enterprise, nil, nil)
 			},
+			// TODO(jm): requires routes work
+			//alsoRunTestForV2: true,
 		},
 	}
 }
@@ -319,6 +353,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 						})
 				}, nil)
 			},
+			// TODO(jm): requires custom cluster work
+			//alsoRunTestForV2: true,
 		},
 		{
 			name: "custom-upstream",
@@ -330,6 +366,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 						})
 				}, nil)
 			},
+			// TODO(jm): requires custom cluster work
+			//alsoRunTestForV2: true,
 		},
 		{
 			name:               "custom-upstream-ignores-tls",
@@ -344,6 +382,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 						})
 				}, nil)
 			},
+			// TODO(jm): requires custom cluster work
+			//alsoRunTestForV2: true,
 		},
 		{
 			name: "custom-upstream-with-prepared-query",
@@ -380,6 +420,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 					}
 				}, nil)
 			},
+			// TODO(jm): requires custom cluster work
+			//alsoRunTestForV2: true,
 		},
 		{
 			name: "custom-timeouts",
@@ -938,12 +980,14 @@ func TestClustersFromSnapshot(t *testing.T) {
 			create: proxycfg.TestConfigSnapshotIngress_MultipleListenersDuplicateService,
 		},
 		{
-			name:   "transparent-proxy-catalog-destinations-only",
-			create: proxycfg.TestConfigSnapshotTransparentProxyCatalogDestinationsOnly,
+			name:             "transparent-proxy-catalog-destinations-only",
+			create:           proxycfg.TestConfigSnapshotTransparentProxyCatalogDestinationsOnly,
+			alsoRunTestForV2: true,
 		},
 		{
-			name:   "transparent-proxy-dial-instances-directly",
-			create: proxycfg.TestConfigSnapshotTransparentProxyDialDirectly,
+			name:             "transparent-proxy-dial-instances-directly",
+			create:           proxycfg.TestConfigSnapshotTransparentProxyDialDirectly,
+			alsoRunTestForV2: true,
 		},
 	}
 
