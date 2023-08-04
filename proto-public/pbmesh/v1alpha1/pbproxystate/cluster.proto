@@ -20,8 +20,10 @@ message Cluster {
   }
   // escape_hatch_cluster_json configures a user configured escape hatch cluster.
   string escape_hatch_cluster_json = 4;
-  // alt_stat_name is the name used for observability in place of cluster name if provided
+  // alt_stat_name is the name used for observability in place of cluster name if provided.
   string alt_stat_name = 5;
+  // protocol is the local path protocol or the service protocol.
+  string protocol = 6;
 }
 
 message FailoverGroup {

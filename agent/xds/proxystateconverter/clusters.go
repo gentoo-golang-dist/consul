@@ -1301,9 +1301,8 @@ func (s *ResourceGenerator) makeUpstreamClustersForDiscoveryChain(
 			if chain.Default {
 				// If you haven't done anything to setup the discovery chain, then
 				// you can use the envoy_cluster_json escape hatch.
-				escapeHatchCluster, err = makeClusterFromUserConfig(rawUpstreamConfig.EnvoyClusterJSON)
-				if err != nil {
-					return nil, err
+				escapeHatchCluster = &pbmesh.Cluster{
+					EscapeHatchClusterJson: rawUpstreamConfig.EnvoyClusterJSON,
 				}
 			} else {
 				s.Logger.Warn("ignoring escape hatch setting, because a discovery chain is configured for",
