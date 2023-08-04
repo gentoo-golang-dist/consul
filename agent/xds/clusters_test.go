@@ -516,43 +516,43 @@ func TestClustersFromSnapshot(t *testing.T) {
 			},
 			alsoRunTestForV2: true,
 		},
-		//{
-		//	name: "downstream-service-with-unix-sockets",
-		//	create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//		return proxycfg.TestConfigSnapshot(t, func(ns *structs.NodeService) {
-		//			ns.Address = ""
-		//			ns.Port = 0
-		//			ns.Proxy.LocalServiceAddress = ""
-		//			ns.Proxy.LocalServicePort = 0
-		//			ns.Proxy.LocalServiceSocketPath = "/tmp/downstream_proxy.sock"
-		//		}, nil)
-		//	},
-		//	alsoRunTestForV2: true,
-		//},
-		//	{
-		//		name: "expose-paths-new-cluster-http2",
-		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-		//			return proxycfg.TestConfigSnapshotExposeConfig(t, func(ns *structs.NodeService) {
-		//				ns.Proxy.Expose.Paths[1] = structs.ExposePath{
-		//					LocalPathPort: 9090,
-		//					Path:          "/grpc.health.v1.Health/Check",
-		//					ListenerPort:  21501,
-		//					Protocol:      "http2",
-		//				}
-		//			})
-		//		},
-		//	    alsoRunTestForV2: true,
-		//	},
-		//	{
-		//		name:   "expose-checks",
-		//		create: proxycfg.TestConfigSnapshotExposeChecks,
-		//	    alsoRunTestForV2: true,
-		//	},
-		//	{
-		//		name:   "expose-paths-grpc-new-cluster-http1",
-		//		create: proxycfg.TestConfigSnapshotGRPCExposeHTTP1,
-		//	    alsoRunTestForV2: true,
-		//	},
+		{
+			name: "downstream-service-with-unix-sockets",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot(t, func(ns *structs.NodeService) {
+					ns.Address = ""
+					ns.Port = 0
+					ns.Proxy.LocalServiceAddress = ""
+					ns.Proxy.LocalServicePort = 0
+					ns.Proxy.LocalServiceSocketPath = "/tmp/downstream_proxy.sock"
+				}, nil)
+			},
+			alsoRunTestForV2: true,
+		},
+		{
+			name: "expose-paths-new-cluster-http2",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshotExposeConfig(t, func(ns *structs.NodeService) {
+					ns.Proxy.Expose.Paths[1] = structs.ExposePath{
+						LocalPathPort: 9090,
+						Path:          "/grpc.health.v1.Health/Check",
+						ListenerPort:  21501,
+						Protocol:      "http2",
+					}
+				})
+			},
+			alsoRunTestForV2: true,
+		},
+		{
+			name:             "expose-checks",
+			create:           proxycfg.TestConfigSnapshotExposeChecks,
+			alsoRunTestForV2: true,
+		},
+		{
+			name:             "expose-paths-grpc-new-cluster-http1",
+			create:           proxycfg.TestConfigSnapshotGRPCExposeHTTP1,
+			alsoRunTestForV2: true,
+		},
 		//	{
 		//		name: "mesh-gateway",
 		//		create: func(t testinf.T) *proxycfg.ConfigSnapshot {
@@ -1011,7 +1011,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 
 					if tt.alsoRunTestForV2 {
 						generator := xdsv2.NewResourceGenerator(testutil.Logger(t))
-						converter := proxystateconverter.NewConverter(testutil.Logger(t), nil)
+
+						converter := proxystateconverter.NewConverter(testutil.Logger(t), &mockCfgFetcher{addressLan: "10.10.10.10"})
 						proxyState, err := converter.ProxyStateFromSnapshot(snap)
 						require.NoError(t, err)
 

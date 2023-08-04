@@ -445,7 +445,6 @@ func (s *Converter) makeAppCluster(cfgSnap *proxycfg.ConfigSnapshot, name, pathP
 		return makeClusterFromUserConfig(cfg.LocalClusterJSON)
 	}
 
-	//// TODO(JM): Not sure how to attach endpoints with a load assignment to a cluster
 	var endpoint *pbmesh.Endpoint
 	if cfgSnap.Proxy.LocalServiceSocketPath != "" {
 		endpoint = makeUnixSocketEndpoint(cfgSnap.Proxy.LocalServiceSocketPath)
@@ -474,19 +473,12 @@ func (s *Converter) makeAppCluster(cfgSnap *proxycfg.ConfigSnapshot, name, pathP
 			},
 		},
 	}
-
-	// TODO(jm): need a way to store "is http2 or grpc" on cluster
-	// TODO(jm): fake log line below to get rid of
-	s.Logger.Info(fmt.Sprintf("%s:%d", pathProtocol, port))
-	//protocol := pathProtocol
-	//if protocol == "" {
-	//	protocol = cfg.Protocol
-	//}
-	//if protocol == "http2" || protocol == "grpc" {
-	//	if err := s.setHttp2ProtocolOptions(c); err != nil {
-	//		return c, err
-	//	}
-	//}
+	s.proxyState.ProtoMessage()
+	protocol := pathProtocol
+	if protocol == "" {
+		protocol = cfg.Protocol
+	}
+	c.Protocol = protocol
 	if cfg.MaxInboundConnections > 0 {
 		c.GetEndpointGroup().GetStatic().GetConfig().
 			CircuitBreakers = &pbmesh.CircuitBreakers{
@@ -532,7 +524,8 @@ func (s *Converter) makeUpstreamClusterForPreparedQuery(upstream structs.Upstrea
 
 	if c == nil {
 		c = &pbmesh.Cluster{
-			Name: sni,
+			Name:     sni,
+			Protocol: cfg.Protocol,
 			Group: &pbmesh.Cluster_EndpointGroup{
 				EndpointGroup: &pbmesh.EndpointGroup{
 					Group: &pbmesh.EndpointGroup_Dynamic{
@@ -552,12 +545,6 @@ func (s *Converter) makeUpstreamClusterForPreparedQuery(upstream structs.Upstrea
 				},
 			},
 		}
-		// TODO(jm): add this in
-		//if cfg.Protocol == "http2" || cfg.Protocol == "grpc" {
-		//	if err := s.setHttp2ProtocolOptions(c); err != nil {
-		//		return c, err
-		//	}
-		//}
 	}
 
 	endpoints := cfgSnap.ConnectProxy.PreparedQueryEndpoints[uid]
@@ -696,9 +683,8 @@ func (s *Converter) makeUpstreamClustersForDiscoveryChain(
 			if chain.Default {
 				// If you haven't done anything to setup the discovery chain, then
 				// you can use the envoy_cluster_json escape hatch.
-				escapeHatchCluster, err = makeClusterFromUserConfig(rawUpstreamConfig.EnvoyClusterJSON)
-				if err != nil {
-					return nil, err
+				escapeHatchCluster = &pbmesh.Cluster{
+					EscapeHatchClusterJson: rawUpstreamConfig.EnvoyClusterJSON,
 				}
 			} else {
 				s.Logger.Warn("ignoring escape hatch setting, because a discovery chain is configured for",
@@ -746,48 +732,49 @@ func (s *Converter) makeUpstreamClustersForDiscoveryChain(
 		}
 
 		// TODO(proxystate): Failover clusters will be added in the future.
-		//var failoverClusterNames []string
-		//if mappedTargets.failover {
-		//	for _, targetGroup := range targetGroups {
-		//		failoverClusterNames = append(failoverClusterNames, targetGroup.ClusterName)
-		//	}
-		//
-		//	//aggregateClusterConfig, err := anypb.New(&envoy_aggregate_cluster_v3.ClusterConfig{
-		//	//	Clusters: failoverClusterNames,
-		//	//})
-		//	if err != nil {
-		//		return nil, fmt.Errorf("failed to construct the aggregate cluster %q: %v", mappedTargets.baseClusterName, err)
-		//	}
-		//
-		//	c := &pbmesh.Cluster{
-		//		Name:        mappedTargets.baseClusterName,
-		//		AltStatName: mappedTargets.baseClusterName,
-		//		Group: &pbmesh.Cluster_FailoverGroup{
-		//			FailoverGroup: &pbmesh.FailoverGroup{
-		//				Config: &pbmesh.FailoverGroupConfig{
-		//					ConnectTimeout: durationpb.New(node.Resolver.ConnectTimeout),
-		//				},
-		//			},
-		//		},
-		//		// TODO(JM): map LbPolicy in xds2
-		//		//LbPolicy: pbmesh.Cluster_CLUSTER_PROVIDED,
-		//		// TODO(JM): configure failover targets
-		//		//ClusterDiscoveryType: &envoy_cluster_v3.Cluster_ClusterType{
-		//		//	ClusterType: &envoy_cluster_v3.Cluster_CustomClusterType{
-		//		//		Name:        "envoy.clusters.aggregate",
-		//		//		TypedConfig: aggregateClusterConfig,
-		//		//	},
-		//		//},
-		//	}
-		//
-		//	out = append(out, c)
-		//}
+		var failoverClusterNames []string
+		if mappedTargets.failover {
+			for _, targetGroup := range targetGroups {
+				failoverClusterNames = append(failoverClusterNames, targetGroup.ClusterName)
+			}
+
+			//aggregateClusterConfig, err := anypb.New(&envoy_aggregate_cluster_v3.ClusterConfig{
+			//	Clusters: failoverClusterNames,
+			//})
+			if err != nil {
+				return nil, fmt.Errorf("failed to construct the aggregate cluster %q: %v", mappedTargets.baseClusterName, err)
+			}
+
+			c := &pbmesh.Cluster{
+				Name:        mappedTargets.baseClusterName,
+				AltStatName: mappedTargets.baseClusterName,
+				Group: &pbmesh.Cluster_FailoverGroup{
+					FailoverGroup: &pbmesh.FailoverGroup{
+						Config: &pbmesh.FailoverGroupConfig{
+							ConnectTimeout: durationpb.New(node.Resolver.ConnectTimeout),
+						},
+					},
+				},
+				// TODO(JM): map LbPolicy in xds2
+				//LbPolicy: pbmesh.Cluster_CLUSTER_PROVIDED,
+				// TODO(JM): configure failover targets
+				//ClusterDiscoveryType: &envoy_cluster_v3.Cluster_ClusterType{
+				//	ClusterType: &envoy_cluster_v3.Cluster_CustomClusterType{
+				//		Name:        "envoy.clusters.aggregate",
+				//		TypedConfig: aggregateClusterConfig,
+				//	},
+				//},
+			}
+
+			out = append(out, c)
+		}
 
 		// Construct the target clusters.
 		for _, groupedTarget := range targetGroups {
 			s.Logger.Debug("generating cluster for", "cluster", groupedTarget.ClusterName)
 			c := &pbmesh.Cluster{
 				Name:        groupedTarget.ClusterName,
+				Protocol:    upstreamConfig.Protocol,
 				AltStatName: groupedTarget.ClusterName,
 				Group: &pbmesh.Cluster_EndpointGroup{
 					EndpointGroup: &pbmesh.EndpointGroup{
@@ -818,13 +805,6 @@ func (s *Converter) makeUpstreamClustersForDiscoveryChain(
 			//	return nil, fmt.Errorf("failed to apply load balancer configuration to cluster %q: %v", groupedTarget.ClusterName, err)
 			//}
 
-			// TODO(jm): need a way to store "is http2 or grpc" on cluster
-			//if upstreamConfig.Protocol == "http2" || upstreamConfig.Protocol == "grpc" {
-			//	if err := s.setHttp2ProtocolOptions(c); err != nil {
-			//		return nil, err
-			//	}
-			//}
-
 			switch len(groupedTarget.Targets) {
 			case 0:
 				continue
@@ -834,8 +814,6 @@ func (s *Converter) makeUpstreamClustersForDiscoveryChain(
 				return nil, fmt.Errorf("cannot have more than one target")
 			}
 
-			// TODO(jm) account for this in xdsv2
-			//if targetInfo := groupedTarget.Targets[0]; targetInfo.TLSContext != nil {
 			sni := connect.ServiceSNI(
 				uid.Name, "", uid.NamespaceOrDefault(), uid.PartitionOrDefault(), cfgSnap.Datacenter, cfgSnap.Roots.TrustDomain)
 
@@ -844,23 +822,23 @@ func (s *Converter) makeUpstreamClustersForDiscoveryChain(
 				return nil, err
 			}
 			c.GetEndpointGroup().GetDynamic().OutboundTls = transportSocket
-			//}
 
 			out = append(out, c)
 		}
 	}
 
 	if escapeHatchCluster != nil {
-		if len(out) != 1 {
-			return nil, fmt.Errorf("cannot inject escape hatch cluster when discovery chain had no nodes")
-		}
-		defaultCluster := out[0]
-
-		// Overlay what the user provided.
-		escapeHatchCluster.GetEndpointGroup().GetDynamic().OutboundTls.ConnectionTls =
-			defaultCluster.GetEndpointGroup().GetDynamic().OutboundTls.ConnectionTls
-
-		out = []*pbmesh.Cluster{escapeHatchCluster}
+		// TODO(jm): add this in
+		//	if len(out) != 1 {
+		//		return nil, fmt.Errorf("cannot inject escape hatch cluster when discovery chain had no nodes")
+		//	}
+		//	defaultCluster := out[0]
+		//
+		//	// Overlay what the user provided.
+		//	escapeHatchCluster.GetEndpointGroup().GetDynamic().OutboundTls.ConnectionTls =
+		//		defaultCluster.GetEndpointGroup().GetDynamic().OutboundTls.ConnectionTls
+		//
+		out = append(out, escapeHatchCluster)
 	}
 
 	return out, nil

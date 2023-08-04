@@ -88,8 +88,10 @@ type Cluster struct {
 	Group isCluster_Group `protobuf_oneof:"group"`
 	// escape_hatch_cluster_json configures a user configured escape hatch cluster.
 	EscapeHatchClusterJson string `protobuf:"bytes,4,opt,name=escape_hatch_cluster_json,json=escapeHatchClusterJson,proto3" json:"escape_hatch_cluster_json,omitempty"`
-	// alt_stat_name is the name used for observability in place of cluster name if provided
+	// alt_stat_name is the name used for observability in place of cluster name if provided.
 	AltStatName string `protobuf:"bytes,5,opt,name=alt_stat_name,json=altStatName,proto3" json:"alt_stat_name,omitempty"`
+	// protocol is the local path protocol or the service protocol.
+	Protocol string `protobuf:"bytes,6,opt,name=protocol,proto3" json:"protocol,omitempty"`
 }
 
 func (x *Cluster) Reset() {
@@ -162,6 +164,13 @@ func (x *Cluster) GetEscapeHatchClusterJson() string {
 func (x *Cluster) GetAltStatName() string {
 	if x != nil {
 		return x.AltStatName
+	}
+	return ""
+}
+
+func (x *Cluster) GetProtocol() string {
+	if x != nil {
+		return x.Protocol
 	}
 	return ""
 }
