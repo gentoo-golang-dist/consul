@@ -73,8 +73,6 @@ func makeClusterDiscoChainTests(enterprise bool) []clusterTestCase {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "simple", enterprise, nil, nil)
 			},
 			alsoRunTestForV2: true,
-			// TODO(jm): requires routes work
-			//alsoRunTestForV2: true,
 		},
 		{
 			name: "connect-proxy-with-chain-http2",
@@ -84,15 +82,13 @@ func makeClusterDiscoChainTests(enterprise bool) []clusterTestCase {
 				}, nil)
 			},
 			alsoRunTestForV2: true,
-			// TODO(jm): requires routes work
-			//alsoRunTestForV2: true,
 		},
 		{
 			name: "connect-proxy-with-chain-external-sni",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "external-sni", enterprise, nil, nil)
 			},
-			// TODO(jm): requires routes work
+			//TODO(JM): this requires terminating gateway work
 			//alsoRunTestForV2: true,
 		},
 		{

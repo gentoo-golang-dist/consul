@@ -741,15 +741,6 @@ func (s *Converter) makeUpstreamClustersForDiscoveryChain(
 						},
 					},
 				},
-				// TODO(JM): map LbPolicy in xds2
-				//LbPolicy: pbmesh.Cluster_CLUSTER_PROVIDED,
-				// TODO(JM): configure failover targets
-				//ClusterDiscoveryType: &envoy_cluster_v3.Cluster_ClusterType{
-				//	ClusterType: &envoy_cluster_v3.Cluster_CustomClusterType{
-				//		Name:        "envoy.clusters.aggregate",
-				//		TypedConfig: aggregateClusterConfig,
-				//	},
-				//},
 			}
 
 			out = append(out, c)
