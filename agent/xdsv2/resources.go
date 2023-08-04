@@ -5,7 +5,6 @@ package xdsv2
 
 import (
 	"fmt"
-
 	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1"
 	"github.com/hashicorp/go-hclog"
 	"google.golang.org/protobuf/proto"
@@ -45,9 +44,27 @@ func (g *ResourceGenerator) AllResourcesFromIR(proxyState *pbmesh.ProxyState) (m
 	return pr.envoyResources, nil
 }
 
+//	func (pr *ProxyResources) getXDSResourcesForType(listenerType string) ([]proto.Message, error) {
+//		var makeResourceFunc func(listenerType string) ([]proto.Message, error)
+//		switch listenerType {
+//		case xdscommon.ListenerType:
+//
+//		}
+//		errs := make([]error, 0)
+//		resources := make([]proto.Message, 0)
+//		for _, l := range pr.proxyState.Listeners {
+//			protoResources, err := pr.makeListener(l)
+//			// TODO: aggregate errors for resource and still return any properly formed listeners.
+//			if err != nil {
+//				errs = append(errs, err)
+//				continue
+//			}
+//			resources = append(resources, protoResources)
+//		}
+//		return resources, errors.NewAggregate(errs)
+//	}
 func (pr *ProxyResources) generateXDSResources() error {
 	listeners := make([]proto.Message, 0)
-	clusters := make([]proto.Message, 0)
 	routes := make([]proto.Message, 0)
 	endpoints := make([]proto.Message, 0)
 
@@ -58,6 +75,11 @@ func (pr *ProxyResources) generateXDSResources() error {
 			return err
 		}
 		listeners = append(listeners, protoListener)
+	}
+
+	clusters, err := pr.makeXDSClusters()
+	if err != nil {
+		return err
 	}
 
 	pr.envoyResources[xdscommon.ListenerType] = listeners
