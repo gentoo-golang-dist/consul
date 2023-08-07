@@ -1013,13 +1013,6 @@ func (x *TrustBundle) GetTrustDomain() string {
 	if x != nil {
 		return x.TrustDomain
 	}
-	return nil
-}
-
-func (x *TrustBundle) GetTrustDomain() string {
-	if x != nil {
-		return x.TrustDomain
-	}
 	return ""
 }
 

@@ -6,8 +6,8 @@ syntax = "proto3";
 package hashicorp.consul.mesh.v1alpha1;
 
 import "pbcatalog/v1alpha1/selector.proto";
-import "pbmesh/v1alpha1/address.proto";
-import "pbmesh/v1alpha1/upstreams_configuration.proto";
+import "pbmesh/v1alpha1/pbproxystate/address.proto";
+import "pbmesh/v1alpha1/pbproxystate/upstreams_configuration.proto";
 import "pbresource/resource.proto";
 
 message Upstreams {
