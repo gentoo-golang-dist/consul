@@ -30,7 +30,7 @@ Options:n
                                  Defaults to "${SOURCE_DIR}"
    
    -b | --branch      BRANCH     Branch to diff against.
-                                 Defaults to origin/master
+                                 Defaults to origin/main
                                  
    -r | --ref         GITREF     Local Git Ref to compare.
                                  Defaults to HEAD.
@@ -327,7 +327,7 @@ function main {
    declare sdir="${SOURCE_DIR}"
    declare ddir=""
    declare localBranch="HEAD"
-   declare branch="origin/master"
+   declare branch="origin/main"
    declare dryrun=0
    declare commit=""
    declare individual=0
