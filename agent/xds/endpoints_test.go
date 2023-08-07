@@ -4,7 +4,9 @@
 package xds
 
 import (
+	"github.com/hashicorp/consul/agent/xds/proxystateconverter"
 	"github.com/hashicorp/consul/agent/xds/response"
+	"github.com/hashicorp/consul/agent/xdsv2"
 	"path/filepath"
 	"sort"
 	"testing"
@@ -245,6 +247,7 @@ type endpointTestCase struct {
 	name               string
 	create             func(t testinf.T) *proxycfg.ConfigSnapshot
 	overrideGoldenName string
+	alsoRunTestForV2   bool
 }
 
 func makeEndpointDiscoChainTests(enterprise bool) []endpointTestCase {
@@ -254,6 +257,7 @@ func makeEndpointDiscoChainTests(enterprise bool) []endpointTestCase {
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "simple", enterprise, nil, nil)
 			},
+			alsoRunTestForV2: true,
 		},
 		{
 			name: "connect-proxy-with-chain-external-sni",
@@ -575,6 +579,39 @@ func TestEndpointsFromSnapshot(t *testing.T) {
 
 						require.JSONEq(t, goldenEnvoy(t, filepath.Join("endpoints", gName), envoyVersion, latestEnvoyVersion, gotJSON), gotJSON)
 					})
+
+					if tt.alsoRunTestForV2 {
+						generator := xdsv2.NewResourceGenerator(testutil.Logger(t))
+
+						converter := proxystateconverter.NewConverter(testutil.Logger(t), &mockCfgFetcher{addressLan: "10.10.10.10"})
+						proxyState, err := converter.ProxyStateFromSnapshot(snap)
+						require.NoError(t, err)
+
+						res, err := generator.AllResourcesFromIR(proxyState)
+						require.NoError(t, err)
+
+						endpoints = res[xdscommon.EndpointType]
+						// The order of listeners returned via LDS isn't relevant, so it's safe
+						// to sort these for the purposes of test comparisons.
+						//sort.Slice(endpoints, func(i, j int) bool {
+						//	return endpoints[i].(*envoy_endpoint_v3.Endpoint).String() < endpoints[j].(*envoy_endpoint_v3.Endpoint).String()
+						//})
+
+						r, err := response.CreateResponse(xdscommon.EndpointType, "00000001", "00000001", endpoints)
+						require.NoError(t, err)
+
+						t.Run("xdsv2", func(t *testing.T) {
+							gotJSON := protoToJSON(t, r)
+
+							gName := tt.name
+							if tt.overrideGoldenName != "" {
+								gName = tt.overrideGoldenName
+							}
+
+							expectedJSON := goldenEnvoy(t, filepath.Join("endpoints", gName), envoyVersion, latestEnvoyVersion, gotJSON)
+							require.JSONEq(t, expectedJSON, gotJSON)
+						})
+					}
 				})
 			}
 		})

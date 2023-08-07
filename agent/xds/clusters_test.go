@@ -1147,7 +1147,7 @@ func TestClustersFromSnapshot(t *testing.T) {
 						r, err := response.CreateResponse(xdscommon.ClusterType, "00000001", "00000001", clusters)
 						require.NoError(t, err)
 
-						t.Run("current-xdsv2", func(t *testing.T) {
+						t.Run("xdsv2", func(t *testing.T) {
 							gotJSON := protoToJSON(t, r)
 
 							gName := tt.name
