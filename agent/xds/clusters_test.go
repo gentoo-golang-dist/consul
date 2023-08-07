@@ -64,8 +64,8 @@ func makeClusterDiscoChainTests(enterprise bool) []clusterTestCase {
 						})
 				}, nil)
 			},
-			// TODO(jm): requires custom cluster work
-			//alsoRunTestForV2: true,
+			// TODO(proxystate): requires custom cluster work
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-with-chain",
@@ -96,96 +96,96 @@ func makeClusterDiscoChainTests(enterprise bool) []clusterTestCase {
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "simple-with-overrides", enterprise, nil, nil)
 			},
-			// TODO(jm): requires routes work
-			//alsoRunTestForV2: true,
+			// TODO(proxystate): requires routes work
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-with-chain-and-failover",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "failover", enterprise, nil, nil)
 			},
-			// TODO(jm): requires routes work
-			//alsoRunTestForV2: true,
+			// TODO(proxystate): requires routes work
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-with-tcp-chain-failover-through-remote-gateway",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "failover-through-remote-gateway", enterprise, nil, nil)
 			},
-			// TODO(jm): requires routes work
-			//alsoRunTestForV2: true,
+			// TODO(proxystate): requires routes work
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-with-tcp-chain-failover-through-remote-gateway-triggered",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "failover-through-remote-gateway-triggered", enterprise, nil, nil)
 			},
-			// TODO(jm): requires routes work
-			//alsoRunTestForV2: true,
+			// TODO(proxystate): requires routes work
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-with-tcp-chain-double-failover-through-remote-gateway",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "failover-through-double-remote-gateway", enterprise, nil, nil)
 			},
-			// TODO(jm): requires routes work
-			//alsoRunTestForV2: true,
+			// TODO(proxystate): requires routes work
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-with-tcp-chain-double-failover-through-remote-gateway-triggered",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "failover-through-double-remote-gateway-triggered", enterprise, nil, nil)
 			},
-			// TODO(jm): requires routes work
-			//alsoRunTestForV2: true,
+			// TODO(proxystate): requires routes work
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-with-tcp-chain-failover-through-local-gateway",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "failover-through-local-gateway", enterprise, nil, nil)
 			},
-			// TODO(jm): requires routes work
-			//alsoRunTestForV2: true,
+			// TODO(proxystate): requires routes work
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-with-tcp-chain-failover-through-local-gateway-triggered",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "failover-through-local-gateway-triggered", enterprise, nil, nil)
 			},
-			// TODO(jm): requires routes work
-			//alsoRunTestForV2: true,
+			// TODO(proxystate): requires routes work
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-with-tcp-chain-double-failover-through-local-gateway",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "failover-through-double-local-gateway", enterprise, nil, nil)
 			},
-			// TODO(jm): requires routes work
-			//alsoRunTestForV2: true,
+			// TODO(proxystate): requires routes work
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-with-tcp-chain-double-failover-through-local-gateway-triggered",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "failover-through-double-local-gateway-triggered", enterprise, nil, nil)
 			},
-			// TODO(jm): requires routes work
-			//alsoRunTestForV2: true,
+			// TODO(proxystate): requires routes work
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "splitter-with-resolver-redirect",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "splitter-with-resolver-redirect-multidc", enterprise, nil, nil)
 			},
-			// TODO(jm): requires routes work
-			//alsoRunTestForV2: true,
+			// TODO(proxystate): requires routes work
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-lb-in-resolver",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "lb-resolver", enterprise, nil, nil)
 			},
-			// TODO(jm): requires routes work
-			//alsoRunTestForV2: true,
+			// TODO(proxystate): requires routes work
+			alsoRunTestForV2: false,
 		},
 	}
 }
@@ -304,6 +304,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 					},
 				})
 			},
+			// TODO(proxystate): jwt work will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-with-jwt-config-entry-with-remote-jwks",
@@ -338,6 +340,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 					},
 				})
 			},
+			// TODO(proxystate): jwt work will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "custom-local-app",
@@ -349,8 +353,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 						})
 				}, nil)
 			},
-			// TODO(jm): requires custom cluster work
-			//alsoRunTestForV2: true,
+			// TODO(proxystate): requires custom cluster work
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "custom-upstream",
@@ -362,8 +366,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 						})
 				}, nil)
 			},
-			// TODO(jm): requires custom cluster work
-			//alsoRunTestForV2: true,
+			// TODO(proxystate): requires custom cluster work
+			alsoRunTestForV2: false,
 		},
 		{
 			name:               "custom-upstream-ignores-tls",
@@ -378,8 +382,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 						})
 				}, nil)
 			},
-			// TODO(jm): requires custom cluster work
-			//alsoRunTestForV2: true,
+			// TODO(proxystate): requires custom cluster work
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "custom-upstream-with-prepared-query",
@@ -416,8 +420,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 					}
 				}, nil)
 			},
-			// TODO(jm): requires custom cluster work
-			//alsoRunTestForV2: true,
+			// TODO(proxystate): requires custom cluster work
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "custom-timeouts",
@@ -576,54 +580,72 @@ func TestClustersFromSnapshot(t *testing.T) {
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotMeshGateway(t, "default", nil, nil)
 			},
+			// TODO(proxystate): mesh gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "mesh-gateway-using-federation-states",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotMeshGateway(t, "federation-states", nil, nil)
 			},
+			// TODO(proxystate): mesh gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "mesh-gateway-using-federation-control-plane",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotMeshGateway(t, "mesh-gateway-federation", nil, nil)
 			},
+			// TODO(proxystate): mesh gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "mesh-gateway-no-services",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotMeshGateway(t, "no-services", nil, nil)
 			},
+			// TODO(proxystate): mesh gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "mesh-gateway-service-subsets",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotMeshGateway(t, "service-subsets", nil, nil)
 			},
+			// TODO(proxystate): mesh gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "mesh-gateway-ignore-extra-resolvers",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotMeshGateway(t, "ignore-extra-resolvers", nil, nil)
 			},
+			// TODO(proxystate): mesh gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "mesh-gateway-service-timeouts",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotMeshGateway(t, "service-timeouts", nil, nil)
 			},
+			// TODO(proxystate): mesh gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "mesh-gateway-non-hash-lb-injected",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotMeshGateway(t, "non-hash-lb-injected", nil, nil)
 			},
+			// TODO(proxystate): mesh gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "mesh-gateway-hash-lb-ignored",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotMeshGateway(t, "hash-lb-ignored", nil, nil)
 			},
+			// TODO(proxystate): mesh gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "mesh-gateway-tcp-keepalives",
@@ -635,6 +657,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 					ns.Proxy.Config["envoy_gateway_remote_tcp_keepalive_probes"] = 7
 				}, nil)
 			},
+			// TODO(proxystate): mesh gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "ingress-gateway",
@@ -642,12 +666,16 @@ func TestClustersFromSnapshot(t *testing.T) {
 				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
 					"default", nil, nil, nil)
 			},
+			// TODO(proxystate): ingress gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "ingress-gateway-nil-config-entry",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotIngressGateway_NilConfigEntry(t)
 			},
+			// TODO(proxystate): ingress gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "ingress-gateway-with-tls-outgoing-min-version",
@@ -667,6 +695,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 					},
 				})
 			},
+			// TODO(proxystate): ingress gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "ingress-gateway-with-tls-outgoing-max-version",
@@ -686,6 +716,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 					},
 				})
 			},
+			// TODO(proxystate): ingress gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "ingress-gateway-with-tls-outgoing-cipher-suites",
@@ -708,6 +740,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 					},
 				})
 			},
+			// TODO(proxystate): ingress gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "ingress-gateway-no-services",
@@ -715,6 +749,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 				return proxycfg.TestConfigSnapshotIngressGateway(t, false, "tcp",
 					"default", nil, nil, nil)
 			},
+			// TODO(proxystate): ingress gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "ingress-with-chain",
@@ -722,6 +758,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
 					"simple", nil, nil, nil)
 			},
+			// TODO(proxystate): ingress gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "ingress-with-service-max-connections",
@@ -732,6 +770,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 						entry.Listeners[0].Services[0].MaxConnections = 4096
 					}, nil)
 			},
+			// TODO(proxystate): ingress gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "ingress-with-defaults-service-max-connections",
@@ -746,6 +786,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 						}
 					}, nil)
 			},
+			// TODO(proxystate): ingress gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "ingress-with-overwrite-defaults-service-max-connections",
@@ -761,6 +803,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 						entry.Listeners[0].Services[0].MaxPendingRequests = 2048
 					}, nil)
 			},
+			// TODO(proxystate): ingress gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "ingress-with-service-passive-health-check",
@@ -776,6 +820,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 						}
 					}, nil)
 			},
+			// TODO(proxystate): ingress gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "ingress-with-defaults-passive-health-check",
@@ -797,6 +843,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 						}
 					}, nil)
 			},
+			// TODO(proxystate): ingress gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "ingress-with-overwrite-defaults-passive-health-check",
@@ -825,6 +873,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 						}
 					}, nil)
 			},
+			// TODO(proxystate): ingress gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "ingress-with-chain-external-sni",
@@ -832,6 +882,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
 					"external-sni", nil, nil, nil)
 			},
+			// TODO(proxystate): ingress gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "ingress-with-chain-and-failover",
@@ -839,6 +891,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
 					"failover", nil, nil, nil)
 			},
+			// TODO(proxystate): ingress gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "ingress-with-chain-and-failover-to-cluster-peer",
@@ -846,6 +900,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
 					"failover-to-cluster-peer", nil, nil, nil)
 			},
+			// TODO(proxystate): ingress gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "ingress-with-tcp-chain-failover-through-remote-gateway",
@@ -853,6 +909,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
 					"failover-through-remote-gateway", nil, nil, nil)
 			},
+			// TODO(proxystate): ingress gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "ingress-with-tcp-chain-failover-through-remote-gateway-triggered",
@@ -860,6 +918,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
 					"failover-through-remote-gateway-triggered", nil, nil, nil)
 			},
+			// TODO(proxystate): ingress gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "ingress-with-tcp-chain-double-failover-through-remote-gateway",
@@ -867,6 +927,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
 					"failover-through-double-remote-gateway", nil, nil, nil)
 			},
+			// TODO(proxystate): ingress gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "ingress-with-tcp-chain-double-failover-through-remote-gateway-triggered",
@@ -874,6 +936,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
 					"failover-through-double-remote-gateway-triggered", nil, nil, nil)
 			},
+			// TODO(proxystate): ingress gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "ingress-with-tcp-chain-failover-through-local-gateway",
@@ -881,6 +945,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
 					"failover-through-local-gateway", nil, nil, nil)
 			},
+			// TODO(proxystate): ingress gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "ingress-with-tcp-chain-failover-through-local-gateway-triggered",
@@ -888,6 +954,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
 					"failover-through-local-gateway-triggered", nil, nil, nil)
 			},
+			// TODO(proxystate): ingress gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "ingress-with-tcp-chain-double-failover-through-local-gateway",
@@ -895,6 +963,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
 					"failover-through-double-local-gateway", nil, nil, nil)
 			},
+			// TODO(proxystate): ingress gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "ingress-with-tcp-chain-double-failover-through-local-gateway-triggered",
@@ -902,6 +972,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "tcp",
 					"failover-through-double-local-gateway-triggered", nil, nil, nil)
 			},
+			// TODO(proxystate): ingress gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "ingress-splitter-with-resolver-redirect",
@@ -909,6 +981,8 @@ func TestClustersFromSnapshot(t *testing.T) {
 				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "http",
 					"splitter-with-resolver-redirect-multidc", nil, nil, nil)
 			},
+			// TODO(proxystate): ingress gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "ingress-lb-in-resolver",
@@ -916,46 +990,66 @@ func TestClustersFromSnapshot(t *testing.T) {
 				return proxycfg.TestConfigSnapshotIngressGateway(t, true, "http",
 					"lb-resolver", nil, nil, nil)
 			},
+			// TODO(proxystate): ingress gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "terminating-gateway",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotTerminatingGateway(t, true, nil, nil)
 			},
+			// TODO(proxystate): terminating gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "terminating-gateway-no-services",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotTerminatingGateway(t, false, nil, nil)
 			},
+			// TODO(proxystate): terminating gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name:   "terminating-gateway-service-subsets",
 			create: proxycfg.TestConfigSnapshotTerminatingGatewayServiceSubsetsWebAndCache,
+			// TODO(proxystate): terminating gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name:   "terminating-gateway-hostname-service-subsets",
 			create: proxycfg.TestConfigSnapshotTerminatingGatewayHostnameSubsets,
+			// TODO(proxystate): terminating gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name:   "terminating-gateway-sni",
 			create: proxycfg.TestConfigSnapshotTerminatingGatewaySNI,
+			// TODO(proxystate): terminating gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name:   "terminating-gateway-http2-upstream",
 			create: proxycfg.TestConfigSnapshotTerminatingGatewayHTTP2,
+			// TODO(proxystate): terminating gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name:   "terminating-gateway-http2-upstream-subsets",
 			create: proxycfg.TestConfigSnapshotTerminatingGatewaySubsetsHTTP2,
+			// TODO(proxystate): terminating gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name:   "terminating-gateway-ignore-extra-resolvers",
 			create: proxycfg.TestConfigSnapshotTerminatingGatewayIgnoreExtraResolvers,
+			// TODO(proxystate): terminating gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name:   "terminating-gateway-lb-config",
 			create: proxycfg.TestConfigSnapshotTerminatingGatewayLBConfigNoHashPolicies,
+			// TODO(proxystate): terminating gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "terminating-gateway-tcp-keepalives",
@@ -970,10 +1064,14 @@ func TestClustersFromSnapshot(t *testing.T) {
 					ns.Proxy.Config["envoy_gateway_remote_tcp_keepalive_probes"] = 5
 				}, nil)
 			},
+			// TODO(proxystate): terminating gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name:   "ingress-multiple-listeners-duplicate-service",
 			create: proxycfg.TestConfigSnapshotIngress_MultipleListenersDuplicateService,
+			// TODO(proxystate): terminating gateway will come at a later time
+			alsoRunTestForV2: false,
 		},
 		{
 			name:             "transparent-proxy-catalog-destinations-only",

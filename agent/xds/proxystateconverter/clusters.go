@@ -465,14 +465,13 @@ func (s *Converter) makeUpstreamClusterForPeerService(
 		err error
 	)
 
-	// TODO(proxystate): IR: escape hatches are not supported
-	//if upstreamConfig.EnvoyClusterJSON != "" {
-	//	c, err = makeClusterFromUserConfig(upstreamConfig.EnvoyClusterJSON)
-	//	if err != nil {
-	//		return c, err
-	//	}
-	//	// In the happy path don't return yet as we need to inject TLS config still.
-	//}
+	if upstreamConfig.EnvoyClusterJSON != "" {
+		c, err = makeClusterFromUserConfig(upstreamConfig.EnvoyClusterJSON)
+		if err != nil {
+			return "", c, e, err
+		}
+		// In the happy path don't return yet as we need to inject TLS config still.
+	}
 
 	upstreamsSnapshot, err := cfgSnap.ToConfigSnapshotUpstreams()
 
@@ -499,13 +498,6 @@ func (s *Converter) makeUpstreamClusterForPeerService(
 	s.Logger.Trace("generating cluster for", "cluster", clusterName)
 	if c == nil {
 		c = &pbmesh.Cluster{}
-
-		// TODO: IR: http2 protocol options not supported
-		//if upstreamConfig.Protocol == "http2" || upstreamConfig.Protocol == "grpc" {
-		//	if err := s.setHttp2ProtocolOptions(c); err != nil {
-		//		return c, err
-		//	}
-		//}
 
 		useEDS := true
 		if _, ok := cfgSnap.ConnectProxy.PeerUpstreamEndpointsUseHostnames[uid]; ok {
@@ -836,16 +828,12 @@ func (s *Converter) makeUpstreamClustersForDiscoveryChain(
 			return nil, err
 		}
 
-		// TODO(proxystate): Failover clusters will be added in the future.
 		var failoverClusterNames []string
 		if mappedTargets.failover {
 			for _, targetGroup := range targetGroups {
 				failoverClusterNames = append(failoverClusterNames, targetGroup.ClusterName)
 			}
 
-			//aggregateClusterConfig, err := anypb.New(&envoy_aggregate_cluster_v3.ClusterConfig{
-			//	Clusters: failoverClusterNames,
-			//})
 			if err != nil {
 				return nil, fmt.Errorf("failed to construct the aggregate cluster %q: %v", mappedTargets.baseClusterName, err)
 			}
@@ -909,8 +897,6 @@ func (s *Converter) makeUpstreamClustersForDiscoveryChain(
 				return nil, fmt.Errorf("cannot have more than one target")
 			}
 
-			//sni := connect.ServiceSNI(
-			//	uid.Name, "", uid.NamespaceOrDefault(), uid.PartitionOrDefault(), cfgSnap.Datacenter, cfgSnap.Roots.TrustDomain)
 			ti := groupedTarget.Targets[0]
 			transportSocket, err := s.createOutboundMeshMTLS(cfgSnap, uid, ti.SpiffeIDs, ti.SNI)
 			if err != nil {
@@ -923,16 +909,15 @@ func (s *Converter) makeUpstreamClustersForDiscoveryChain(
 	}
 
 	if escapeHatchCluster != nil {
-		// TODO(jm): add this in
-		//	if len(out) != 1 {
-		//		return nil, fmt.Errorf("cannot inject escape hatch cluster when discovery chain had no nodes")
-		//	}
-		//	defaultCluster := out[0]
-		//
-		//	// Overlay what the user provided.
-		//	escapeHatchCluster.GetEndpointGroup().GetDynamic().OutboundTls.ConnectionTls =
-		//		defaultCluster.GetEndpointGroup().GetDynamic().OutboundTls.ConnectionTls
-		//
+		if len(out) != 1 {
+			return nil, fmt.Errorf("cannot inject escape hatch cluster when discovery chain had no nodes")
+		}
+		defaultCluster := out[0]
+
+		// Overlay what the user provided.
+		escapeHatchCluster.GetEndpointGroup().GetDynamic().OutboundTls.ConnectionTls =
+			defaultCluster.GetEndpointGroup().GetDynamic().OutboundTls.ConnectionTls
+
 		out = append(out, escapeHatchCluster)
 	}
 
@@ -942,8 +927,6 @@ func (s *Converter) makeUpstreamClustersForDiscoveryChain(
 // TODO(proxystate): Mesh Gateways will be added in the future.
 // Functions to add from agent/xds/clusters.go:
 // func makeExportedUpstreamClustersForMeshGateway
-
-// TODO(jm): use func injectSANMatcher logic in xdsv2.
 
 // makeClusterFromUserConfig returns the listener config decoded from an
 // arbitrary proto3 json format string or an error if it's invalid.
@@ -1040,7 +1023,6 @@ func configureClusterWithHostnames(
 		}
 
 		if len(endpoints) == 0 {
-			//endpoints = append(endpoints, makeLbEndpoint(addr, port, health, weight))
 			endpointList.Endpoints = append(endpointList.Endpoints, makeLbEndpoint(addr, port, health, weight))
 
 			hostname = addr
@@ -1097,8 +1079,6 @@ func makeUpstreamLimitsIfNeeded(limits *structs.UpstreamLimits) *pbmesh.Upstream
 	return upstreamLimits
 }
 
-// TODO(jm): use func makeLbEndpoint in xdsv2
-
 func injectLBToCluster(ec *structs.LoadBalancer, dc *pbmesh.DynamicEndpointGroupConfig) error {
 	if ec == nil {
 		return nil
@@ -1148,8 +1128,6 @@ func injectLBToCluster(ec *structs.LoadBalancer, dc *pbmesh.DynamicEndpointGroup
 	}
 	return nil
 }
-
-// TODO(jm): use func setHttp2ProtocolOptions in xdsv2
 
 // generatePeeredClusterName returns an SNI-like cluster name which mimics PeeredServiceSNI
 // but excludes partition information which could be ambiguous (local vs remote partition).
