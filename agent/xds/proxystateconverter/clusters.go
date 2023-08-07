@@ -6,7 +6,9 @@ package proxystateconverter
 import (
 	"errors"
 	"fmt"
+	envoy_endpoint_v3 "github.com/envoyproxy/go-control-plane/envoy/config/endpoint/v3"
 	"github.com/google/uuid"
+	"github.com/hashicorp/go-hclog"
 	"strings"
 	"time"
 
@@ -121,29 +123,6 @@ func (s *Converter) clustersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSna
 			clusters[cluster.GetName()] = cluster
 		}
 	}
-
-	// TODO(proxystate): Cluster Peering will be added in the future.
-	//// NOTE: Any time we skip an upstream below we MUST also skip that same
-	//// upstream in endpoints.go so that the sets of endpoints generated matches
-	//// the sets of clusters.
-	//for _, uid := range cfgSnap.ConnectProxy.PeeredUpstreamIDs() {
-	//	upstream, skip := cfgSnap.ConnectProxy.GetUpstream(uid, &cfgSnap.ProxyID.EnterpriseMeta)
-	//	if skip {
-	//		continue
-	//	}
-	//
-	//	peerMeta, found := cfgSnap.ConnectProxy.UpstreamPeerMeta(uid)
-	//	if !found {
-	//		s.Logger.Warn("failed to fetch upstream peering metadata for cluster", "uid", uid)
-	//	}
-	//	cfg := s.getAndModifyUpstreamConfigForPeeredListener(uid, upstream, peerMeta)
-	//
-	//	upstreamCluster, err := s.makeUpstreamClusterForPeerService(uid, cfg, peerMeta, cfgSnap)
-	//	if err != nil {
-	//		return err
-	//	}
-	//	clusters[upstreamCluster.GetName()] = upstreamCluster
-	//}
 
 	// TODO(proxystate): L7 Intentions and JWT Auth will be added in the future.
 	//// add clusters for jwt-providers
@@ -350,9 +329,6 @@ func getSpiffeID(cfgSnap *proxycfg.ConfigSnapshot, uid proxycfg.UpstreamID) stri
 	}
 	return spiffeIDService.URI().String()
 }
-
-// TODO(jm): implement in xdsv2: func makeMTLSTransportSocket
-
 func clusterNameForDestination(cfgSnap *proxycfg.ConfigSnapshot, name string,
 	address string, namespace string, partition string) string {
 	name = destinationSpecificServiceName(name, address)
@@ -477,9 +453,152 @@ func (s *Converter) makeAppCluster(cfgSnap *proxycfg.ConfigSnapshot, name, pathP
 	return c, err
 }
 
-// TODO(proxystate): Cluster Peering will be added in the future.
-// Functions to add from agent/xds/clusters.go:
-// func makeUpstreamClusterForPeerService
+func (s *Converter) makeUpstreamClusterForPeerService(
+	uid proxycfg.UpstreamID,
+	upstreamConfig structs.UpstreamConfig,
+	peerMeta structs.PeeringServiceMeta,
+	cfgSnap *proxycfg.ConfigSnapshot,
+) (string, *pbmesh.Cluster, *pbmesh.Endpoints, error) {
+	var (
+		c   *pbmesh.Cluster
+		e   *pbmesh.Endpoints
+		err error
+	)
+
+	// TODO(proxystate): IR: escape hatches are not supported
+	//if upstreamConfig.EnvoyClusterJSON != "" {
+	//	c, err = makeClusterFromUserConfig(upstreamConfig.EnvoyClusterJSON)
+	//	if err != nil {
+	//		return c, err
+	//	}
+	//	// In the happy path don't return yet as we need to inject TLS config still.
+	//}
+
+	upstreamsSnapshot, err := cfgSnap.ToConfigSnapshotUpstreams()
+
+	if err != nil {
+		return "", c, e, err
+	}
+
+	tbs, ok := upstreamsSnapshot.UpstreamPeerTrustBundles.Get(uid.Peer)
+	if !ok {
+		// this should never happen since we loop through upstreams with
+		// set trust bundles
+		return "", c, e, fmt.Errorf("trust bundle not ready for peer %s", uid.Peer)
+	}
+
+	clusterName := generatePeeredClusterName(uid, tbs)
+
+	outlierDetection := makeOutlierDetection(upstreamConfig.PassiveHealthCheck, nil, true)
+	// We can't rely on health checks for services on cluster peers because they
+	// don't take into account service resolvers, splitters and routers. Setting
+	// MaxEjectionPercent too 100% gives outlier detection the power to eject the
+	// entire cluster.
+	outlierDetection.MaxEjectionPercent = &wrapperspb.UInt32Value{Value: 100}
+
+	s.Logger.Trace("generating cluster for", "cluster", clusterName)
+	if c == nil {
+		c = &pbmesh.Cluster{}
+
+		// TODO: IR: http2 protocol options not supported
+		//if upstreamConfig.Protocol == "http2" || upstreamConfig.Protocol == "grpc" {
+		//	if err := s.setHttp2ProtocolOptions(c); err != nil {
+		//		return c, err
+		//	}
+		//}
+
+		useEDS := true
+		if _, ok := cfgSnap.ConnectProxy.PeerUpstreamEndpointsUseHostnames[uid]; ok {
+			// If we're using local mesh gw, the fact that upstreams use hostnames don't matter.
+			// If we're not using local mesh gw, then resort to CDS.
+			if upstreamConfig.MeshGateway.Mode != structs.MeshGatewayModeLocal {
+				useEDS = false
+			}
+		}
+
+		// If none of the service instances are addressed by a hostname we
+		// provide the endpoint IP addresses via EDS
+		if useEDS {
+			d := &pbmesh.DynamicEndpointGroup{
+				Config: &pbmesh.DynamicEndpointGroupConfig{
+					UseAltStatName:        false,
+					ConnectTimeout:        durationpb.New(time.Duration(upstreamConfig.ConnectTimeoutMs) * time.Millisecond),
+					DisablePanicThreshold: true,
+					CircuitBreakers: &pbmesh.CircuitBreakers{
+						UpstreamLimits: makeUpstreamLimitsIfNeeded(upstreamConfig.Limits),
+					},
+					OutlierDetection: outlierDetection,
+				},
+			}
+			c.Group = &pbmesh.Cluster_EndpointGroup{
+				EndpointGroup: &pbmesh.EndpointGroup{
+					Group: &pbmesh.EndpointGroup_Dynamic{
+						Dynamic: d,
+					},
+				},
+			}
+			transportSocket := &pbmesh.TransportSocket{
+				ConnectionTls: &pbmesh.TransportSocket_OutboundMesh{
+					OutboundMesh: &pbmesh.OutboundMeshMTLS{
+						ValidationContext: &pbmesh.MeshOutboundValidationContext{
+							SpiffeIds:              peerMeta.SpiffeID,
+							TrustBundlePeerNameKey: uid.Peer,
+						},
+						Sni: peerMeta.PrimarySNI(),
+					},
+				},
+			}
+			d.OutboundTls = transportSocket
+		} else {
+			d := &pbmesh.DNSEndpointGroup{
+				Config: &pbmesh.DNSEndpointGroupConfig{
+					UseAltStatName:        false,
+					ConnectTimeout:        durationpb.New(time.Duration(upstreamConfig.ConnectTimeoutMs) * time.Millisecond),
+					DisablePanicThreshold: true,
+					CircuitBreakers: &pbmesh.CircuitBreakers{
+						UpstreamLimits: makeUpstreamLimitsIfNeeded(upstreamConfig.Limits),
+					},
+					OutlierDetection: outlierDetection,
+				},
+			}
+			c.Group = &pbmesh.Cluster_EndpointGroup{
+				EndpointGroup: &pbmesh.EndpointGroup{
+					Group: &pbmesh.EndpointGroup_Dns{
+						Dns: d,
+					},
+				},
+			}
+			e = &pbmesh.Endpoints{
+				Endpoints: make([]*pbmesh.Endpoint, 0),
+			}
+
+			ep, _ := cfgSnap.ConnectProxy.PeerUpstreamEndpoints.Get(uid)
+			configureClusterWithHostnames(
+				s.Logger,
+				d,
+				e,
+				"", /*TODO:make configurable?*/
+				ep,
+				true,  /*isRemote*/
+				false, /*onlyPassing*/
+			)
+			transportSocket := &pbmesh.TransportSocket{
+				ConnectionTls: &pbmesh.TransportSocket_OutboundMesh{
+					OutboundMesh: &pbmesh.OutboundMeshMTLS{
+						ValidationContext: &pbmesh.MeshOutboundValidationContext{
+							SpiffeIds:              peerMeta.SpiffeID,
+							TrustBundlePeerNameKey: uid.Peer,
+						},
+						Sni: peerMeta.PrimarySNI(),
+					},
+				},
+			}
+			d.OutboundTls = transportSocket
+		}
+	}
+
+	return clusterName, c, e, nil
+}
 
 func (s *Converter) makeUpstreamClusterForPreparedQuery(upstream structs.Upstream, cfgSnap *proxycfg.ConfigSnapshot) (*pbmesh.Cluster, error) {
 	var c *pbmesh.Cluster
@@ -773,14 +892,13 @@ func (s *Converter) makeUpstreamClustersForDiscoveryChain(
 				},
 			}
 
-			// TODO(jm): figure out how to attach load balancer to cluster for use in xdsv2
-			//var lb *structs.LoadBalancer
-			//if node.LoadBalancer != nil {
-			//	lb = node.LoadBalancer
-			//}
-			//if err := injectLBToCluster(lb, c); err != nil {
-			//	return nil, fmt.Errorf("failed to apply load balancer configuration to cluster %q: %v", groupedTarget.ClusterName, err)
-			//}
+			var lb *structs.LoadBalancer
+			if node.LoadBalancer != nil {
+				lb = node.LoadBalancer
+			}
+			if err := injectLBToCluster(lb, c.GetEndpointGroup().GetDynamic().GetConfig()); err != nil {
+				return nil, fmt.Errorf("failed to apply load balancer configuration to cluster %q: %v", groupedTarget.ClusterName, err)
+			}
 
 			switch len(groupedTarget.Targets) {
 			case 0:
@@ -791,10 +909,10 @@ func (s *Converter) makeUpstreamClustersForDiscoveryChain(
 				return nil, fmt.Errorf("cannot have more than one target")
 			}
 
-			sni := connect.ServiceSNI(
-				uid.Name, "", uid.NamespaceOrDefault(), uid.PartitionOrDefault(), cfgSnap.Datacenter, cfgSnap.Roots.TrustDomain)
-
-			transportSocket, err := s.createOutboundMeshMTLS(cfgSnap, uid, []string{getSpiffeID(cfgSnap, uid)}, sni)
+			//sni := connect.ServiceSNI(
+			//	uid.Name, "", uid.NamespaceOrDefault(), uid.PartitionOrDefault(), cfgSnap.Datacenter, cfgSnap.Roots.TrustDomain)
+			ti := groupedTarget.Targets[0]
+			transportSocket, err := s.createOutboundMeshMTLS(cfgSnap, uid, ti.SpiffeIDs, ti.SNI)
 			if err != nil {
 				return nil, err
 			}
@@ -881,7 +999,73 @@ type clusterOpts struct {
 // Functions to add from agent/xds/clusters.go:
 // func makeGatewayCluster
 
-// TODO(jm): use func configureClusterWithHostnames in xdsv2
+func configureClusterWithHostnames(
+	logger hclog.Logger,
+	dnsEndpointGroup *pbmesh.DNSEndpointGroup,
+	endpointList *pbmesh.Endpoints,
+	dnsDiscoveryType string,
+	// hostnameEndpoints is a list of endpoints with a hostname as their address
+	hostnameEndpoints structs.CheckServiceNodes,
+	// isRemote determines whether the cluster is in a remote DC or partition and we should prefer a WAN address
+	isRemote bool,
+	// onlyPassing determines whether endpoints that do not have a passing status should be considered unhealthy
+	onlyPassing bool,
+) {
+	// When a service instance is addressed by a hostname we have Envoy do the DNS resolution
+	// by setting a DNS cluster type and passing the hostname endpoints via CDS.
+	if dnsEndpointGroup.Config == nil {
+		dnsEndpointGroup.Config = &pbmesh.DNSEndpointGroupConfig{}
+	}
+	dnsEndpointGroup.Config.DiscoveryType = pbmesh.DiscoveryType_DISCOVERY_TYPE_LOGICAL
+	if dnsDiscoveryType == "strict_dns" {
+		dnsEndpointGroup.Config.DiscoveryType = pbmesh.DiscoveryType_DISCOVERY_TYPE_STRICT
+	}
+
+	endpoints := make([]*envoy_endpoint_v3.LbEndpoint, 0, 1)
+	uniqueHostnames := make(map[string]bool)
+
+	var (
+		hostname string
+		idx      int
+		fallback *pbmesh.Endpoint
+	)
+	for i, e := range hostnameEndpoints {
+		_, addr, port := e.BestAddress(isRemote)
+		uniqueHostnames[addr] = true
+
+		health, weight := calculateEndpointHealthAndWeight(e, onlyPassing)
+		if health == pbmesh.HealthStatus_HEALTH_STATUS_UNHEALTHY {
+			fallback = makeLbEndpoint(addr, port, health, weight)
+			continue
+		}
+
+		if len(endpoints) == 0 {
+			//endpoints = append(endpoints, makeLbEndpoint(addr, port, health, weight))
+			endpointList.Endpoints = append(endpointList.Endpoints, makeLbEndpoint(addr, port, health, weight))
+
+			hostname = addr
+			idx = i
+			break
+		}
+	}
+
+	dc := hostnameEndpoints[idx].Node.Datacenter
+	service := hostnameEndpoints[idx].Service.CompoundServiceName()
+
+	// Fall back to last unhealthy endpoint if none were healthy
+	if len(endpoints) == 0 {
+		logger.Warn("upstream service does not contain any healthy instances",
+			"dc", dc, "service", service.String())
+
+		//endpoints = append(endpoints, fallback)
+		endpointList.Endpoints = append(endpointList.Endpoints, fallback)
+	}
+	if len(uniqueHostnames) > 1 {
+		logger.Warn(fmt.Sprintf("service contains instances with more than one unique hostname; only %q be resolved by Envoy", hostname),
+			"dc", dc, "service", service.String())
+	}
+
+}
 
 // TODO(proxystate): Terminating Gateways will be added in the future.
 // Functions to add from agent/xds/clusters.go:
@@ -915,11 +1099,58 @@ func makeUpstreamLimitsIfNeeded(limits *structs.UpstreamLimits) *pbmesh.Upstream
 
 // TODO(jm): use func makeLbEndpoint in xdsv2
 
-// TODO(jm): use func injectLBToCluster in xdsv2
+func injectLBToCluster(ec *structs.LoadBalancer, dc *pbmesh.DynamicEndpointGroupConfig) error {
+	if ec == nil {
+		return nil
+	}
 
-// TODO(jm): use func injectLBToCluster in xdsv2
+	switch ec.Policy {
+	case "":
+		return nil
+	case structs.LBPolicyLeastRequest:
+		lr := &pbmesh.DynamicEndpointGroupConfig_LeastRequest{
+			LeastRequest: &pbmesh.LBPolicyLeastRequest{},
+		}
+
+		dc.LbPolicy = lr
+
+		if ec.LeastRequestConfig != nil {
+			lr.LeastRequest.ChoiceCount = &wrapperspb.UInt32Value{Value: ec.LeastRequestConfig.ChoiceCount}
+		}
+	case structs.LBPolicyRoundRobin:
+		dc.LbPolicy = &pbmesh.DynamicEndpointGroupConfig_RoundRobin{
+			RoundRobin: &pbmesh.LBPolicyRoundRobin{},
+		}
+
+	case structs.LBPolicyRandom:
+		dc.LbPolicy = &pbmesh.DynamicEndpointGroupConfig_Random{
+			Random: &pbmesh.LBPolicyRandom{},
+		}
+
+	case structs.LBPolicyRingHash:
+		rh := &pbmesh.DynamicEndpointGroupConfig_RingHash{
+			RingHash: &pbmesh.LBPolicyRingHash{},
+		}
+
+		dc.LbPolicy = rh
+
+		if ec.RingHashConfig != nil {
+			rh.RingHash.MinimumRingSize = &wrapperspb.UInt64Value{Value: ec.RingHashConfig.MinimumRingSize}
+			rh.RingHash.MaximumRingSize = &wrapperspb.UInt64Value{Value: ec.RingHashConfig.MaximumRingSize}
+		}
+	case structs.LBPolicyMaglev:
+		dc.LbPolicy = &pbmesh.DynamicEndpointGroupConfig_Maglev{
+			Maglev: &pbmesh.LBPolicyMaglev{},
+		}
+
+	default:
+		return fmt.Errorf("unsupported load balancer policy %q", ec.Policy)
+	}
+	return nil
+}
 
 // TODO(jm): use func setHttp2ProtocolOptions in xdsv2
+
 // generatePeeredClusterName returns an SNI-like cluster name which mimics PeeredServiceSNI
 // but excludes partition information which could be ambiguous (local vs remote partition).
 func generatePeeredClusterName(uid proxycfg.UpstreamID, tb *pbpeering.PeeringTrustBundle) string {

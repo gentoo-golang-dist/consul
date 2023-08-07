@@ -5,6 +5,7 @@ package proxystateconverter
 
 import (
 	"fmt"
+	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/proxycfg"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/envoyextensions/xdscommon"
@@ -23,7 +24,11 @@ type targetInfo struct {
 	//TLSContext *envoy_tls_v3.UpstreamTlsContext
 	// Region is the region from the failover target's Locality. nil means the
 	// target is in the local Consul cluster.
-	Region *string
+
+	SNI       string
+	RootPEMs  string
+	SpiffeIDs []string
+	Region    *string
 
 	PrioritizeByLocality *structs.DiscoveryPrioritizeByLocality
 }
@@ -83,49 +88,44 @@ func (s *Converter) mapDiscoChainTargets(cfgSnap *proxycfg.ConfigSnapshot, chain
 
 	for _, tid := range tids {
 		target := chain.Targets[tid]
-		// TODO(jm) account for this
-		//var sni, rootPEMs string
-		//var spiffeIDs []string
-		//targetUID := proxycfg.NewUpstreamIDFromTargetID(tid)
+		targetUID := proxycfg.NewUpstreamIDFromTargetID(tid)
 		ti := targetInfo{TargetID: tid, PrioritizeByLocality: target.PrioritizeByLocality}
 
-		// TODO(jm): account for this in xdsv2
+		configureTLS := true
+		if forMeshGateway {
+			// We only initiate TLS if we're doing an L7 proxy.
+			configureTLS = structs.IsProtocolHTTPLike(upstreamConfig.Protocol)
+		}
 
-		//configureTLS := true
-		//if forMeshGateway {
-		//	// We only initiate TLS if we're doing an L7 proxy.
-		//	configureTLS = structs.IsProtocolHTTPLike(upstreamConfig.Protocol)
-		//}
-		//
-		//if !configureTLS {
-		//	failoverTargets.targets = append(failoverTargets.targets, ti)
-		//	continue
-		//}
+		if !configureTLS {
+			failoverTargets.targets = append(failoverTargets.targets, ti)
+			continue
+		}
 
-		//if targetUID.Peer != "" {
-		//	tbs, _ := upstreamsSnapshot.UpstreamPeerTrustBundles.Get(targetUID.Peer)
-		//	rootPEMs = tbs.ConcatenatedRootPEMs()
-		//
-		//	peerMeta, found := upstreamsSnapshot.UpstreamPeerMeta(targetUID)
-		//	if !found {
-		//		s.Logger.Warn("failed to fetch upstream peering metadata", "target", targetUID)
-		//		continue
-		//	}
-		//	sni = peerMeta.PrimarySNI()
-		//	spiffeIDs = peerMeta.SpiffeID
-		//	region := target.Locality.GetRegion()
-		//	ti.Region = &region
-		//} else {
-		//	sni = target.SNI
-		//	rootPEMs = cfgSnap.RootPEMs()
-		//	spiffeIDs = []string{connect.SpiffeIDService{
-		//		Host:       cfgSnap.Roots.TrustDomain,
-		//		Namespace:  target.Namespace,
-		//		Partition:  target.Partition,
-		//		Datacenter: target.Datacenter,
-		//		Service:    target.Service,
-		//	}.URI().String()}
-		//}
+		if targetUID.Peer != "" {
+			tbs, _ := upstreamsSnapshot.UpstreamPeerTrustBundles.Get(targetUID.Peer)
+
+			peerMeta, found := upstreamsSnapshot.UpstreamPeerMeta(targetUID)
+			if !found {
+				s.Logger.Warn("failed to fetch upstream peering metadata", "target", targetUID)
+				continue
+			}
+			ti.SNI = peerMeta.PrimarySNI()
+			ti.SpiffeIDs = peerMeta.SpiffeID
+			region := target.Locality.GetRegion()
+			ti.Region = &region
+			ti.RootPEMs = tbs.ConcatenatedRootPEMs()
+		} else {
+			ti.SNI = target.SNI
+			ti.RootPEMs = cfgSnap.RootPEMs()
+			ti.SpiffeIDs = []string{connect.SpiffeIDService{
+				Host:       cfgSnap.Roots.TrustDomain,
+				Namespace:  target.Namespace,
+				Partition:  target.Partition,
+				Datacenter: target.Datacenter,
+				Service:    target.Service,
+			}.URI().String()}
+		}
 		//commonTLSContext := makeCommonTLSContext(
 		//	cfgSnap.Leaf(),
 		//	rootPEMs,

@@ -7,7 +7,22 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1"
+	"google.golang.org/protobuf/types/known/wrapperspb"
 )
+
+func makeLbEndpoint(addr string, port int, health pbmesh.HealthStatus, weight int) *pbmesh.Endpoint {
+	ep := &pbmesh.Endpoint{
+		Address: &pbmesh.Endpoint_HostPort{
+			HostPort: &pbmesh.HostPortAddress{
+				Host: addr,
+				Port: uint32(port),
+			},
+		},
+	}
+	ep.HealthStatus = pbmesh.HealthStatus(health)
+	ep.LoadBalancingWeight = &wrapperspb.UInt32Value{Value: uint32(weight)}
+	return ep
+}
 
 // used in clusters.go
 func makeHostPortEndpoint(host string, port int) *pbmesh.Endpoint {
