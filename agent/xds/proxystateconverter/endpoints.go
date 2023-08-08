@@ -41,18 +41,12 @@ func makeUnixSocketEndpoint(path string) *pbproxystate.Endpoint {
 		Address: &pbproxystate.Endpoint_UnixSocket{
 			UnixSocket: &pbproxystate.UnixSocketAddress{
 				Path: path,
-				// TODO(JM): envoy's mode is particular to a pipe address and is uint32.
+				// envoy's mode is particular to a pipe address and is uint32.
 				// it also says "The mode for the Pipe. Not applicable for abstract sockets."
 				// https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/core/v3/address.proto#config-core-v3-pipe
 				Mode: "0",
 			},
 		},
-		// TODO(jm): convert this back in xdsv2
-		//HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
-		//	Endpoint: &envoy_endpoint_v3.Endpoint{
-		//		Address: response.MakePipeAddress(path, 0),
-		//	},
-		//},
 	}
 }
 

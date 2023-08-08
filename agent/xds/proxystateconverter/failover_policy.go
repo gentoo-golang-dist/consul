@@ -19,12 +19,7 @@ type discoChainTargets struct {
 }
 
 type targetInfo struct {
-	TargetID string
-	// TODO(jm) account for this in xdsv2
-	//TLSContext *envoy_tls_v3.UpstreamTlsContext
-	// Region is the region from the failover target's Locality. nil means the
-	// target is in the local Consul cluster.
-
+	TargetID  string
 	SNI       string
 	RootPEMs  string
 	SpiffeIDs []string

@@ -88,7 +88,7 @@ func makeClusterDiscoChainTests(enterprise bool) []clusterTestCase {
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "external-sni", enterprise, nil, nil)
 			},
-			//TODO(JM): this requires terminating gateway work
+			//TODO(proxystate): this requires terminating gateway work
 			alsoRunTestForV2: true,
 		},
 		{

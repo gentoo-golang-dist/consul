@@ -605,12 +605,12 @@ func (s *Converter) makeUpstreamClusterForPreparedQuery(upstream structs.Upstrea
 	sni := connect.UpstreamSNI(&upstream, "", dc, cfgSnap.Roots.TrustDomain)
 
 	cfg, err := structs.ParseUpstreamConfig(upstream.Config)
-	if err != nil {
-		// Don't hard fail on a config typo, just warn. The parse func returns
-		// default config if there is an error so it's safe to continue.
-		// TODO(jm): add logger
-		//s.Logger.Warn("failed to parse", "upstream", uid, "error", err)
-	}
+	// TODO(proxystate): add logger and enable this
+	//if err != nil {
+	// Don't hard fail on a config typo, just warn. The parse func returns
+	// default config if there is an error so it's safe to continue.
+	//s.Logger.Warn("failed to parse", "upstream", uid, "error", err)
+	//}
 	if cfg.EnvoyClusterJSON != "" {
 		c, err = makeClusterFromUserConfig(cfg.EnvoyClusterJSON)
 		if err != nil {
