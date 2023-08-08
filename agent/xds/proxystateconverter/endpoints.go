@@ -52,7 +52,6 @@ func (s *Converter) endpointsFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) erro
 	default:
 		return fmt.Errorf("Invalid service kind: %v", cfgSnap.Kind)
 	}
-	return nil
 }
 
 // endpointsFromSnapshotConnectProxy returns the xDS API representation of the "endpoints"
@@ -117,7 +116,7 @@ func (s *Converter) endpointsFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 		if upstream != nil {
 			mgwMode = upstream.MeshGateway.Mode
 		}
-		loadAssignment, err := s.makeEndpointsForUpstreamLoadAssignmentForPeerService(cfgSnap, clusterName, uid, mgwMode)
+		loadAssignment, err := s.makeEndpointsForUpstreamLoadAssignmentForPeerService(cfgSnap, uid, mgwMode)
 		if err != nil {
 			return err
 		}
@@ -148,7 +147,6 @@ func (s *Converter) endpointsFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 		if ok {
 			la := makeEndpointsForLoadAssignment(
 				cfgSnap,
-				clusterName,
 				nil,
 				[]loadAssignmentEndpointGroup{
 					{Endpoints: endpoints},
@@ -177,7 +175,6 @@ func (s *Converter) endpointsFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 			if ok {
 				la := makeEndpointsForLoadAssignment(
 					cfgSnap,
-					clusterName,
 					nil,
 					[]loadAssignmentEndpointGroup{
 						{Endpoints: endpoints},
@@ -200,7 +197,6 @@ func (s *Converter) endpointsFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 
 func (s *Converter) makeEndpointsForUpstreamLoadAssignmentForPeerService(
 	cfgSnap *proxycfg.ConfigSnapshot,
-	clusterName string,
 	uid proxycfg.UpstreamID,
 	upstreamGatewayMode structs.MeshGatewayMode,
 ) ([]*pbproxystate.Endpoint, error) {
@@ -225,7 +221,6 @@ func (s *Converter) makeEndpointsForUpstreamLoadAssignmentForPeerService(
 		}
 		la = makeEndpointsForLoadAssignment(
 			cfgSnap,
-			clusterName,
 			nil,
 			[]loadAssignmentEndpointGroup{
 				{Endpoints: localGw},
@@ -247,7 +242,6 @@ func (s *Converter) makeEndpointsForUpstreamLoadAssignmentForPeerService(
 	}
 	la = makeEndpointsForLoadAssignment(
 		cfgSnap,
-		clusterName,
 		nil,
 		[]loadAssignmentEndpointGroup{
 			{Endpoints: endpoints},
@@ -330,7 +324,6 @@ func makeUnixSocketEndpoint(path string) *pbproxystate.Endpoint {
 
 func (s *Converter) makeUpstreamLoadAssignmentEndpointForPeerService(
 	cfgSnap *proxycfg.ConfigSnapshot,
-	clusterName string,
 	uid proxycfg.UpstreamID,
 	upstreamGatewayMode structs.MeshGatewayMode,
 ) ([]*pbproxystate.Endpoint, error) {
@@ -355,7 +348,6 @@ func (s *Converter) makeUpstreamLoadAssignmentEndpointForPeerService(
 		}
 		la = makeEndpointsForLoadAssignment(
 			cfgSnap,
-			clusterName,
 			nil,
 			[]loadAssignmentEndpointGroup{
 				{Endpoints: localGw},
@@ -377,7 +369,6 @@ func (s *Converter) makeUpstreamLoadAssignmentEndpointForPeerService(
 	}
 	la = makeEndpointsForLoadAssignment(
 		cfgSnap,
-		clusterName,
 		nil,
 		[]loadAssignmentEndpointGroup{
 			{Endpoints: endpoints},
@@ -490,7 +481,7 @@ func (s *Converter) endpointsFromDiscoveryChain(
 			s.Logger.Debug("generating endpoints for", "cluster", clusterName, "targetID", ti.TargetID)
 			targetUID := proxycfg.NewUpstreamIDFromTargetID(ti.TargetID)
 			if targetUID.Peer != "" {
-				loadAssignment, err := s.makeEndpointsForUpstreamLoadAssignmentForPeerService(cfgSnap, clusterName, targetUID, mgwMode)
+				loadAssignment, err := s.makeEndpointsForUpstreamLoadAssignmentForPeerService(cfgSnap, targetUID, mgwMode)
 				if err != nil {
 					return nil, err
 				}
@@ -514,7 +505,6 @@ func (s *Converter) endpointsFromDiscoveryChain(
 
 			la := makeEndpointsForLoadAssignment(
 				cfgSnap,
-				clusterName,
 				ti.PrioritizeByLocality,
 				[]loadAssignmentEndpointGroup{endpointGroup},
 				gatewayKey,
@@ -537,7 +527,7 @@ type loadAssignmentEndpointGroup struct {
 	OverrideHealth pbproxystate.HealthStatus
 }
 
-func makeEndpointsForLoadAssignment(cfgSnap *proxycfg.ConfigSnapshot, clusterName string,
+func makeEndpointsForLoadAssignment(cfgSnap *proxycfg.ConfigSnapshot,
 	policy *structs.DiscoveryPrioritizeByLocality,
 	endpointGroups []loadAssignmentEndpointGroup,
 	localKey proxycfg.GatewayKey) []*pbproxystate.Endpoint {
