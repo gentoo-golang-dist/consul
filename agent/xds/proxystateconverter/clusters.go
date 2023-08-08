@@ -261,7 +261,7 @@ func (s *Converter) makePassthroughClusters(cfgSnap *proxycfg.ConfigSnapshot) ([
 					ConnectTimeout = durationpb.New(discoTarget.ConnectTimeout)
 			}
 
-			transportSocket, err := s.createOutboundMeshMTLS(cfgSnap, uid, []string{getSpiffeID(cfgSnap, uid)}, sni)
+			transportSocket, err := s.createOutboundMeshMTLS(cfgSnap, []string{getSpiffeID(cfgSnap, uid)}, sni)
 			if err != nil {
 				return nil, err
 			}
@@ -303,7 +303,7 @@ func (s *Converter) makePassthroughClusters(cfgSnap *proxycfg.ConfigSnapshot) ([
 				uid.Name, "", uid.NamespaceOrDefault(),
 				uid.PartitionOrDefault(), cfgSnap.Datacenter,
 				cfgSnap.Roots.TrustDomain)
-			transportSocket, err := s.createOutboundMeshMTLS(cfgSnap, uid, []string{getSpiffeID(cfgSnap, uid)}, sni)
+			transportSocket, err := s.createOutboundMeshMTLS(cfgSnap, []string{getSpiffeID(cfgSnap, uid)}, sni)
 			if err != nil {
 				return err
 			}
@@ -604,7 +604,7 @@ func (s *Converter) makeUpstreamClusterForPreparedQuery(upstream structs.Upstrea
 	}
 	sni := connect.UpstreamSNI(&upstream, "", dc, cfgSnap.Roots.TrustDomain)
 
-	cfg, err := structs.ParseUpstreamConfig(upstream.Config)
+	cfg, _ := structs.ParseUpstreamConfig(upstream.Config)
 	// TODO(proxystate): add logger and enable this
 	//if err != nil {
 	// Don't hard fail on a config typo, just warn. The parse func returns
@@ -670,7 +670,7 @@ func (s *Converter) makeUpstreamClusterForPreparedQuery(upstream structs.Upstrea
 		}.URI().String())
 	}
 
-	transportSocket, err := s.createOutboundMeshMTLS(cfgSnap, uid, spiffeIDs, sni)
+	transportSocket, err := s.createOutboundMeshMTLS(cfgSnap, spiffeIDs, sni)
 	if err != nil {
 		return nil, err
 	}
@@ -694,7 +694,7 @@ func finalizeUpstreamConfig(cfg structs.UpstreamConfig, chain *structs.CompiledD
 	return cfg
 }
 
-func (s *Converter) createOutboundMeshMTLS(cfgSnap *proxycfg.ConfigSnapshot, uid proxycfg.UpstreamID, spiffeIDs []string, sni string) (*pbproxystate.TransportSocket, error) {
+func (s *Converter) createOutboundMeshMTLS(cfgSnap *proxycfg.ConfigSnapshot, spiffeIDs []string, sni string) (*pbproxystate.TransportSocket, error) {
 	switch cfgSnap.Kind {
 	case structs.ServiceKindConnectProxy:
 	case structs.ServiceKindMeshGateway:
@@ -828,65 +828,124 @@ func (s *Converter) makeUpstreamClustersForDiscoveryChain(
 			return nil, err
 		}
 
-		var failoverClusterNames []string
+		//var failoverClusterNames []string
+		//if mappedTargets.failover {
+		//	for _, targetGroup := range targetGroups {
+		//		failoverClusterNames = append(failoverClusterNames, targetGroup.ClusterName)
+		//	}
+		//
+		//	if err != nil {
+		//		return nil, fmt.Errorf("failed to construct the aggregate cluster %q: %v", mappedTargets.baseClusterName, err)
+		//	}
+		//
+		//	c := &pbproxystate.Cluster{
+		//		Name:        mappedTargets.baseClusterName,
+		//		AltStatName: mappedTargets.baseClusterName,
+		//		Group: &pbproxystate.Cluster_FailoverGroup{
+		//			FailoverGroup: &pbproxystate.FailoverGroup{
+		//				Config: &pbproxystate.FailoverGroupConfig{
+		//					ConnectTimeout: durationpb.New(node.Resolver.ConnectTimeout),
+		//				},
+		//			},
+		//		},
+		//	}
+		//
+		//	out = append(out, c)
+		//}
+		//
+		//// Construct the target clusters.
+		//for _, groupedTarget := range targetGroups {
+		//	s.Logger.Debug("generating cluster for", "cluster", groupedTarget.ClusterName)
+		//	c := &pbproxystate.Cluster{
+		//		Name:        groupedTarget.ClusterName,
+		//		Protocol:    upstreamConfig.Protocol,
+		//		AltStatName: groupedTarget.ClusterName,
+		//		Group: &pbproxystate.Cluster_EndpointGroup{
+		//			EndpointGroup: &pbproxystate.EndpointGroup{
+		//				Group: &pbproxystate.EndpointGroup_Dynamic{
+		//					Dynamic: &pbproxystate.DynamicEndpointGroup{
+		//						Config: &pbproxystate.DynamicEndpointGroupConfig{
+		//							ConnectTimeout: durationpb.New(node.Resolver.ConnectTimeout),
+		//							// Endpoints are managed separately by EDS
+		//							// Having an empty config enables outlier detection with default config.
+		//							OutlierDetection: makeOutlierDetection(upstreamConfig.PassiveHealthCheck, nil, true),
+		//							CircuitBreakers: &pbproxystate.CircuitBreakers{
+		//								// TODO(peering): make circuit breakers or outlier detection work?
+		//								UpstreamLimits: makeUpstreamLimitsIfNeeded(upstreamConfig.Limits),
+		//							},
+		//						},
+		//					},
+		//				},
+		//			},
+		//		},
+		//	}
+		//
+		//	var lb *structs.LoadBalancer
+		//	if node.LoadBalancer != nil {
+		//		lb = node.LoadBalancer
+		//	}
+		//	if err := injectLBToCluster(lb, c.GetEndpointGroup().GetDynamic().GetConfig()); err != nil {
+		//		return nil, fmt.Errorf("failed to apply load balancer configuration to cluster %q: %v", groupedTarget.ClusterName, err)
+		//	}
+		//
+		//	switch len(groupedTarget.Targets) {
+		//	case 0:
+		//		continue
+		//	case 1:
+		//		// We expect one target so this passes through to continue setting the cluster up.
+		//	default:
+		//		return nil, fmt.Errorf("cannot have more than one target")
+		//	}
+
+		var failoverGroup *pbproxystate.FailoverGroup
+		endpointGroups := make([]*pbproxystate.EndpointGroup, 0)
 		if mappedTargets.failover {
-			for _, targetGroup := range targetGroups {
-				failoverClusterNames = append(failoverClusterNames, targetGroup.ClusterName)
-			}
-
-			if err != nil {
-				return nil, fmt.Errorf("failed to construct the aggregate cluster %q: %v", mappedTargets.baseClusterName, err)
-			}
-
-			c := &pbproxystate.Cluster{
-				Name:        mappedTargets.baseClusterName,
-				AltStatName: mappedTargets.baseClusterName,
-				Group: &pbproxystate.Cluster_FailoverGroup{
-					FailoverGroup: &pbproxystate.FailoverGroup{
-						Config: &pbproxystate.FailoverGroupConfig{
-							ConnectTimeout: durationpb.New(node.Resolver.ConnectTimeout),
-						},
-					},
+			// Create a failover group. The endpoint groups that are part of this failover group are created by the loop
+			// below.
+			failoverGroup = &pbproxystate.FailoverGroup{
+				Config: &pbproxystate.FailoverGroupConfig{
+					ConnectTimeout: durationpb.New(node.Resolver.ConnectTimeout),
 				},
 			}
-
-			out = append(out, c)
 		}
 
-		// Construct the target clusters.
+		// Construct the target dynamic endpoint groups. If these are not part of a failover group, they will get added
+		// directly to the map of pbproxystate.Cluster, if they are a part of a failover group, they will be added to
+		// the failover group.
 		for _, groupedTarget := range targetGroups {
 			s.Logger.Debug("generating cluster for", "cluster", groupedTarget.ClusterName)
-			c := &pbproxystate.Cluster{
-				Name:        groupedTarget.ClusterName,
-				Protocol:    upstreamConfig.Protocol,
-				AltStatName: groupedTarget.ClusterName,
-				Group: &pbproxystate.Cluster_EndpointGroup{
-					EndpointGroup: &pbproxystate.EndpointGroup{
-						Group: &pbproxystate.EndpointGroup_Dynamic{
-							Dynamic: &pbproxystate.DynamicEndpointGroup{
-								Config: &pbproxystate.DynamicEndpointGroupConfig{
-									ConnectTimeout: durationpb.New(node.Resolver.ConnectTimeout),
-									// Endpoints are managed separately by EDS
-									// Having an empty config enables outlier detection with default config.
-									OutlierDetection: makeOutlierDetection(upstreamConfig.PassiveHealthCheck, nil, true),
-									CircuitBreakers: &pbproxystate.CircuitBreakers{
-										// TODO(peering): make circuit breakers or outlier detection work?
-										UpstreamLimits: makeUpstreamLimitsIfNeeded(upstreamConfig.Limits),
-									},
-								},
-							},
-						},
+			dynamic := &pbproxystate.DynamicEndpointGroup{
+				Config: &pbproxystate.DynamicEndpointGroupConfig{
+					UseAltStatName: true,
+					ConnectTimeout: durationpb.New(node.Resolver.ConnectTimeout),
+					// TODO(peering): make circuit breakers or outlier detection work?
+					CircuitBreakers: &pbproxystate.CircuitBreakers{
+						UpstreamLimits: makeUpstreamLimitsIfNeeded(upstreamConfig.Limits),
 					},
+					OutlierDetection: makeOutlierDetection(upstreamConfig.PassiveHealthCheck, nil, true),
 				},
 			}
+			ti := groupedTarget.Targets[0]
+			transportSocket, err := s.createOutboundMeshMTLS(cfgSnap, ti.SpiffeIDs, ti.SNI)
+			if err != nil {
+				return nil, err
+			}
+			dynamic.OutboundTls = transportSocket
 
 			var lb *structs.LoadBalancer
 			if node.LoadBalancer != nil {
 				lb = node.LoadBalancer
 			}
-			if err := injectLBToCluster(lb, c.GetEndpointGroup().GetDynamic().GetConfig()); err != nil {
+			if err := injectLBToCluster(lb, dynamic.Config); err != nil {
 				return nil, fmt.Errorf("failed to apply load balancer configuration to cluster %q: %v", groupedTarget.ClusterName, err)
 			}
+
+			// TODO: IR: http2 options not currently supported
+			//if upstreamConfig.Protocol == "http2" || upstreamConfig.Protocol == "grpc" {
+			//	if err := s.setHttp2ProtocolOptions(c); err != nil {
+			//		return nil, err
+			//	}
+			//}
 
 			switch len(groupedTarget.Targets) {
 			case 0:
@@ -897,14 +956,50 @@ func (s *Converter) makeUpstreamClustersForDiscoveryChain(
 				return nil, fmt.Errorf("cannot have more than one target")
 			}
 
-			ti := groupedTarget.Targets[0]
-			transportSocket, err := s.createOutboundMeshMTLS(cfgSnap, uid, ti.SpiffeIDs, ti.SNI)
-			if err != nil {
-				return nil, err
+			if targetInfo := groupedTarget.Targets[0]; targetInfo.TransportSocket != nil {
+				dynamic.OutboundTls = targetInfo.TransportSocket
 			}
-			c.GetEndpointGroup().GetDynamic().OutboundTls = transportSocket
 
-			out = append(out, c)
+			// If the endpoint group is part of a failover group, add it to the failover group. Otherwise add it
+			// directly to the clusters.
+			if failoverGroup != nil {
+				eg := &pbproxystate.EndpointGroup{
+					Group: &pbproxystate.EndpointGroup_Dynamic{
+						Dynamic: dynamic,
+					},
+				}
+				endpointGroups = append(endpointGroups, eg)
+			} else {
+				cluster := &pbproxystate.Cluster{
+					Name:        mappedTargets.baseClusterName,
+					AltStatName: mappedTargets.baseClusterName,
+					Protocol:    upstreamConfig.Protocol,
+					Group: &pbproxystate.Cluster_EndpointGroup{
+						EndpointGroup: &pbproxystate.EndpointGroup{
+							Group: &pbproxystate.EndpointGroup_Dynamic{
+								Dynamic: dynamic,
+							},
+						},
+					},
+				}
+
+				out = append(out, cluster)
+			}
+		}
+
+		// If there's a failover group, we only add the failover group to the top level list of clusters. Its endpoint
+		// groups are inlined.
+		if failoverGroup != nil {
+			failoverGroup.EndpointGroups = endpointGroups
+			cluster := &pbproxystate.Cluster{
+				Name:        mappedTargets.baseClusterName,
+				AltStatName: mappedTargets.baseClusterName,
+				Protocol:    upstreamConfig.Protocol,
+				Group: &pbproxystate.Cluster_FailoverGroup{
+					FailoverGroup: failoverGroup,
+				},
+			}
+			out = append(out, cluster)
 		}
 	}
 

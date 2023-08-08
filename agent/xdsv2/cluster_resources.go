@@ -47,7 +47,7 @@ func getEnvoyCircuitBreakers(circuitBreakers *pbproxystate.CircuitBreakers) *env
 	}
 	return &envoy_cluster_v3.CircuitBreakers{
 		Thresholds: []*envoy_cluster_v3.CircuitBreakers_Thresholds{
-			&envoy_cluster_v3.CircuitBreakers_Thresholds{
+			{
 				MaxConnections:     circuitBreakers.GetUpstreamLimits().GetMaxConnections(),
 				MaxPendingRequests: circuitBreakers.GetUpstreamLimits().GetMaxPendingRequests(),
 				MaxRequests:        circuitBreakers.GetUpstreamLimits().GetMaxConcurrentRequests(),

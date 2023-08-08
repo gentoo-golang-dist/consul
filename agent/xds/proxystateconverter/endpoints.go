@@ -19,7 +19,7 @@ func makeLbEndpoint(addr string, port int, health pbproxystate.HealthStatus, wei
 			},
 		},
 	}
-	ep.HealthStatus = pbproxystate.HealthStatus(health)
+	ep.HealthStatus = health
 	ep.LoadBalancingWeight = &wrapperspb.UInt32Value{Value: uint32(weight)}
 	return ep
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/hashicorp/consul/agent/proxycfg"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/envoyextensions/xdscommon"
+	"github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1/pbproxystate"
 )
 
 type discoChainTargets struct {
@@ -19,11 +20,12 @@ type discoChainTargets struct {
 }
 
 type targetInfo struct {
-	TargetID  string
-	SNI       string
-	RootPEMs  string
-	SpiffeIDs []string
-	Region    *string
+	TargetID        string
+	TransportSocket *pbproxystate.TransportSocket
+	SNI             string
+	RootPEMs        string
+	SpiffeIDs       []string
+	Region          *string
 
 	PrioritizeByLocality *structs.DiscoveryPrioritizeByLocality
 }
