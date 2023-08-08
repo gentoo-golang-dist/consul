@@ -280,7 +280,7 @@ func (pr *ProxyResources) makeEnvoyResourcesForSNIDestination(sni *pbproxystate.
 	return envoyFilters, err
 }
 
-func (pr *ProxyResources) makeEnvoyResourcesForL4Destination(l4 *pbmesh.Router_L4) ([]*envoy_listener_v3.Filter, error) {
+func (pr *ProxyResources) makeEnvoyResourcesForL4Destination(l4 *pbproxystate.Router_L4) ([]*envoy_listener_v3.Filter, error) {
 	err := pr.makeEnvoyClusterFromL4Destination(l4.L4.Name)
 	if err != nil {
 		return nil, err

@@ -4,10 +4,10 @@ import (
 	envoy_core_v3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	envoy_endpoint_v3 "github.com/envoyproxy/go-control-plane/envoy/config/endpoint/v3"
 	"github.com/hashicorp/consul/agent/xds/response"
-	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1"
+	"github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1/pbproxystate"
 )
 
-func makeEnvoyEndpoint(endpoint *pbmesh.Endpoint) *envoy_endpoint_v3.LbEndpoint {
+func makeEnvoyEndpoint(endpoint *pbproxystate.Endpoint) *envoy_endpoint_v3.LbEndpoint {
 	var address *envoy_core_v3.Address
 	if endpoint.GetUnixSocket() != nil {
 		address = response.MakePipeAddress(endpoint.GetUnixSocket().GetPath(), 0)
@@ -23,7 +23,7 @@ func makeEnvoyEndpoint(endpoint *pbmesh.Endpoint) *envoy_endpoint_v3.LbEndpoint 
 	}
 }
 
-func makeEnvoyClusterLoadAssignment(clusterName string, endpoints []*pbmesh.Endpoint) *envoy_endpoint_v3.ClusterLoadAssignment {
+func makeEnvoyClusterLoadAssignment(clusterName string, endpoints []*pbproxystate.Endpoint) *envoy_endpoint_v3.ClusterLoadAssignment {
 	localityLbEndpoints := make([]*envoy_endpoint_v3.LocalityLbEndpoints, 0, len(endpoints))
 	for _, endpoint := range endpoints {
 		localityLbEndpoints = append(localityLbEndpoints, &envoy_endpoint_v3.LocalityLbEndpoints{

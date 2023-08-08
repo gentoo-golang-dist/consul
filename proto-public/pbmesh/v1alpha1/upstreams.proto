@@ -6,8 +6,7 @@ syntax = "proto3";
 package hashicorp.consul.mesh.v1alpha1;
 
 import "pbcatalog/v1alpha1/selector.proto";
-import "pbmesh/v1alpha1/pbproxystate/address.proto";
-import "pbmesh/v1alpha1/pbproxystate/upstreams_configuration.proto";
+import "pbmesh/v1alpha1/upstreams_configuration.proto";
 import "pbresource/resource.proto";
 
 message Upstreams {
@@ -37,9 +36,17 @@ message Upstream {
   // listen_addr is the address where Envoy will listen for requests to this upstream.
   // It can provided either as an ip:port or as a Unix domain socket.
   oneof listen_addr {
-    HostPortAddress host_port = 4;
+    IPPortAddress ip_port = 4;
     UnixSocketAddress unix = 5;
   }
+}
+
+message IPPortAddress {
+  // ip is an IPv4 or an IPv6 address.
+  string ip = 1;
+
+  // port is the port number.
+  uint32 port = 2;
 }
 
 message UnixSocketAddress {
@@ -61,7 +68,7 @@ message PreparedQueryUpstream {
   // listen_addr is the address where Envoy will listen for requests to this upstream.
   // It can provided either as an ip:port or as a Unix domain socket.
   oneof listen_addr {
-    HostPortAddress tcp = 4;
+    IPPortAddress tcp = 4;
     UnixSocketAddress unix = 5;
   }
 

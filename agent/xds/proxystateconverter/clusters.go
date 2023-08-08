@@ -8,6 +8,7 @@ import (
 	"fmt"
 	envoy_endpoint_v3 "github.com/envoyproxy/go-control-plane/envoy/config/endpoint/v3"
 	"github.com/google/uuid"
+	"github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1/pbproxystate"
 	"github.com/hashicorp/go-hclog"
 	"strings"
 	"time"
@@ -15,7 +16,6 @@ import (
 	"github.com/hashicorp/consul/agent/xds/config"
 	"github.com/hashicorp/consul/agent/xds/naming"
 	"github.com/hashicorp/consul/agent/xds/response"
-	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1"
 
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
@@ -202,19 +202,19 @@ func makeExposeClusterName(destinationPort int) string {
 // All of these use Envoy's ORIGINAL_DST listener filter, which forwards to the original
 // destination address (before the iptables redirection).
 // The rest are for destinations inside the mesh, which require certificates for mTLS.
-func (s *Converter) makePassthroughClusters(cfgSnap *proxycfg.ConfigSnapshot) ([]*pbmesh.Cluster, error) {
+func (s *Converter) makePassthroughClusters(cfgSnap *proxycfg.ConfigSnapshot) ([]*pbproxystate.Cluster, error) {
 	// This size is an upper bound.
-	clusters := make([]*pbmesh.Cluster, 0, len(cfgSnap.ConnectProxy.PassthroughUpstreams)+1)
+	clusters := make([]*pbproxystate.Cluster, 0, len(cfgSnap.ConnectProxy.PassthroughUpstreams)+1)
 	if meshConf := cfgSnap.MeshConfig(); meshConf == nil ||
 		!meshConf.TransparentProxy.MeshDestinationsOnly {
 
-		clusters = append(clusters, &pbmesh.Cluster{
+		clusters = append(clusters, &pbproxystate.Cluster{
 			Name: naming.OriginalDestinationClusterName,
-			Group: &pbmesh.Cluster_EndpointGroup{
-				EndpointGroup: &pbmesh.EndpointGroup{
-					Group: &pbmesh.EndpointGroup_Passthrough{
-						Passthrough: &pbmesh.PassthroughEndpointGroup{
-							Config: &pbmesh.PassthroughEndpointGroupConfig{
+			Group: &pbproxystate.Cluster_EndpointGroup{
+				EndpointGroup: &pbproxystate.EndpointGroup{
+					Group: &pbproxystate.EndpointGroup_Passthrough{
+						Passthrough: &pbproxystate.PassthroughEndpointGroup{
+							Config: &pbproxystate.PassthroughEndpointGroupConfig{
 								ConnectTimeout: durationpb.New(5 * time.Second),
 							},
 						},
@@ -241,13 +241,13 @@ func (s *Converter) makePassthroughClusters(cfgSnap *proxycfg.ConfigSnapshot) ([
 			// Prefixed with passthrough to distinguish from non-passthrough clusters for the same upstream.
 			name := "passthrough~" + sni
 
-			c := pbmesh.Cluster{
+			c := pbproxystate.Cluster{
 				Name: name,
-				Group: &pbmesh.Cluster_EndpointGroup{
-					EndpointGroup: &pbmesh.EndpointGroup{
-						Group: &pbmesh.EndpointGroup_Passthrough{
-							Passthrough: &pbmesh.PassthroughEndpointGroup{
-								Config: &pbmesh.PassthroughEndpointGroupConfig{
+				Group: &pbproxystate.Cluster_EndpointGroup{
+					EndpointGroup: &pbproxystate.EndpointGroup{
+						Group: &pbproxystate.EndpointGroup_Passthrough{
+							Passthrough: &pbproxystate.PassthroughEndpointGroup{
+								Config: &pbproxystate.PassthroughEndpointGroupConfig{
 									ConnectTimeout: durationpb.New(5 * time.Second),
 								},
 							},
@@ -281,18 +281,18 @@ func (s *Converter) makePassthroughClusters(cfgSnap *proxycfg.ConfigSnapshot) ([
 		for _, address := range svcConfig.Destination.Addresses {
 			name := clusterNameForDestination(cfgSnap, uid.Name, address, uid.NamespaceOrDefault(), uid.PartitionOrDefault())
 
-			c := &pbmesh.Cluster{
+			c := &pbproxystate.Cluster{
 				Name:        name,
 				AltStatName: name,
-				Group: &pbmesh.Cluster_EndpointGroup{
-					EndpointGroup: &pbmesh.EndpointGroup{
-						Group: &pbmesh.EndpointGroup_Dynamic{
-							Dynamic: &pbmesh.DynamicEndpointGroup{
-								Config: &pbmesh.DynamicEndpointGroupConfig{
+				Group: &pbproxystate.Cluster_EndpointGroup{
+					EndpointGroup: &pbproxystate.EndpointGroup{
+						Group: &pbproxystate.EndpointGroup_Dynamic{
+							Dynamic: &pbproxystate.DynamicEndpointGroup{
+								Config: &pbproxystate.DynamicEndpointGroupConfig{
 									ConnectTimeout: durationpb.New(5 * time.Second),
 									// Endpoints are managed separately by EDS
 									// Having an empty config enables outlier detection with default config.
-									OutlierDetection: &pbmesh.OutlierDetection{},
+									OutlierDetection: &pbproxystate.OutlierDetection{},
 								},
 							},
 						},
@@ -391,8 +391,8 @@ func destinationSpecificServiceName(name string, address string) string {
 // Functions to add from agent/xds/clusters.go:
 // func configIngressUpstreamCluster
 
-func (s *Converter) makeAppCluster(cfgSnap *proxycfg.ConfigSnapshot, name, pathProtocol string, port int) (*pbmesh.Cluster, error) {
-	var c *pbmesh.Cluster
+func (s *Converter) makeAppCluster(cfgSnap *proxycfg.ConfigSnapshot, name, pathProtocol string, port int) (*pbproxystate.Cluster, error) {
+	var c *pbproxystate.Cluster
 	var err error
 
 	cfg, err := config.ParseProxyConfig(cfgSnap.Proxy.Config)
@@ -407,7 +407,7 @@ func (s *Converter) makeAppCluster(cfgSnap *proxycfg.ConfigSnapshot, name, pathP
 		return makeClusterFromUserConfig(cfg.LocalClusterJSON)
 	}
 
-	var endpoint *pbmesh.Endpoint
+	var endpoint *pbproxystate.Endpoint
 	if cfgSnap.Proxy.LocalServiceSocketPath != "" {
 		endpoint = makeUnixSocketEndpoint(cfgSnap.Proxy.LocalServiceSocketPath)
 	} else {
@@ -417,17 +417,17 @@ func (s *Converter) makeAppCluster(cfgSnap *proxycfg.ConfigSnapshot, name, pathP
 		}
 		endpoint = makeHostPortEndpoint(addr, port)
 	}
-	s.proxyState.Endpoints[name] = &pbmesh.Endpoints{
-		Endpoints: []*pbmesh.Endpoint{endpoint},
+	s.proxyState.Endpoints[name] = &pbproxystate.Endpoints{
+		Endpoints: []*pbproxystate.Endpoint{endpoint},
 	}
 
-	c = &pbmesh.Cluster{
+	c = &pbproxystate.Cluster{
 		Name: name,
-		Group: &pbmesh.Cluster_EndpointGroup{
-			EndpointGroup: &pbmesh.EndpointGroup{
-				Group: &pbmesh.EndpointGroup_Static{
-					Static: &pbmesh.StaticEndpointGroup{
-						Config: &pbmesh.StaticEndpointGroupConfig{
+		Group: &pbproxystate.Cluster_EndpointGroup{
+			EndpointGroup: &pbproxystate.EndpointGroup{
+				Group: &pbproxystate.EndpointGroup_Static{
+					Static: &pbproxystate.StaticEndpointGroup{
+						Config: &pbproxystate.StaticEndpointGroupConfig{
 							ConnectTimeout: durationpb.New(time.Duration(cfg.LocalConnectTimeoutMs) * time.Millisecond),
 						},
 					},
@@ -443,8 +443,8 @@ func (s *Converter) makeAppCluster(cfgSnap *proxycfg.ConfigSnapshot, name, pathP
 	c.Protocol = protocol
 	if cfg.MaxInboundConnections > 0 {
 		c.GetEndpointGroup().GetStatic().GetConfig().
-			CircuitBreakers = &pbmesh.CircuitBreakers{
-			UpstreamLimits: &pbmesh.UpstreamLimits{
+			CircuitBreakers = &pbproxystate.CircuitBreakers{
+			UpstreamLimits: &pbproxystate.UpstreamLimits{
 				MaxConnections: response.MakeUint32Value(cfg.MaxInboundConnections),
 			},
 		}
@@ -458,10 +458,10 @@ func (s *Converter) makeUpstreamClusterForPeerService(
 	upstreamConfig structs.UpstreamConfig,
 	peerMeta structs.PeeringServiceMeta,
 	cfgSnap *proxycfg.ConfigSnapshot,
-) (string, *pbmesh.Cluster, *pbmesh.Endpoints, error) {
+) (string, *pbproxystate.Cluster, *pbproxystate.Endpoints, error) {
 	var (
-		c   *pbmesh.Cluster
-		e   *pbmesh.Endpoints
+		c   *pbproxystate.Cluster
+		e   *pbproxystate.Endpoints
 		err error
 	)
 
@@ -497,7 +497,7 @@ func (s *Converter) makeUpstreamClusterForPeerService(
 
 	s.Logger.Trace("generating cluster for", "cluster", clusterName)
 	if c == nil {
-		c = &pbmesh.Cluster{}
+		c = &pbproxystate.Cluster{}
 
 		useEDS := true
 		if _, ok := cfgSnap.ConnectProxy.PeerUpstreamEndpointsUseHostnames[uid]; ok {
@@ -511,28 +511,28 @@ func (s *Converter) makeUpstreamClusterForPeerService(
 		// If none of the service instances are addressed by a hostname we
 		// provide the endpoint IP addresses via EDS
 		if useEDS {
-			d := &pbmesh.DynamicEndpointGroup{
-				Config: &pbmesh.DynamicEndpointGroupConfig{
+			d := &pbproxystate.DynamicEndpointGroup{
+				Config: &pbproxystate.DynamicEndpointGroupConfig{
 					UseAltStatName:        false,
 					ConnectTimeout:        durationpb.New(time.Duration(upstreamConfig.ConnectTimeoutMs) * time.Millisecond),
 					DisablePanicThreshold: true,
-					CircuitBreakers: &pbmesh.CircuitBreakers{
+					CircuitBreakers: &pbproxystate.CircuitBreakers{
 						UpstreamLimits: makeUpstreamLimitsIfNeeded(upstreamConfig.Limits),
 					},
 					OutlierDetection: outlierDetection,
 				},
 			}
-			c.Group = &pbmesh.Cluster_EndpointGroup{
-				EndpointGroup: &pbmesh.EndpointGroup{
-					Group: &pbmesh.EndpointGroup_Dynamic{
+			c.Group = &pbproxystate.Cluster_EndpointGroup{
+				EndpointGroup: &pbproxystate.EndpointGroup{
+					Group: &pbproxystate.EndpointGroup_Dynamic{
 						Dynamic: d,
 					},
 				},
 			}
-			transportSocket := &pbmesh.TransportSocket{
-				ConnectionTls: &pbmesh.TransportSocket_OutboundMesh{
-					OutboundMesh: &pbmesh.OutboundMeshMTLS{
-						ValidationContext: &pbmesh.MeshOutboundValidationContext{
+			transportSocket := &pbproxystate.TransportSocket{
+				ConnectionTls: &pbproxystate.TransportSocket_OutboundMesh{
+					OutboundMesh: &pbproxystate.OutboundMeshMTLS{
+						ValidationContext: &pbproxystate.MeshOutboundValidationContext{
 							SpiffeIds:              peerMeta.SpiffeID,
 							TrustBundlePeerNameKey: uid.Peer,
 						},
@@ -542,26 +542,26 @@ func (s *Converter) makeUpstreamClusterForPeerService(
 			}
 			d.OutboundTls = transportSocket
 		} else {
-			d := &pbmesh.DNSEndpointGroup{
-				Config: &pbmesh.DNSEndpointGroupConfig{
+			d := &pbproxystate.DNSEndpointGroup{
+				Config: &pbproxystate.DNSEndpointGroupConfig{
 					UseAltStatName:        false,
 					ConnectTimeout:        durationpb.New(time.Duration(upstreamConfig.ConnectTimeoutMs) * time.Millisecond),
 					DisablePanicThreshold: true,
-					CircuitBreakers: &pbmesh.CircuitBreakers{
+					CircuitBreakers: &pbproxystate.CircuitBreakers{
 						UpstreamLimits: makeUpstreamLimitsIfNeeded(upstreamConfig.Limits),
 					},
 					OutlierDetection: outlierDetection,
 				},
 			}
-			c.Group = &pbmesh.Cluster_EndpointGroup{
-				EndpointGroup: &pbmesh.EndpointGroup{
-					Group: &pbmesh.EndpointGroup_Dns{
+			c.Group = &pbproxystate.Cluster_EndpointGroup{
+				EndpointGroup: &pbproxystate.EndpointGroup{
+					Group: &pbproxystate.EndpointGroup_Dns{
 						Dns: d,
 					},
 				},
 			}
-			e = &pbmesh.Endpoints{
-				Endpoints: make([]*pbmesh.Endpoint, 0),
+			e = &pbproxystate.Endpoints{
+				Endpoints: make([]*pbproxystate.Endpoint, 0),
 			}
 
 			ep, _ := cfgSnap.ConnectProxy.PeerUpstreamEndpoints.Get(uid)
@@ -574,10 +574,10 @@ func (s *Converter) makeUpstreamClusterForPeerService(
 				true,  /*isRemote*/
 				false, /*onlyPassing*/
 			)
-			transportSocket := &pbmesh.TransportSocket{
-				ConnectionTls: &pbmesh.TransportSocket_OutboundMesh{
-					OutboundMesh: &pbmesh.OutboundMeshMTLS{
-						ValidationContext: &pbmesh.MeshOutboundValidationContext{
+			transportSocket := &pbproxystate.TransportSocket{
+				ConnectionTls: &pbproxystate.TransportSocket_OutboundMesh{
+					OutboundMesh: &pbproxystate.OutboundMeshMTLS{
+						ValidationContext: &pbproxystate.MeshOutboundValidationContext{
 							SpiffeIds:              peerMeta.SpiffeID,
 							TrustBundlePeerNameKey: uid.Peer,
 						},
@@ -592,8 +592,8 @@ func (s *Converter) makeUpstreamClusterForPeerService(
 	return clusterName, c, e, nil
 }
 
-func (s *Converter) makeUpstreamClusterForPreparedQuery(upstream structs.Upstream, cfgSnap *proxycfg.ConfigSnapshot) (*pbmesh.Cluster, error) {
-	var c *pbmesh.Cluster
+func (s *Converter) makeUpstreamClusterForPreparedQuery(upstream structs.Upstream, cfgSnap *proxycfg.ConfigSnapshot) (*pbproxystate.Cluster, error) {
+	var c *pbproxystate.Cluster
 	var err error
 
 	uid := proxycfg.NewUpstreamID(&upstream)
@@ -620,20 +620,20 @@ func (s *Converter) makeUpstreamClusterForPreparedQuery(upstream structs.Upstrea
 	}
 
 	if c == nil {
-		c = &pbmesh.Cluster{
+		c = &pbproxystate.Cluster{
 			Name:     sni,
 			Protocol: cfg.Protocol,
-			Group: &pbmesh.Cluster_EndpointGroup{
-				EndpointGroup: &pbmesh.EndpointGroup{
-					Group: &pbmesh.EndpointGroup_Dynamic{
-						Dynamic: &pbmesh.DynamicEndpointGroup{
-							Config: &pbmesh.DynamicEndpointGroupConfig{
+			Group: &pbproxystate.Cluster_EndpointGroup{
+				EndpointGroup: &pbproxystate.EndpointGroup{
+					Group: &pbproxystate.EndpointGroup_Dynamic{
+						Dynamic: &pbproxystate.DynamicEndpointGroup{
+							Config: &pbproxystate.DynamicEndpointGroupConfig{
 								ConnectTimeout: durationpb.New(time.Duration(cfg.ConnectTimeoutMs) * time.Millisecond),
 								// Endpoints are managed separately by EDS
 								// Having an empty config enables outlier detection with default config.
 								OutlierDetection:      makeOutlierDetection(cfg.PassiveHealthCheck, nil, true),
 								DisablePanicThreshold: true,
-								CircuitBreakers: &pbmesh.CircuitBreakers{
+								CircuitBreakers: &pbproxystate.CircuitBreakers{
 									UpstreamLimits: makeUpstreamLimitsIfNeeded(cfg.Limits),
 								},
 							},
@@ -694,7 +694,7 @@ func finalizeUpstreamConfig(cfg structs.UpstreamConfig, chain *structs.CompiledD
 	return cfg
 }
 
-func (s *Converter) createOutboundMeshMTLS(cfgSnap *proxycfg.ConfigSnapshot, uid proxycfg.UpstreamID, spiffeIDs []string, sni string) (*pbmesh.TransportSocket, error) {
+func (s *Converter) createOutboundMeshMTLS(cfgSnap *proxycfg.ConfigSnapshot, uid proxycfg.UpstreamID, spiffeIDs []string, sni string) (*pbproxystate.TransportSocket, error) {
 	switch cfgSnap.Kind {
 	case structs.ServiceKindConnectProxy:
 	case structs.ServiceKindMeshGateway:
@@ -717,19 +717,19 @@ func (s *Converter) createOutboundMeshMTLS(cfgSnap *proxycfg.ConfigSnapshot, uid
 	// Arbitrary UUID to reference the identity by.
 	uuid := uuid.NewString()
 	// Create the transport socket
-	ts := &pbmesh.TransportSocket{}
+	ts := &pbproxystate.TransportSocket{}
 
-	ts.ConnectionTls = &pbmesh.TransportSocket_OutboundMesh{
-		OutboundMesh: &pbmesh.OutboundMeshMTLS{
+	ts.ConnectionTls = &pbproxystate.TransportSocket_OutboundMesh{
+		OutboundMesh: &pbproxystate.OutboundMeshMTLS{
 			IdentityKey: uuid,
-			ValidationContext: &pbmesh.MeshOutboundValidationContext{
+			ValidationContext: &pbproxystate.MeshOutboundValidationContext{
 				TrustBundlePeerNameKey: trustBundlePeerNames[0],
 				SpiffeIds:              spiffeIDs,
 			},
 			Sni: sni,
 		},
 	}
-	s.proxyState.LeafCertificates[uuid] = &pbmesh.LeafCertificate{
+	s.proxyState.LeafCertificates[uuid] = &pbproxystate.LeafCertificate{
 		Cert: cfgSnap.Leaf().CertPEM,
 		Key:  cfgSnap.Leaf().PrivateKeyPEM,
 	}
@@ -744,7 +744,7 @@ func (s *Converter) makeUpstreamClustersForDiscoveryChain(
 	chain *structs.CompiledDiscoveryChain,
 	cfgSnap *proxycfg.ConfigSnapshot,
 	forMeshGateway bool,
-) ([]*pbmesh.Cluster, error) {
+) ([]*pbproxystate.Cluster, error) {
 	if chain == nil {
 		return nil, fmt.Errorf("cannot create upstream cluster without discovery chain for %s", uid)
 	}
@@ -774,13 +774,13 @@ func (s *Converter) makeUpstreamClustersForDiscoveryChain(
 			"error", err)
 	}
 
-	var escapeHatchCluster *pbmesh.Cluster
+	var escapeHatchCluster *pbproxystate.Cluster
 	if !forMeshGateway {
 		if rawUpstreamConfig.EnvoyClusterJSON != "" {
 			if chain.Default {
 				// If you haven't done anything to setup the discovery chain, then
 				// you can use the envoy_cluster_json escape hatch.
-				escapeHatchCluster = &pbmesh.Cluster{
+				escapeHatchCluster = &pbproxystate.Cluster{
 					EscapeHatchClusterJson: rawUpstreamConfig.EnvoyClusterJSON,
 				}
 			} else {
@@ -791,7 +791,7 @@ func (s *Converter) makeUpstreamClustersForDiscoveryChain(
 		}
 	}
 
-	var out []*pbmesh.Cluster
+	var out []*pbproxystate.Cluster
 	for _, node := range chain.Nodes {
 		switch {
 		case node == nil:
@@ -838,12 +838,12 @@ func (s *Converter) makeUpstreamClustersForDiscoveryChain(
 				return nil, fmt.Errorf("failed to construct the aggregate cluster %q: %v", mappedTargets.baseClusterName, err)
 			}
 
-			c := &pbmesh.Cluster{
+			c := &pbproxystate.Cluster{
 				Name:        mappedTargets.baseClusterName,
 				AltStatName: mappedTargets.baseClusterName,
-				Group: &pbmesh.Cluster_FailoverGroup{
-					FailoverGroup: &pbmesh.FailoverGroup{
-						Config: &pbmesh.FailoverGroupConfig{
+				Group: &pbproxystate.Cluster_FailoverGroup{
+					FailoverGroup: &pbproxystate.FailoverGroup{
+						Config: &pbproxystate.FailoverGroupConfig{
 							ConnectTimeout: durationpb.New(node.Resolver.ConnectTimeout),
 						},
 					},
@@ -856,20 +856,20 @@ func (s *Converter) makeUpstreamClustersForDiscoveryChain(
 		// Construct the target clusters.
 		for _, groupedTarget := range targetGroups {
 			s.Logger.Debug("generating cluster for", "cluster", groupedTarget.ClusterName)
-			c := &pbmesh.Cluster{
+			c := &pbproxystate.Cluster{
 				Name:        groupedTarget.ClusterName,
 				Protocol:    upstreamConfig.Protocol,
 				AltStatName: groupedTarget.ClusterName,
-				Group: &pbmesh.Cluster_EndpointGroup{
-					EndpointGroup: &pbmesh.EndpointGroup{
-						Group: &pbmesh.EndpointGroup_Dynamic{
-							Dynamic: &pbmesh.DynamicEndpointGroup{
-								Config: &pbmesh.DynamicEndpointGroupConfig{
+				Group: &pbproxystate.Cluster_EndpointGroup{
+					EndpointGroup: &pbproxystate.EndpointGroup{
+						Group: &pbproxystate.EndpointGroup_Dynamic{
+							Dynamic: &pbproxystate.DynamicEndpointGroup{
+								Config: &pbproxystate.DynamicEndpointGroupConfig{
 									ConnectTimeout: durationpb.New(node.Resolver.ConnectTimeout),
 									// Endpoints are managed separately by EDS
 									// Having an empty config enables outlier detection with default config.
 									OutlierDetection: makeOutlierDetection(upstreamConfig.PassiveHealthCheck, nil, true),
-									CircuitBreakers: &pbmesh.CircuitBreakers{
+									CircuitBreakers: &pbproxystate.CircuitBreakers{
 										// TODO(peering): make circuit breakers or outlier detection work?
 										UpstreamLimits: makeUpstreamLimitsIfNeeded(upstreamConfig.Limits),
 									},
@@ -940,7 +940,7 @@ func (s *Converter) makeUpstreamClustersForDiscoveryChain(
 // immediately. It's also probably not a bad thing to support long-term since
 // any config generated by other systems will likely be in canonical protobuf
 // from rather than our slight variant in JSON/hcl.
-func makeClusterFromUserConfig(configJSON string) (*pbmesh.Cluster, error) {
+func makeClusterFromUserConfig(configJSON string) (*pbproxystate.Cluster, error) {
 	// Type field is present so decode it as a types.Any
 	var any anypb.Any
 	err := protojson.Unmarshal([]byte(configJSON), &any)
@@ -949,7 +949,7 @@ func makeClusterFromUserConfig(configJSON string) (*pbmesh.Cluster, error) {
 	}
 
 	// And then unmarshal the listener again...
-	var c pbmesh.Cluster
+	var c pbproxystate.Cluster
 	err = proto.Unmarshal(any.Value, &c)
 	if err != nil {
 		return nil, err
@@ -984,8 +984,8 @@ type clusterOpts struct {
 
 func configureClusterWithHostnames(
 	logger hclog.Logger,
-	dnsEndpointGroup *pbmesh.DNSEndpointGroup,
-	endpointList *pbmesh.Endpoints,
+	dnsEndpointGroup *pbproxystate.DNSEndpointGroup,
+	endpointList *pbproxystate.Endpoints,
 	dnsDiscoveryType string,
 	// hostnameEndpoints is a list of endpoints with a hostname as their address
 	hostnameEndpoints structs.CheckServiceNodes,
@@ -997,11 +997,11 @@ func configureClusterWithHostnames(
 	// When a service instance is addressed by a hostname we have Envoy do the DNS resolution
 	// by setting a DNS cluster type and passing the hostname endpoints via CDS.
 	if dnsEndpointGroup.Config == nil {
-		dnsEndpointGroup.Config = &pbmesh.DNSEndpointGroupConfig{}
+		dnsEndpointGroup.Config = &pbproxystate.DNSEndpointGroupConfig{}
 	}
-	dnsEndpointGroup.Config.DiscoveryType = pbmesh.DiscoveryType_DISCOVERY_TYPE_LOGICAL
+	dnsEndpointGroup.Config.DiscoveryType = pbproxystate.DiscoveryType_DISCOVERY_TYPE_LOGICAL
 	if dnsDiscoveryType == "strict_dns" {
-		dnsEndpointGroup.Config.DiscoveryType = pbmesh.DiscoveryType_DISCOVERY_TYPE_STRICT
+		dnsEndpointGroup.Config.DiscoveryType = pbproxystate.DiscoveryType_DISCOVERY_TYPE_STRICT
 	}
 
 	endpoints := make([]*envoy_endpoint_v3.LbEndpoint, 0, 1)
@@ -1010,14 +1010,14 @@ func configureClusterWithHostnames(
 	var (
 		hostname string
 		idx      int
-		fallback *pbmesh.Endpoint
+		fallback *pbproxystate.Endpoint
 	)
 	for i, e := range hostnameEndpoints {
 		_, addr, port := e.BestAddress(isRemote)
 		uniqueHostnames[addr] = true
 
 		health, weight := calculateEndpointHealthAndWeight(e, onlyPassing)
-		if health == pbmesh.HealthStatus_HEALTH_STATUS_UNHEALTHY {
+		if health == pbproxystate.HealthStatus_HEALTH_STATUS_UNHEALTHY {
 			fallback = makeLbEndpoint(addr, port, health, weight)
 			continue
 		}
@@ -1057,12 +1057,12 @@ func configureClusterWithHostnames(
 // Functions to add from agent/xds/clusters.go:
 // func makeExternalHostnameCluster
 
-func makeUpstreamLimitsIfNeeded(limits *structs.UpstreamLimits) *pbmesh.UpstreamLimits {
+func makeUpstreamLimitsIfNeeded(limits *structs.UpstreamLimits) *pbproxystate.UpstreamLimits {
 	if limits == nil {
 		return nil
 	}
 
-	upstreamLimits := &pbmesh.UpstreamLimits{}
+	upstreamLimits := &pbproxystate.UpstreamLimits{}
 
 	// Likewise, make sure to not set any threshold values on the zero-value in
 	// order to rely on Envoy defaults
@@ -1079,7 +1079,7 @@ func makeUpstreamLimitsIfNeeded(limits *structs.UpstreamLimits) *pbmesh.Upstream
 	return upstreamLimits
 }
 
-func injectLBToCluster(ec *structs.LoadBalancer, dc *pbmesh.DynamicEndpointGroupConfig) error {
+func injectLBToCluster(ec *structs.LoadBalancer, dc *pbproxystate.DynamicEndpointGroupConfig) error {
 	if ec == nil {
 		return nil
 	}
@@ -1088,8 +1088,8 @@ func injectLBToCluster(ec *structs.LoadBalancer, dc *pbmesh.DynamicEndpointGroup
 	case "":
 		return nil
 	case structs.LBPolicyLeastRequest:
-		lr := &pbmesh.DynamicEndpointGroupConfig_LeastRequest{
-			LeastRequest: &pbmesh.LBPolicyLeastRequest{},
+		lr := &pbproxystate.DynamicEndpointGroupConfig_LeastRequest{
+			LeastRequest: &pbproxystate.LBPolicyLeastRequest{},
 		}
 
 		dc.LbPolicy = lr
@@ -1098,18 +1098,18 @@ func injectLBToCluster(ec *structs.LoadBalancer, dc *pbmesh.DynamicEndpointGroup
 			lr.LeastRequest.ChoiceCount = &wrapperspb.UInt32Value{Value: ec.LeastRequestConfig.ChoiceCount}
 		}
 	case structs.LBPolicyRoundRobin:
-		dc.LbPolicy = &pbmesh.DynamicEndpointGroupConfig_RoundRobin{
-			RoundRobin: &pbmesh.LBPolicyRoundRobin{},
+		dc.LbPolicy = &pbproxystate.DynamicEndpointGroupConfig_RoundRobin{
+			RoundRobin: &pbproxystate.LBPolicyRoundRobin{},
 		}
 
 	case structs.LBPolicyRandom:
-		dc.LbPolicy = &pbmesh.DynamicEndpointGroupConfig_Random{
-			Random: &pbmesh.LBPolicyRandom{},
+		dc.LbPolicy = &pbproxystate.DynamicEndpointGroupConfig_Random{
+			Random: &pbproxystate.LBPolicyRandom{},
 		}
 
 	case structs.LBPolicyRingHash:
-		rh := &pbmesh.DynamicEndpointGroupConfig_RingHash{
-			RingHash: &pbmesh.LBPolicyRingHash{},
+		rh := &pbproxystate.DynamicEndpointGroupConfig_RingHash{
+			RingHash: &pbproxystate.LBPolicyRingHash{},
 		}
 
 		dc.LbPolicy = rh
@@ -1119,8 +1119,8 @@ func injectLBToCluster(ec *structs.LoadBalancer, dc *pbmesh.DynamicEndpointGroup
 			rh.RingHash.MaximumRingSize = &wrapperspb.UInt64Value{Value: ec.RingHashConfig.MaximumRingSize}
 		}
 	case structs.LBPolicyMaglev:
-		dc.LbPolicy = &pbmesh.DynamicEndpointGroupConfig_Maglev{
-			Maglev: &pbmesh.LBPolicyMaglev{},
+		dc.LbPolicy = &pbproxystate.DynamicEndpointGroupConfig_Maglev{
+			Maglev: &pbproxystate.LBPolicyMaglev{},
 		}
 
 	default:
@@ -1166,15 +1166,15 @@ func (s *Converter) getTargetClusterName(upstreamsSnapshot *proxycfg.ConfigSnaps
 	return clusterName
 }
 
-// Return an pbmesh.OutlierDetection populated by the values from structs.PassiveHealthCheck.
+// Return an pbproxystate.OutlierDetection populated by the values from structs.PassiveHealthCheck.
 // If all values are zero a default empty OutlierDetection will be returned to
 // enable outlier detection with default values.
 //   - If override is not nil, it will overwrite the values from p, e.g., ingress gateway defaults
 //   - allowZero is added to handle the legacy case where connect-proxy and mesh gateway can set 0
 //     for EnforcingConsecutive5xx. Due to the definition of proto of PassiveHealthCheck, ingress
 //     gateway's EnforcingConsecutive5xx must be > 0.
-func makeOutlierDetection(p *structs.PassiveHealthCheck, override *structs.PassiveHealthCheck, allowZero bool) *pbmesh.OutlierDetection {
-	od := &pbmesh.OutlierDetection{}
+func makeOutlierDetection(p *structs.PassiveHealthCheck, override *structs.PassiveHealthCheck, allowZero bool) *pbproxystate.OutlierDetection {
+	od := &pbproxystate.OutlierDetection{}
 	if p != nil {
 
 		if p.Interval != 0 {
