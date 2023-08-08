@@ -355,7 +355,8 @@ func makeEndpointDiscoChainTests(enterprise bool) []endpointTestCase {
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "splitter-with-resolver-redirect-multidc", enterprise, nil, nil)
 			},
-			alsoRunTestForV2: true,
+			// TODO(proxystate): requires routes work
+			alsoRunTestForV2: false,
 		},
 	}
 }

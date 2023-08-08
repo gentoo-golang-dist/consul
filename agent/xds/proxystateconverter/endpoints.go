@@ -87,10 +87,12 @@ func (s *Converter) endpointsFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 			return err
 		}
 
-		pbEndpoints := &pbproxystate.Endpoints{}
+		for clusterName, endpoints := range es {
+			eps[clusterName] = &pbproxystate.Endpoints{
+				Endpoints: endpoints,
+			}
 
-		pbEndpoints.Endpoints = append(pbEndpoints.GetEndpoints(), es.endpoints...)
-		eps[es.clusterName] = pbEndpoints
+		}
 	}
 
 	// NOTE: Any time we skip an upstream below we MUST also skip that same
@@ -378,11 +380,6 @@ func (s *Converter) makeUpstreamLoadAssignmentEndpointForPeerService(
 	return la, nil
 }
 
-type clusterEndpoints struct {
-	clusterName string
-	endpoints   []*pbproxystate.Endpoint
-}
-
 func (s *Converter) endpointsFromDiscoveryChain(
 	uid proxycfg.UpstreamID,
 	chain *structs.CompiledDiscoveryChain,
@@ -392,7 +389,7 @@ func (s *Converter) endpointsFromDiscoveryChain(
 	upstreamEndpoints map[string]structs.CheckServiceNodes,
 	gatewayEndpoints map[string]structs.CheckServiceNodes,
 	forMeshGateway bool,
-) (*clusterEndpoints, error) {
+) (map[string][]*pbproxystate.Endpoint, error) {
 	if chain == nil {
 		if forMeshGateway {
 			return nil, fmt.Errorf("missing discovery chain for %s", uid)
@@ -404,33 +401,35 @@ func (s *Converter) endpointsFromDiscoveryChain(
 		upstreamConfigMap = make(map[string]interface{}) // TODO:needed?
 	}
 
-	ce := &clusterEndpoints{}
+	clusterEndpoints := make(map[string][]*pbproxystate.Endpoint)
 
-	var escapeHatchCluster *pbproxystate.Cluster
+	// TODO(jm): escape hatches will be implemented in the future
+	//var escapeHatchCluster *pbproxystate.Cluster
 	if !forMeshGateway {
 
-		cfg, err := structs.ParseUpstreamConfigNoDefaults(upstreamConfigMap)
-		if err != nil {
-			// Don't hard fail on a config typo, just warn. The parse func returns
-			// default config if there is an error so it's safe to continue.
-			s.Logger.Warn("failed to parse", "upstream", uid,
-				"error", err)
-		}
+		// TODO(jm): escape hatches will be implemented in the future
+		//cfg, err := structs.ParseUpstreamConfigNoDefaults(upstreamConfigMap)
+		//if err != nil {
+		//	// Don't hard fail on a config typo, just warn. The parse func returns
+		//	// default config if there is an error so it's safe to continue.
+		//	s.Logger.Warn("failed to parse", "upstream", uid,
+		//		"error", err)
+		//}
 
-		if cfg.EnvoyClusterJSON != "" {
-			if chain.Default {
-				// If you haven't done anything to setup the discovery chain, then
-				// you can use the envoy_cluster_json escape hatch.
-				escapeHatchCluster, err = makeClusterFromUserConfig(cfg.EnvoyClusterJSON)
-				if err != nil {
-					return ce, nil
-				}
-			} else {
-				s.Logger.Warn("ignoring escape hatch setting, because a discovery chain is configued for",
-					"discovery chain", chain.ServiceName, "upstream", uid,
-					"envoy_cluster_json", chain.ServiceName)
-			}
-		}
+		//if cfg.EnvoyClusterJSON != "" {
+		//	if chain.Default {
+		//		// If you haven't done anything to setup the discovery chain, then
+		//		// you can use the envoy_cluster_json escape hatch.
+		//		escapeHatchCluster, err = makeClusterFromUserConfig(cfg.EnvoyClusterJSON)
+		//		if err != nil {
+		//			return ce, nil
+		//		}
+		//	} else {
+		//		s.Logger.Warn("ignoring escape hatch setting, because a discovery chain is configued for",
+		//			"discovery chain", chain.ServiceName, "upstream", uid,
+		//			"envoy_cluster_json", chain.ServiceName)
+		//	}
+		//}
 	}
 
 	mgwMode := structs.MeshGatewayModeDefault
@@ -466,9 +465,10 @@ func (s *Converter) endpointsFromDiscoveryChain(
 
 		for _, groupedTarget := range targetGroups {
 			clusterName := groupedTarget.ClusterName
-			if escapeHatchCluster != nil {
-				clusterName = escapeHatchCluster.Name
-			}
+			// TODO(jm): escape hatches will be implemented in the future
+			//if escapeHatchCluster != nil {
+			//	clusterName = escapeHatchCluster.Name
+			//}
 			switch len(groupedTarget.Targets) {
 			case 0:
 				continue
@@ -486,7 +486,7 @@ func (s *Converter) endpointsFromDiscoveryChain(
 					return nil, err
 				}
 				if loadAssignment != nil {
-					ce.endpoints = append(ce.endpoints, loadAssignment...)
+					clusterEndpoints[clusterName] = loadAssignment
 				}
 				continue
 			}
@@ -509,12 +509,11 @@ func (s *Converter) endpointsFromDiscoveryChain(
 				[]loadAssignmentEndpointGroup{endpointGroup},
 				gatewayKey,
 			)
-			ce.clusterName = clusterName
-			ce.endpoints = append(ce.endpoints, la...)
+			clusterEndpoints[clusterName] = la
 		}
 	}
 
-	return ce, nil
+	return clusterEndpoints, nil
 }
 
 // TODO(proxystate): Mesh Gateway will be added in the future.
