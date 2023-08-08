@@ -107,7 +107,7 @@ func makeClusterFromJson(configJSON string) (*envoy_cluster_v3.Cluster, error) {
 	return &c, err
 }
 
-func (pr *ProxyResources) makeEnvoyCluster(cluster *pbproxystate.Cluster, endpoints []*pbproxystate.Endpoint) (*envoy_cluster_v3.Cluster, error) {
+func (pr *ProxyResources) makeEnvoyCluster(clusterName string, cluster *pbproxystate.Cluster, endpoints []*pbproxystate.Endpoint) (*envoy_cluster_v3.Cluster, error) {
 	if len(cluster.EscapeHatchClusterJson) > 0 {
 		return makeClusterFromJson(cluster.EscapeHatchClusterJson)
 	}
@@ -118,7 +118,7 @@ func (pr *ProxyResources) makeEnvoyCluster(cluster *pbproxystate.Cluster, endpoi
 		return nil, err
 	}
 	envoyCluster := &envoy_cluster_v3.Cluster{
-		Name:                          cluster.GetName(),
+		Name:                          clusterName,
 		ClusterDiscoveryType:          clusterDiscoveryType,
 		AltStatName:                   cluster.GetAltStatName(),
 		TypedExtensionProtocolOptions: protocolOptions,
@@ -127,7 +127,7 @@ func (pr *ProxyResources) makeEnvoyCluster(cluster *pbproxystate.Cluster, endpoi
 	case envoy_cluster_v3.Cluster_STATIC:
 		{
 			staticConfig := cluster.GetEndpointGroup().GetStatic().GetConfig()
-			envoyCluster.LoadAssignment = makeEnvoyClusterLoadAssignment(cluster.GetName(), endpoints)
+			envoyCluster.LoadAssignment = makeEnvoyClusterLoadAssignment(clusterName, endpoints)
 			envoyCluster.ConnectTimeout = staticConfig.GetConnectTimeout()
 			envoyCluster.CircuitBreakers = getEnvoyCircuitBreakers(staticConfig.GetCircuitBreakers())
 		}
@@ -181,9 +181,9 @@ func (pr *ProxyResources) makeEnvoyCluster(cluster *pbproxystate.Cluster, endpoi
 func (pr *ProxyResources) makeXDSClusters() ([]proto.Message, error) {
 	clusters := make([]proto.Message, 0)
 
-	for _, c := range pr.proxyState.Clusters {
-		clusterEndpoints := pr.proxyState.GetEndpoints()[c.GetName()]
-		protoCluster, err := pr.makeEnvoyCluster(c, clusterEndpoints.GetEndpoints())
+	for clusterName, c := range pr.proxyState.Clusters {
+		clusterEndpoints := pr.proxyState.GetEndpoints()[clusterName]
+		protoCluster, err := pr.makeEnvoyCluster(clusterName, c, clusterEndpoints.GetEndpoints())
 		// TODO: aggregate errors for clusters and still return any properly formed clusters.
 		if err != nil {
 			return nil, err
