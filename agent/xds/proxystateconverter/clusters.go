@@ -16,7 +16,6 @@ import (
 	"github.com/hashicorp/consul/agent/xds/config"
 	"github.com/hashicorp/consul/agent/xds/naming"
 	"github.com/hashicorp/consul/agent/xds/response"
-	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1"
 
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
@@ -226,19 +225,19 @@ func makeExposeClusterName(destinationPort int) string {
 // All of these use Envoy's ORIGINAL_DST listener filter, which forwards to the original
 // destination address (before the iptables redirection).
 // The rest are for destinations inside the mesh, which require certificates for mTLS.
-func (s *Converter) makePassthroughClusters(cfgSnap *proxycfg.ConfigSnapshot) ([]*pbmesh.Cluster, error) {
+func (s *Converter) makePassthroughClusters(cfgSnap *proxycfg.ConfigSnapshot) ([]*pbproxystate.Cluster, error) {
 	// This size is an upper bound.
-	clusters := make([]*pbmesh.Cluster, 0, len(cfgSnap.ConnectProxy.PassthroughUpstreams)+1)
+	clusters := make([]*pbproxystate.Cluster, 0, len(cfgSnap.ConnectProxy.PassthroughUpstreams)+1)
 	if meshConf := cfgSnap.MeshConfig(); meshConf == nil ||
 		!meshConf.TransparentProxy.MeshDestinationsOnly {
 
-		clusters = append(clusters, &pbmesh.Cluster{
+		clusters = append(clusters, &pbproxystate.Cluster{
 			Name: naming.OriginalDestinationClusterName,
-			Group: &pbmesh.Cluster_EndpointGroup{
-				EndpointGroup: &pbmesh.EndpointGroup{
-					Group: &pbmesh.EndpointGroup_Passthrough{
-						Passthrough: &pbmesh.PassthroughEndpointGroup{
-							Config: &pbmesh.PassthroughEndpointGroupConfig{
+			Group: &pbproxystate.Cluster_EndpointGroup{
+				EndpointGroup: &pbproxystate.EndpointGroup{
+					Group: &pbproxystate.EndpointGroup_Passthrough{
+						Passthrough: &pbproxystate.PassthroughEndpointGroup{
+							Config: &pbproxystate.PassthroughEndpointGroupConfig{
 								ConnectTimeout: durationpb.New(5 * time.Second),
 							},
 						},
@@ -273,13 +272,13 @@ func (s *Converter) makePassthroughClusters(cfgSnap *proxycfg.ConfigSnapshot) ([
 			// Prefixed with passthrough to distinguish from non-passthrough clusters for the same upstream.
 			name := "passthrough~" + sni
 
-			c := pbmesh.Cluster{
+			c := pbproxystate.Cluster{
 				Name: name,
-				Group: &pbmesh.Cluster_EndpointGroup{
-					EndpointGroup: &pbmesh.EndpointGroup{
-						Group: &pbmesh.EndpointGroup_Passthrough{
-							Passthrough: &pbmesh.PassthroughEndpointGroup{
-								Config: &pbmesh.PassthroughEndpointGroupConfig{
+				Group: &pbproxystate.Cluster_EndpointGroup{
+					EndpointGroup: &pbproxystate.EndpointGroup{
+						Group: &pbproxystate.EndpointGroup_Passthrough{
+							Passthrough: &pbproxystate.PassthroughEndpointGroup{
+								Config: &pbproxystate.PassthroughEndpointGroupConfig{
 									ConnectTimeout: durationpb.New(5 * time.Second),
 								},
 							},
@@ -319,18 +318,18 @@ func (s *Converter) makePassthroughClusters(cfgSnap *proxycfg.ConfigSnapshot) ([
 		for _, address := range svcConfig.Destination.Addresses {
 			name := clusterNameForDestination(cfgSnap, uid.Name, address, uid.NamespaceOrDefault(), uid.PartitionOrDefault())
 
-			c := &pbmesh.Cluster{
+			c := &pbproxystate.Cluster{
 				Name:        name,
 				AltStatName: name,
-				Group: &pbmesh.Cluster_EndpointGroup{
-					EndpointGroup: &pbmesh.EndpointGroup{
-						Group: &pbmesh.EndpointGroup_Dynamic{
-							Dynamic: &pbmesh.DynamicEndpointGroup{
-								Config: &pbmesh.DynamicEndpointGroupConfig{
+				Group: &pbproxystate.Cluster_EndpointGroup{
+					EndpointGroup: &pbproxystate.EndpointGroup{
+						Group: &pbproxystate.EndpointGroup_Dynamic{
+							Dynamic: &pbproxystate.DynamicEndpointGroup{
+								Config: &pbproxystate.DynamicEndpointGroupConfig{
 									ConnectTimeout: durationpb.New(5 * time.Second),
 									// Endpoints are managed separately by EDS
 									// Having an empty config enables outlier detection with default config.
-									OutlierDetection: &pbmesh.OutlierDetection{},
+									OutlierDetection: &pbproxystate.OutlierDetection{},
 								},
 							},
 						},
@@ -1301,7 +1300,7 @@ func (s *ResourceGenerator) makeUpstreamClustersForDiscoveryChain(
 			if chain.Default {
 				// If you haven't done anything to setup the discovery chain, then
 				// you can use the envoy_cluster_json escape hatch.
-				escapeHatchCluster = &pbmesh.Cluster{
+				escapeHatchCluster = &pbproxystate.Cluster{
 					EscapeHatchClusterJson: rawUpstreamConfig.EnvoyClusterJSON,
 				}
 			} else {
@@ -1959,15 +1958,15 @@ func (s *Converter) getTargetClusterName(upstreamsSnapshot *proxycfg.ConfigSnaps
 	return clusterName
 }
 
-// Return an pbmesh.OutlierDetection populated by the values from structs.PassiveHealthCheck.
+// Return an pbproxystate.OutlierDetection populated by the values from structs.PassiveHealthCheck.
 // If all values are zero a default empty OutlierDetection will be returned to
 // enable outlier detection with default values.
 //   - If override is not nil, it will overwrite the values from p, e.g., ingress gateway defaults
 //   - allowZero is added to handle the legacy case where connect-proxy and mesh gateway can set 0
 //     for EnforcingConsecutive5xx. Due to the definition of proto of PassiveHealthCheck, ingress
 //     gateway's EnforcingConsecutive5xx must be > 0.
-func makeOutlierDetection(p *structs.PassiveHealthCheck, override *structs.PassiveHealthCheck, allowZero bool) *pbmesh.OutlierDetection {
-	od := &pbmesh.OutlierDetection{}
+func makeOutlierDetection(p *structs.PassiveHealthCheck, override *structs.PassiveHealthCheck, allowZero bool) *pbproxystate.OutlierDetection {
+	od := &pbproxystate.OutlierDetection{}
 	if p != nil {
 
 		if p.Interval != 0 {

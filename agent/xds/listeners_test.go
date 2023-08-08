@@ -1347,7 +1347,7 @@ func TestListenersFromSnapshot(t *testing.T) {
 							return listeners[i].(*envoy_listener_v3.Listener).Name < listeners[j].(*envoy_listener_v3.Listener).Name
 						})
 
-						r, err := createResponse(xdscommon.ListenerType, "00000001", "00000001", listeners)
+						r, err := response.CreateResponse(xdscommon.ListenerType, "00000001", "00000001", listeners)
 						require.NoError(t, err)
 
 						t.Run("current-xdsv2", func(t *testing.T) {

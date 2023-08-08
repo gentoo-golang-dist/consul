@@ -5,7 +5,7 @@ import (
 	envoy_core_v3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	envoy_upstreams_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/upstreams/http/v3"
 	envoy_type_v3 "github.com/envoyproxy/go-control-plane/envoy/type/v3"
-	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1"
+	"github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1/pbproxystate"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
@@ -16,7 +16,7 @@ func (pr *ProxyResources) makeEnvoyClusterFromL4Destination(name string) error {
 	return nil
 }
 
-func getEnvoyClusterType(cluster *pbmesh.Cluster) *envoy_cluster_v3.Cluster_Type {
+func getEnvoyClusterType(cluster *pbproxystate.Cluster) *envoy_cluster_v3.Cluster_Type {
 	if cluster.GetEndpointGroup().GetDynamic() != nil {
 		return &envoy_cluster_v3.Cluster_Type{Type: envoy_cluster_v3.Cluster_EDS}
 	} else if cluster.GetEndpointGroup().GetPassthrough() != nil {
@@ -25,7 +25,7 @@ func getEnvoyClusterType(cluster *pbmesh.Cluster) *envoy_cluster_v3.Cluster_Type
 	return &envoy_cluster_v3.Cluster_Type{Type: envoy_cluster_v3.Cluster_STATIC}
 }
 
-func getEnvoyOutlierDetection(outlierDetection *pbmesh.OutlierDetection) *envoy_cluster_v3.OutlierDetection {
+func getEnvoyOutlierDetection(outlierDetection *pbproxystate.OutlierDetection) *envoy_cluster_v3.OutlierDetection {
 	if outlierDetection == nil {
 		return &envoy_cluster_v3.OutlierDetection{}
 	}
@@ -38,7 +38,7 @@ func getEnvoyOutlierDetection(outlierDetection *pbmesh.OutlierDetection) *envoy_
 	}
 }
 
-func getEnvoyCircuitBreakers(circuitBreakers *pbmesh.CircuitBreakers) *envoy_cluster_v3.CircuitBreakers {
+func getEnvoyCircuitBreakers(circuitBreakers *pbproxystate.CircuitBreakers) *envoy_cluster_v3.CircuitBreakers {
 	if circuitBreakers == nil {
 		return nil
 	}
@@ -107,7 +107,7 @@ func makeClusterFromJson(configJSON string) (*envoy_cluster_v3.Cluster, error) {
 	return &c, err
 }
 
-func (pr *ProxyResources) makeEnvoyCluster(cluster *pbmesh.Cluster, endpoints []*pbmesh.Endpoint) (*envoy_cluster_v3.Cluster, error) {
+func (pr *ProxyResources) makeEnvoyCluster(cluster *pbproxystate.Cluster, endpoints []*pbproxystate.Endpoint) (*envoy_cluster_v3.Cluster, error) {
 	if len(cluster.EscapeHatchClusterJson) > 0 {
 		return makeClusterFromJson(cluster.EscapeHatchClusterJson)
 	}
