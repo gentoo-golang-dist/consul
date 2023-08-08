@@ -88,12 +88,10 @@ func (s *Converter) endpointsFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 			return err
 		}
 
-		pbEndpoints := &pbproxystate.Endpoints{
-			Endpoints: []*pbproxystate.Endpoint{},
-		}
+		pbEndpoints := &pbproxystate.Endpoints{}
 
-		pbEndpoints.Endpoints = append(pbEndpoints.GetEndpoints(), es...)
-		eps[uid.Name] = pbEndpoints
+		pbEndpoints.Endpoints = append(pbEndpoints.GetEndpoints(), es.endpoints...)
+		eps[es.clusterName] = pbEndpoints
 	}
 
 	// NOTE: Any time we skip an upstream below we MUST also skip that same
@@ -389,6 +387,11 @@ func (s *Converter) makeUpstreamLoadAssignmentEndpointForPeerService(
 	return la, nil
 }
 
+type clusterEndpoints struct {
+	clusterName string
+	endpoints   []*pbproxystate.Endpoint
+}
+
 func (s *Converter) endpointsFromDiscoveryChain(
 	uid proxycfg.UpstreamID,
 	chain *structs.CompiledDiscoveryChain,
@@ -398,7 +401,7 @@ func (s *Converter) endpointsFromDiscoveryChain(
 	upstreamEndpoints map[string]structs.CheckServiceNodes,
 	gatewayEndpoints map[string]structs.CheckServiceNodes,
 	forMeshGateway bool,
-) ([]*pbproxystate.Endpoint, error) {
+) (*clusterEndpoints, error) {
 	if chain == nil {
 		if forMeshGateway {
 			return nil, fmt.Errorf("missing discovery chain for %s", uid)
@@ -410,7 +413,7 @@ func (s *Converter) endpointsFromDiscoveryChain(
 		upstreamConfigMap = make(map[string]interface{}) // TODO:needed?
 	}
 
-	var resources []*pbproxystate.Endpoint
+	ce := &clusterEndpoints{}
 
 	var escapeHatchCluster *pbproxystate.Cluster
 	if !forMeshGateway {
@@ -429,7 +432,7 @@ func (s *Converter) endpointsFromDiscoveryChain(
 				// you can use the envoy_cluster_json escape hatch.
 				escapeHatchCluster, err = makeClusterFromUserConfig(cfg.EnvoyClusterJSON)
 				if err != nil {
-					return resources, nil
+					return ce, nil
 				}
 			} else {
 				s.Logger.Warn("ignoring escape hatch setting, because a discovery chain is configued for",
@@ -492,7 +495,7 @@ func (s *Converter) endpointsFromDiscoveryChain(
 					return nil, err
 				}
 				if loadAssignment != nil {
-					resources = append(resources, loadAssignment...)
+					ce.endpoints = append(ce.endpoints, loadAssignment...)
 				}
 				continue
 			}
@@ -516,11 +519,12 @@ func (s *Converter) endpointsFromDiscoveryChain(
 				[]loadAssignmentEndpointGroup{endpointGroup},
 				gatewayKey,
 			)
-			resources = append(resources, la...)
+			ce.clusterName = clusterName
+			ce.endpoints = append(ce.endpoints, la...)
 		}
 	}
 
-	return resources, nil
+	return ce, nil
 }
 
 // TODO(proxystate): Mesh Gateway will be added in the future.
@@ -572,14 +576,6 @@ func makeEndpointsForLoadAssignment(cfgSnap *proxycfg.ConfigSnapshot, clusterNam
 				endpoint.LoadBalancingWeight = response.MakeUint32Value(weight)
 
 				pbEndpoints = append(pbEndpoints, endpoint)
-				// TODO(jm): make this work in xdsv2
-				//es = append(es, &envoy_endpoint_v3.LbEndpoint{
-				//	HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
-				//		Endpoint: endpoint,
-				//	},
-				//	HealthStatus:        healthStatus,
-				//	LoadBalancingWeight: response.MakeUint32Value(weight),
-				//})
 			}
 
 			// TODO(jm): what do we do about priority downstream?

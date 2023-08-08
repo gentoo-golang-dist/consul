@@ -9,10 +9,13 @@ import (
 )
 
 func makeEnvoyLbEndpoint(endpoint *pbproxystate.Endpoint) *envoy_endpoint_v3.LbEndpoint {
+	hs := int32(endpoint.GetHealthStatus().Number())
 	return &envoy_endpoint_v3.LbEndpoint{
 		HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 			Endpoint: makeEnvoyEndpoint(endpoint),
 		},
+		HealthStatus:        envoy_core_v3.HealthStatus(hs),
+		LoadBalancingWeight: endpoint.GetLoadBalancingWeight(),
 	}
 }
 
@@ -31,25 +34,23 @@ func makeEnvoyEndpoint(endpoint *pbproxystate.Endpoint) *envoy_endpoint_v3.Endpo
 }
 
 func makeEnvoyClusterLoadAssignment(clusterName string, endpoints []*pbproxystate.Endpoint) *envoy_endpoint_v3.ClusterLoadAssignment {
-	localityLbEndpoints := make([]*envoy_endpoint_v3.LocalityLbEndpoints, 0, len(endpoints))
+	localityLbEndpoints := &envoy_endpoint_v3.LocalityLbEndpoints{}
 	for _, endpoint := range endpoints {
-		localityLbEndpoints = append(localityLbEndpoints, &envoy_endpoint_v3.LocalityLbEndpoints{
-			LbEndpoints: []*envoy_endpoint_v3.LbEndpoint{makeEnvoyLbEndpoint(endpoint)},
-		})
+		localityLbEndpoints.LbEndpoints = append(localityLbEndpoints.LbEndpoints, makeEnvoyLbEndpoint(endpoint))
 	}
 	return &envoy_endpoint_v3.ClusterLoadAssignment{
 		ClusterName: clusterName,
-		Endpoints:   localityLbEndpoints,
+		Endpoints:   []*envoy_endpoint_v3.LocalityLbEndpoints{localityLbEndpoints},
 	}
-
 }
 
 func (pr *ProxyResources) makeXDSEndpoints() ([]proto.Message, error) {
 	endpoints := make([]proto.Message, 0)
 
-	for _, eps := range pr.proxyState.GetEndpoints() {
-		for _, e := range eps.Endpoints {
-			protoEndpoint := makeEnvoyEndpoint(e)
+	for clusterName, eps := range pr.proxyState.GetEndpoints() {
+		// TODO(jm):  this does not seem like the best way.
+		if clusterName != "local_app" {
+			protoEndpoint := makeEnvoyClusterLoadAssignment(clusterName, eps.Endpoints)
 			endpoints = append(endpoints, protoEndpoint)
 		}
 	}
