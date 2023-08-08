@@ -10,9 +10,6 @@ on:
       # Push events on the main branch
       - main
       - release/**
-    paths:
-      # run build workflow when we add a new dependency
-      - go.mod
   workflow_dispatch:
 
 env:
