@@ -147,6 +147,10 @@
         "path": "operator/area"
       },
       {
+        "title": "Audit-hash",
+        "path": "operator/audit"
+      },
+      {
         "title": "Autopilot",
         "path": "operator/autopilot"
       },
