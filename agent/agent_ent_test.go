@@ -204,12 +204,14 @@ func TestAgent_LicenseTerminationBehavior(t *testing.T) {
 		a := TestAgent{HCL: fmt.Sprintf(`license_path = "%s"`, licensePath)}
 		err := a.Start(t)
 		require.NoError(t, err)
+		t.Cleanup(func() { a.Shutdown() })
 	})
 
 	t.Run("client", func(t *testing.T) {
 		a := TestAgent{HCL: fmt.Sprintf(`server = false bootstrap = false license_path="%s"`, licensePath)}
 		err := a.Start(t)
 		require.NoError(t, err)
+		t.Cleanup(func() { a.Shutdown() })
 	})
 
 	// Eval license that is post termination should not work
@@ -236,12 +238,14 @@ func TestAgent_LicenseTerminationBehavior(t *testing.T) {
 		a := TestAgent{HCL: fmt.Sprintf(`license_path = "%s"`, licensePath)}
 		err := a.Start(t)
 		require.NoError(t, err)
+		t.Cleanup(func() { a.Shutdown() })
 	})
 
 	t.Run("client", func(t *testing.T) {
 		a := TestAgent{HCL: fmt.Sprintf(`server = false bootstrap = false license_path="%s"`, licensePath)}
 		err := a.Start(t)
 		require.NoError(t, err)
+		t.Cleanup(func() { a.Shutdown() })
 	})
 }
 
