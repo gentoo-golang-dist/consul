@@ -673,7 +673,7 @@ func TestEndpointsFromSnapshot(t *testing.T) {
 						r, err := response.CreateResponse(xdscommon.EndpointType, "00000001", "00000001", endpoints)
 						require.NoError(t, err)
 
-						t.Run("xdsv2", func(t *testing.T) {
+						t.Run("current-xdsv2", func(t *testing.T) {
 							gotJSON := protoToJSON(t, r)
 
 							gName := tt.name
