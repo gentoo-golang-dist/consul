@@ -72,8 +72,6 @@ func (s *Converter) routesForConnectProxy(cfgSnap *proxycfg.ConfigSnapshot) erro
 		}
 
 		route := &pbproxystate.Route{
-			// TODO(jm): figure this out
-			//Name:         uid.EnvoyID(),
 			VirtualHosts: []*pbproxystate.VirtualHost{virtualHost},
 		}
 		s.proxyState.Routes[uid.EnvoyID()] = route
@@ -659,14 +657,6 @@ func (s *Converter) makeRouteDestinationForSplitter(
 	if len(clusters) <= 0 {
 		return nil, fmt.Errorf("number of clusters in splitter must be > 0; got %d", len(clusters))
 	}
-
-	// TODO(jm): this messed up calculations.  figure out its purpose.
-	//envoyWeightScale := 10000
-	//if envoyWeightScale < totalWeight {
-	//	clusters[0].Weight.Value += uint32(totalWeight - envoyWeightScale)
-	//} else {
-	//	clusters[0].Weight.Value += uint32(envoyWeightScale - totalWeight)
-	//}
 
 	return &pbproxystate.RouteDestination{
 		Destination: &pbproxystate.RouteDestination_WeightedClusters{
