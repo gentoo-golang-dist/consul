@@ -7,9 +7,9 @@ import (
 	envoy_core_v3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	envoy_endpoint_v3 "github.com/envoyproxy/go-control-plane/envoy/config/endpoint/v3"
 	envoy_aggregate_cluster_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/clusters/aggregate/v3"
+	envoy_upstreams_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/upstreams/http/v3"
 	envoy_type_v3 "github.com/envoyproxy/go-control-plane/envoy/type/v3"
 	"github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1/pbproxystate"
-<<<<<<< HEAD
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 )
@@ -27,26 +27,6 @@ func (pr *ProxyResources) makeXDSClusters() ([]proto.Message, error) {
 	}
 
 	return clusters, nil
-=======
-	"google.golang.org/protobuf/types/known/anypb"
-)
-
-func (pr *ProxyResources) makeXDSClusters() error {
-	for clusterName, _ := range pr.proxyState.Clusters {
-		err := pr.makeCluster(clusterName)
-		// TODO: aggregate errors for clusters and still return any properly formed clusters.
-		if err != nil {
-			return err
-		}
-	}
-
-	return nil
-}
-
-// TODO(proxystate): In a future PR this will create clusters and add it to ProxyResources.proxyState
-func (pr *ProxyResources) makeEnvoyClusterFromL4Destination(name string) error {
-	return nil
->>>>>>> a5118be480 (cleanup duplicate cluster values)
 }
 
 func (pr *ProxyResources) makeClusters(name string) ([]proto.Message, error) {
@@ -55,6 +35,7 @@ func (pr *ProxyResources) makeClusters(name string) ([]proto.Message, error) {
 	if !ok {
 		return nil, fmt.Errorf("cluster %q not found", name)
 	}
+
 	switch proxyStateCluster.Group.(type) {
 	case *pbproxystate.Cluster_FailoverGroup:
 		fg := proxyStateCluster.GetFailoverGroup()
@@ -65,7 +46,6 @@ func (pr *ProxyResources) makeClusters(name string) ([]proto.Message, error) {
 		for _, c := range clusters {
 			clusters = append(clusters, c)
 		}
-<<<<<<< HEAD
 
 	case *pbproxystate.Cluster_EndpointGroup:
 		eg := proxyStateCluster.GetEndpointGroup()
@@ -76,18 +56,6 @@ func (pr *ProxyResources) makeClusters(name string) ([]proto.Message, error) {
 		clusters = append(clusters, cluster)
 	}
 	return clusters, nil
-=======
-	case *pbproxystate.Cluster_EndpointGroup:
-		eg := proxyStateCluster.Group.(*pbproxystate.Cluster_EndpointGroup)
-		cluster, err := pr.makeEnvoyCluster(name, eg.EndpointGroup)
-		if err != nil {
-			return err
-		}
-		pr.envoyResources[xdscommon.ClusterType] = append(pr.envoyResources[xdscommon.ClusterType], cluster)
-	}
-
-	return nil
->>>>>>> a5118be480 (cleanup duplicate cluster values)
 }
 
 func getEnvoyClusterType(cluster *pbproxystate.Cluster) *envoy_cluster_v3.Cluster_Type {
@@ -230,7 +198,6 @@ func (pr *ProxyResources) makeEnvoyCluster(cluster *pbproxystate.Cluster, endpoi
 		envoyCluster.OutlierDetection = getEnvoyOutlierDetection(dynamicConfig.GetOutlierDetection())
 	}
 
-<<<<<<< HEAD
 func makeEndpoint(hostportAddr *pbproxystate.HostPortAddress) (*envoy_endpoint_v3.LbEndpoint, error) {
 	if hostportAddr != nil {
 		return &envoy_endpoint_v3.LbEndpoint{
@@ -260,26 +227,4 @@ func (pr *ProxyResources) makeXDSClusters() ([]proto.Message, error) {
 // TODO(proxystate): In a future PR this will create clusters and add it to ProxyResources.proxyState
 func (pr *ProxyResources) makeEnvoyClusterFromL4Destination(name string) error {
 	return nil
-=======
-func (pr *ProxyResources) makeEnvoyCluster(clusterName string, eg *pbproxystate.EndpointGroup) (*envoy_cluster_v3.Cluster, error) {
-	if eg != nil {
-		switch t := eg.Group.(type) {
-		case *pbproxystate.EndpointGroup_Dynamic:
-			dynamic := eg.GetDynamic()
-			return pr.makeEnvoyDynamicCluster(clusterName, dynamic)
-		case *pbproxystate.EndpointGroup_Static:
-			static := eg.GetStatic()
-			return pr.makeEnvoyStaticCluster(clusterName, static)
-		case *pbproxystate.EndpointGroup_Dns:
-			dns := eg.GetDns()
-			return pr.makeEnvoyDnsCluster(clusterName, dns)
-		case *pbproxystate.EndpointGroup_Passthrough:
-			passthrough := eg.GetPassthrough()
-			return pr.makeEnvoyPassthroughCluster(clusterName, passthrough)
-		default:
-			return nil, fmt.Errorf("unsupported endpoint group type: %s", t)
-		}
-	}
-	return nil, fmt.Errorf("no endpoint group")
->>>>>>> a5118be480 (cleanup duplicate cluster values)
 }

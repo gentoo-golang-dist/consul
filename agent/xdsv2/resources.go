@@ -75,10 +75,11 @@ func (pr *ProxyResources) generateXDSResources() error {
 		listeners = append(listeners, protoListener)
 	}
 
-	err := pr.makeXDSClusters()
+	clusters, err := pr.makeXDSClusters()
 	if err != nil {
 		return err
 	}
+	pr.envoyResources[xdscommon.ClusterType] = clusters
 
 	pr.envoyResources[xdscommon.ListenerType] = listeners
 
