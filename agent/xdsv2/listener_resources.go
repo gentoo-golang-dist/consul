@@ -391,7 +391,7 @@ func (pr *ProxyResources) makeL7Filters(l7 *pbmesh.L7Destination) ([]*envoy_list
 			},
 		}
 
-		routeConfig, err := pr.makeRoute(l7.Name)
+		routeConfig, err := pr.makeEnvoyRoute(l7.Name)
 		if err != nil {
 			return nil, err
 		}

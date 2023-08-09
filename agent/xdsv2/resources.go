@@ -65,8 +65,6 @@ func (g *ResourceGenerator) AllResourcesFromIR(proxyState *pbmesh.ProxyState) (m
 //	}
 func (pr *ProxyResources) generateXDSResources() error {
 	listeners := make([]proto.Message, 0)
-	routes := make([]proto.Message, 0)
-	endpoints := make([]proto.Message, 0)
 
 	for _, l := range pr.proxyState.Listeners {
 		protoListener, err := pr.makeListener(l)
