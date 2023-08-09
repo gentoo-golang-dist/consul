@@ -5,6 +5,7 @@ package xds
 
 import (
 	"fmt"
+	"github.com/hashicorp/go-hclog"
 	"path/filepath"
 	"sort"
 	"testing"
@@ -765,6 +766,7 @@ func Test_makeLoadAssignment_Enterprise(t *testing.T) {
 	for _, tt := range tests {
 		t.Run("none - "+tt.name, func(t *testing.T) {
 			got := makeLoadAssignment(
+				hclog.NewNullLogger(),
 				&proxycfg.ConfigSnapshot{ServiceLocality: &structs.Locality{Region: "us-west-1", Zone: "us-west-1a"}},
 				tt.clusterName,
 				nil,
@@ -777,6 +779,7 @@ func Test_makeLoadAssignment_Enterprise(t *testing.T) {
 
 		t.Run("failover - "+tt.name, func(t *testing.T) {
 			got := makeLoadAssignment(
+				hclog.NewNullLogger(),
 				&proxycfg.ConfigSnapshot{ServiceLocality: &structs.Locality{Region: "us-west-1", Zone: "us-west-1a"}},
 				tt.clusterName,
 				&structs.DiscoveryPrioritizeByLocality{Mode: "failover"},

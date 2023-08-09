@@ -3,10 +3,14 @@
 
 package xds
 
-import "github.com/hashicorp/consul/agent/structs"
+import (
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/go-hclog"
+)
 
-func prioritizeByLocalityFailover(locality *structs.Locality, csns structs.CheckServiceNodes) []structs.CheckServiceNodes {
+func prioritizeByLocalityFailover(logger hclog.Logger, locality *structs.Locality, csns structs.CheckServiceNodes) []structs.CheckServiceNodes {
 	if locality == nil {
+		logger.Warn("no local service locality provided, skipping locality failover policy")
 		return []structs.CheckServiceNodes{csns}
 	}
 
