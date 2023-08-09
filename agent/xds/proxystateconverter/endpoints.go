@@ -405,32 +405,31 @@ func (s *Converter) endpointsFromDiscoveryChain(
 
 	// TODO(jm): escape hatches will be implemented in the future
 	//var escapeHatchCluster *pbproxystate.Cluster
-	if !forMeshGateway {
+	//if !forMeshGateway {
 
-		// TODO(jm): escape hatches will be implemented in the future
-		//cfg, err := structs.ParseUpstreamConfigNoDefaults(upstreamConfigMap)
-		//if err != nil {
-		//	// Don't hard fail on a config typo, just warn. The parse func returns
-		//	// default config if there is an error so it's safe to continue.
-		//	s.Logger.Warn("failed to parse", "upstream", uid,
-		//		"error", err)
-		//}
+	//cfg, err := structs.ParseUpstreamConfigNoDefaults(upstreamConfigMap)
+	//if err != nil {
+	//	// Don't hard fail on a config typo, just warn. The parse func returns
+	//	// default config if there is an error so it's safe to continue.
+	//	s.Logger.Warn("failed to parse", "upstream", uid,
+	//		"error", err)
+	//}
 
-		//if cfg.EnvoyClusterJSON != "" {
-		//	if chain.Default {
-		//		// If you haven't done anything to setup the discovery chain, then
-		//		// you can use the envoy_cluster_json escape hatch.
-		//		escapeHatchCluster, err = makeClusterFromUserConfig(cfg.EnvoyClusterJSON)
-		//		if err != nil {
-		//			return ce, nil
-		//		}
-		//	} else {
-		//		s.Logger.Warn("ignoring escape hatch setting, because a discovery chain is configued for",
-		//			"discovery chain", chain.ServiceName, "upstream", uid,
-		//			"envoy_cluster_json", chain.ServiceName)
-		//	}
-		//}
-	}
+	//if cfg.EnvoyClusterJSON != "" {
+	//	if chain.Default {
+	//		// If you haven't done anything to setup the discovery chain, then
+	//		// you can use the envoy_cluster_json escape hatch.
+	//		escapeHatchCluster, err = makeClusterFromUserConfig(cfg.EnvoyClusterJSON)
+	//		if err != nil {
+	//			return ce, nil
+	//		}
+	//	} else {
+	//		s.Logger.Warn("ignoring escape hatch setting, because a discovery chain is configued for",
+	//			"discovery chain", chain.ServiceName, "upstream", uid,
+	//			"envoy_cluster_json", chain.ServiceName)
+	//	}
+	//}
+	//}
 
 	mgwMode := structs.MeshGatewayModeDefault
 	if upstream, _ := cfgSnap.ConnectProxy.GetUpstream(uid, &cfgSnap.ProxyID.EnterpriseMeta); upstream != nil {
