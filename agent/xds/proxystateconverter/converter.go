@@ -65,7 +65,10 @@ func (g *Converter) resourcesFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) erro
 	if err != nil {
 		return err
 	}
-	//g.endpointsFromSnapshot(cfgSnap)
+	//err = g.routesFromSnapshot(cfgSnap)
+	//if err != nil {
+	//	return err
+	//}
 	//g.secretsFromSnapshot(cfgSnap)
 	return nil
 }
