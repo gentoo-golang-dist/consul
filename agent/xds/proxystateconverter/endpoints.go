@@ -235,7 +235,7 @@ func (s *Converter) makeEndpointsForPeerService(
 	// Also skip peer instances with a hostname as their address. EDS
 	// cannot resolve hostnames, so we provide them through CDS instead.
 	if _, ok := upstreamsSnapshot.PeerUpstreamEndpointsUseHostnames[uid]; ok {
-		return la, nil
+		return eps, nil
 	}
 
 	endpoints, ok := upstreamsSnapshot.PeerUpstreamEndpoints.Get(uid)
@@ -362,7 +362,7 @@ func (s *Converter) makeUpstreamLoadAssignmentEndpointForPeerService(
 	// Also skip peer instances with a hostname as their address. EDS
 	// cannot resolve hostnames, so we provide them through CDS instead.
 	if _, ok := upstreamsSnapshot.PeerUpstreamEndpointsUseHostnames[uid]; ok {
-		return la, nil
+		return eps, nil
 	}
 
 	endpoints, ok := upstreamsSnapshot.PeerUpstreamEndpoints.Get(uid)
