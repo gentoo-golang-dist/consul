@@ -16,7 +16,7 @@ import (
 func (pr *ProxyResources) makeXDSClusters() ([]proto.Message, error) {
 	clusters := make([]proto.Message, 0)
 
-	for clusterName, _ := range pr.proxyState.Clusters {
+	for clusterName := range pr.proxyState.Clusters {
 		protoCluster, err := pr.makeClusters(clusterName)
 		// TODO: aggregate errors for clusters and still return any properly formed clusters.
 		if err != nil {
@@ -116,6 +116,7 @@ func (pr *ProxyResources) makeEnvoyDynamicCluster(name string, protocol string, 
 			return nil, err
 		}
 	}
+
 	if dynamic.OutboundTls != nil {
 		envoyTransportSocket, err := pr.makeEnvoyTransportSocket(dynamic.OutboundTls)
 		if err != nil {
