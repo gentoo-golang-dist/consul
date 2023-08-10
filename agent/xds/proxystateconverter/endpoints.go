@@ -202,11 +202,11 @@ func (s *Converter) makeEndpointsForUpstreamLoadAssignmentForPeerService(
 	uid proxycfg.UpstreamID,
 	upstreamGatewayMode structs.MeshGatewayMode,
 ) ([]*pbproxystate.Endpoint, error) {
-	var la []*pbproxystate.Endpoint
+	var eps []*pbproxystate.Endpoint
 
 	upstreamsSnapshot, err := cfgSnap.ToConfigSnapshotUpstreams()
 	if err != nil {
-		return la, err
+		return eps, err
 	}
 
 	if upstreamGatewayMode == structs.MeshGatewayModeNone {
@@ -219,9 +219,9 @@ func (s *Converter) makeEndpointsForUpstreamLoadAssignmentForPeerService(
 		localGw, ok := cfgSnap.ConnectProxy.WatchedLocalGWEndpoints.Get(cfgSnap.Locality.String())
 		if !ok {
 			// local GW is not ready; return early
-			return la, nil
+			return eps, nil
 		}
-		la = makeEndpointsForLoadAssignment(
+		eps = makeEndpointsForLoadAssignment(
 			cfgSnap,
 			nil,
 			[]loadAssignmentEndpointGroup{
@@ -229,7 +229,7 @@ func (s *Converter) makeEndpointsForUpstreamLoadAssignmentForPeerService(
 			},
 			cfgSnap.Locality,
 		)
-		return la, nil
+		return eps, nil
 	}
 
 	// Also skip peer instances with a hostname as their address. EDS
@@ -242,7 +242,7 @@ func (s *Converter) makeEndpointsForUpstreamLoadAssignmentForPeerService(
 	if !ok {
 		return nil, nil
 	}
-	la = makeEndpointsForLoadAssignment(
+	eps = makeEndpointsForLoadAssignment(
 		cfgSnap,
 		nil,
 		[]loadAssignmentEndpointGroup{
@@ -250,7 +250,7 @@ func (s *Converter) makeEndpointsForUpstreamLoadAssignmentForPeerService(
 		},
 		proxycfg.GatewayKey{ /*empty so it never matches*/ },
 	)
-	return la, nil
+	return eps, nil
 }
 
 func (s *Converter) filterSubsetEndpoints(subset *structs.ServiceResolverSubset, endpoints structs.CheckServiceNodes) (structs.CheckServiceNodes, error) {
@@ -329,11 +329,11 @@ func (s *Converter) makeUpstreamLoadAssignmentEndpointForPeerService(
 	uid proxycfg.UpstreamID,
 	upstreamGatewayMode structs.MeshGatewayMode,
 ) ([]*pbproxystate.Endpoint, error) {
-	var la []*pbproxystate.Endpoint
+	var eps []*pbproxystate.Endpoint
 
 	upstreamsSnapshot, err := cfgSnap.ToConfigSnapshotUpstreams()
 	if err != nil {
-		return la, err
+		return eps, err
 	}
 
 	if upstreamGatewayMode == structs.MeshGatewayModeNone {
@@ -346,9 +346,9 @@ func (s *Converter) makeUpstreamLoadAssignmentEndpointForPeerService(
 		localGw, ok := cfgSnap.ConnectProxy.WatchedLocalGWEndpoints.Get(cfgSnap.Locality.String())
 		if !ok {
 			// local GW is not ready; return early
-			return la, nil
+			return eps, nil
 		}
-		la = makeEndpointsForLoadAssignment(
+		eps = makeEndpointsForLoadAssignment(
 			cfgSnap,
 			nil,
 			[]loadAssignmentEndpointGroup{
@@ -356,7 +356,7 @@ func (s *Converter) makeUpstreamLoadAssignmentEndpointForPeerService(
 			},
 			cfgSnap.Locality,
 		)
-		return la, nil
+		return eps, nil
 	}
 
 	// Also skip peer instances with a hostname as their address. EDS
@@ -369,7 +369,7 @@ func (s *Converter) makeUpstreamLoadAssignmentEndpointForPeerService(
 	if !ok {
 		return nil, nil
 	}
-	la = makeEndpointsForLoadAssignment(
+	eps = makeEndpointsForLoadAssignment(
 		cfgSnap,
 		nil,
 		[]loadAssignmentEndpointGroup{
@@ -377,7 +377,7 @@ func (s *Converter) makeUpstreamLoadAssignmentEndpointForPeerService(
 		},
 		proxycfg.GatewayKey{ /*empty so it never matches*/ },
 	)
-	return la, nil
+	return eps, nil
 }
 
 func (s *Converter) endpointsFromDiscoveryChain(
