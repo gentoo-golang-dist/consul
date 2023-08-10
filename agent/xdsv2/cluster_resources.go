@@ -153,7 +153,25 @@ func (pr *ProxyResources) makeEnvoyDnsCluster(name string, protocol string, dns 
 	return nil, nil
 }
 func (pr *ProxyResources) makeEnvoyPassthroughCluster(name string, protocol string, passthrough *pbproxystate.PassthroughEndpointGroup) (*envoy_cluster_v3.Cluster, error) {
-	return nil, nil
+	cluster := &envoy_cluster_v3.Cluster{
+		Name:                 name,
+		AltStatName:          name,
+		ConnectTimeout:       passthrough.Config.ConnectTimeout,
+		LbPolicy:             envoy_cluster_v3.Cluster_CLUSTER_PROVIDED,
+		ClusterDiscoveryType: &envoy_cluster_v3.Cluster_Type{Type: envoy_cluster_v3.Cluster_ORIGINAL_DST},
+	}
+	if passthrough.OutboundTls != nil {
+		envoyTransportSocket, err := pr.makeEnvoyTransportSocket(passthrough.OutboundTls)
+		if err != nil {
+			return nil, err
+		}
+		cluster.TransportSocket = envoyTransportSocket
+	}
+	err := addHttpProtocolOptions(protocol, cluster)
+	if err != nil {
+		return nil, err
+	}
+	return cluster, nil
 }
 
 func (pr *ProxyResources) makeEnvoyAggregateCluster(name string, protocol string, fg *pbproxystate.FailoverGroup) ([]*envoy_cluster_v3.Cluster, error) {
@@ -324,24 +342,6 @@ func makeAddress(ip string, port uint32) *envoy_core_v3.Address {
 			},
 		},
 	}
-}
-
-func makeEnvoyLBEndpoint(endpoint *pbproxystate.Endpoint) (*envoy_endpoint_v3.LbEndpoint, error) {
-	if endpoint.Address != nil {
-		switch endpoint.Address.(type) {
-		case *pbproxystate.Endpoint_UnixSocket:
-			// TODO nd finish
-			return nil, nil
-		case *pbproxystate.Endpoint_HostPort:
-			addr := endpoint.Address.(*pbproxystate.Endpoint_HostPort)
-			envoyLbEndpoint, err := makeEndpoint(addr.HostPort)
-			if err != nil {
-				return nil, err
-			}
-			return envoyLbEndpoint, nil
-		}
-	}
-	return nil, fmt.Errorf("missing endpoint address")
 }
 
 // TODO(proxystate): In a future PR this will create clusters and add it to ProxyResources.proxyState
