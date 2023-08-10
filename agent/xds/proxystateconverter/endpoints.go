@@ -118,14 +118,14 @@ func (s *Converter) endpointsFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 		if upstream != nil {
 			mgwMode = upstream.MeshGateway.Mode
 		}
-		loadAssignment, err := s.makeEndpointsForUpstreamLoadAssignmentForPeerService(cfgSnap, uid, mgwMode)
+		peerServiceEndpoints, err := s.makeEndpointsForUpstreamLoadAssignmentForPeerService(cfgSnap, uid, mgwMode)
 		if err != nil {
 			return err
 		}
 
-		if loadAssignment != nil {
+		if peerServiceEndpoints != nil {
 			pbEndpoints := &pbproxystate.Endpoints{
-				Endpoints: loadAssignment,
+				Endpoints: peerServiceEndpoints,
 			}
 
 			eps[clusterName] = pbEndpoints
@@ -147,7 +147,7 @@ func (s *Converter) endpointsFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 
 		endpoints, ok := cfgSnap.ConnectProxy.PreparedQueryEndpoints[uid]
 		if ok {
-			la := makeEndpointsForLoadAssignment(
+			epts := makeEndpointsForLoadAssignment(
 				cfgSnap,
 				nil,
 				[]loadAssignmentEndpointGroup{
@@ -156,7 +156,7 @@ func (s *Converter) endpointsFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 				cfgSnap.Locality,
 			)
 			pbEndpoints := &pbproxystate.Endpoints{
-				Endpoints: la,
+				Endpoints: epts,
 			}
 
 			eps[clusterName] = pbEndpoints
@@ -175,7 +175,7 @@ func (s *Converter) endpointsFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 
 			endpoints, ok := cfgSnap.ConnectProxy.DestinationGateways.Get(uid)
 			if ok {
-				la := makeEndpointsForLoadAssignment(
+				epts := makeEndpointsForLoadAssignment(
 					cfgSnap,
 					nil,
 					[]loadAssignmentEndpointGroup{
@@ -184,7 +184,7 @@ func (s *Converter) endpointsFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 					proxycfg.GatewayKey{ /*empty so it never matches*/ },
 				)
 				pbEndpoints := &pbproxystate.Endpoints{
-					Endpoints: la,
+					Endpoints: epts,
 				}
 				eps[clusterName] = pbEndpoints
 			}
@@ -480,12 +480,12 @@ func (s *Converter) endpointsFromDiscoveryChain(
 			s.Logger.Debug("generating endpoints for", "cluster", clusterName, "targetID", ti.TargetID)
 			targetUID := proxycfg.NewUpstreamIDFromTargetID(ti.TargetID)
 			if targetUID.Peer != "" {
-				loadAssignment, err := s.makeEndpointsForUpstreamLoadAssignmentForPeerService(cfgSnap, targetUID, mgwMode)
+				peerServiceEndpoints, err := s.makeEndpointsForUpstreamLoadAssignmentForPeerService(cfgSnap, targetUID, mgwMode)
 				if err != nil {
 					return nil, err
 				}
-				if loadAssignment != nil {
-					clusterEndpoints[clusterName] = loadAssignment
+				if peerServiceEndpoints != nil {
+					clusterEndpoints[clusterName] = peerServiceEndpoints
 				}
 				continue
 			}
@@ -502,13 +502,13 @@ func (s *Converter) endpointsFromDiscoveryChain(
 				continue // skip the cluster if we're still populating the snapshot
 			}
 
-			la := makeEndpointsForLoadAssignment(
+			epts := makeEndpointsForLoadAssignment(
 				cfgSnap,
 				ti.PrioritizeByLocality,
 				[]loadAssignmentEndpointGroup{endpointGroup},
 				gatewayKey,
 			)
-			clusterEndpoints[clusterName] = la
+			clusterEndpoints[clusterName] = epts
 		}
 	}
 
