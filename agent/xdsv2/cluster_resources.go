@@ -155,7 +155,6 @@ func (pr *ProxyResources) makeEnvoyDnsCluster(name string, protocol string, dns 
 func (pr *ProxyResources) makeEnvoyPassthroughCluster(name string, protocol string, passthrough *pbproxystate.PassthroughEndpointGroup) (*envoy_cluster_v3.Cluster, error) {
 	cluster := &envoy_cluster_v3.Cluster{
 		Name:                 name,
-		AltStatName:          name,
 		ConnectTimeout:       passthrough.Config.ConnectTimeout,
 		LbPolicy:             envoy_cluster_v3.Cluster_CLUSTER_PROVIDED,
 		ClusterDiscoveryType: &envoy_cluster_v3.Cluster_Type{Type: envoy_cluster_v3.Cluster_ORIGINAL_DST},
