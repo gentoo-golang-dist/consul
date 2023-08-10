@@ -1,64 +1,207 @@
 package xdsv2
 
 import (
+	"fmt"
 	envoy_cluster_v3 "github.com/envoyproxy/go-control-plane/envoy/config/cluster/v3"
 	envoy_core_v3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
+	envoy_endpoint_v3 "github.com/envoyproxy/go-control-plane/envoy/config/endpoint/v3"
+	envoy_aggregate_cluster_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/clusters/aggregate/v3"
 	envoy_upstreams_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/upstreams/http/v3"
 	envoy_type_v3 "github.com/envoyproxy/go-control-plane/envoy/type/v3"
 	"github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1/pbproxystate"
-	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 )
 
-// TODO(proxystate): In a future PR this will create clusters and add it to ProxyResources.proxyState
-func (pr *ProxyResources) makeEnvoyClusterFromL4Destination(name string) error {
-	return nil
+func (pr *ProxyResources) makeXDSClusters() ([]proto.Message, error) {
+	clusters := make([]proto.Message, 0)
+
+	for clusterName, _ := range pr.proxyState.Clusters {
+		protoCluster, err := pr.makeClusters(clusterName)
+		// TODO: aggregate errors for clusters and still return any properly formed clusters.
+		if err != nil {
+			return nil, err
+		}
+		clusters = append(clusters, protoCluster...)
+	}
+
+	return clusters, nil
 }
 
-func getEnvoyClusterType(cluster *pbproxystate.Cluster) *envoy_cluster_v3.Cluster_Type {
-	if cluster.GetEndpointGroup().GetDynamic() != nil {
-		return &envoy_cluster_v3.Cluster_Type{Type: envoy_cluster_v3.Cluster_EDS}
-	} else if cluster.GetEndpointGroup().GetPassthrough() != nil {
-		return &envoy_cluster_v3.Cluster_Type{Type: envoy_cluster_v3.Cluster_ORIGINAL_DST}
+func (pr *ProxyResources) makeClusters(name string) ([]proto.Message, error) {
+	clusters := make([]proto.Message, 0)
+	proxyStateCluster, ok := pr.proxyState.Clusters[name]
+	if !ok {
+		return nil, fmt.Errorf("cluster %q not found", name)
 	}
-	return &envoy_cluster_v3.Cluster_Type{Type: envoy_cluster_v3.Cluster_STATIC}
+
+	switch proxyStateCluster.Group.(type) {
+	case *pbproxystate.Cluster_FailoverGroup:
+		fg := proxyStateCluster.GetFailoverGroup()
+		clusters, err := pr.makeEnvoyAggregateCluster(name, proxyStateCluster.Protocol, fg)
+		if err != nil {
+			return nil, err
+		}
+		for _, c := range clusters {
+			clusters = append(clusters, c)
+		}
+
+	case *pbproxystate.Cluster_EndpointGroup:
+		eg := proxyStateCluster.GetEndpointGroup()
+		cluster, err := pr.makeEnvoyCluster(name, proxyStateCluster.Protocol, eg)
+		if err != nil {
+			return nil, err
+		}
+		clusters = append(clusters, cluster)
+	}
+	return clusters, nil
 }
 
-func getEnvoyOutlierDetection(outlierDetection *pbproxystate.OutlierDetection) *envoy_cluster_v3.OutlierDetection {
-	if outlierDetection == nil {
-		return &envoy_cluster_v3.OutlierDetection{}
+func (pr *ProxyResources) makeEnvoyCluster(name string, protocol string, eg *pbproxystate.EndpointGroup) (*envoy_cluster_v3.Cluster, error) {
+	if eg != nil {
+		switch t := eg.Group.(type) {
+		case *pbproxystate.EndpointGroup_Dynamic:
+			dynamic := eg.GetDynamic()
+			return pr.makeEnvoyDynamicCluster(name, protocol, dynamic)
+		case *pbproxystate.EndpointGroup_Static:
+			static := eg.GetStatic()
+			return pr.makeEnvoyStaticCluster(name, protocol, static)
+		case *pbproxystate.EndpointGroup_Dns:
+			dns := eg.GetDns()
+			return pr.makeEnvoyDnsCluster(name, protocol, dns)
+		case *pbproxystate.EndpointGroup_Passthrough:
+			passthrough := eg.GetPassthrough()
+			return pr.makeEnvoyPassthroughCluster(name, protocol, passthrough)
+		default:
+			return nil, fmt.Errorf("unsupported endpoint group type: %s", t)
+		}
 	}
-	return &envoy_cluster_v3.OutlierDetection{
-		BaseEjectionTime:         outlierDetection.GetBaseEjectionTime(),
-		Consecutive_5Xx:          outlierDetection.GetConsecutive_5Xx(),
-		EnforcingConsecutive_5Xx: outlierDetection.GetEnforcingConsecutive_5Xx(),
-		Interval:                 outlierDetection.GetInterval(),
-		MaxEjectionPercent:       outlierDetection.GetMaxEjectionPercent(),
-	}
+	return nil, fmt.Errorf("no endpoint group")
 }
 
-func getEnvoyCircuitBreakers(circuitBreakers *pbproxystate.CircuitBreakers) *envoy_cluster_v3.CircuitBreakers {
-	if circuitBreakers == nil {
-		return nil
-	}
-	if circuitBreakers.GetUpstreamLimits() == nil {
-		return &envoy_cluster_v3.CircuitBreakers{}
-	}
-	return &envoy_cluster_v3.CircuitBreakers{
-		Thresholds: []*envoy_cluster_v3.CircuitBreakers_Thresholds{
-			{
-				MaxConnections:     circuitBreakers.GetUpstreamLimits().GetMaxConnections(),
-				MaxPendingRequests: circuitBreakers.GetUpstreamLimits().GetMaxPendingRequests(),
-				MaxRequests:        circuitBreakers.GetUpstreamLimits().GetMaxConcurrentRequests(),
+func (pr *ProxyResources) makeEnvoyDynamicCluster(name string, protocol string, dynamic *pbproxystate.DynamicEndpointGroup) (*envoy_cluster_v3.Cluster, error) {
+	cluster := &envoy_cluster_v3.Cluster{
+		Name:                 name,
+		ClusterDiscoveryType: &envoy_cluster_v3.Cluster_Type{Type: envoy_cluster_v3.Cluster_EDS},
+		EdsClusterConfig: &envoy_cluster_v3.Cluster_EdsClusterConfig{
+			EdsConfig: &envoy_core_v3.ConfigSource{
+				ResourceApiVersion: envoy_core_v3.ApiVersion_V3,
+				ConfigSourceSpecifier: &envoy_core_v3.ConfigSource_Ads{
+					Ads: &envoy_core_v3.AggregatedConfigSource{},
+				},
 			},
 		},
 	}
+	err := addHttpProtocolOptions(protocol, cluster)
+	if err != nil {
+		return nil, err
+	}
+	if dynamic.Config != nil {
+		if dynamic.Config.UseAltStatName {
+			cluster.AltStatName = name
+		}
+		cluster.ConnectTimeout = dynamic.Config.ConnectTimeout
+		if !dynamic.Config.DisablePanicThreshold {
+			cluster.CommonLbConfig = &envoy_cluster_v3.Cluster_CommonLbConfig{
+				HealthyPanicThreshold: &envoy_type_v3.Percent{
+					Value: 0, // disable panic threshold
+				},
+			}
+		}
+		addEnvoyCircuitBreakers(dynamic.Config.CircuitBreakers, cluster)
+		addEnvoyOutlierDetection(dynamic.Config.OutlierDetection, cluster)
+
+		err := addEnvoyLBToCluster(dynamic.Config, cluster)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if dynamic.OutboundTls != nil {
+		envoyTransportSocket, err := pr.makeEnvoyTransportSocket(dynamic.OutboundTls)
+		if err != nil {
+			return nil, err
+		}
+		cluster.TransportSocket = envoyTransportSocket
+	}
+
+	return cluster, nil
+
 }
-func getHttpProtocolOptions(protocol string) (map[string]*anypb.Any, error) {
+
+func (pr *ProxyResources) makeEnvoyStaticCluster(name string, protocol string, static *pbproxystate.StaticEndpointGroup) (*envoy_cluster_v3.Cluster, error) {
+	endpointList, ok := pr.proxyState.Endpoints[name]
+	if !ok || endpointList == nil {
+		return nil, fmt.Errorf("static cluster %q is missing endpoints", name)
+	}
+	cluster := &envoy_cluster_v3.Cluster{
+		Name:                 name,
+		ClusterDiscoveryType: &envoy_cluster_v3.Cluster_Type{Type: envoy_cluster_v3.Cluster_STATIC},
+		LoadAssignment:       makeEnvoyClusterLoadAssignment(name, endpointList.Endpoints),
+	}
+	err := addHttpProtocolOptions(protocol, cluster)
+	if err != nil {
+		return nil, err
+	}
+
+	if static.Config != nil {
+		cluster.ConnectTimeout = static.Config.ConnectTimeout
+		addEnvoyCircuitBreakers(static.GetConfig().CircuitBreakers, cluster)
+	}
+	return cluster, nil
+}
+func (pr *ProxyResources) makeEnvoyDnsCluster(name string, protocol string, dns *pbproxystate.DNSEndpointGroup) (*envoy_cluster_v3.Cluster, error) {
+	return nil, nil
+}
+func (pr *ProxyResources) makeEnvoyPassthroughCluster(name string, protocol string, passthrough *pbproxystate.PassthroughEndpointGroup) (*envoy_cluster_v3.Cluster, error) {
+	return nil, nil
+}
+
+func (pr *ProxyResources) makeEnvoyAggregateCluster(name string, protocol string, fg *pbproxystate.FailoverGroup) ([]*envoy_cluster_v3.Cluster, error) {
+	var clusters []*envoy_cluster_v3.Cluster
+	if fg != nil {
+
+		var egNames []string
+		for _, eg := range fg.EndpointGroups {
+			cluster, err := pr.makeEnvoyCluster(name, protocol, eg)
+			if err != nil {
+				return nil, err
+			}
+			egNames = append(egNames, cluster.Name)
+			clusters = append(clusters, cluster)
+		}
+		aggregateClusterConfig, err := anypb.New(&envoy_aggregate_cluster_v3.ClusterConfig{
+			Clusters: egNames,
+		})
+
+		if err != nil {
+			return nil, err
+		}
+
+		c := &envoy_cluster_v3.Cluster{
+			Name:           name,
+			AltStatName:    name,
+			ConnectTimeout: fg.Config.ConnectTimeout,
+			LbPolicy:       envoy_cluster_v3.Cluster_CLUSTER_PROVIDED,
+			ClusterDiscoveryType: &envoy_cluster_v3.Cluster_ClusterType{
+				ClusterType: &envoy_cluster_v3.Cluster_CustomClusterType{
+					Name:        "envoy.clusters.aggregate",
+					TypedConfig: aggregateClusterConfig,
+				},
+			},
+		}
+		err = addHttpProtocolOptions(protocol, c)
+		if err != nil {
+			return nil, err
+		}
+		clusters = append(clusters, c)
+	}
+	return clusters, nil
+}
+
+func addHttpProtocolOptions(protocol string, c *envoy_cluster_v3.Cluster) error {
 	if !(protocol == "http2" || protocol == "grpc") {
 		// do not error.  returning nil means it won't get set.
-		return nil, nil
+		return nil
 	}
 	cfg := &envoy_upstreams_v3.HttpProtocolOptions{
 		UpstreamProtocolOptions: &envoy_upstreams_v3.HttpProtocolOptions_ExplicitHttpConfig_{
@@ -71,125 +214,137 @@ func getHttpProtocolOptions(protocol string) (map[string]*anypb.Any, error) {
 	}
 	any, err := anypb.New(cfg)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	return map[string]*anypb.Any{
+	c.TypedExtensionProtocolOptions = map[string]*anypb.Any{
 		"envoy.extensions.upstreams.http.v3.HttpProtocolOptions": any,
-	}, nil
+	}
+	return nil
 }
 
-// makeClusterFromUserConfig returns the listener config decoded from an
-// arbitrary proto3 json format string or an error if it's invalid.
-//
-// For now we only support embedding in JSON strings because of the hcl parsing
-// pain (see Background section in the comment for decode.HookWeakDecodeFromSlice).
-// This may be fixed in decode.HookWeakDecodeFromSlice in the future.
-//
-// When we do that we can support just nesting the config directly into the
-// JSON/hcl naturally but this is a stop-gap that gets us an escape hatch
-// immediately. It's also probably not a bad thing to support long-term since
-// any config generated by other systems will likely be in canonical protobuf
-// from rather than our slight variant in JSON/hcl.
-func makeClusterFromJson(configJSON string) (*envoy_cluster_v3.Cluster, error) {
-	// Type field is present so decode it as a types.Any
-	var any anypb.Any
-	err := protojson.Unmarshal([]byte(configJSON), &any)
-	if err != nil {
-		return nil, err
+// addEnvoyOutlierDetection will add outlier detection config to the cluster, and if nil, add empty OutlierDetection to
+// enable it with default values
+func addEnvoyOutlierDetection(outlierDetection *pbproxystate.OutlierDetection, c *envoy_cluster_v3.Cluster) {
+	if outlierDetection == nil {
+		return
 	}
+	od := &envoy_cluster_v3.OutlierDetection{
+		BaseEjectionTime:         outlierDetection.GetBaseEjectionTime(),
+		Consecutive_5Xx:          outlierDetection.GetConsecutive_5Xx(),
+		EnforcingConsecutive_5Xx: outlierDetection.GetEnforcingConsecutive_5Xx(),
+		Interval:                 outlierDetection.GetInterval(),
+		MaxEjectionPercent:       outlierDetection.GetMaxEjectionPercent(),
+	}
+	c.OutlierDetection = od
 
-	// And then unmarshal the listener again...
-	var c envoy_cluster_v3.Cluster
-	err = proto.Unmarshal(any.Value, &c)
-	if err != nil {
-		return nil, err
-	}
-	return &c, err
 }
 
-func (pr *ProxyResources) makeEnvoyCluster(clusterName string, cluster *pbproxystate.Cluster, endpoints []*pbproxystate.Endpoint) (*envoy_cluster_v3.Cluster, error) {
-	if len(cluster.EscapeHatchClusterJson) > 0 {
-		return makeClusterFromJson(cluster.EscapeHatchClusterJson)
-	}
-
-	clusterDiscoveryType := getEnvoyClusterType(cluster)
-	protocolOptions, err := getHttpProtocolOptions(cluster.Protocol)
-	if err != nil {
-		return nil, err
-	}
-	envoyCluster := &envoy_cluster_v3.Cluster{
-		Name:                          clusterName,
-		ClusterDiscoveryType:          clusterDiscoveryType,
-		AltStatName:                   cluster.GetAltStatName(),
-		TypedExtensionProtocolOptions: protocolOptions,
-	}
-	switch clusterDiscoveryType.Type {
-	case envoy_cluster_v3.Cluster_STATIC:
-		{
-			staticConfig := cluster.GetEndpointGroup().GetStatic().GetConfig()
-			envoyCluster.LoadAssignment = makeEnvoyClusterLoadAssignment(clusterName, endpoints)
-			envoyCluster.ConnectTimeout = staticConfig.GetConnectTimeout()
-			envoyCluster.CircuitBreakers = getEnvoyCircuitBreakers(staticConfig.GetCircuitBreakers())
+func addEnvoyCircuitBreakers(circuitBreakers *pbproxystate.CircuitBreakers, c *envoy_cluster_v3.Cluster) {
+	if circuitBreakers != nil {
+		if circuitBreakers.UpstreamLimits == nil {
+			c.CircuitBreakers = &envoy_cluster_v3.CircuitBreakers{}
+			return
 		}
-	case envoy_cluster_v3.Cluster_EDS:
-		{
-			dynamic := cluster.GetEndpointGroup().GetDynamic()
-			dynamicConfig := dynamic.GetConfig()
-			envoyCluster.ConnectTimeout = dynamicConfig.GetConnectTimeout()
-			envoyCluster.EdsClusterConfig = &envoy_cluster_v3.Cluster_EdsClusterConfig{
-				EdsConfig: &envoy_core_v3.ConfigSource{
-					ResourceApiVersion: envoy_core_v3.ApiVersion_V3,
-					ConfigSourceSpecifier: &envoy_core_v3.ConfigSource_Ads{
-						Ads: &envoy_core_v3.AggregatedConfigSource{},
-					},
+		threshold := &envoy_cluster_v3.CircuitBreakers_Thresholds{}
+		threshold.MaxConnections = circuitBreakers.UpstreamLimits.MaxConnections
+		threshold.MaxPendingRequests = circuitBreakers.UpstreamLimits.MaxPendingRequests
+		threshold.MaxRequests = circuitBreakers.UpstreamLimits.MaxConcurrentRequests
+
+		c.CircuitBreakers = &envoy_cluster_v3.CircuitBreakers{
+			Thresholds: []*envoy_cluster_v3.CircuitBreakers_Thresholds{threshold},
+		}
+	}
+}
+
+func addEnvoyLBToCluster(dynamicConfig *pbproxystate.DynamicEndpointGroupConfig, c *envoy_cluster_v3.Cluster) error {
+	if dynamicConfig == nil || dynamicConfig.LbPolicy == nil {
+		return nil
+	}
+
+	switch d := dynamicConfig.LbPolicy.(type) {
+	case *pbproxystate.DynamicEndpointGroupConfig_LeastRequest:
+		c.LbPolicy = envoy_cluster_v3.Cluster_LEAST_REQUEST
+
+		lb := dynamicConfig.LbPolicy.(*pbproxystate.DynamicEndpointGroupConfig_LeastRequest)
+		if lb.LeastRequest != nil {
+			c.LbConfig = &envoy_cluster_v3.Cluster_LeastRequestLbConfig_{
+				LeastRequestLbConfig: &envoy_cluster_v3.Cluster_LeastRequestLbConfig{
+					ChoiceCount: lb.LeastRequest.ChoiceCount,
 				},
 			}
-			if !dynamicConfig.DisablePanicThreshold {
-				envoyCluster.CommonLbConfig = &envoy_cluster_v3.Cluster_CommonLbConfig{
-					HealthyPanicThreshold: &envoy_type_v3.Percent{
-						Value: 0, // disable panic threshold
-					},
-				}
-			}
-			ts, err := pr.makeEnvoyTransportSocket(dynamic.OutboundTls)
-			if err != nil {
-				return nil, err
-			}
-			envoyCluster.TransportSocket = ts
-			envoyCluster.CircuitBreakers = getEnvoyCircuitBreakers(dynamicConfig.GetCircuitBreakers())
-			envoyCluster.OutlierDetection = getEnvoyOutlierDetection(dynamicConfig.GetOutlierDetection())
 		}
-	case envoy_cluster_v3.Cluster_ORIGINAL_DST:
-		{
-			pt := cluster.GetEndpointGroup().GetPassthrough()
-			ptConfig := pt.GetConfig()
-			envoyCluster.ConnectTimeout = ptConfig.GetConnectTimeout()
-			envoyCluster.ClusterDiscoveryType = &envoy_cluster_v3.Cluster_Type{
-				Type: envoy_cluster_v3.Cluster_ORIGINAL_DST,
+	case *pbproxystate.DynamicEndpointGroupConfig_RoundRobin:
+		c.LbPolicy = envoy_cluster_v3.Cluster_ROUND_ROBIN
+
+	case *pbproxystate.DynamicEndpointGroupConfig_Random:
+		c.LbPolicy = envoy_cluster_v3.Cluster_RANDOM
+
+	case *pbproxystate.DynamicEndpointGroupConfig_RingHash:
+		c.LbPolicy = envoy_cluster_v3.Cluster_RING_HASH
+
+		lb := dynamicConfig.LbPolicy.(*pbproxystate.DynamicEndpointGroupConfig_RingHash)
+		if lb.RingHash != nil {
+			c.LbConfig = &envoy_cluster_v3.Cluster_RingHashLbConfig_{
+				RingHashLbConfig: &envoy_cluster_v3.Cluster_RingHashLbConfig{
+					MinimumRingSize: lb.RingHash.MinimumRingSize,
+					MaximumRingSize: lb.RingHash.MaximumRingSize,
+				},
 			}
-			envoyCluster.LbPolicy = envoy_cluster_v3.Cluster_CLUSTER_PROVIDED
-			ts, err := pr.makeEnvoyTransportSocket(pt.OutboundTls)
-			if err != nil {
-				return nil, err
-			}
-			envoyCluster.TransportSocket = ts
 		}
+	case *pbproxystate.DynamicEndpointGroupConfig_Maglev:
+		c.LbPolicy = envoy_cluster_v3.Cluster_MAGLEV
+
+	default:
+		return fmt.Errorf("unsupported load balancer policy %q for cluster %q", d, c.Name)
 	}
-	return envoyCluster, nil
+	return nil
 }
 
-func (pr *ProxyResources) makeXDSClusters() ([]proto.Message, error) {
-	clusters := make([]proto.Message, 0)
-
-	for clusterName, c := range pr.proxyState.Clusters {
-		clusterEndpoints := pr.proxyState.GetEndpoints()[clusterName]
-		protoCluster, err := pr.makeEnvoyCluster(clusterName, c, clusterEndpoints.GetEndpoints())
-		// TODO: aggregate errors for clusters and still return any properly formed clusters.
-		if err != nil {
-			return nil, err
-		}
-		clusters = append(clusters, protoCluster)
+func makeEndpoint(hostportAddr *pbproxystate.HostPortAddress) (*envoy_endpoint_v3.LbEndpoint, error) {
+	if hostportAddr != nil {
+		return &envoy_endpoint_v3.LbEndpoint{
+			HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
+				Endpoint: &envoy_endpoint_v3.Endpoint{
+					Address: makeAddress(hostportAddr.Host, hostportAddr.Port),
+				},
+			},
+		}, nil
 	}
+	return nil, fmt.Errorf("no address specified")
+}
 
-	return clusters, nil
+func makeAddress(ip string, port uint32) *envoy_core_v3.Address {
+	return &envoy_core_v3.Address{
+		Address: &envoy_core_v3.Address_SocketAddress{
+			SocketAddress: &envoy_core_v3.SocketAddress{
+				Address: ip,
+				PortSpecifier: &envoy_core_v3.SocketAddress_PortValue{
+					PortValue: port,
+				},
+			},
+		},
+	}
+}
+
+func makeEnvoyLBEndpoint(endpoint *pbproxystate.Endpoint) (*envoy_endpoint_v3.LbEndpoint, error) {
+	if endpoint.Address != nil {
+		switch endpoint.Address.(type) {
+		case *pbproxystate.Endpoint_UnixSocket:
+			// TODO nd finish
+			return nil, nil
+		case *pbproxystate.Endpoint_HostPort:
+			addr := endpoint.Address.(*pbproxystate.Endpoint_HostPort)
+			envoyLbEndpoint, err := makeEndpoint(addr.HostPort)
+			if err != nil {
+				return nil, err
+			}
+			return envoyLbEndpoint, nil
+		}
+	}
+	return nil, fmt.Errorf("missing endpoint address")
+}
+
+// TODO(proxystate): In a future PR this will create clusters and add it to ProxyResources.proxyState
+func (pr *ProxyResources) makeEnvoyClusterFromL4Destination(name string) error {
+	return nil
 }
