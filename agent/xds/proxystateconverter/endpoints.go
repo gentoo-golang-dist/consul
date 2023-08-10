@@ -118,7 +118,7 @@ func (s *Converter) endpointsFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 		if upstream != nil {
 			mgwMode = upstream.MeshGateway.Mode
 		}
-		peerServiceEndpoints, err := s.makeEndpointsForUpstreamLoadAssignmentForPeerService(cfgSnap, uid, mgwMode)
+		peerServiceEndpoints, err := s.makeEndpointsForPeerService(cfgSnap, uid, mgwMode)
 		if err != nil {
 			return err
 		}
@@ -197,7 +197,7 @@ func (s *Converter) endpointsFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 	return nil
 }
 
-func (s *Converter) makeEndpointsForUpstreamLoadAssignmentForPeerService(
+func (s *Converter) makeEndpointsForPeerService(
 	cfgSnap *proxycfg.ConfigSnapshot,
 	uid proxycfg.UpstreamID,
 	upstreamGatewayMode structs.MeshGatewayMode,
@@ -480,7 +480,7 @@ func (s *Converter) endpointsFromDiscoveryChain(
 			s.Logger.Debug("generating endpoints for", "cluster", clusterName, "targetID", ti.TargetID)
 			targetUID := proxycfg.NewUpstreamIDFromTargetID(ti.TargetID)
 			if targetUID.Peer != "" {
-				peerServiceEndpoints, err := s.makeEndpointsForUpstreamLoadAssignmentForPeerService(cfgSnap, targetUID, mgwMode)
+				peerServiceEndpoints, err := s.makeEndpointsForPeerService(cfgSnap, targetUID, mgwMode)
 				if err != nil {
 					return nil, err
 				}
