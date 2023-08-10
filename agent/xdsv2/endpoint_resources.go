@@ -43,7 +43,7 @@ func makeEnvoyClusterLoadAssignment(clusterName string, endpoints []*pbproxystat
 }
 
 func (pr *ProxyResources) makeXDSEndpoints() ([]proto.Message, error) {
-	endpoints := make([]proto.Message, 0)
+	endpoints := make([]proto.Message, len(pr.proxyState.GetEndpoints()))
 
 	for clusterName, eps := range pr.proxyState.GetEndpoints() {
 		// TODO(jm):  this does not seem like the best way.
