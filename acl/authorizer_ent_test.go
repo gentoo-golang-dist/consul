@@ -1,0 +1,85 @@
+//go:build consulent
+// +build consulent
+
+package acl
+
+import (
+	"fmt"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestACL_enforceEnterprise(t *testing.T) {
+	type testCase struct {
+		method   string
+		resource Resource
+		segment  string
+		access   string
+		ret      EnforcementDecision
+		err      string
+	}
+
+	testName := func(t testCase) string {
+		if t.segment != "" {
+			return fmt.Sprintf("%s/%s/%s/%s", t.resource, t.segment, t.access, t.ret.String())
+		}
+		return fmt.Sprintf("%s/%s/%s", t.resource, t.access, t.ret.String())
+	}
+
+	cases := []testCase{
+		{
+			method:   "NamespaceRead",
+			resource: ResourceNamespace,
+			segment:  "foo",
+			access:   "read",
+			ret:      Deny,
+		},
+		{
+			method:   "NamespaceRead",
+			resource: ResourceNamespace,
+			segment:  "foo",
+			access:   "read",
+			ret:      Allow,
+		},
+		{
+			method:   "NamespaceWrite",
+			resource: ResourceNamespace,
+			segment:  "foo",
+			access:   "write",
+			ret:      Deny,
+		},
+		{
+			method:   "NamespaceWrite",
+			resource: ResourceNamespace,
+			segment:  "foo",
+			access:   "write",
+			ret:      Allow,
+		},
+	}
+
+	for _, tcase := range cases {
+		t.Run(testName(tcase), func(t *testing.T) {
+			m := &MockAuthorizer{}
+
+			if tcase.err == "" {
+				var nilCtx *AuthorizerContext
+				if tcase.segment != "" {
+					m.On(tcase.method, tcase.segment, nilCtx).Return(tcase.ret)
+				} else {
+					m.On(tcase.method, nilCtx).Return(tcase.ret)
+				}
+			}
+
+			ret, err := Enforce(m, tcase.resource, tcase.segment, tcase.access, nil)
+			if tcase.err == "" {
+				require.NoError(t, err)
+			} else {
+				require.Error(t, err)
+				require.Contains(t, err.Error(), tcase.err)
+			}
+			require.Equal(t, tcase.ret, ret)
+			m.AssertExpectations(t)
+		})
+	}
+}
