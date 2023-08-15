@@ -315,7 +315,7 @@ func TestRoutesFromSnapshot(t *testing.T) {
 						require.NoError(t, err)
 
 						routes = res[xdscommon.RouteType]
-						// The order of listeners returned via LDS isn't relevant, so it's safe
+						// The order of routes returned via RDS isn't relevant, so it's safe
 						// to sort these for the purposes of test comparisons.
 						sort.Slice(routes, func(i, j int) bool {
 							return routes[i].(*envoy_route_v3.Route).Name < routes[j].(*envoy_route_v3.Route).Name

@@ -19,7 +19,7 @@ func (pr *ProxyResources) makeXDSRoutes() ([]proto.Message, error) {
 
 	for name, r := range pr.proxyState.Routes {
 		protoRoute := pr.makeEnvoyRouteConfigFromProxystateRoute(name, r)
-		// TODO: aggregate errors for clusters and still return any properly formed clusters.
+		// TODO: aggregate errors for routes and still return any properly formed routes.
 		routes = append(routes, protoRoute)
 	}
 

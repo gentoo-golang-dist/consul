@@ -13,11 +13,8 @@ import (
 
 	"github.com/hashicorp/consul/agent/xds/response"
 
-	envoy_core_v3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
-	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/proxycfg"
 	"github.com/hashicorp/consul/agent/structs"
-	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/durationpb"
 )
 
@@ -53,13 +50,6 @@ func (s *Converter) routesFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) error {
 func (s *Converter) routesForConnectProxy(cfgSnap *proxycfg.ConfigSnapshot) error {
 	for uid, chain := range cfgSnap.ConnectProxy.DiscoveryChain {
 		if chain.Default {
-			continue
-		}
-
-		explicit := cfgSnap.ConnectProxy.UpstreamConfig[uid].HasLocalPortOrSocket()
-		implicit := cfgSnap.ConnectProxy.IsImplicitUpstream(uid)
-		if !implicit && !explicit {
-			// Discovery chain is not associated with a known explicit or implicit upstream so it is skipped.
 			continue
 		}
 
@@ -132,84 +122,9 @@ func (s *Converter) makeRouteForAddresses(addresses map[string]string) (*pbproxy
 // Functions to add from agent/xds/clusters.go:
 // func routesForTerminatingGateway
 
-func (s *Converter) makeRoutes(
-	cfgSnap *proxycfg.ConfigSnapshot,
-	svc structs.ServiceName,
-	clusterName string,
-	autoHostRewrite bool) ([]proto.Message, error) {
-	resolver, hasResolver := cfgSnap.TerminatingGateway.ServiceResolvers[svc]
-
-	if !hasResolver {
-		// Use a zero value resolver with no timeout and no subsets
-		resolver = &structs.ServiceResolverConfigEntry{}
-	}
-
-	var resources []proto.Message
-	var lb *structs.LoadBalancer
-	if resolver.LoadBalancer != nil {
-		lb = resolver.LoadBalancer
-	}
-	route, err := makeNamedDefaultRouteWithLB(clusterName, lb, resolver.RequestTimeout, autoHostRewrite)
-	if err != nil {
-		s.Logger.Error("failed to make route", "cluster", clusterName, "error", err)
-		return nil, err
-	}
-	resources = append(resources, route)
-
-	// If there is a service-resolver for this service then also setup routes for each subset
-	for name := range resolver.Subsets {
-		clusterName = connect.ServiceSNI(svc.Name, name, svc.NamespaceOrDefault(),
-			svc.PartitionOrDefault(), cfgSnap.Datacenter, cfgSnap.Roots.TrustDomain)
-		route, err := makeNamedDefaultRouteWithLB(clusterName, lb, resolver.RequestTimeout, true)
-		if err != nil {
-			s.Logger.Error("failed to make route", "cluster", clusterName, "error", err)
-			return nil, err
-		}
-		resources = append(resources, route)
-	}
-	return resources, nil
-}
-
 // TODO(proxystate): Mesh Gateways will be added in the future.
 // Functions to add from agent/xds/clusters.go:
 // func routesForMeshGateway
-
-func makeNamedDefaultRouteWithLB(clusterName string, lb *structs.LoadBalancer,
-	timeout time.Duration, autoHostRewrite bool) (*pbproxystate.Route, error) {
-	destination := makeRouteDestinationFromName(clusterName)
-
-	destination.DestinationConfiguration = &pbproxystate.DestinationConfiguration{}
-	if err := injectLBToDestinationConfiguration(lb, destination.GetDestinationConfiguration()); err != nil {
-		return nil, fmt.Errorf("failed to apply load balancer configuration to route action: %v", err)
-	}
-
-	// Configure Envoy to rewrite Host header
-	dc := destination.GetDestinationConfiguration() // no nil check, created above
-
-	if autoHostRewrite {
-		dc.AutoHostRewrite = response.MakeBoolValue(true)
-	}
-	if timeout != 0 {
-		dc.TimeoutConfig = &pbproxystate.TimeoutConfig{
-			Timeout: durationpb.New(timeout),
-		}
-	}
-
-	return &pbproxystate.Route{
-		VirtualHosts: []*pbproxystate.VirtualHost{
-			{
-				Name:    clusterName,
-				Domains: []string{"*"},
-				RouteRules: []*pbproxystate.RouteRule{
-					{
-						Match:       makeDefaultRouteMatch(),
-						Destination: destination,
-					},
-				},
-			},
-		},
-	}, nil
-}
 
 func makeAddressesRoute(addresses map[string]string) (*pbproxystate.Route, error) {
 	route := &pbproxystate.Route{}
@@ -254,21 +169,6 @@ func makeRouteDestinationFromName(clusterName string) *pbproxystate.RouteDestina
 // Functions to add from agent/xds/clusters.go:
 // func routesForAPIGateway
 // func buildHTTPRouteUpstream
-
-func makeHeadersValueOptions(vals map[string]string, add bool) []*envoy_core_v3.HeaderValueOption {
-	opts := make([]*envoy_core_v3.HeaderValueOption, 0, len(vals))
-	for k, v := range vals {
-		o := &envoy_core_v3.HeaderValueOption{
-			Header: &envoy_core_v3.HeaderValue{
-				Key:   k,
-				Value: v,
-			},
-			Append: response.MakeBoolValue(add),
-		}
-		opts = append(opts, o)
-	}
-	return opts
-}
 
 // TODO(proxystate): Ingress Gateways will be added in the future.
 // Functions to add from agent/xds/clusters.go:
@@ -624,7 +524,6 @@ func (s *Converter) makeRouteDestinationForSplitter(
 	forMeshGateway bool,
 ) (*pbproxystate.RouteDestination, error) {
 	clusters := make([]*pbproxystate.L7WeightedDestinationCluster, 0, len(splits))
-	totalWeight := 0
 	for _, split := range splits {
 		nextNode := chain.Nodes[split.NextNode]
 
@@ -641,7 +540,6 @@ func (s *Converter) makeRouteDestinationForSplitter(
 		// The smallest representable weight is 1/10000 or .01% but envoy
 		// deals with integers so scale everything up by 100x.
 		weight := int(split.Weight * 100)
-		totalWeight += weight
 
 		clusterWeight := &pbproxystate.L7WeightedDestinationCluster{
 			Name:   clusterName,
