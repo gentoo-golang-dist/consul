@@ -5,7 +5,6 @@ package xdsv2
 
 import (
 	"fmt"
-
 	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1"
 	"github.com/hashicorp/go-hclog"
 	"google.golang.org/protobuf/proto"
@@ -47,7 +46,6 @@ func (g *ResourceGenerator) AllResourcesFromIR(proxyState *pbmesh.ProxyState) (m
 
 func (pr *ProxyResources) generateXDSResources() error {
 	listeners := make([]proto.Message, 0)
-	clusters := make([]proto.Message, 0)
 	routes := make([]proto.Message, 0)
 	endpoints := make([]proto.Message, 0)
 
@@ -58,6 +56,11 @@ func (pr *ProxyResources) generateXDSResources() error {
 			return err
 		}
 		listeners = append(listeners, protoListener)
+	}
+
+	clusters, err := pr.makeXDSClusters()
+	if err != nil {
+		return err
 	}
 
 	pr.envoyResources[xdscommon.ListenerType] = listeners
