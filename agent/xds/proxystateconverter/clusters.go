@@ -125,6 +125,29 @@ func (s *Converter) clustersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSna
 		}
 	}
 
+	// TODO(proxystate): peering will be added in the future.
+	//// NOTE: Any time we skip an upstream below we MUST also skip that same
+	//// upstream in endpoints.go so that the sets of endpoints generated matches
+	//// the sets of clusters.
+	//for _, uid := range cfgSnap.ConnectProxy.PeeredUpstreamIDs() {
+	//	upstream, skip := cfgSnap.ConnectProxy.GetUpstream(uid, &cfgSnap.ProxyID.EnterpriseMeta)
+	//	if skip {
+	//		continue
+	//	}
+	//
+	//	peerMeta, found := cfgSnap.ConnectProxy.UpstreamPeerMeta(uid)
+	//	if !found {
+	//		s.Logger.Warn("failed to fetch upstream peering metadata for cluster", "uid", uid)
+	//	}
+	//	cfg := s.getAndModifyUpstreamConfigForPeeredListener(uid, upstream, peerMeta)
+	//
+	//	upstreamCluster, err := s.makeUpstreamClusterForPeerService(uid, cfg, peerMeta, cfgSnap)
+	//	if err != nil {
+	//		return nil, err
+	//	}
+	//	clusters = append(clusters, upstreamCluster)
+	//}
+
 	// TODO(proxystate): L7 Intentions and JWT Auth will be added in the future.
 	//// add clusters for jwt-providers
 	//for _, prov := range cfgSnap.JWTProviders {
