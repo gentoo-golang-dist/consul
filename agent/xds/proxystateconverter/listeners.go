@@ -9,7 +9,6 @@ import (
 	"net"
 	"net/url"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -20,7 +19,7 @@ import (
 	"github.com/hashicorp/consul/agent/xds/config"
 	"github.com/hashicorp/consul/agent/xds/naming"
 	"github.com/hashicorp/consul/agent/xds/platform"
-	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1"
+	"github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1/pbproxystate"
 
 	"github.com/hashicorp/go-hclog"
 	"google.golang.org/protobuf/types/known/durationpb"
@@ -48,7 +47,7 @@ func (s *Converter) listenersFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) erro
 		structs.ServiceKindMeshGateway,
 		structs.ServiceKindIngressGateway,
 		structs.ServiceKindAPIGateway:
-		// TODO(proxystate): finish gateways
+		// TODO(proxystate): gateway support will be added in the future
 		//return s.listenersFromSnapshotGateway(cfgSnap)
 	default:
 		return fmt.Errorf("Invalid service kind: %v", cfgSnap.Kind)
@@ -85,17 +84,17 @@ func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 			//accessLogs: cfgSnap.Proxy.AccessLogs,
 			addr:      "127.0.0.1",
 			port:      port,
-			direction: pbmesh.Direction_DIRECTION_OUTBOUND,
+			direction: pbproxystate.Direction_DIRECTION_OUTBOUND,
 			logger:    s.Logger,
 		}
 		outboundListener = makeListener(opts)
 		if outboundListener.Capabilities == nil {
-			outboundListener.Capabilities = []pbmesh.Capability{}
+			outboundListener.Capabilities = []pbproxystate.Capability{}
 		}
-		outboundListener.Capabilities = append(outboundListener.Capabilities, pbmesh.Capability_CAPABILITY_TRANSPARENT)
+		outboundListener.Capabilities = append(outboundListener.Capabilities, pbproxystate.Capability_CAPABILITY_TRANSPARENT)
 	}
 
-	// TODO(proxystate): tracing escape hatch should be added to the top level in proxystate, and used in xds generation.
+	// TODO(proxystate): tracing escape hatch will be added in the future. It will be added to the top level in proxystate, and used in xds generation.
 	//proxyCfg, err := config.ParseProxyConfig(cfgSnap.Proxy.Config)
 	//if err != nil {
 	//	// Don't hard fail on a config typo, just warn. The parse func returns
@@ -125,7 +124,7 @@ func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 
 		// If escape hatch is present, create a listener from it and move on to the next
 		if cfg.EnvoyListenerJSON != "" {
-			upstreamListener := &pbmesh.Listener{
+			upstreamListener := &pbproxystate.Listener{
 				EscapeHatchListener: cfg.EnvoyListenerJSON,
 			}
 			listeners = append(listeners, upstreamListener)
@@ -171,7 +170,7 @@ func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 			opts := makeListenerOpts{
 				name: uid.EnvoyID(),
 				//accessLogs: cfgSnap.Proxy.AccessLogs,
-				direction: pbmesh.Direction_DIRECTION_OUTBOUND,
+				direction: pbproxystate.Direction_DIRECTION_OUTBOUND,
 				logger:    s.Logger,
 				upstream:  upstreamCfg,
 			}
@@ -315,11 +314,11 @@ func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 	}
 
 	if requiresTLSInspector {
-		outboundListener.Capabilities = append(outboundListener.Capabilities, pbmesh.Capability_CAPABILITY_L4_TLS_INSPECTION)
+		outboundListener.Capabilities = append(outboundListener.Capabilities, pbproxystate.Capability_CAPABILITY_L4_TLS_INSPECTION)
 	}
 
 	if requiresHTTPInspector {
-		outboundListener.Capabilities = append(outboundListener.Capabilities, pbmesh.Capability_CAPABILITY_L7_PROTOCOL_INSPECTION)
+		outboundListener.Capabilities = append(outboundListener.Capabilities, pbproxystate.Capability_CAPABILITY_L7_PROTOCOL_INSPECTION)
 	}
 
 	// Looping over explicit and implicit upstreams is only needed for cross-peer
@@ -339,7 +338,7 @@ func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 
 		// If escape hatch is present, create a listener from it and move on to the next
 		if cfg.EnvoyListenerJSON != "" {
-			upstreamListener := &pbmesh.Listener{
+			upstreamListener := &pbproxystate.Listener{
 				EscapeHatchListener: cfg.EnvoyListenerJSON,
 			}
 			listeners = append(listeners, upstreamListener)
@@ -376,14 +375,14 @@ func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 			opts := makeListenerOpts{
 				name: uid.EnvoyID(),
 				//accessLogs: cfgSnap.Proxy.AccessLogs,
-				direction: pbmesh.Direction_DIRECTION_OUTBOUND,
+				direction: pbproxystate.Direction_DIRECTION_OUTBOUND,
 				logger:    s.Logger,
 				upstream:  upstreamCfg,
 			}
 			upstreamListener := makeListener(opts)
 			upstreamListener.BalanceConnections = balanceConnections[cfg.BalanceOutboundConnections]
 
-			upstreamListener.Routers = []*pbmesh.Router{
+			upstreamListener.Routers = []*pbproxystate.Router{
 				upstreamRouter,
 			}
 			listeners = append(listeners, upstreamListener)
@@ -452,7 +451,7 @@ func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 	if outboundListener != nil {
 		// Add a passthrough for every mesh endpoint that can be dialed directly,
 		// as opposed to via a virtual IP.
-		var passthroughRouters []*pbmesh.Router
+		var passthroughRouters []*pbproxystate.Router
 
 		for _, targets := range cfgSnap.ConnectProxy.PassthroughUpstreams {
 			for tid, addrs := range targets {
@@ -479,38 +478,6 @@ func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 		}
 
 		outboundListener.Routers = append(outboundListener.Routers, passthroughRouters...)
-
-		// TODO(proxystate): move to xds
-		// Filter chains are stable sorted to avoid draining if the list is provided out of order
-		sort.SliceStable(outboundListener.Routers, func(i, j int) bool {
-			si := ""
-			sj := ""
-			if len(outboundListener.Routers[i].Match.PrefixRanges) > 0 {
-				si += outboundListener.Routers[i].Match.PrefixRanges[0].AddressPrefix +
-					"/" + outboundListener.Routers[i].Match.PrefixRanges[0].PrefixLen.String() +
-					":" + outboundListener.Routers[i].Match.DestinationPort.String()
-			}
-			if len(outboundListener.Routers[i].Match.ServerNames) > 0 {
-				si += outboundListener.Routers[i].Match.ServerNames[0] +
-					":" + outboundListener.Routers[i].Match.DestinationPort.String()
-			} else {
-				si += outboundListener.Routers[i].Match.DestinationPort.String()
-			}
-
-			if len(outboundListener.Routers[j].Match.PrefixRanges) > 0 {
-				sj += outboundListener.Routers[j].Match.PrefixRanges[0].AddressPrefix +
-					"/" + outboundListener.Routers[j].Match.PrefixRanges[0].PrefixLen.String() +
-					":" + outboundListener.Routers[j].Match.DestinationPort.String()
-			}
-			if len(outboundListener.Routers[j].Match.ServerNames) > 0 {
-				sj += outboundListener.Routers[j].Match.ServerNames[0] +
-					":" + outboundListener.Routers[j].Match.DestinationPort.String()
-			} else {
-				sj += outboundListener.Routers[j].Match.DestinationPort.String()
-			}
-
-			return si < sj
-		})
 
 		// Add a catch-all filter chain that acts as a TCP proxy to destinations outside the mesh
 		if meshConf := cfgSnap.MeshConfig(); meshConf == nil ||
@@ -550,7 +517,7 @@ func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 
 		// If escape hatch is present, create a listener from it and move on to the next
 		if cfg.EnvoyListenerJSON != "" {
-			upstreamListener := &pbmesh.Listener{
+			upstreamListener := &pbproxystate.Listener{
 				EscapeHatchListener: cfg.EnvoyListenerJSON,
 			}
 			listeners = append(listeners, upstreamListener)
@@ -560,7 +527,7 @@ func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 		opts := makeListenerOpts{
 			name: uid.EnvoyID(),
 			//accessLogs: cfgSnap.Proxy.AccessLogs,
-			direction: pbmesh.Direction_DIRECTION_OUTBOUND,
+			direction: pbproxystate.Direction_DIRECTION_OUTBOUND,
 			logger:    s.Logger,
 			upstream:  u,
 		}
@@ -579,7 +546,7 @@ func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 		if err != nil {
 			return err
 		}
-		upstreamListener.Routers = []*pbmesh.Router{
+		upstreamListener.Routers = []*pbproxystate.Router{
 			upstreamRouter,
 		}
 		listeners = append(listeners, upstreamListener)
@@ -621,8 +588,8 @@ func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 	return nil
 }
 
-func makeRouterMatchFromAddrs(addrs map[string]struct{}) *pbmesh.Match {
-	ranges := make([]*pbmesh.CidrRange, 0)
+func makeRouterMatchFromAddrs(addrs map[string]struct{}) *pbproxystate.Match {
+	ranges := make([]*pbproxystate.CidrRange, 0)
 
 	for addr := range addrs {
 		ip := net.ParseIP(addr)
@@ -634,34 +601,29 @@ func makeRouterMatchFromAddrs(addrs map[string]struct{}) *pbmesh.Match {
 		if ip.To4() == nil {
 			pfxLen = 128
 		}
-		ranges = append(ranges, &pbmesh.CidrRange{
+		ranges = append(ranges, &pbproxystate.CidrRange{
 			AddressPrefix: addr,
 			PrefixLen:     &wrapperspb.UInt32Value{Value: pfxLen},
 		})
 	}
 
-	// The match rules are stable sorted to avoid draining if the list is provided out of order
-	sort.SliceStable(ranges, func(i, j int) bool {
-		return ranges[i].AddressPrefix < ranges[j].AddressPrefix
-	})
-
-	return &pbmesh.Match{
+	return &pbproxystate.Match{
 		PrefixRanges: ranges,
 	}
 }
 
-func makeRouterMatchFromAddressWithPort(address string, port int) *pbmesh.Match {
-	ranges := make([]*pbmesh.CidrRange, 0)
+func makeRouterMatchFromAddressWithPort(address string, port int) *pbproxystate.Match {
+	ranges := make([]*pbproxystate.CidrRange, 0)
 
 	ip := net.ParseIP(address)
 	if ip == nil {
 		if address != "" {
-			return &pbmesh.Match{
+			return &pbproxystate.Match{
 				ServerNames:     []string{address},
 				DestinationPort: &wrapperspb.UInt32Value{Value: uint32(port)},
 			}
 		}
-		return &pbmesh.Match{
+		return &pbproxystate.Match{
 			DestinationPort: &wrapperspb.UInt32Value{Value: uint32(port)},
 		}
 	}
@@ -670,12 +632,12 @@ func makeRouterMatchFromAddressWithPort(address string, port int) *pbmesh.Match 
 	if ip.To4() == nil {
 		pfxLen = 128
 	}
-	ranges = append(ranges, &pbmesh.CidrRange{
+	ranges = append(ranges, &pbproxystate.CidrRange{
 		AddressPrefix: address,
 		PrefixLen:     &wrapperspb.UInt32Value{Value: pfxLen},
 	})
 
-	return &pbmesh.Match{
+	return &pbproxystate.Match{
 		PrefixRanges:    ranges,
 		DestinationPort: &wrapperspb.UInt32Value{Value: uint32(port)},
 	}
@@ -774,7 +736,7 @@ type makeListenerOpts struct {
 	name      string
 	path      string
 	port      int
-	direction pbmesh.Direction
+	direction pbproxystate.Direction
 	upstream  *structs.Upstream
 }
 
@@ -797,7 +759,7 @@ func makeListenerWithDefault(opts makeListenerOpts) *pbproxystate.Listener {
 	if opts.addr == "" {
 		opts.addr = "127.0.0.1"
 	}
-	// TODO(proxystate): access logs will be added to top level IR, and used by xds code generation.
+	// TODO(proxystate): Access logs will be added in the future. It will be added to top level IR, and used by xds code generation.
 	//accessLog, err := accesslogs.MakeAccessLogs(&opts.accessLogs, true)
 	//if err != nil && opts.logger != nil {
 	//	// Since access logging is non-essential for routing, warn and move on
@@ -806,9 +768,9 @@ func makeListenerWithDefault(opts makeListenerOpts) *pbproxystate.Listener {
 	return &pbproxystate.Listener{
 		Name: fmt.Sprintf("%s:%s:%d", opts.name, opts.addr, opts.port),
 		//AccessLog:        accessLog,
-		BindAddress: &pbmesh.Listener_IpPort{
-			IpPort: &pbmesh.IPPortAddress{
-				Ip:   opts.addr,
+		BindAddress: &pbproxystate.Listener_HostPort{
+			HostPort: &pbproxystate.HostPortAddress{
+				Host: opts.addr,
 				Port: uint32(opts.port),
 			},
 		},
@@ -816,8 +778,8 @@ func makeListenerWithDefault(opts makeListenerOpts) *pbproxystate.Listener {
 	}
 }
 
-func makePipeListener(opts makeListenerOpts) *pbmesh.Listener {
-	// TODO(proxystate): access logs will be added to top level IR, and used by xds code generation.
+func makePipeListener(opts makeListenerOpts) *pbproxystate.Listener {
+	// TODO(proxystate): Access logs will be added in the future. It will be added to top level IR, and used by xds code generation.
 	//accessLog, err := accesslogs.MakeAccessLogs(&opts.accessLogs, true)
 	//if err != nil && opts.logger != nil {
 	//	// Since access logging is non-essential for routing, warn and move on
@@ -826,10 +788,10 @@ func makePipeListener(opts makeListenerOpts) *pbmesh.Listener {
 	return &pbproxystate.Listener{
 		Name: fmt.Sprintf("%s:%s", opts.name, opts.path),
 		//AccessLog:        accessLog,
-		BindAddress: &pbmesh.Listener_UnixSocket{
-			UnixSocket: &pbmesh.UnixSocketAddress{Path: opts.path, Mode: opts.mode},
+		BindAddress: &pbproxystate.Listener_UnixSocket{
+			UnixSocket: &pbproxystate.UnixSocketAddress{Path: opts.path, Mode: opts.mode},
 		},
-		Direction: pbmesh.Direction(opts.direction),
+		Direction: opts.direction,
 	}
 }
 
@@ -857,7 +819,7 @@ func makePipeListener(opts makeListenerOpts) *pbmesh.Listener {
 // NOTE: This method MUST only be used for connect proxy public listeners,
 // since TLS validation will be done against root certs for all peers
 // that might dial this proxy.
-func (s *Converter) injectConnectTLSForPublicListener(cfgSnap *proxycfg.ConfigSnapshot, listener *pbmesh.Listener) error {
+func (s *Converter) injectConnectTLSForPublicListener(cfgSnap *proxycfg.ConfigSnapshot, listener *pbproxystate.Listener) error {
 	transportSocket, err := s.createInboundMeshMTLS(cfgSnap)
 	if err != nil {
 		return err
@@ -882,7 +844,7 @@ func getAlpnProtocols(protocol string) []string {
 	return alpnProtocols
 }
 
-func (s *Converter) createInboundMeshMTLS(cfgSnap *proxycfg.ConfigSnapshot) (*pbmesh.TransportSocket, error) {
+func (s *Converter) createInboundMeshMTLS(cfgSnap *proxycfg.ConfigSnapshot) (*pbproxystate.TransportSocket, error) {
 	switch cfgSnap.Kind {
 	case structs.ServiceKindConnectProxy:
 	case structs.ServiceKindMeshGateway:
@@ -904,17 +866,20 @@ func (s *Converter) createInboundMeshMTLS(cfgSnap *proxycfg.ConfigSnapshot) (*pb
 	}
 	// Arbitrary UUID to reference the identity by.
 	uuid, err := uuid.GenerateUUID()
+	if err != nil {
+		return nil, err
+	}
 	// Create the transport socket
-	ts := &pbmesh.TransportSocket{}
-	ts.ConnectionTls = &pbmesh.TransportSocket_InboundMesh{
-		InboundMesh: &pbmesh.InboundMeshMTLS{
+	ts := &pbproxystate.TransportSocket{}
+	ts.ConnectionTls = &pbproxystate.TransportSocket_InboundMesh{
+		InboundMesh: &pbproxystate.InboundMeshMTLS{
 			IdentityKey: uuid,
-			ValidationContext: &pbmesh.MeshInboundValidationContext{
+			ValidationContext: &pbproxystate.MeshInboundValidationContext{
 				TrustBundlePeerNameKeys: trustBundlePeerNames,
 			},
 		},
 	}
-	s.proxyState.LeafCertificates[uuid] = &pbmesh.LeafCertificate{
+	s.proxyState.LeafCertificates[uuid] = &pbproxystate.LeafCertificate{
 		Cert: cfgSnap.Leaf().CertPEM,
 		Key:  cfgSnap.Leaf().PrivateKeyPEM,
 	}
@@ -924,9 +889,9 @@ func (s *Converter) createInboundMeshMTLS(cfgSnap *proxycfg.ConfigSnapshot) (*pb
 	return ts, nil
 }
 
-func (s *Converter) makeInboundListener(cfgSnap *proxycfg.ConfigSnapshot, name string) (*pbmesh.Listener, error) {
-	l := &pbmesh.Listener{}
-	l.Routers = make([]*pbmesh.Router, 0)
+func (s *Converter) makeInboundListener(cfgSnap *proxycfg.ConfigSnapshot, name string) (*pbproxystate.Listener, error) {
+	l := &pbproxystate.Listener{}
+	l.Routers = make([]*pbproxystate.Router, 0)
 	var err error
 
 	cfg, err := config.ParseProxyConfig(cfgSnap.Proxy.Config)
@@ -939,7 +904,7 @@ func (s *Converter) makeInboundListener(cfgSnap *proxycfg.ConfigSnapshot, name s
 	// This controls if we do L4 or L7 intention checks.
 	useHTTPFilter := structs.IsProtocolHTTPLike(cfg.Protocol)
 
-	// TODO(proxystate): add top level escape hatch
+	// TODO(proxystate): Escape hatches will be added in the future. This one is a top level escape hatch.
 	// Generate and return custom public listener from config if one was provided.
 	//if cfg.PublicListenerJSON != "" {
 	//	l, err = makeListenerFromUserConfig(cfg.PublicListenerJSON)
@@ -1006,13 +971,13 @@ func (s *Converter) makeInboundListener(cfgSnap *proxycfg.ConfigSnapshot, name s
 		//accessLogs: cfgSnap.Proxy.AccessLogs,
 		addr:      addr,
 		port:      port,
-		direction: pbmesh.Direction_DIRECTION_INBOUND,
+		direction: pbproxystate.Direction_DIRECTION_INBOUND,
 		logger:    s.Logger,
 	}
 	l = makeListener(opts)
 	l.BalanceConnections = balanceConnections[cfg.BalanceInboundConnections]
 
-	// TODO(proxystate): add top level escape hatch
+	// TODO(proxystate): Escape hatches will be added in the future. This one is a top level escape hatch.
 	//var tracing *envoy_http_v3.HttpConnectionManager_Tracing
 	//if cfg.ListenerTracingJSON != "" {
 	//	if tracing, err = makeTracingFromUserConfig(cfg.ListenerTracingJSON); err != nil {
@@ -1021,7 +986,7 @@ func (s *Converter) makeInboundListener(cfgSnap *proxycfg.ConfigSnapshot, name s
 	//}
 
 	// make local app cluster router
-	localAppRouter := &pbmesh.Router{}
+	localAppRouter := &pbproxystate.Router{}
 
 	destOpts := destinationOpts{
 		protocol:         cfg.Protocol,
@@ -1047,7 +1012,7 @@ func (s *Converter) makeInboundListener(cfgSnap *proxycfg.ConfigSnapshot, name s
 		}
 		l7Dest.AddEmptyIntention = true
 
-		// TODO(proxystate): add intentions and jwt auth
+		// TODO(proxystate): L7 Intentions and JWT Auth will be added in the future.
 		//jwtFilter, jwtFilterErr := makeJWTAuthFilter(cfgSnap.JWTProviders, cfgSnap.ConnectProxy.Intentions)
 		//if jwtFilterErr != nil {
 		//	return nil, jwtFilterErr
@@ -1089,12 +1054,12 @@ func (s *Converter) makeInboundListener(cfgSnap *proxycfg.ConfigSnapshot, name s
 			l4Dest.MaxInboundConnections = uint64(cfg.MaxInboundConnections)
 		}
 
-		// TODO(proxystate): add intentions to l4 destination. This is currently done in finalizePublicListenerFromConfig.
+		// TODO(proxystate): Intentions will be added to l4 destination in the future. This is currently done in finalizePublicListenerFromConfig.
 		l4Dest.AddEmptyIntention = true
 	}
 	l.Routers = append(l.Routers, localAppRouter)
 
-	err = s.finalizePublicListenerFromConfig(l, cfgSnap, useHTTPFilter)
+	err = s.finalizePublicListenerFromConfig(l, cfgSnap)
 	if err != nil {
 		return nil, fmt.Errorf("failed to attach Consul filters and TLS context to custom public listener: %v", err)
 	}
@@ -1117,13 +1082,13 @@ func (s *Converter) makeInboundListener(cfgSnap *proxycfg.ConfigSnapshot, name s
 			// With tproxy, the REDIRECT iptables target rewrites the destination ip/port
 			// to the proxy ip/port (e.g. 127.0.0.1:20000) for incoming packets.
 			// We need the original_dst filter to recover the original destination address.
-			l.Capabilities = append(l.Capabilities, pbmesh.Capability_CAPABILITY_TRANSPARENT)
+			l.Capabilities = append(l.Capabilities, pbproxystate.Capability_CAPABILITY_TRANSPARENT)
 		}
 	}
 	return l, err
 }
 
-func makePermissiveRouter(cfgSnap *proxycfg.ConfigSnapshot, opts destinationOpts) (*pbmesh.Router, error) {
+func makePermissiveRouter(cfgSnap *proxycfg.ConfigSnapshot, opts destinationOpts) (*pbproxystate.Router, error) {
 	servicePort := cfgSnap.Proxy.LocalServicePort
 	if servicePort <= 0 {
 		// No service port means the service does not accept incoming traffic, so
@@ -1137,17 +1102,17 @@ func makePermissiveRouter(cfgSnap *proxycfg.ConfigSnapshot, opts destinationOpts
 		return nil, err
 	}
 
-	router := &pbmesh.Router{
-		Match: &pbmesh.Match{
+	router := &pbproxystate.Router{
+		Match: &pbproxystate.Match{
 			DestinationPort: &wrapperspb.UInt32Value{Value: uint32(servicePort)},
 		},
-		Destination: &pbmesh.Router_L4{L4: dest},
+		Destination: &pbproxystate.Router_L4{L4: dest},
 	}
 	return router, nil
 }
 
 // finalizePublicListenerFromConfig is used for best-effort injection of L4 intentions and TLS onto listeners.
-func (s *Converter) finalizePublicListenerFromConfig(l *pbmesh.Listener, cfgSnap *proxycfg.ConfigSnapshot) error {
+func (s *Converter) finalizePublicListenerFromConfig(l *pbproxystate.Listener, cfgSnap *proxycfg.ConfigSnapshot) error {
 	// TODO(proxystate): L4 intentions will be added in the future.
 	//if !useHTTPFilter {
 	//	// Best-effort injection of L4 intentions
@@ -1164,7 +1129,7 @@ func (s *Converter) finalizePublicListenerFromConfig(l *pbmesh.Listener, cfgSnap
 	return nil
 }
 
-func (s *Converter) makeExposedCheckListener(cfgSnap *proxycfg.ConfigSnapshot, cluster string, path structs.ExposePath) (*pbmesh.Listener, error) {
+func (s *Converter) makeExposedCheckListener(cfgSnap *proxycfg.ConfigSnapshot, cluster string, path structs.ExposePath) (*pbproxystate.Listener, error) {
 	cfg, err := config.ParseProxyConfig(cfgSnap.Proxy.Config)
 	if err != nil {
 		// Don't hard fail on a config typo, just warn. The parse func returns
@@ -1192,14 +1157,14 @@ func (s *Converter) makeExposedCheckListener(cfgSnap *proxycfg.ConfigSnapshot, c
 		//accessLogs: cfgSnap.Proxy.AccessLogs,
 		addr:      addr,
 		port:      path.ListenerPort,
-		direction: pbmesh.Direction_DIRECTION_INBOUND,
+		direction: pbproxystate.Direction_DIRECTION_INBOUND,
 		logger:    s.Logger,
 	}
 	l := makeListener(listenerOpts)
 
 	filterName := fmt.Sprintf("exposed_path_filter_%s_%d", strippedPath, path.ListenerPort)
 
-	destinationOpts := destinationOpts{
+	destOpts := destinationOpts{
 		useRDS:           false,
 		protocol:         path.Protocol,
 		filterName:       filterName,
@@ -1213,8 +1178,8 @@ func (s *Converter) makeExposedCheckListener(cfgSnap *proxycfg.ConfigSnapshot, c
 		// in the exposed check listener we don't set the tracing configuration
 	}
 
-	router := &pbmesh.Router{}
-	err = s.addRouterDestination(destinationOpts, router)
+	router := &pbproxystate.Router{}
+	err = s.addRouterDestination(destOpts, router)
 	if err != nil {
 		return nil, err
 	}
@@ -1232,26 +1197,26 @@ func (s *Converter) makeExposedCheckListener(cfgSnap *proxycfg.ConfigSnapshot, c
 			advertiseLen = 128
 		}
 
-		ranges := make([]*pbmesh.CidrRange, 0, 3)
+		ranges := make([]*pbproxystate.CidrRange, 0, 3)
 		ranges = append(ranges,
-			&pbmesh.CidrRange{AddressPrefix: "127.0.0.1", PrefixLen: &wrapperspb.UInt32Value{Value: 8}},
-			&pbmesh.CidrRange{AddressPrefix: advertise, PrefixLen: &wrapperspb.UInt32Value{Value: uint32(advertiseLen)}},
+			&pbproxystate.CidrRange{AddressPrefix: "127.0.0.1", PrefixLen: &wrapperspb.UInt32Value{Value: 8}},
+			&pbproxystate.CidrRange{AddressPrefix: advertise, PrefixLen: &wrapperspb.UInt32Value{Value: uint32(advertiseLen)}},
 		)
 
 		if ok, err := platform.SupportsIPv6(); err != nil {
 			return nil, err
 		} else if ok {
 			ranges = append(ranges,
-				&pbmesh.CidrRange{AddressPrefix: "::1", PrefixLen: &wrapperspb.UInt32Value{Value: 128}},
+				&pbproxystate.CidrRange{AddressPrefix: "::1", PrefixLen: &wrapperspb.UInt32Value{Value: 128}},
 			)
 		}
 
-		router.Match = &pbmesh.Match{
+		router.Match = &pbproxystate.Match{
 			SourcePrefixRanges: ranges,
 		}
 	}
 
-	l.Routers = []*pbmesh.Router{router}
+	l.Routers = []*pbproxystate.Router{router}
 
 	return l, err
 }
@@ -1277,7 +1242,7 @@ type routerOpts struct {
 	//tracing              *envoy_http_v3.HttpConnectionManager_Tracing
 }
 
-func (g *Converter) makeUpstreamRouter(opts routerOpts) (*pbmesh.Router, error) {
+func (g *Converter) makeUpstreamRouter(opts routerOpts) (*pbproxystate.Router, error) {
 	if opts.statPrefix == "" {
 		opts.statPrefix = "upstream."
 	}
@@ -1300,13 +1265,6 @@ func (g *Converter) makeUpstreamRouter(opts routerOpts) (*pbmesh.Router, error) 
 	if err != nil {
 		return nil, err
 	}
-
-	// TODO(proxystate): never used
-	//transportSocket, err := makeDownstreamTLSTransportSocket(opts.tlsContext)
-	//if err != nil {
-	//	return nil, err
-	//}
-	//router.InboundTls = transportSocket
 
 	return router, nil
 }
@@ -1449,14 +1407,14 @@ type destinationOpts struct {
 	useRDS bool
 }
 
-func (g *Converter) addRouterDestination(opts destinationOpts, router *pbmesh.Router) error {
+func (g *Converter) addRouterDestination(opts destinationOpts, router *pbproxystate.Router) error {
 	switch opts.protocol {
 	case "grpc", "http2", "http":
 		dest, err := g.makeL7Destination(opts)
 		if err != nil {
 			return err
 		}
-		router.Destination = &pbmesh.Router_L7{
+		router.Destination = &pbproxystate.Router_L7{
 			L7: dest,
 		}
 		return nil
@@ -1472,22 +1430,21 @@ func (g *Converter) addRouterDestination(opts destinationOpts, router *pbmesh.Ro
 		if err != nil {
 			return err
 		}
-		router.Destination = &pbmesh.Router_L4{
+		router.Destination = &pbproxystate.Router_L4{
 			L4: dest,
 		}
 		return nil
 	}
-	return nil
 }
 
-func makeL4Destination(opts destinationOpts) (*pbmesh.L4Destination, error) {
+func makeL4Destination(opts destinationOpts) (*pbproxystate.L4Destination, error) {
 	// TODO(proxystate): implement access logs at top level
 	//accessLogs, err := accesslogs.MakeAccessLogs(opts.accessLogs, false)
 	//if err != nil && opts.logger != nil {
 	//	opts.logger.Warn("could not make access log xds for tcp proxy", err)
 	//}
 
-	l4Dest := &pbmesh.L4Destination{
+	l4Dest := &pbproxystate.L4Destination{
 		//AccessLog:        accessLogs,
 		Name:       opts.cluster,
 		StatPrefix: makeStatPrefix(opts.statPrefix, opts.filterName),
@@ -1502,8 +1459,8 @@ func makeStatPrefix(prefix, filterName string) string {
 	return fmt.Sprintf("%s%s", prefix, strings.Replace(filterName, ":", "_", -1))
 }
 
-func (g *Converter) makeL7Destination(opts destinationOpts) (*pbmesh.L7Destination, error) {
-	dest := &pbmesh.L7Destination{}
+func (g *Converter) makeL7Destination(opts destinationOpts) (*pbproxystate.L7Destination, error) {
+	dest := &pbproxystate.L7Destination{}
 
 	// TODO(proxystate) access logs will be added to proxystate top level and in xds generation
 	//accessLogs, err := accesslogs.MakeAccessLogs(opts.accessLogs, false)
@@ -1531,10 +1488,10 @@ func (g *Converter) makeL7Destination(opts destinationOpts) (*pbmesh.L7Destinati
 			return nil, fmt.Errorf("must specify cluster name when not using RDS")
 		}
 
-		routeRule := &pbmesh.RouteRule{
-			Match: &pbmesh.RouteMatch{
-				PathMatch: &pbmesh.PathMatch{
-					PathMatch: &pbmesh.PathMatch_Prefix{
+		routeRule := &pbproxystate.RouteRule{
+			Match: &pbproxystate.RouteMatch{
+				PathMatch: &pbproxystate.PathMatch{
+					PathMatch: &pbproxystate.PathMatch_Prefix{
 						Prefix: "/",
 					},
 				},
@@ -1544,59 +1501,58 @@ func (g *Converter) makeL7Destination(opts destinationOpts) (*pbmesh.L7Destinati
 				// although docs say it was supported by 1.8.0. Going to defer
 				// that until we've updated the deps.
 			},
-			Destination: &pbmesh.RouteDestination{
-				Destination: &pbmesh.RouteDestination_Cluster{
-					Cluster: &pbmesh.DestinationCluster{
+			Destination: &pbproxystate.RouteDestination{
+				Destination: &pbproxystate.RouteDestination_Cluster{
+					Cluster: &pbproxystate.DestinationCluster{
 						Name: opts.cluster,
 					},
 				},
 			},
 		}
 
-		var timeoutCfg *pbmesh.TimeoutConfig
+		var timeoutCfg *pbproxystate.TimeoutConfig
 		r := routeRule.GetDestination()
 
 		if opts.requestTimeoutMs != nil {
 			if timeoutCfg == nil {
-				timeoutCfg = &pbmesh.TimeoutConfig{}
+				timeoutCfg = &pbproxystate.TimeoutConfig{}
 			}
 			timeoutCfg.Timeout = durationpb.New(time.Duration(*opts.requestTimeoutMs) * time.Millisecond)
 		}
 
 		if opts.idleTimeoutMs != nil {
 			if timeoutCfg == nil {
-				timeoutCfg = &pbmesh.TimeoutConfig{}
+				timeoutCfg = &pbproxystate.TimeoutConfig{}
 			}
 			timeoutCfg.IdleTimeout = durationpb.New(time.Duration(*opts.idleTimeoutMs) * time.Millisecond)
 		}
-		r.DestinationConfiguration = &pbmesh.DestinationConfiguration{
+		r.DestinationConfiguration = &pbproxystate.DestinationConfiguration{
 			TimeoutConfig: timeoutCfg,
 		}
 
 		// If a path is provided, do not match on a catch-all prefix
 		if opts.routePath != "" {
-			routeRule.Match.PathMatch = &pbmesh.PathMatch{
-				PathMatch: &pbmesh.PathMatch_Exact{
+			routeRule.Match.PathMatch = &pbproxystate.PathMatch{
+				PathMatch: &pbproxystate.PathMatch_Exact{
 					Exact: opts.routePath,
 				},
 			}
 		}
 
 		// Create static route object
-		route := &pbmesh.Route{
-			Name: opts.routeName,
-			VirtualHosts: []*pbmesh.VirtualHost{
+		route := &pbproxystate.Route{
+			VirtualHosts: []*pbproxystate.VirtualHost{
 				{
 					Name:    opts.filterName,
 					Domains: []string{"*"},
-					RouteRules: []*pbmesh.RouteRule{
+					RouteRules: []*pbproxystate.RouteRule{
 						routeRule,
 					},
 				},
 			},
 		}
 		// Save the route to proxy state.
-		g.proxyState.Routes[route.Name] = route
+		g.proxyState.Routes[opts.routeName] = route
 	}
 
 	dest.Protocol = l7Protocols[opts.protocol]
@@ -1620,7 +1576,7 @@ func (g *Converter) makeL7Destination(opts destinationOpts) (*pbmesh.L7Destinati
 	// access and that every filter chain uses our TLS certs.
 	if len(opts.httpAuthzFilters) > 0 {
 		// TODO(proxystate) support intentions in the future
-		dest.Intentions = make([]*pbmesh.L7Intention, 0)
+		dest.Intentions = make([]*pbproxystate.L7Intention, 0)
 		//cfg.HttpFilters = append(opts.httpAuthzFilters, cfg.HttpFilters...)
 	}
 
@@ -1669,9 +1625,9 @@ var tlsVersionsWithConfigurableCipherSuites = map[types.TLSVersion]struct{}{
 	types.TLSv1_2: {},
 }
 
-func makeTLSParametersFromProxyTLSConfig(tlsConf *structs.MeshDirectionalTLSConfig) *pbmesh.TLSParameters {
+func makeTLSParametersFromProxyTLSConfig(tlsConf *structs.MeshDirectionalTLSConfig) *pbproxystate.TLSParameters {
 	if tlsConf == nil {
-		return &pbmesh.TLSParameters{}
+		return &pbproxystate.TLSParameters{}
 	}
 
 	return makeTLSParametersFromTLSConfig(tlsConf.TLSMinVersion, tlsConf.TLSMaxVersion, tlsConf.CipherSuites)
@@ -1681,8 +1637,8 @@ func makeTLSParametersFromTLSConfig(
 	tlsMinVersion types.TLSVersion,
 	tlsMaxVersion types.TLSVersion,
 	cipherSuites []types.TLSCipherSuite,
-) *pbmesh.TLSParameters {
-	tlsParams := pbmesh.TLSParameters{}
+) *pbproxystate.TLSParameters {
+	tlsParams := pbproxystate.TLSParameters{}
 
 	if tlsMinVersion != types.TLSVersionUnspecified {
 		tlsParams.MinVersion = tlsVersions[tlsMinVersion]
@@ -1691,7 +1647,7 @@ func makeTLSParametersFromTLSConfig(
 		tlsParams.MaxVersion = tlsVersions[tlsMaxVersion]
 	}
 	if len(cipherSuites) != 0 {
-		var suites []pbmesh.TLSCipherSuite
+		var suites []pbproxystate.TLSCipherSuite
 		for _, cs := range cipherSuites {
 			suites = append(suites, tlsCipherSuites[cs])
 		}
@@ -1701,38 +1657,38 @@ func makeTLSParametersFromTLSConfig(
 	return &tlsParams
 }
 
-var tlsVersions = map[types.TLSVersion]pbmesh.TLSVersion{
-	types.TLSVersionAuto: pbmesh.TLSVersion_TLS_VERSION_AUTO,
-	types.TLSv1_0:        pbmesh.TLSVersion_TLS_VERSION_1_0,
-	types.TLSv1_1:        pbmesh.TLSVersion_TLS_VERSION_1_1,
-	types.TLSv1_2:        pbmesh.TLSVersion_TLS_VERSION_1_2,
-	types.TLSv1_3:        pbmesh.TLSVersion_TLS_VERSION_1_3,
+var tlsVersions = map[types.TLSVersion]pbproxystate.TLSVersion{
+	types.TLSVersionAuto: pbproxystate.TLSVersion_TLS_VERSION_AUTO,
+	types.TLSv1_0:        pbproxystate.TLSVersion_TLS_VERSION_1_0,
+	types.TLSv1_1:        pbproxystate.TLSVersion_TLS_VERSION_1_1,
+	types.TLSv1_2:        pbproxystate.TLSVersion_TLS_VERSION_1_2,
+	types.TLSv1_3:        pbproxystate.TLSVersion_TLS_VERSION_1_3,
 }
 
-var tlsCipherSuites = map[types.TLSCipherSuite]pbmesh.TLSCipherSuite{
-	types.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256:       pbmesh.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_ECDSA_AES128_GCM_SHA256,
-	types.TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256: pbmesh.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_ECDSA_CHACHA20_POLY1305,
-	types.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256:         pbmesh.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_RSA_AES128_GCM_SHA256,
-	types.TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256:   pbmesh.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_RSA_CHACHA20_POLY1305,
-	types.TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA:          pbmesh.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_ECDSA_AES128_SHA,
-	types.TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA:            pbmesh.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_RSA_AES128_SHA,
-	types.TLS_RSA_WITH_AES_128_GCM_SHA256:               pbmesh.TLSCipherSuite_TLS_CIPHER_SUITE_AES128_GCM_SHA256,
-	types.TLS_RSA_WITH_AES_128_CBC_SHA:                  pbmesh.TLSCipherSuite_TLS_CIPHER_SUITE_AES128_SHA,
-	types.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384:       pbmesh.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_ECDSA_AES256_GCM_SHA384,
-	types.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384:         pbmesh.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_RSA_AES256_GCM_SHA384,
-	types.TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA:          pbmesh.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_ECDSA_AES256_SHA,
-	types.TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA:            pbmesh.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_RSA_AES256_SHA,
-	types.TLS_RSA_WITH_AES_256_GCM_SHA384:               pbmesh.TLSCipherSuite_TLS_CIPHER_SUITE_AES256_GCM_SHA384,
-	types.TLS_RSA_WITH_AES_256_CBC_SHA:                  pbmesh.TLSCipherSuite_TLS_CIPHER_SUITE_AES256_SHA,
+var tlsCipherSuites = map[types.TLSCipherSuite]pbproxystate.TLSCipherSuite{
+	types.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256:       pbproxystate.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_ECDSA_AES128_GCM_SHA256,
+	types.TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256: pbproxystate.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_ECDSA_CHACHA20_POLY1305,
+	types.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256:         pbproxystate.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_RSA_AES128_GCM_SHA256,
+	types.TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256:   pbproxystate.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_RSA_CHACHA20_POLY1305,
+	types.TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA:          pbproxystate.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_ECDSA_AES128_SHA,
+	types.TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA:            pbproxystate.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_RSA_AES128_SHA,
+	types.TLS_RSA_WITH_AES_128_GCM_SHA256:               pbproxystate.TLSCipherSuite_TLS_CIPHER_SUITE_AES128_GCM_SHA256,
+	types.TLS_RSA_WITH_AES_128_CBC_SHA:                  pbproxystate.TLSCipherSuite_TLS_CIPHER_SUITE_AES128_SHA,
+	types.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384:       pbproxystate.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_ECDSA_AES256_GCM_SHA384,
+	types.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384:         pbproxystate.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_RSA_AES256_GCM_SHA384,
+	types.TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA:          pbproxystate.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_ECDSA_AES256_SHA,
+	types.TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA:            pbproxystate.TLSCipherSuite_TLS_CIPHER_SUITE_ECDHE_RSA_AES256_SHA,
+	types.TLS_RSA_WITH_AES_256_GCM_SHA384:               pbproxystate.TLSCipherSuite_TLS_CIPHER_SUITE_AES256_GCM_SHA384,
+	types.TLS_RSA_WITH_AES_256_CBC_SHA:                  pbproxystate.TLSCipherSuite_TLS_CIPHER_SUITE_AES256_SHA,
 }
 
-var l7Protocols = map[string]pbmesh.L7Protocol{
-	"http":  pbmesh.L7Protocol_L7_PROTOCOL_HTTP,
-	"http2": pbmesh.L7Protocol_L7_PROTOCOL_HTTP2,
-	"grpc":  pbmesh.L7Protocol_L7_PROTOCOL_GRPC,
+var l7Protocols = map[string]pbproxystate.L7Protocol{
+	"http":  pbproxystate.L7Protocol_L7_PROTOCOL_HTTP,
+	"http2": pbproxystate.L7Protocol_L7_PROTOCOL_HTTP2,
+	"grpc":  pbproxystate.L7Protocol_L7_PROTOCOL_GRPC,
 }
 
-var balanceConnections = map[string]pbmesh.BalanceConnections{
-	"":                             pbmesh.BalanceConnections_BALANCE_CONNECTIONS_DEFAULT,
-	structs.ConnectionExactBalance: pbmesh.BalanceConnections_BALANCE_CONNECTIONS_EXACT,
+var balanceConnections = map[string]pbproxystate.BalanceConnections{
+	"":                             pbproxystate.BalanceConnections_BALANCE_CONNECTIONS_DEFAULT,
+	structs.ConnectionExactBalance: pbproxystate.BalanceConnections_BALANCE_CONNECTIONS_EXACT,
 }

@@ -44,43 +44,11 @@ func (g *ResourceGenerator) AllResourcesFromIR(proxyState *pbmesh.ProxyState) (m
 	return pr.envoyResources, nil
 }
 
-//	func (pr *ProxyResources) getXDSResourcesForType(listenerType string) ([]proto.Message, error) {
-//		var makeResourceFunc func(listenerType string) ([]proto.Message, error)
-//		switch listenerType {
-//		case xdscommon.ListenerType:
-//
-//		}
-//		errs := make([]error, 0)
-//		resources := make([]proto.Message, 0)
-//		for _, l := range pr.proxyState.Listeners {
-//			protoResources, err := pr.makeListener(l)
-//			// TODO: aggregate errors for resource and still return any properly formed listeners.
-//			if err != nil {
-//				errs = append(errs, err)
-//				continue
-//			}
-//			resources = append(resources, protoResources)
-//		}
-//		return resources, errors.NewAggregate(errs)
-//	}
 func (pr *ProxyResources) generateXDSResources() error {
-	listeners := make([]proto.Message, 0)
-
-	for _, l := range pr.proxyState.Listeners {
-		protoListener, err := pr.makeListener(l)
-		// TODO: aggregate errors for listeners and still return any properly formed listeners.
-		if err != nil {
-			return err
-		}
-		listeners = append(listeners, protoListener)
-	}
-
-	clusters, err := pr.makeXDSClusters()
+	listeners, err := pr.makeXDSClusters()
 	if err != nil {
 		return err
 	}
-	pr.envoyResources[xdscommon.ClusterType] = clusters
-
 	pr.envoyResources[xdscommon.ListenerType] = listeners
 
 	clusters, err := pr.makeXDSClusters()
@@ -95,6 +63,10 @@ func (pr *ProxyResources) generateXDSResources() error {
 	}
 	pr.envoyResources[xdscommon.EndpointType] = endpoints
 
+	routes, err := pr.makeXDSRoutes()
+	if err != nil {
+		return err
+	}
 	pr.envoyResources[xdscommon.RouteType] = routes
 
 	return nil

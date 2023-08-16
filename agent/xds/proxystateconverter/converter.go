@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/agent/xds/configfetcher"
 	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1"
+	"github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1/pbproxystate"
 )
 
 // Converter converts a single snapshot into a ProxyState.
@@ -29,10 +30,10 @@ func NewConverter(
 		Logger:     logger,
 		CfgFetcher: cfgFetcher,
 		proxyState: &pbmesh.ProxyState{
-			Listeners: make([]*pbmesh.Listener, 0),
-			Clusters:  make(map[string]*pbmesh.Cluster),
-			Routes:    make(map[string]*pbmesh.Route),
-			Endpoints: make(map[string]*pbmesh.Endpoints),
+			Listeners: make([]*pbproxystate.Listener, 0),
+			Clusters:  make(map[string]*pbproxystate.Cluster),
+			Routes:    make(map[string]*pbproxystate.Route),
+			Endpoints: make(map[string]*pbproxystate.Endpoints),
 		},
 	}
 }
@@ -65,10 +66,10 @@ func (g *Converter) resourcesFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) erro
 	if err != nil {
 		return err
 	}
-	//err = g.routesFromSnapshot(cfgSnap)
-	//if err != nil {
-	//	return err
-	//}
+	err = g.routesFromSnapshot(cfgSnap)
+	if err != nil {
+		return err
+	}
 
 	//g.secretsFromSnapshot(cfgSnap)
 	return nil
@@ -77,22 +78,22 @@ func (g *Converter) resourcesFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) erro
 const localPeerKey = "local"
 
 func (g *Converter) tlsConfigFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) error {
-	proxyStateTLS := &pbmesh.TLS{}
-	g.proxyState.TrustBundles = make(map[string]*pbmesh.TrustBundle)
-	g.proxyState.LeafCertificates = make(map[string]*pbmesh.LeafCertificate)
+	proxyStateTLS := &pbproxystate.TLS{}
+	g.proxyState.TrustBundles = make(map[string]*pbproxystate.TrustBundle)
+	g.proxyState.LeafCertificates = make(map[string]*pbproxystate.LeafCertificate)
 
 	// Set the TLS in the top level proxyState
 	g.proxyState.Tls = proxyStateTLS
 
 	// Add local trust bundle
-	g.proxyState.TrustBundles[localPeerKey] = &pbmesh.TrustBundle{
+	g.proxyState.TrustBundles[localPeerKey] = &pbproxystate.TrustBundle{
 		TrustDomain: cfgSnap.Roots.TrustDomain,
 		Roots:       []string{cfgSnap.RootPEMs()},
 	}
 
 	// Add peered trust bundles for remote peers that will dial this proxy.
 	for _, peeringTrustBundle := range cfgSnap.PeeringTrustBundles() {
-		g.proxyState.TrustBundles[peeringTrustBundle.PeerName] = &pbmesh.TrustBundle{
+		g.proxyState.TrustBundles[peeringTrustBundle.PeerName] = &pbproxystate.TrustBundle{
 			TrustDomain: peeringTrustBundle.GetTrustDomain(),
 			Roots:       peeringTrustBundle.RootPEMs,
 		}
@@ -109,7 +110,7 @@ func (g *Converter) tlsConfigFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) erro
 		upstreamsSnapshot.UpstreamPeerTrustBundles.ForEachKeyE(func(k proxycfg.PeerName) error {
 			tbs, ok := upstreamsSnapshot.UpstreamPeerTrustBundles.Get(k)
 			if ok {
-				g.proxyState.TrustBundles[k] = &pbmesh.TrustBundle{
+				g.proxyState.TrustBundles[k] = &pbproxystate.TrustBundle{
 					TrustDomain: tbs.TrustDomain,
 					Roots:       tbs.RootPEMs,
 				}
