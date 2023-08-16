@@ -45,7 +45,7 @@ func (g *ResourceGenerator) AllResourcesFromIR(proxyState *pbmesh.ProxyState) (m
 }
 
 func (pr *ProxyResources) generateXDSResources() error {
-	listeners, err := pr.makeXDSClusters()
+	listeners, err := pr.makeXDSListeners()
 	if err != nil {
 		return err
 	}
