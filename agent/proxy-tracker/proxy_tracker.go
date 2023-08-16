@@ -23,7 +23,7 @@ type proxyWatchData struct {
 	notifyCh chan *pbmesh.ProxyState
 	// state is the current/last updated ProxyState for a given proxy.
 	state *pbmesh.ProxyState
-	// token is the ACL token ID provider by the watcher.
+	// token is the ACL token provided by the watcher.
 	token string
 	// nodeName is the node where the given proxy resides.
 	nodeName string
