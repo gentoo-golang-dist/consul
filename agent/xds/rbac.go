@@ -5,7 +5,6 @@ package xds
 
 import (
 	"fmt"
-	"github.com/hashicorp/consul/agent/xds/response"
 	"sort"
 	"strings"
 
@@ -20,6 +19,7 @@ import (
 
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/agent/xds/response"
 	"github.com/hashicorp/consul/proto/private/pbpeering"
 )
 
