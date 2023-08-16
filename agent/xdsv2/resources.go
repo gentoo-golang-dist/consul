@@ -5,6 +5,7 @@ package xdsv2
 
 import (
 	"fmt"
+
 	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1"
 	"github.com/hashicorp/go-hclog"
 	"google.golang.org/protobuf/proto"
