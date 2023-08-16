@@ -68,7 +68,7 @@ func NewProxyTracker(cfg ProxyTrackerConfig) *ProxyTracker {
 // a channel to notify of xDS terminated session, and a cancel function to cancel the watch.
 func (pt *ProxyTracker) Watch(proxyID *pbresource.ID,
 	nodeName string, token string) (<-chan *pbmesh.ProxyState,
-	limiter.SessionTerminatedChan, func(), error) {
+	limiter.SessionTerminatedChan, proxycfg.CancelFunc, error) {
 
 	// Begin a session with the xDS session concurrency limiter.
 	//
