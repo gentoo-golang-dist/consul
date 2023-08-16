@@ -2,10 +2,14 @@ package proxytracker
 
 import (
 	"errors"
-	"github.com/hashicorp/consul/internal/resource"
+	"fmt"
 	"sync"
 
+	"github.com/hashicorp/consul/internal/mesh"
+	"github.com/hashicorp/consul/internal/resource"
+
 	"github.com/hashicorp/consul/agent/grpc-external/limiter"
+	"github.com/hashicorp/consul/agent/proxycfg"
 	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1"
 	"github.com/hashicorp/consul/proto-public/pbresource"
 	"github.com/hashicorp/go-hclog"
@@ -31,7 +35,7 @@ type proxyWatchData struct {
 
 type ProxyTrackerConfig struct {
 	// logger will be used to write log messages.
-	Logger hclog.Logger
+	Logger Logger
 
 	// sessionLimiter is used to enforce xDS concurrency limits.
 	SessionLimiter SessionLimiter
@@ -41,7 +45,7 @@ type ProxyTrackerConfig struct {
 // to this server, and get back a channel for updates. The Updater is used by the ProxyState controller running on the
 // server to push ProxyState updates to the notify channel.
 type ProxyTracker struct {
-	ProxyTrackerConfig
+	config ProxyTrackerConfig
 	// proxies is a cache of the proxies connected to this server and configuration information for each one.
 	proxies map[resource.ReferenceKey]*proxyWatchData
 	// newProxyConnectionCh is the channel that the "updater" retains to receive messages from ProxyTracker that a new
@@ -57,7 +61,7 @@ type ProxyTracker struct {
 // NewProxyTracker returns a ProxyTracker instance given a configuration.
 func NewProxyTracker(cfg ProxyTrackerConfig) *ProxyTracker {
 	return &ProxyTracker{
-		ProxyTrackerConfig:   cfg,
+		config:               cfg,
 		proxies:              make(map[resource.ReferenceKey]*proxyWatchData),
 		newProxyConnectionCh: make(chan Event),
 		shutdownCh:           make(chan struct{}),
@@ -69,12 +73,17 @@ func NewProxyTracker(cfg ProxyTrackerConfig) *ProxyTracker {
 func (pt *ProxyTracker) Watch(proxyID *pbresource.ID,
 	nodeName string, token string) (<-chan *pbmesh.ProxyState,
 	limiter.SessionTerminatedChan, proxycfg.CancelFunc, error) {
-
+	err := validateArgs(proxyID, nodeName, token)
+	if err != nil {
+		pt.config.Logger.Log(hclog.Error)
+		return nil, nil, nil, err
+	}
 	// Begin a session with the xDS session concurrency limiter.
 	//
 	// See: https://github.com/hashicorp/consul/issues/15753
-	session, err := pt.SessionLimiter.BeginSession()
+	session, err := pt.config.SessionLimiter.BeginSession()
 	if err != nil {
+		pt.config.Logger.Log(hclog.Error, "failed to begin session with xDS session concurrency limiter", err)
 		return nil, nil, nil, err
 	}
 
@@ -90,6 +99,8 @@ func (pt *ProxyTracker) Watch(proxyID *pbresource.ID,
 
 	proxyReferenceKey := resource.NewReferenceKey(proxyID)
 	cancel := func() {
+		pt.mu.Lock()
+		defer pt.mu.Unlock()
 		delete(pt.proxies, proxyReferenceKey)
 		session.End()
 		close(proxyStateChan)
@@ -107,6 +118,21 @@ func (pt *ProxyTracker) Watch(proxyID *pbresource.ID,
 	pt.newProxyConnectionCh <- controllerEvent
 
 	return proxyStateChan, session.Terminated(), cancel, nil
+}
+
+func validateArgs(proxyID *pbresource.ID,
+	nodeName string, token string) error {
+	if proxyID == nil {
+		return errors.New("proxyID is required")
+	} else if proxyID.Type.Kind != mesh.ProxyStateTemplateConfigurationType.Kind {
+		return fmt.Errorf("proxyID must be a %s", mesh.ProxyStateTemplateConfigurationType.GetKind())
+	} else if nodeName == "" {
+		return errors.New("nodeName is required")
+	} else if token == "" {
+		return errors.New("token is required")
+	}
+
+	return nil
 }
 
 // PushChange allows pushing a computed ProxyState to xds for xds resource generation to send to a proxy.
@@ -138,6 +164,8 @@ func (pt *ProxyTracker) ShutdownChannel() chan struct{} {
 
 // ProxyConnectedToServer returns whether this id is connected to this server.
 func (pt *ProxyTracker) ProxyConnectedToServer(proxyID *pbresource.ID) bool {
+	pt.mu.Lock()
+	defer pt.mu.Unlock()
 	proxyReferenceKey := resource.NewReferenceKey(proxyID)
 	_, ok := pt.proxies[proxyReferenceKey]
 	return ok
@@ -161,4 +189,8 @@ func (pt *ProxyTracker) Shutdown() {
 //go:generate mockery --name SessionLimiter --inpackage
 type SessionLimiter interface {
 	BeginSession() (limiter.Session, error)
+}
+
+type Logger interface {
+	Log(args ...any)
 }
