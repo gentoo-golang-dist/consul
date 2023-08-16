@@ -455,7 +455,6 @@ func (s *Converter) makeAppCluster(cfgSnap *proxycfg.ConfigSnapshot, name, pathP
 			},
 		},
 	}
-	s.proxyState.ProtoMessage()
 	protocol := pathProtocol
 	if protocol == "" {
 		protocol = cfg.Protocol
