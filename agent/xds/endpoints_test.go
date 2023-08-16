@@ -4,9 +4,11 @@
 package xds
 
 import (
+
 	"github.com/hashicorp/consul/agent/xds/proxystateconverter"
 	"github.com/hashicorp/consul/agent/xds/response"
 	"github.com/hashicorp/consul/agent/xdsv2"
+
 	"path/filepath"
 	"sort"
 	"testing"

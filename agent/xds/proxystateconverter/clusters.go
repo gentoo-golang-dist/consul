@@ -6,6 +6,7 @@ package proxystateconverter
 import (
 	"errors"
 	"fmt"
+ 
 	"github.com/google/uuid"
 	"github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1/pbproxystate"
 	"github.com/hashicorp/go-hclog"
@@ -1035,6 +1036,7 @@ func configureClusterWithHostnames(
 	if dnsDiscoveryType == "strict_dns" {
 		dnsEndpointGroup.Config.DiscoveryType = pbproxystate.DiscoveryType_DISCOVERY_TYPE_STRICT
 	}
+
 
 	endpoints := make([]*pbproxystate.Endpoint, 0, 1)
 	uniqueHostnames := make(map[string]bool)
