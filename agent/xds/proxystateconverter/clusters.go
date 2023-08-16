@@ -714,7 +714,10 @@ func (s *Converter) createOutboundMeshMTLS(cfgSnap *proxycfg.ConfigSnapshot, spi
 		trustBundlePeerNames = append(trustBundlePeerNames, tb.PeerName)
 	}
 	// Arbitrary UUID to reference the identity by.
-	uuid := uuid.NewString()
+	uuid, err := uuid.GenerateUUID()
+	if err != nil {
+		return nil, err
+	}
 	// Create the transport socket
 	ts := &pbproxystate.TransportSocket{}
 
