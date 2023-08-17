@@ -55,8 +55,13 @@ func TestProxyTracker_Watch(t *testing.T) {
 	proxyState := &pbmesh.ProxyState{
 		IntentionDefaultAllow: true,
 	}
-	err = pt.PushChange(resourceID, proxyState)
-	require.NoError(t, err)
+
+	// using a goroutine so that the channel and main test thread do not cause
+	// blocking issues with each other
+	go func() {
+		err = pt.PushChange(resourceID, proxyState)
+		require.NoError(t, err)
+	}()
 
 	// channel receives a copy
 	receivedState, channelOpen := <-proxyStateChan
@@ -191,10 +196,9 @@ func TestProxyTracker_Watch_SessionLimiterError(t *testing.T) {
 	require.Nil(t, cancelFunc)
 }
 
-func TestProxyTracker_PushChanges_Error(t *testing.T) {
+func TestProxyTracker_PushChanges_ErrorProxyNotConnected(t *testing.T) {
 	resourceID := resourcetest.Resource(mesh.ProxyStateTemplateConfigurationType, "test").ID()
 	lim := NewMockSessionLimiter(t)
-
 	pt := NewProxyTracker(ProxyTrackerConfig{
 		Logger:         t,
 		SessionLimiter: lim,
@@ -207,11 +211,55 @@ func TestProxyTracker_PushChanges_Error(t *testing.T) {
 
 	err := pt.PushChange(resourceID, proxyState)
 	require.Error(t, err)
-	require.Equal(t, "could not send changes to proxy", err.Error())
+	require.Equal(t, "proxyState change could not be sent because proxy is not connected", err.Error())
+}
+
+func TestProxyTracker_PushChanges_ErrorProxyConnectedButNotReady(t *testing.T) {
+	resourceID := resourcetest.Resource(mesh.ProxyStateTemplateConfigurationType, "test").ID()
+	//proxyReferenceKey := resource.NewReferenceKey(resourceID)
+	lim := NewMockSessionLimiter(t)
+	session1 := newMockSession(t)
+	session1TermCh := make(limiter.SessionTerminatedChan)
+	session1.On("Terminated").Return(session1TermCh)
+	session1.On("End").Return().Maybe()
+	lim.On("BeginSession").Return(session1, nil)
+
+	pt := NewProxyTracker(ProxyTrackerConfig{
+		Logger:         t,
+		SessionLimiter: lim,
+	})
+
+	var newProxyChannel chan Event
+	// set up goroutine to ensure a message is sent on the new proxy channel when Watch() is called below.
+	// doing this on another thread to prevent deadlock.
+	go func() {
+		newProxyChannel = pt.EventChannel()
+		require.NotNil(t, newProxyChannel)
+
+		select {
+		case newProxyMsg := <-newProxyChannel:
+			require.Equal(t, resourceID, newProxyMsg.Obj)
+		case <-time.After(100 * time.Millisecond):
+			require.NoError(t, errors.New("timeout waiting for event channel msg"))
+		}
+	}()
+
+	// Watch()
+	_, _, _, err := pt.Watch(resourceID, "node 1", "token")
+	require.NoError(t, err)
+
+	// PushChange
+	proxyState := &pbmesh.ProxyState{
+		IntentionDefaultAllow: true,
+	}
+
+	// here we call push changes without properlly establishing a receiver on the channel
+	err = pt.PushChange(resourceID, proxyState)
+	require.Error(t, err)
+	require.Equal(t, "proxyState change could not be sent because proxy is connected but not ready to receive messages", err.Error())
 }
 
 func TestProxyTracker_ProxyConnectedToServer(t *testing.T) {
-
 	type testcase struct {
 		name              string
 		shouldExist       bool
@@ -223,6 +271,7 @@ func TestProxyTracker_ProxyConnectedToServer(t *testing.T) {
 			shouldExist: false,
 			preProcessingFunc: func(pt *ProxyTracker, resourceID *pbresource.ID, limiter *MockSessionLimiter, session *mockSession, channel limiter.SessionTerminatedChan) {
 				session.On("Terminated").Return(channel).Maybe()
+				session.On("End").Return().Maybe()
 				limiter.On("BeginSession").Return(session, nil).Maybe()
 			},
 		},
@@ -231,6 +280,7 @@ func TestProxyTracker_ProxyConnectedToServer(t *testing.T) {
 			shouldExist: true,
 			preProcessingFunc: func(pt *ProxyTracker, resourceID *pbresource.ID, limiter *MockSessionLimiter, session *mockSession, channel limiter.SessionTerminatedChan) {
 				session.On("Terminated").Return(channel).Maybe()
+				session.On("End").Return().Maybe()
 				limiter.On("BeginSession").Return(session, nil)
 				_, _, _, _ = pt.Watch(resourceID, "node 1", "token")
 			},
@@ -270,6 +320,7 @@ func TestProxyTracker_Shutdown(t *testing.T) {
 	session1 := newMockSession(t)
 	session1TermCh := make(limiter.SessionTerminatedChan)
 	session1.On("Terminated").Return(session1TermCh)
+	session1.On("End").Return().Maybe()
 	lim.On("BeginSession").Return(session1, nil)
 
 	pt := NewProxyTracker(ProxyTrackerConfig{

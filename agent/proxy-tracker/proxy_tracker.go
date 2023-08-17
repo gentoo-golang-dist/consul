@@ -90,9 +90,7 @@ func (pt *ProxyTracker) Watch(proxyID *pbresource.ID,
 		return nil, nil, nil, err
 	}
 
-	// This buffering is crucial otherwise we'd block immediately trying to
-	// deliver the current snapshot below if we already have one.
-	proxyStateChan := make(chan *pbmesh.ProxyState, 1)
+	proxyStateChan := make(chan *pbmesh.ProxyState)
 	watchData := &proxyWatchData{
 		notifyCh: proxyStateChan,
 		state:    nil,
@@ -113,7 +111,6 @@ func (pt *ProxyTracker) Watch(proxyID *pbresource.ID,
 	pt.proxies[proxyReferenceKey] = watchData
 
 	//Send an event to the controller
-
 	err = pt.notifyNewProxyChannel(proxyID, watchData)
 	if err != nil {
 		pt.cancelWatchLocked(proxyReferenceKey, watchData.notifyCh, session)
@@ -173,9 +170,15 @@ func (pt *ProxyTracker) PushChange(proxyID *pbresource.ID, proxyState *pbmesh.Pr
 	if data, ok := pt.proxies[proxyReferenceKey]; ok {
 		data.state = proxyState
 		ch := data.notifyCh
-		ch <- proxyState
+
+		select {
+		case ch <- proxyState:
+			// message sent
+		default:
+			return errors.New("proxyState change could not be sent because proxy is connected but not ready to receive messages")
+		}
 	} else {
-		return errors.New("could not send changes to proxy")
+		return errors.New("proxyState change could not be sent because proxy is not connected")
 	}
 
 	return nil
