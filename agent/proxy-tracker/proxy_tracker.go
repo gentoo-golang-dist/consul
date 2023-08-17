@@ -111,7 +111,7 @@ func (pt *ProxyTracker) Watch(proxyID *pbresource.ID,
 	pt.proxies[proxyReferenceKey] = watchData
 
 	//Send an event to the controller
-	err = pt.notifyNewProxyChannel(proxyID, watchData)
+	err = pt.notifyNewProxyChannel(proxyID)
 	if err != nil {
 		pt.cancelWatchLocked(proxyReferenceKey, watchData.notifyCh, session)
 		return nil, nil, nil, err
@@ -124,7 +124,7 @@ func (pt *ProxyTracker) Watch(proxyID *pbresource.ID,
 // This will handle conditions where a proxy is connected but there's no controller for some reason to receive the event.
 // This will error back to the proxy's Watch call and will cause the proxy call Watch again to retry connection until the controller
 // is available.
-func (pt *ProxyTracker) notifyNewProxyChannel(proxyID *pbresource.ID, watchData *proxyWatchData) error {
+func (pt *ProxyTracker) notifyNewProxyChannel(proxyID *pbresource.ID) error {
 	controllerEvent := Event{
 		Obj: proxyID,
 	}
