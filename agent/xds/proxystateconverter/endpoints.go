@@ -15,6 +15,7 @@ import (
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1/pbproxystate"
 	"github.com/hashicorp/go-bexpr"
+
 	"google.golang.org/protobuf/types/known/wrapperspb"
 )
 
@@ -31,6 +32,7 @@ func makeLbEndpoint(addr string, port int, health pbproxystate.HealthStatus, wei
 	ep.LoadBalancingWeight = &wrapperspb.UInt32Value{Value: uint32(weight)}
 	return ep
 }
+
 
 // endpointsFromSnapshot returns the mesh API representation of the "routes" in the snapshot.
 func (s *Converter) endpointsFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) error {
