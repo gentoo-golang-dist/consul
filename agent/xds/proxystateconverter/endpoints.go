@@ -4,7 +4,6 @@
 package proxystateconverter
 
 import (
-
 	"errors"
 	"fmt"
 
@@ -32,7 +31,6 @@ func makeLbEndpoint(addr string, port int, health pbproxystate.HealthStatus, wei
 	ep.LoadBalancingWeight = &wrapperspb.UInt32Value{Value: uint32(weight)}
 	return ep
 }
-
 
 // endpointsFromSnapshot returns the mesh API representation of the "routes" in the snapshot.
 func (s *Converter) endpointsFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) error {
