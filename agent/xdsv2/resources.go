@@ -5,6 +5,7 @@ package xdsv2
 
 import (
 	"fmt"
+
 	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1"
 	"github.com/hashicorp/go-hclog"
 	"google.golang.org/protobuf/proto"
@@ -49,6 +50,7 @@ func (pr *ProxyResources) generateXDSResources() error {
 	if err != nil {
 		return err
 	}
+
 	pr.envoyResources[xdscommon.ListenerType] = listeners
 
 	clusters, err := pr.makeXDSClusters()
