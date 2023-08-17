@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 
-	envoy_endpoint_v3 "github.com/envoyproxy/go-control-plane/envoy/config/endpoint/v3"
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-uuid"
 	"strings"
@@ -125,7 +124,6 @@ func (s *Converter) clustersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSna
 			clusters[name] = cluster
 		}
 	}
-
 
 	// TODO(proxystate): peering will be added in the future.
 	//// NOTE: Any time we skip an upstream below we MUST also skip that same
@@ -1024,7 +1022,6 @@ func configureClusterWithHostnames(
 	if dnsDiscoveryType == "strict_dns" {
 		dnsEndpointGroup.Config.DiscoveryType = pbproxystate.DiscoveryType_DISCOVERY_TYPE_STRICT
 	}
-
 
 	endpoints := make([]*pbproxystate.Endpoint, 0, 1)
 	uniqueHostnames := make(map[string]bool)

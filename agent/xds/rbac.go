@@ -5,7 +5,6 @@ package xds
 
 import (
 	"fmt"
-	"github.com/hashicorp/consul/agent/xds/response"
 	"sort"
 	"strings"
 

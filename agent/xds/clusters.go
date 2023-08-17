@@ -6,7 +6,6 @@ package xds
 import (
 	"errors"
 	"fmt"
-	"github.com/hashicorp/consul/agent/xds/response"
 	"net/url"
 	"strconv"
 	"strings"

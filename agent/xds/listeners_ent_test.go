@@ -4,7 +4,6 @@
 package xds
 
 import (
-	"github.com/hashicorp/consul/agent/xds/response"
 	"path/filepath"
 	"sort"
 	"testing"
