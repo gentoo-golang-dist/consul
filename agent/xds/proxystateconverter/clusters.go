@@ -1,5 +1,5 @@
 // Copyright (c) HashiCorp, Inc.
-// SPDX-License-Identifier: MPL-2.0
+// SPDX-License-Identifier: BUSL-1.1
 
 package proxystateconverter
 
@@ -737,7 +737,6 @@ func (s *Converter) createOutboundMeshMTLS(cfgSnap *proxycfg.ConfigSnapshot, spi
 		trustBundlePeerNames = append(trustBundlePeerNames, tb.PeerName)
 	}
 	// Arbitrary UUID to reference the identity by.
-
 	uuid, err := uuid.GenerateUUID()
 	if err != nil {
 		return nil, err

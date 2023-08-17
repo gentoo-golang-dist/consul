@@ -1135,6 +1135,7 @@ func TestClustersFromSnapshot(t *testing.T) {
 						require.NoError(t, err)
 
 						clusters = res[xdscommon.ClusterType]
+
 						// The order of clusters returned via CDS isn't relevant, so it's safe
 						// to sort these for the purposes of test comparisons.
 						sort.Slice(clusters, func(i, j int) bool {
