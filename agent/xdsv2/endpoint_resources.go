@@ -21,7 +21,6 @@ func makeEnvoyLbEndpoint(endpoint *pbproxystate.Endpoint) *envoy_endpoint_v3.LbE
 }
 
 func makeEnvoyEndpoint(endpoint *pbproxystate.Endpoint) *envoy_endpoint_v3.Endpoint {
-
 	var address *envoy_core_v3.Address
 	if endpoint.GetUnixSocket() != nil {
 		address = response.MakePipeAddress(endpoint.GetUnixSocket().GetPath(), 0)

@@ -4,7 +4,6 @@
 package xds
 
 import (
-	"github.com/hashicorp/consul/agent/xds/response"
 	"path/filepath"
 	"sort"
 	"testing"
@@ -28,6 +27,7 @@ import (
 
 	"github.com/hashicorp/consul/agent/proxycfg"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/agent/xds/response"
 	"github.com/hashicorp/consul/sdk/testutil"
 )
 

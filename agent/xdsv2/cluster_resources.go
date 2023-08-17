@@ -1,7 +1,9 @@
 package xdsv2
 
 import (
+	"errors"
 	"fmt"
+
 	envoy_cluster_v3 "github.com/envoyproxy/go-control-plane/envoy/config/cluster/v3"
 	envoy_core_v3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	envoy_aggregate_cluster_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/clusters/aggregate/v3"
@@ -68,6 +70,9 @@ func (pr *ProxyResources) makeClusters(name string) ([]proto.Message, error) {
 			return nil, err
 		}
 		clusters = append(clusters, cluster)
+
+	default:
+		return nil, errors.New("cluster group type should be Endpoint Group or Failover Group")
 	}
 	return clusters, nil
 }
