@@ -88,6 +88,33 @@ func TestProxyTracker_Watch(t *testing.T) {
 	session1.AssertCalled(t, "End")
 }
 
+func TestProxyTracker_Watch_ErrorConsumerNotReady(t *testing.T) {
+	resourceID := resourcetest.Resource(mesh.ProxyStateTemplateConfigurationType, "test").ID()
+	proxyReferenceKey := resource.NewReferenceKey(resourceID)
+	lim := NewMockSessionLimiter(t)
+	session1 := newMockSession(t)
+	session1.On("End").Return()
+	lim.On("BeginSession").Return(session1, nil)
+
+	pt := NewProxyTracker(ProxyTrackerConfig{
+		Logger:         t,
+		SessionLimiter: lim,
+	})
+
+	// Watch()
+	proxyStateChan, sessionTerminatedCh, cancelFunc, err := pt.Watch(resourceID, "node 1", "token")
+	require.Nil(t, cancelFunc)
+	require.Nil(t, proxyStateChan)
+	require.Nil(t, sessionTerminatedCh)
+	require.Error(t, err)
+	require.Equal(t, "failed to notify the controller of the proxy connecting", err.Error())
+
+	// it is not stored in the proxies array
+	watchData, ok := pt.proxies[proxyReferenceKey]
+	require.False(t, ok)
+	require.Nil(t, watchData)
+}
+
 func TestProxyTracker_Watch_ArgValidationErrors(t *testing.T) {
 	type testcase struct {
 		description   string

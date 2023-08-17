@@ -104,9 +104,7 @@ func (pt *ProxyTracker) Watch(proxyID *pbresource.ID,
 	cancel := func() {
 		pt.mu.Lock()
 		defer pt.mu.Unlock()
-		delete(pt.proxies, proxyReferenceKey)
-		session.End()
-		close(proxyStateChan)
+		pt.cancelWatchLocked(proxyReferenceKey, proxyStateChan, session)
 	}
 
 	pt.mu.Lock()
@@ -115,12 +113,41 @@ func (pt *ProxyTracker) Watch(proxyID *pbresource.ID,
 	pt.proxies[proxyReferenceKey] = watchData
 
 	//Send an event to the controller
+
+	err = pt.notifyNewProxyChannel(proxyID, watchData)
+	if err != nil {
+		pt.cancelWatchLocked(proxyReferenceKey, watchData.notifyCh, session)
+		return nil, nil, nil, err
+	}
+
+	return proxyStateChan, session.Terminated(), cancel, nil
+}
+
+// notifyNewProxyChannel attempts to send a message to newProxyConnectionCh and will return an error if there's no receiver.
+// This will handle conditions where a proxy is connected but there's no controller for some reason to receive the event.
+// This will error back to the proxy's Watch call and will cause the proxy call Watch again to retry connection until the controller
+// is available.
+func (pt *ProxyTracker) notifyNewProxyChannel(proxyID *pbresource.ID, watchData *proxyWatchData) error {
 	controllerEvent := Event{
 		Obj: proxyID,
 	}
-	pt.newProxyConnectionCh <- controllerEvent
+	select {
+	case pt.newProxyConnectionCh <- controllerEvent:
+		return nil
+	default:
+		return fmt.Errorf("failed to notify the controller of the proxy connecting")
+	}
+}
 
-	return proxyStateChan, session.Terminated(), cancel, nil
+// cancelWatchLocked does the following:
+// - deletes the key from the proxies array.
+// - ends the session with xDS session limiter.
+// - closes the proxy state channel assigned to the proxy.
+// This function assumes the state lock is already held.
+func (pt *ProxyTracker) cancelWatchLocked(proxyReferenceKey resource.ReferenceKey, proxyStateChan chan *pbmesh.ProxyState, session limiter.Session) {
+	delete(pt.proxies, proxyReferenceKey)
+	session.End()
+	close(proxyStateChan)
 }
 
 func validateArgs(proxyID *pbresource.ID,
