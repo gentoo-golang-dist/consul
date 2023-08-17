@@ -325,7 +325,6 @@ func makeUnixSocketEndpoint(path string) *pbproxystate.Endpoint {
 	}
 }
 
-
 func (s *Converter) makeUpstreamLoadAssignmentEndpointForPeerService(
 	cfgSnap *proxycfg.ConfigSnapshot,
 	uid proxycfg.UpstreamID,
