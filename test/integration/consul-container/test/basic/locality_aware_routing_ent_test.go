@@ -5,6 +5,7 @@ package basic
 
 import (
 	"fmt"
+	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -96,7 +97,7 @@ func TestLocalityAwareRouting(t *testing.T) {
 	libassert.CatalogServiceHasInstanceCount(t, client, libservice.StaticServerServiceName, 3, nil)
 
 	// Create a client proxy instance with the server as an upstream
-	clientConnectProxy, err := libservice.CreateAndRegisterStaticClientSidecar(node, "", false, false)
+	clientConnectProxy, err := libservice.CreateAndRegisterStaticClientSidecar(node, "", false, false, nil)
 	require.NoError(t, err)
 
 	libassert.CatalogServiceExists(t, client, "static-client-sidecar-proxy", nil)
@@ -105,7 +106,7 @@ func TestLocalityAwareRouting(t *testing.T) {
 	for _, s := range svcs {
 		libassert.AssertContainerState(t, clientConnectProxy, "running")
 		libassert.HTTPServiceEchoes(t, "localhost", port, "")
-		libassert.AssertFortioName(t, fmt.Sprintf("http://localhost:%d", port), s.id, "")
+		libassert.WaitForFortioName(t, retry.ThirtySeconds(), fmt.Sprintf("http://localhost:%d", port), s.id, "")
 
 		node.GetClient().Agent().ServiceDeregister(s.id)
 	}
