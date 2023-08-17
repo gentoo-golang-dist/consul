@@ -26,6 +26,7 @@ import (
 	"github.com/hashicorp/consul/agent/proxycfg"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/agent/xds/extensionruntime"
+	"github.com/hashicorp/consul/agent/xds/response"
 	"github.com/hashicorp/consul/agent/xds/testcommon"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/envoyextensions/xdscommon"
@@ -375,7 +376,7 @@ func TestEnvoyExtenderWithSnapshot(t *testing.T) {
 						}
 
 						sort.Slice(msgs, entity.sorter(msgs))
-						r, err := createResponse(entity.key, "00000001", "00000001", msgs)
+						r, err := response.CreateResponse(entity.key, "00000001", "00000001", msgs)
 						require.NoError(t, err)
 
 						t.Run(entity.name, func(t *testing.T) {
