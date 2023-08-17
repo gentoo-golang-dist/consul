@@ -1139,7 +1139,7 @@ func TestClustersFromSnapshot(t *testing.T) {
 
 						clusters = res[xdscommon.ClusterType]
 
-						// The order of listeners returned via LDS isn't relevant, so it's safe
+						// The order of clusters returned via CDS isn't relevant, so it's safe
 						// to sort these for the purposes of test comparisons.
 						sort.Slice(clusters, func(i, j int) bool {
 							return clusters[i].(*envoy_cluster_v3.Cluster).Name < clusters[j].(*envoy_cluster_v3.Cluster).Name
