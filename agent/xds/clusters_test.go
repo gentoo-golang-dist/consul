@@ -24,7 +24,10 @@ import (
 
 	"github.com/hashicorp/consul/agent/proxycfg"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/agent/xds/proxystateconverter"
+	"github.com/hashicorp/consul/agent/xds/response"
 	"github.com/hashicorp/consul/agent/xds/testcommon"
+	"github.com/hashicorp/consul/agent/xdsv2"
 	"github.com/hashicorp/consul/envoyextensions/xdscommon"
 	"github.com/hashicorp/consul/sdk/testutil"
 )
@@ -1138,6 +1141,7 @@ func TestClustersFromSnapshot(t *testing.T) {
 						require.NoError(t, err)
 
 						clusters = res[xdscommon.ClusterType]
+
 						// The order of listeners returned via LDS isn't relevant, so it's safe
 						// to sort these for the purposes of test comparisons.
 						sort.Slice(clusters, func(i, j int) bool {

@@ -5,6 +5,7 @@ package proxystateconverter
 
 import (
 	"fmt"
+
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/proxycfg"
 	"github.com/hashicorp/consul/agent/structs"

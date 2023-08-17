@@ -1,10 +1,11 @@
 package xdsv2
 
 import (
+	"errors"
 	"fmt"
+
 	envoy_cluster_v3 "github.com/envoyproxy/go-control-plane/envoy/config/cluster/v3"
 	envoy_core_v3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
-	envoy_endpoint_v3 "github.com/envoyproxy/go-control-plane/envoy/config/endpoint/v3"
 	envoy_aggregate_cluster_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/clusters/aggregate/v3"
 	envoy_upstreams_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/upstreams/http/v3"
 	envoy_type_v3 "github.com/envoyproxy/go-control-plane/envoy/type/v3"
@@ -53,6 +54,9 @@ func (pr *ProxyResources) makeClusters(name string) ([]proto.Message, error) {
 			return nil, err
 		}
 		clusters = append(clusters, cluster)
+
+	default:
+		return nil, errors.New("cluster group type should be Endpoint Group or Failover Group")
 	}
 	return clusters, nil
 }
@@ -316,32 +320,6 @@ func addEnvoyLBToCluster(dynamicConfig *pbproxystate.DynamicEndpointGroupConfig,
 		return fmt.Errorf("unsupported load balancer policy %q for cluster %q", d, c.Name)
 	}
 	return nil
-}
-
-func makeEndpoint(hostportAddr *pbproxystate.HostPortAddress) (*envoy_endpoint_v3.LbEndpoint, error) {
-	if hostportAddr != nil {
-		return &envoy_endpoint_v3.LbEndpoint{
-			HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
-				Endpoint: &envoy_endpoint_v3.Endpoint{
-					Address: makeAddress(hostportAddr.Host, hostportAddr.Port),
-				},
-			},
-		}, nil
-	}
-	return nil, fmt.Errorf("no address specified")
-}
-
-func makeAddress(ip string, port uint32) *envoy_core_v3.Address {
-	return &envoy_core_v3.Address{
-		Address: &envoy_core_v3.Address_SocketAddress{
-			SocketAddress: &envoy_core_v3.SocketAddress{
-				Address: ip,
-				PortSpecifier: &envoy_core_v3.SocketAddress_PortValue{
-					PortValue: port,
-				},
-			},
-		},
-	}
 }
 
 // TODO(proxystate): In a future PR this will create clusters and add it to ProxyResources.proxyState
