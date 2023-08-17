@@ -5,6 +5,7 @@ package proxytracker
 
 import (
 	"errors"
+	"fmt"
 	"github.com/hashicorp/consul/agent/grpc-external/limiter"
 	"github.com/hashicorp/consul/internal/mesh"
 	"github.com/hashicorp/consul/internal/resource"
@@ -14,7 +15,6 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	"testing"
-	"time"
 )
 
 func TestProxyTracker_Watch(t *testing.T) {
@@ -32,24 +32,13 @@ func TestProxyTracker_Watch(t *testing.T) {
 		SessionLimiter: lim,
 	})
 
-	var newProxyChannel chan Event
-	// set up goroutine to ensure a message is sent on the new proxy channel when Watch() is called below.
-	// doing this on another thread to prevent deadlock.
-	go func() {
-		newProxyChannel = pt.EventChannel()
-		require.NotNil(t, newProxyChannel)
-
-		select {
-		case newProxyMsg := <-newProxyChannel:
-			require.Equal(t, resourceID, newProxyMsg.Obj)
-		case <-time.After(100 * time.Millisecond):
-			require.NoError(t, errors.New("timeout waiting for event channel msg"))
-		}
-	}()
-
 	// Watch()
 	proxyStateChan, _, cancelFunc, err := pt.Watch(resourceID, "node 1", "token")
 	require.NoError(t, err)
+
+	// ensure New Proxy Connection message is sent
+	newProxyMsg := <-pt.EventChannel()
+	require.Equal(t, resourceID, newProxyMsg.Obj)
 
 	// PushChange
 	proxyState := &pbmesh.ProxyState{
@@ -105,6 +94,12 @@ func TestProxyTracker_Watch_ErrorConsumerNotReady(t *testing.T) {
 		Logger:         t,
 		SessionLimiter: lim,
 	})
+
+	//fill up buffered channel while the consumer is not ready to simulate the error
+	for i := 0; i < 1000; i++ {
+		event := Event{Obj: resourcetest.Resource(mesh.ProxyStateTemplateConfigurationType, fmt.Sprintf("test%d", i)).ID()}
+		pt.newProxyConnectionCh <- event
+	}
 
 	// Watch()
 	proxyStateChan, sessionTerminatedCh, cancelFunc, err := pt.Watch(resourceID, "node 1", "token")
@@ -229,21 +224,6 @@ func TestProxyTracker_PushChanges_ErrorProxyConnectedButNotReady(t *testing.T) {
 		SessionLimiter: lim,
 	})
 
-	var newProxyChannel chan Event
-	// set up goroutine to ensure a message is sent on the new proxy channel when Watch() is called below.
-	// doing this on another thread to prevent deadlock.
-	go func() {
-		newProxyChannel = pt.EventChannel()
-		require.NotNil(t, newProxyChannel)
-
-		select {
-		case newProxyMsg := <-newProxyChannel:
-			require.Equal(t, resourceID, newProxyMsg.Obj)
-		case <-time.After(100 * time.Millisecond):
-			require.NoError(t, errors.New("timeout waiting for event channel msg"))
-		}
-	}()
-
 	// Watch()
 	_, _, _, err := pt.Watch(resourceID, "node 1", "token")
 	require.NoError(t, err)
@@ -296,18 +276,6 @@ func TestProxyTracker_ProxyConnectedToServer(t *testing.T) {
 			SessionLimiter: lim,
 		})
 		resourceID := resourcetest.Resource(mesh.ProxyStateTemplateConfigurationType, "test").ID()
-		// setting up channel listener in a goroutine to avoid deadlock of running on main thread with test.
-		go func() {
-			newProxyChannel := pt.EventChannel()
-			require.NotNil(t, newProxyChannel)
-
-			select {
-			case newProxyMsg := <-newProxyChannel:
-				require.Equal(t, resourceID, newProxyMsg.Obj)
-			case <-time.After(100 * time.Millisecond):
-				// end
-			}
-		}()
 		tc.preProcessingFunc(pt, resourceID, lim, session1, session1TermCh)
 		require.Equal(t, tc.shouldExist, pt.ProxyConnectedToServer(resourceID))
 	}
@@ -327,19 +295,6 @@ func TestProxyTracker_Shutdown(t *testing.T) {
 		Logger:         t,
 		SessionLimiter: lim,
 	})
-
-	// setting up channel listener in a goroutine to avoid deadlock of running on main thread with test.
-	go func() {
-		newProxyChannel := pt.EventChannel()
-		require.NotNil(t, newProxyChannel)
-
-		select {
-		case newProxyMsg := <-newProxyChannel:
-			require.Equal(t, resourceID, newProxyMsg.Obj)
-		case <-time.After(100 * time.Millisecond):
-			// stop
-		}
-	}()
 
 	// Watch()
 	proxyStateChan, _, _, err := pt.Watch(resourceID, "node 1", "token")

@@ -64,9 +64,11 @@ type ProxyTracker struct {
 // NewProxyTracker returns a ProxyTracker instance given a configuration.
 func NewProxyTracker(cfg ProxyTrackerConfig) *ProxyTracker {
 	return &ProxyTracker{
-		config:               cfg,
-		proxies:              make(map[resource.ReferenceKey]*proxyWatchData),
-		newProxyConnectionCh: make(chan Event),
+		config:  cfg,
+		proxies: make(map[resource.ReferenceKey]*proxyWatchData),
+		// buffering this channel since ProxyTracker the receiver on the controller.
+
+		newProxyConnectionCh: make(chan Event, 1000),
 		shutdownCh:           make(chan struct{}),
 	}
 }
