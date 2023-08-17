@@ -66,8 +66,11 @@ func NewProxyTracker(cfg ProxyTrackerConfig) *ProxyTracker {
 	return &ProxyTracker{
 		config:  cfg,
 		proxies: make(map[resource.ReferenceKey]*proxyWatchData),
-		// buffering this channel since ProxyTracker the receiver on the controller.
-
+		// buffering this channel since ProxyTracker will be registering watches for all proxies.
+		// using the buffer will limit errors related to controller and the proxy are both running
+		// but the controllers listening function is not blocking on the particular receive line.
+		// This channel is meant to error when the controller is "not ready" which means up and alive.
+		// This buffer will try to reduce false negatives and limit unnecessary erroring.
 		newProxyConnectionCh: make(chan Event, 1000),
 		shutdownCh:           make(chan struct{}),
 	}
