@@ -5,10 +5,11 @@ package xds
 
 import (
 	"fmt"
-	"github.com/hashicorp/go-hclog"
 	"path/filepath"
 	"sort"
 	"testing"
+
+	"github.com/hashicorp/go-hclog"
 
 	envoy_core_v3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	envoy_endpoint_v3 "github.com/envoyproxy/go-control-plane/envoy/config/endpoint/v3"
@@ -20,6 +21,7 @@ import (
 
 	"github.com/hashicorp/consul/agent/proxycfg"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/agent/xds/response"
 	"github.com/hashicorp/consul/envoyextensions/xdscommon"
 	"github.com/hashicorp/consul/sdk/testutil"
 )
@@ -148,7 +150,7 @@ func Test_endpointsFromSnapshot_Enterprise(t *testing.T) {
 					sort.Slice(endpoints, func(i, j int) bool {
 						return endpoints[i].(*envoy_endpoint_v3.ClusterLoadAssignment).ClusterName < endpoints[j].(*envoy_endpoint_v3.ClusterLoadAssignment).ClusterName
 					})
-					r, err := createResponse(xdscommon.EndpointType, "00000001", "00000001", endpoints)
+					r, err := response.CreateResponse(xdscommon.EndpointType, "00000001", "00000001", endpoints)
 					require.NoError(t, err)
 
 					t.Run("current", func(t *testing.T) {
@@ -363,34 +365,34 @@ func Test_makeLoadAssignment_Enterprise(t *testing.T) {
 						{
 							HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 								Endpoint: &envoy_endpoint_v3.Endpoint{
-									Address: makeAddress("10.10.10.10", 1234),
+									Address: response.MakeAddress("10.10.10.10", 1234),
 								}},
 							HealthStatus:        envoy_core_v3.HealthStatus_HEALTHY,
-							LoadBalancingWeight: makeUint32Value(1),
+							LoadBalancingWeight: response.MakeUint32Value(1),
 						},
 						{
 							HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 								Endpoint: &envoy_endpoint_v3.Endpoint{
-									Address: makeAddress("10.10.10.20", 1234),
+									Address: response.MakeAddress("10.10.10.20", 1234),
 								}},
 							HealthStatus:        envoy_core_v3.HealthStatus_HEALTHY,
-							LoadBalancingWeight: makeUint32Value(1),
+							LoadBalancingWeight: response.MakeUint32Value(1),
 						},
 						{
 							HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 								Endpoint: &envoy_endpoint_v3.Endpoint{
-									Address: makeAddress("10.10.10.30", 1234),
+									Address: response.MakeAddress("10.10.10.30", 1234),
 								}},
 							HealthStatus:        envoy_core_v3.HealthStatus_HEALTHY,
-							LoadBalancingWeight: makeUint32Value(1),
+							LoadBalancingWeight: response.MakeUint32Value(1),
 						},
 						{
 							HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 								Endpoint: &envoy_endpoint_v3.Endpoint{
-									Address: makeAddress("10.10.10.40", 1234),
+									Address: response.MakeAddress("10.10.10.40", 1234),
 								}},
 							HealthStatus:        envoy_core_v3.HealthStatus_HEALTHY,
-							LoadBalancingWeight: makeUint32Value(1),
+							LoadBalancingWeight: response.MakeUint32Value(1),
 						},
 					},
 				}},
@@ -404,10 +406,10 @@ func Test_makeLoadAssignment_Enterprise(t *testing.T) {
 							{
 								HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 									Endpoint: &envoy_endpoint_v3.Endpoint{
-										Address: makeAddress("10.10.10.30", 1234),
+										Address: response.MakeAddress("10.10.10.30", 1234),
 									}},
 								HealthStatus:        envoy_core_v3.HealthStatus_HEALTHY,
-								LoadBalancingWeight: makeUint32Value(1),
+								LoadBalancingWeight: response.MakeUint32Value(1),
 							},
 						},
 					},
@@ -417,18 +419,18 @@ func Test_makeLoadAssignment_Enterprise(t *testing.T) {
 							{
 								HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 									Endpoint: &envoy_endpoint_v3.Endpoint{
-										Address: makeAddress("10.10.10.20", 1234),
+										Address: response.MakeAddress("10.10.10.20", 1234),
 									}},
 								HealthStatus:        envoy_core_v3.HealthStatus_HEALTHY,
-								LoadBalancingWeight: makeUint32Value(1),
+								LoadBalancingWeight: response.MakeUint32Value(1),
 							},
 							{
 								HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 									Endpoint: &envoy_endpoint_v3.Endpoint{
-										Address: makeAddress("10.10.10.40", 1234),
+										Address: response.MakeAddress("10.10.10.40", 1234),
 									}},
 								HealthStatus:        envoy_core_v3.HealthStatus_HEALTHY,
-								LoadBalancingWeight: makeUint32Value(1),
+								LoadBalancingWeight: response.MakeUint32Value(1),
 							},
 						},
 					},
@@ -438,10 +440,10 @@ func Test_makeLoadAssignment_Enterprise(t *testing.T) {
 							{
 								HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 									Endpoint: &envoy_endpoint_v3.Endpoint{
-										Address: makeAddress("10.10.10.10", 1234),
+										Address: response.MakeAddress("10.10.10.10", 1234),
 									}},
 								HealthStatus:        envoy_core_v3.HealthStatus_HEALTHY,
-								LoadBalancingWeight: makeUint32Value(1),
+								LoadBalancingWeight: response.MakeUint32Value(1),
 							},
 						},
 					},
@@ -461,34 +463,34 @@ func Test_makeLoadAssignment_Enterprise(t *testing.T) {
 						{
 							HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 								Endpoint: &envoy_endpoint_v3.Endpoint{
-									Address: makeAddress("10.10.10.10", 1234),
+									Address: response.MakeAddress("10.10.10.10", 1234),
 								}},
 							HealthStatus:        envoy_core_v3.HealthStatus_HEALTHY,
-							LoadBalancingWeight: makeUint32Value(10),
+							LoadBalancingWeight: response.MakeUint32Value(10),
 						},
 						{
 							HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 								Endpoint: &envoy_endpoint_v3.Endpoint{
-									Address: makeAddress("10.10.10.20", 1234),
+									Address: response.MakeAddress("10.10.10.20", 1234),
 								}},
 							HealthStatus:        envoy_core_v3.HealthStatus_HEALTHY,
-							LoadBalancingWeight: makeUint32Value(5),
+							LoadBalancingWeight: response.MakeUint32Value(5),
 						},
 						{
 							HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 								Endpoint: &envoy_endpoint_v3.Endpoint{
-									Address: makeAddress("10.10.10.30", 1234),
+									Address: response.MakeAddress("10.10.10.30", 1234),
 								}},
 							HealthStatus:        envoy_core_v3.HealthStatus_HEALTHY,
-							LoadBalancingWeight: makeUint32Value(3),
+							LoadBalancingWeight: response.MakeUint32Value(3),
 						},
 						{
 							HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 								Endpoint: &envoy_endpoint_v3.Endpoint{
-									Address: makeAddress("10.10.10.40", 1234),
+									Address: response.MakeAddress("10.10.10.40", 1234),
 								}},
 							HealthStatus:        envoy_core_v3.HealthStatus_HEALTHY,
-							LoadBalancingWeight: makeUint32Value(4),
+							LoadBalancingWeight: response.MakeUint32Value(4),
 						},
 					},
 				}},
@@ -502,10 +504,10 @@ func Test_makeLoadAssignment_Enterprise(t *testing.T) {
 							{
 								HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 									Endpoint: &envoy_endpoint_v3.Endpoint{
-										Address: makeAddress("10.10.10.30", 1234),
+										Address: response.MakeAddress("10.10.10.30", 1234),
 									}},
 								HealthStatus:        envoy_core_v3.HealthStatus_HEALTHY,
-								LoadBalancingWeight: makeUint32Value(3),
+								LoadBalancingWeight: response.MakeUint32Value(3),
 							},
 						},
 					},
@@ -515,18 +517,18 @@ func Test_makeLoadAssignment_Enterprise(t *testing.T) {
 							{
 								HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 									Endpoint: &envoy_endpoint_v3.Endpoint{
-										Address: makeAddress("10.10.10.20", 1234),
+										Address: response.MakeAddress("10.10.10.20", 1234),
 									}},
 								HealthStatus:        envoy_core_v3.HealthStatus_HEALTHY,
-								LoadBalancingWeight: makeUint32Value(5),
+								LoadBalancingWeight: response.MakeUint32Value(5),
 							},
 							{
 								HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 									Endpoint: &envoy_endpoint_v3.Endpoint{
-										Address: makeAddress("10.10.10.40", 1234),
+										Address: response.MakeAddress("10.10.10.40", 1234),
 									}},
 								HealthStatus:        envoy_core_v3.HealthStatus_HEALTHY,
-								LoadBalancingWeight: makeUint32Value(4),
+								LoadBalancingWeight: response.MakeUint32Value(4),
 							},
 						},
 					},
@@ -536,10 +538,10 @@ func Test_makeLoadAssignment_Enterprise(t *testing.T) {
 							{
 								HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 									Endpoint: &envoy_endpoint_v3.Endpoint{
-										Address: makeAddress("10.10.10.10", 1234),
+										Address: response.MakeAddress("10.10.10.10", 1234),
 									}},
 								HealthStatus:        envoy_core_v3.HealthStatus_HEALTHY,
-								LoadBalancingWeight: makeUint32Value(10),
+								LoadBalancingWeight: response.MakeUint32Value(10),
 							},
 						},
 					},
@@ -559,34 +561,34 @@ func Test_makeLoadAssignment_Enterprise(t *testing.T) {
 						{
 							HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 								Endpoint: &envoy_endpoint_v3.Endpoint{
-									Address: makeAddress("10.10.10.10", 1234),
+									Address: response.MakeAddress("10.10.10.10", 1234),
 								}},
 							HealthStatus:        envoy_core_v3.HealthStatus_HEALTHY,
-							LoadBalancingWeight: makeUint32Value(1),
+							LoadBalancingWeight: response.MakeUint32Value(1),
 						},
 						{
 							HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 								Endpoint: &envoy_endpoint_v3.Endpoint{
-									Address: makeAddress("10.10.10.20", 1234),
+									Address: response.MakeAddress("10.10.10.20", 1234),
 								}},
 							HealthStatus:        envoy_core_v3.HealthStatus_UNHEALTHY,
-							LoadBalancingWeight: makeUint32Value(1),
+							LoadBalancingWeight: response.MakeUint32Value(1),
 						},
 						{
 							HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 								Endpoint: &envoy_endpoint_v3.Endpoint{
-									Address: makeAddress("10.10.10.30", 1234),
+									Address: response.MakeAddress("10.10.10.30", 1234),
 								}},
 							HealthStatus:        envoy_core_v3.HealthStatus_UNHEALTHY,
-							LoadBalancingWeight: makeUint32Value(1),
+							LoadBalancingWeight: response.MakeUint32Value(1),
 						},
 						{
 							HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 								Endpoint: &envoy_endpoint_v3.Endpoint{
-									Address: makeAddress("10.10.10.40", 1234),
+									Address: response.MakeAddress("10.10.10.40", 1234),
 								}},
 							HealthStatus:        envoy_core_v3.HealthStatus_UNHEALTHY,
-							LoadBalancingWeight: makeUint32Value(1),
+							LoadBalancingWeight: response.MakeUint32Value(1),
 						},
 					},
 				}},
@@ -600,10 +602,10 @@ func Test_makeLoadAssignment_Enterprise(t *testing.T) {
 							{
 								HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 									Endpoint: &envoy_endpoint_v3.Endpoint{
-										Address: makeAddress("10.10.10.30", 1234),
+										Address: response.MakeAddress("10.10.10.30", 1234),
 									}},
 								HealthStatus:        envoy_core_v3.HealthStatus_UNHEALTHY,
-								LoadBalancingWeight: makeUint32Value(1),
+								LoadBalancingWeight: response.MakeUint32Value(1),
 							},
 						},
 					},
@@ -613,18 +615,18 @@ func Test_makeLoadAssignment_Enterprise(t *testing.T) {
 							{
 								HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 									Endpoint: &envoy_endpoint_v3.Endpoint{
-										Address: makeAddress("10.10.10.20", 1234),
+										Address: response.MakeAddress("10.10.10.20", 1234),
 									}},
 								HealthStatus:        envoy_core_v3.HealthStatus_UNHEALTHY,
-								LoadBalancingWeight: makeUint32Value(1),
+								LoadBalancingWeight: response.MakeUint32Value(1),
 							},
 							{
 								HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 									Endpoint: &envoy_endpoint_v3.Endpoint{
-										Address: makeAddress("10.10.10.40", 1234),
+										Address: response.MakeAddress("10.10.10.40", 1234),
 									}},
 								HealthStatus:        envoy_core_v3.HealthStatus_UNHEALTHY,
-								LoadBalancingWeight: makeUint32Value(1),
+								LoadBalancingWeight: response.MakeUint32Value(1),
 							},
 						},
 					},
@@ -634,10 +636,10 @@ func Test_makeLoadAssignment_Enterprise(t *testing.T) {
 							{
 								HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 									Endpoint: &envoy_endpoint_v3.Endpoint{
-										Address: makeAddress("10.10.10.10", 1234),
+										Address: response.MakeAddress("10.10.10.10", 1234),
 									}},
 								HealthStatus:        envoy_core_v3.HealthStatus_HEALTHY,
-								LoadBalancingWeight: makeUint32Value(1),
+								LoadBalancingWeight: response.MakeUint32Value(1),
 							},
 						},
 					},
@@ -654,7 +656,7 @@ func Test_makeLoadAssignment_Enterprise(t *testing.T) {
 			wantNoneMode: &envoy_endpoint_v3.ClusterLoadAssignment{
 				ClusterName: "service:test",
 				Policy: &envoy_endpoint_v3.ClusterLoadAssignment_Policy{
-					OverprovisioningFactor: makeUint32Value(100000),
+					OverprovisioningFactor: response.MakeUint32Value(100000),
 				},
 				Endpoints: []*envoy_endpoint_v3.LocalityLbEndpoints{
 					{
@@ -663,26 +665,26 @@ func Test_makeLoadAssignment_Enterprise(t *testing.T) {
 							{
 								HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 									Endpoint: &envoy_endpoint_v3.Endpoint{
-										Address: makeAddress("10.10.10.10", 1234),
+										Address: response.MakeAddress("10.10.10.10", 1234),
 									}},
 								HealthStatus:        envoy_core_v3.HealthStatus_HEALTHY,
-								LoadBalancingWeight: makeUint32Value(1),
+								LoadBalancingWeight: response.MakeUint32Value(1),
 							},
 							{
 								HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 									Endpoint: &envoy_endpoint_v3.Endpoint{
-										Address: makeAddress("10.10.10.30", 1234),
+										Address: response.MakeAddress("10.10.10.30", 1234),
 									}},
 								HealthStatus:        envoy_core_v3.HealthStatus_HEALTHY,
-								LoadBalancingWeight: makeUint32Value(1),
+								LoadBalancingWeight: response.MakeUint32Value(1),
 							},
 							{
 								HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 									Endpoint: &envoy_endpoint_v3.Endpoint{
-										Address: makeAddress("10.10.10.40", 1234),
+										Address: response.MakeAddress("10.10.10.40", 1234),
 									}},
 								HealthStatus:        envoy_core_v3.HealthStatus_HEALTHY,
-								LoadBalancingWeight: makeUint32Value(1),
+								LoadBalancingWeight: response.MakeUint32Value(1),
 							},
 						},
 					},
@@ -692,10 +694,10 @@ func Test_makeLoadAssignment_Enterprise(t *testing.T) {
 							{
 								HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 									Endpoint: &envoy_endpoint_v3.Endpoint{
-										Address: makeAddress("10.10.10.20", 1234),
+										Address: response.MakeAddress("10.10.10.20", 1234),
 									}},
 								HealthStatus:        envoy_core_v3.HealthStatus_HEALTHY,
-								LoadBalancingWeight: makeUint32Value(1),
+								LoadBalancingWeight: response.MakeUint32Value(1),
 							},
 						},
 					},
@@ -704,7 +706,7 @@ func Test_makeLoadAssignment_Enterprise(t *testing.T) {
 			wantFailoverMode: &envoy_endpoint_v3.ClusterLoadAssignment{
 				ClusterName: "service:test",
 				Policy: &envoy_endpoint_v3.ClusterLoadAssignment_Policy{
-					OverprovisioningFactor: makeUint32Value(100000),
+					OverprovisioningFactor: response.MakeUint32Value(100000),
 				},
 				Endpoints: []*envoy_endpoint_v3.LocalityLbEndpoints{
 					{
@@ -713,10 +715,10 @@ func Test_makeLoadAssignment_Enterprise(t *testing.T) {
 							{
 								HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 									Endpoint: &envoy_endpoint_v3.Endpoint{
-										Address: makeAddress("10.10.10.30", 1234),
+										Address: response.MakeAddress("10.10.10.30", 1234),
 									}},
 								HealthStatus:        envoy_core_v3.HealthStatus_HEALTHY,
-								LoadBalancingWeight: makeUint32Value(1),
+								LoadBalancingWeight: response.MakeUint32Value(1),
 							},
 						},
 					},
@@ -726,10 +728,10 @@ func Test_makeLoadAssignment_Enterprise(t *testing.T) {
 							{
 								HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 									Endpoint: &envoy_endpoint_v3.Endpoint{
-										Address: makeAddress("10.10.10.40", 1234),
+										Address: response.MakeAddress("10.10.10.40", 1234),
 									}},
 								HealthStatus:        envoy_core_v3.HealthStatus_HEALTHY,
-								LoadBalancingWeight: makeUint32Value(1),
+								LoadBalancingWeight: response.MakeUint32Value(1),
 							},
 						},
 					},
@@ -739,10 +741,10 @@ func Test_makeLoadAssignment_Enterprise(t *testing.T) {
 							{
 								HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 									Endpoint: &envoy_endpoint_v3.Endpoint{
-										Address: makeAddress("10.10.10.10", 1234),
+										Address: response.MakeAddress("10.10.10.10", 1234),
 									}},
 								HealthStatus:        envoy_core_v3.HealthStatus_HEALTHY,
-								LoadBalancingWeight: makeUint32Value(1),
+								LoadBalancingWeight: response.MakeUint32Value(1),
 							},
 						},
 					},
@@ -752,10 +754,10 @@ func Test_makeLoadAssignment_Enterprise(t *testing.T) {
 							{
 								HostIdentifier: &envoy_endpoint_v3.LbEndpoint_Endpoint{
 									Endpoint: &envoy_endpoint_v3.Endpoint{
-										Address: makeAddress("10.10.10.20", 1234),
+										Address: response.MakeAddress("10.10.10.20", 1234),
 									}},
 								HealthStatus:        envoy_core_v3.HealthStatus_HEALTHY,
-								LoadBalancingWeight: makeUint32Value(1),
+								LoadBalancingWeight: response.MakeUint32Value(1),
 							},
 						},
 					},

@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/agent/proxycfg"
+	"github.com/hashicorp/consul/agent/xds/response"
 	"github.com/hashicorp/consul/envoyextensions/xdscommon"
 	"github.com/hashicorp/consul/sdk/testutil"
 )
@@ -125,7 +126,7 @@ func TestClustersFromSnapshot_Enterprise(t *testing.T) {
 						return clusters[i].(*envoy_cluster_v3.Cluster).Name < clusters[j].(*envoy_cluster_v3.Cluster).Name
 					})
 
-					r, err := createResponse(xdscommon.ClusterType, "00000001", "00000001", clusters)
+					r, err := response.CreateResponse(xdscommon.ClusterType, "00000001", "00000001", clusters)
 					require.NoError(t, err)
 
 					t.Run("current", func(t *testing.T) {
