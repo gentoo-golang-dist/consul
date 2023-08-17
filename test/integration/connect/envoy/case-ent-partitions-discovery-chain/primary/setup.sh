@@ -1,0 +1,61 @@
+#!/bin/bash
+
+set -euo pipefail
+
+upsert_config_entry primary '
+kind      = "proxy-defaults"
+name      = "global"
+partition = "default"
+
+config {
+  protocol = "http"
+}
+'
+
+upsert_config_entry primary '
+kind      = "proxy-defaults"
+name      = "global"
+partition = "ap1"
+
+config {
+  protocol = "http"
+}
+'
+
+upsert_config_entry primary '
+kind      = "service-resolver"
+name      = "s2-ap1"
+partition = "default"
+
+redirect {
+  service   = "s2"
+  partition = "ap1"
+}
+'
+
+upsert_config_entry primary '
+kind      = "service-router"
+name      = "s3"
+partition = "default"
+
+routes = [
+  {
+    match {
+      http {
+        path_prefix = "/ap1/"
+      }
+    }
+    destination {
+      prefix_rewrite = "/"
+      service        = "s3"
+      partition      = "ap1"
+    }
+  }
+  # Leave a default catch-all to send unmatched traffic to "default/default/s3"
+]
+'
+
+register_services primary
+
+gen_envoy_bootstrap s1 19000
+gen_envoy_bootstrap s3 19001
