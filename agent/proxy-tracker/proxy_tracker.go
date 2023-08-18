@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/hashicorp/consul/internal/controller"
 	"github.com/hashicorp/consul/internal/mesh"
 	"github.com/hashicorp/consul/internal/resource"
 
@@ -18,8 +19,16 @@ import (
 	"github.com/hashicorp/go-hclog"
 )
 
-type Event struct {
-	Obj *pbresource.ID
+// Proxy implements the queue.ItemType interface so that it can be used in a controller.Event.
+// It is sent on the newProxyConnectionCh channel.
+// TODO(ProxyState): needs to support tenancy in the future.
+// Key() is current resourceID.Name.  It sh
+type ProxyConnection struct {
+	ProxyID *pbresource.ID
+}
+
+func (e *ProxyConnection) Key() string {
+	return e.ProxyID.GetName()
 }
 
 // proxyWatchData is a handle on all of the relevant bits that is created by calling Watch().
@@ -53,7 +62,7 @@ type ProxyTracker struct {
 	proxies map[resource.ReferenceKey]*proxyWatchData
 	// newProxyConnectionCh is the channel that the "updater" retains to receive messages from ProxyTracker that a new
 	// proxy has connected to ProxyTracker and a signal the "updater" should call PushChanges with a new state.
-	newProxyConnectionCh chan Event
+	newProxyConnectionCh chan controller.Event
 	// shutdownCh is a channel that closes when ProxyTracker is shutdown. ShutdownChannel is never written to, only closed to
 	// indicate a shutdown has been initiated.
 	shutdownCh chan struct{}
@@ -71,7 +80,7 @@ func NewProxyTracker(cfg ProxyTrackerConfig) *ProxyTracker {
 		// but the controllers listening function is not blocking on the particular receive line.
 		// This channel is meant to error when the controller is "not ready" which means up and alive.
 		// This buffer will try to reduce false negatives and limit unnecessary erroring.
-		newProxyConnectionCh: make(chan Event, 1000),
+		newProxyConnectionCh: make(chan controller.Event, 1000),
 		shutdownCh:           make(chan struct{}),
 	}
 }
@@ -130,8 +139,10 @@ func (pt *ProxyTracker) Watch(proxyID *pbresource.ID,
 // This will error back to the proxy's Watch call and will cause the proxy call Watch again to retry connection until the controller
 // is available.
 func (pt *ProxyTracker) notifyNewProxyChannel(proxyID *pbresource.ID) error {
-	controllerEvent := Event{
-		Obj: proxyID,
+	controllerEvent := controller.Event{
+		Obj: &ProxyConnection{
+			ProxyID: proxyID,
+		},
 	}
 	select {
 	case pt.newProxyConnectionCh <- controllerEvent:
@@ -190,7 +201,7 @@ func (pt *ProxyTracker) PushChange(proxyID *pbresource.ID, proxyState *pbmesh.Pr
 }
 
 // EventChannel returns an event channel that sends controller events when a proxy connects to a server.
-func (pt *ProxyTracker) EventChannel() chan Event {
+func (pt *ProxyTracker) EventChannel() chan controller.Event {
 	return pt.newProxyConnectionCh
 }
 

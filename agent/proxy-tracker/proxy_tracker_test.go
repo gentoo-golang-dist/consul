@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/hashicorp/consul/agent/grpc-external/limiter"
+	"github.com/hashicorp/consul/internal/controller"
 	"github.com/hashicorp/consul/internal/mesh"
 	"github.com/hashicorp/consul/internal/resource"
 	"github.com/hashicorp/consul/internal/resource/resourcetest"
@@ -38,7 +39,7 @@ func TestProxyTracker_Watch(t *testing.T) {
 
 	// ensure New Proxy Connection message is sent
 	newProxyMsg := <-pt.EventChannel()
-	require.Equal(t, resourceID, newProxyMsg.Obj)
+	require.Equal(t, resourceID.Name, newProxyMsg.Obj.Key())
 
 	// PushChange
 	proxyState := &pbmesh.ProxyState{
@@ -97,7 +98,7 @@ func TestProxyTracker_Watch_ErrorConsumerNotReady(t *testing.T) {
 
 	//fill up buffered channel while the consumer is not ready to simulate the error
 	for i := 0; i < 1000; i++ {
-		event := Event{Obj: resourcetest.Resource(mesh.ProxyStateTemplateConfigurationType, fmt.Sprintf("test%d", i)).ID()}
+		event := controller.Event{Obj: &ProxyConnection{ProxyID: resourcetest.Resource(mesh.ProxyStateTemplateConfigurationType, fmt.Sprintf("test%d", i)).ID()}}
 		pt.newProxyConnectionCh <- event
 	}
 
