@@ -27,9 +27,10 @@ func TestProxyTracker_Watch(t *testing.T) {
 	session1.On("Terminated").Return(session1TermCh)
 	session1.On("End").Return()
 	lim.On("BeginSession").Return(session1, nil)
+	logger := NewMockLogger(t)
 
 	pt := NewProxyTracker(ProxyTrackerConfig{
-		Logger:         t,
+		Logger:         logger,
 		SessionLimiter: lim,
 	})
 
@@ -74,9 +75,10 @@ func TestProxyTracker_Watch_ErrorConsumerNotReady(t *testing.T) {
 	session1 := newMockSession(t)
 	session1.On("End").Return()
 	lim.On("BeginSession").Return(session1, nil)
+	logger := NewMockLogger(t)
 
 	pt := NewProxyTracker(ProxyTrackerConfig{
-		Logger:         t,
+		Logger:         logger,
 		SessionLimiter: lim,
 	})
 
@@ -141,9 +143,11 @@ func TestProxyTracker_Watch_ArgValidationErrors(t *testing.T) {
 	for _, tc := range testcases {
 		lim := NewMockSessionLimiter(t)
 		lim.On("BeginSession").Return(nil, nil).Maybe()
+		logger := NewMockLogger(t)
+		logger.On("Error", mock.Anything, mock.Anything).Return(nil)
 
 		pt := NewProxyTracker(ProxyTrackerConfig{
-			Logger:         t,
+			Logger:         logger,
 			SessionLimiter: lim,
 		})
 
@@ -161,9 +165,11 @@ func TestProxyTracker_Watch_SessionLimiterError(t *testing.T) {
 	resourceID := resourcetest.Resource(mesh.ProxyStateTemplateConfigurationType, "test").ID()
 	lim := NewMockSessionLimiter(t)
 	lim.On("BeginSession").Return(nil, errors.New("kaboom"))
+	logger := NewMockLogger(t)
+	logger.On("Error", mock.Anything, mock.Anything).Return(nil)
 
 	pt := NewProxyTracker(ProxyTrackerConfig{
-		Logger:         t,
+		Logger:         logger,
 		SessionLimiter: lim,
 	})
 
@@ -184,9 +190,10 @@ func TestProxyTracker_PushChange(t *testing.T) {
 	session1TermCh := make(limiter.SessionTerminatedChan)
 	session1.On("Terminated").Return(session1TermCh)
 	lim.On("BeginSession").Return(session1, nil)
+	logger := NewMockLogger(t)
 
 	pt := NewProxyTracker(ProxyTrackerConfig{
-		Logger:         t,
+		Logger:         logger,
 		SessionLimiter: lim,
 	})
 
@@ -220,8 +227,10 @@ func TestProxyTracker_PushChange(t *testing.T) {
 func TestProxyTracker_PushChanges_ErrorProxyNotConnected(t *testing.T) {
 	resourceID := resourcetest.Resource(mesh.ProxyStateTemplateConfigurationType, "test").ID()
 	lim := NewMockSessionLimiter(t)
+	logger := NewMockLogger(t)
+
 	pt := NewProxyTracker(ProxyTrackerConfig{
-		Logger:         t,
+		Logger:         logger,
 		SessionLimiter: lim,
 	})
 
@@ -233,36 +242,6 @@ func TestProxyTracker_PushChanges_ErrorProxyNotConnected(t *testing.T) {
 	err := pt.PushChange(resourceID, proxyState)
 	require.Error(t, err)
 	require.Equal(t, "proxyState change could not be sent because proxy is not connected", err.Error())
-}
-
-func TestProxyTracker_PushChanges_ErrorProxyConnectedButNotReady(t *testing.T) {
-	resourceID := resourcetest.Resource(mesh.ProxyStateTemplateConfigurationType, "test").ID()
-	//proxyReferenceKey := resource.NewReferenceKey(resourceID)
-	lim := NewMockSessionLimiter(t)
-	session1 := newMockSession(t)
-	session1TermCh := make(limiter.SessionTerminatedChan)
-	session1.On("Terminated").Return(session1TermCh)
-	session1.On("End").Return().Maybe()
-	lim.On("BeginSession").Return(session1, nil)
-
-	pt := NewProxyTracker(ProxyTrackerConfig{
-		Logger:         t,
-		SessionLimiter: lim,
-	})
-
-	// Watch()
-	_, _, _, err := pt.Watch(resourceID, "node 1", "token")
-	require.NoError(t, err)
-
-	// PushChange
-	proxyState := &pbmesh.ProxyState{
-		IntentionDefaultAllow: true,
-	}
-
-	// here we call push changes without properlly establishing a receiver on the channel
-	err = pt.PushChange(resourceID, proxyState)
-	require.Error(t, err)
-	require.Equal(t, "proxyState change could not be sent because proxy is connected but not ready to receive messages", err.Error())
 }
 
 func TestProxyTracker_ProxyConnectedToServer(t *testing.T) {
@@ -297,8 +276,10 @@ func TestProxyTracker_ProxyConnectedToServer(t *testing.T) {
 		lim := NewMockSessionLimiter(t)
 		session1 := newMockSession(t)
 		session1TermCh := make(limiter.SessionTerminatedChan)
+		logger := NewMockLogger(t)
+
 		pt := NewProxyTracker(ProxyTrackerConfig{
-			Logger:         t,
+			Logger:         logger,
 			SessionLimiter: lim,
 		})
 		resourceID := resourcetest.Resource(mesh.ProxyStateTemplateConfigurationType, "test").ID()
@@ -316,9 +297,10 @@ func TestProxyTracker_Shutdown(t *testing.T) {
 	session1.On("Terminated").Return(session1TermCh)
 	session1.On("End").Return().Maybe()
 	lim.On("BeginSession").Return(session1, nil)
+	logger := NewMockLogger(t)
 
 	pt := NewProxyTracker(ProxyTrackerConfig{
-		Logger:         t,
+		Logger:         logger,
 		SessionLimiter: lim,
 	})
 

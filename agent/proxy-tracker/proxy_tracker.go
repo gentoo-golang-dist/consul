@@ -16,7 +16,6 @@ import (
 	"github.com/hashicorp/consul/agent/proxycfg"
 	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1"
 	"github.com/hashicorp/consul/proto-public/pbresource"
-	"github.com/hashicorp/go-hclog"
 )
 
 // Proxy implements the queue.ItemType interface so that it can be used in a controller.Event.
@@ -92,7 +91,7 @@ func (pt *ProxyTracker) Watch(proxyID *pbresource.ID,
 	limiter.SessionTerminatedChan, proxycfg.CancelFunc, error) {
 	err := validateArgs(proxyID, nodeName, token)
 	if err != nil {
-		pt.config.Logger.Log(hclog.Error)
+		pt.config.Logger.Error("args failed validation", err)
 		return nil, nil, nil, err
 	}
 	// Begin a session with the xDS session concurrency limiter.
@@ -100,7 +99,7 @@ func (pt *ProxyTracker) Watch(proxyID *pbresource.ID,
 	// See: https://github.com/hashicorp/consul/issues/15753
 	session, err := pt.config.SessionLimiter.BeginSession()
 	if err != nil {
-		pt.config.Logger.Log(hclog.Error, "failed to begin session with xDS session concurrency limiter", err)
+		pt.config.Logger.Error("failed to begin session with xDS session concurrency limiter", err)
 		return nil, nil, nil, err
 	}
 
@@ -185,19 +184,45 @@ func (pt *ProxyTracker) PushChange(proxyID *pbresource.ID, proxyState *pbmesh.Pr
 	defer pt.mu.Unlock()
 	if data, ok := pt.proxies[proxyReferenceKey]; ok {
 		data.state = proxyState
-		ch := data.notifyCh
-
-		select {
-		case ch <- proxyState:
-			// message sent
-		default:
-			return errors.New("proxyState change could not be sent because proxy is connected but not ready to receive messages")
-		}
+		pt.deliverLatest(proxyID, proxyState, data.notifyCh)
 	} else {
 		return errors.New("proxyState change could not be sent because proxy is not connected")
 	}
 
 	return nil
+}
+
+func (pt *ProxyTracker) deliverLatest(proxyID *pbresource.ID, proxyState *pbmesh.ProxyState, ch chan *pbmesh.ProxyState) {
+	// Send if chan is empty
+	select {
+	case ch <- proxyState:
+		return
+	default:
+	}
+
+	// Not empty, drain the chan of older snapshots and redeliver. For now we only
+	// use 1-buffered chans but this will still work if we change that later.
+OUTER:
+	for {
+		select {
+		case <-ch:
+			continue
+		default:
+			break OUTER
+		}
+	}
+
+	// Now send again
+	select {
+	case ch <- proxyState:
+		return
+	default:
+		// This should not be possible since we should be the only sender, enforced
+		// by m.mu but error and drop the update rather than panic.
+		pt.config.Logger.Error("failed to deliver proxyState to proxy",
+			"proxy", proxyID.String(),
+		)
+	}
 }
 
 // EventChannel returns an event channel that sends controller events when a proxy connects to a server.
@@ -240,6 +265,7 @@ type SessionLimiter interface {
 	BeginSession() (limiter.Session, error)
 }
 
+//go:generate mockery --name Logger --inpackage
 type Logger interface {
-	Log(args ...any)
+	Error(args ...any)
 }
