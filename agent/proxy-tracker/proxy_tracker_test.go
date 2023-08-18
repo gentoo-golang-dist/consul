@@ -41,27 +41,11 @@ func TestProxyTracker_Watch(t *testing.T) {
 	newProxyMsg := <-pt.EventChannel()
 	require.Equal(t, resourceID.Name, newProxyMsg.Obj.Key())
 
-	// PushChange
-	proxyState := &pbmesh.ProxyState{
-		IntentionDefaultAllow: true,
-	}
-
-	// using a goroutine so that the channel and main test thread do not cause
-	// blocking issues with each other
-	go func() {
-		err = pt.PushChange(resourceID, proxyState)
-		require.NoError(t, err)
-	}()
-
-	// channel receives a copy
-	receivedState, channelOpen := <-proxyStateChan
-	require.True(t, channelOpen)
-	require.Equal(t, proxyState, receivedState)
-
-	// it is stored in the proxies array
+	// watchData is stored in the proxies array with a nil state
 	watchData, ok := pt.proxies[proxyReferenceKey]
 	require.True(t, ok)
-	require.Equal(t, proxyState, watchData.state)
+	require.NotNil(t, watchData)
+	require.Nil(t, watchData.state)
 
 	// calling cancelFunc does the following:
 	// - closes the proxy state channel
@@ -70,7 +54,7 @@ func TestProxyTracker_Watch(t *testing.T) {
 	cancelFunc()
 
 	// read channel to see if there is data and it is open.
-	receivedState, channelOpen = <-proxyStateChan
+	receivedState, channelOpen := <-proxyStateChan
 	require.Nil(t, receivedState)
 	require.False(t, channelOpen)
 
@@ -190,6 +174,47 @@ func TestProxyTracker_Watch_SessionLimiterError(t *testing.T) {
 	require.Nil(t, proxyStateChan)
 	require.Nil(t, sessionTerminateCh)
 	require.Nil(t, cancelFunc)
+}
+
+func TestProxyTracker_PushChange(t *testing.T) {
+	resourceID := resourcetest.Resource(mesh.ProxyStateTemplateConfigurationType, "test").ID()
+	proxyReferenceKey := resource.NewReferenceKey(resourceID)
+	lim := NewMockSessionLimiter(t)
+	session1 := newMockSession(t)
+	session1TermCh := make(limiter.SessionTerminatedChan)
+	session1.On("Terminated").Return(session1TermCh)
+	lim.On("BeginSession").Return(session1, nil)
+
+	pt := NewProxyTracker(ProxyTrackerConfig{
+		Logger:         t,
+		SessionLimiter: lim,
+	})
+
+	// Watch()
+	proxyStateChan, _, _, err := pt.Watch(resourceID, "node 1", "token")
+	require.NoError(t, err)
+
+	// PushChange
+	proxyState := &pbmesh.ProxyState{
+		IntentionDefaultAllow: true,
+	}
+
+	// using a goroutine so that the channel and main test thread do not cause
+	// blocking issues with each other
+	go func() {
+		err = pt.PushChange(resourceID, proxyState)
+		require.NoError(t, err)
+	}()
+
+	// channel receives a copy
+	receivedState, channelOpen := <-proxyStateChan
+	require.True(t, channelOpen)
+	require.Equal(t, proxyState, receivedState)
+
+	// it is stored in the proxies array
+	watchData, ok := pt.proxies[proxyReferenceKey]
+	require.True(t, ok)
+	require.Equal(t, proxyState, watchData.state)
 }
 
 func TestProxyTracker_PushChanges_ErrorProxyNotConnected(t *testing.T) {
