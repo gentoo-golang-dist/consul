@@ -21,7 +21,7 @@ import (
 // Proxy implements the queue.ItemType interface so that it can be used in a controller.Event.
 // It is sent on the newProxyConnectionCh channel.
 // TODO(ProxyState): needs to support tenancy in the future.
-// Key() is current resourceID.Name.  It sh
+// Key() is current resourceID.Name.
 type ProxyConnection struct {
 	ProxyID *pbresource.ID
 }
@@ -89,8 +89,8 @@ func NewProxyTracker(cfg ProxyTrackerConfig) *ProxyTracker {
 func (pt *ProxyTracker) Watch(proxyID *pbresource.ID,
 	nodeName string, token string) (<-chan *pbmesh.ProxyState,
 	limiter.SessionTerminatedChan, proxycfg.CancelFunc, error) {
-	err := validateArgs(proxyID, nodeName, token)
-	if err != nil {
+
+	if err := validateArgs(proxyID, nodeName, token); err != nil {
 		pt.config.Logger.Error("args failed validation", err)
 		return nil, nil, nil, err
 	}
@@ -103,7 +103,9 @@ func (pt *ProxyTracker) Watch(proxyID *pbresource.ID,
 		return nil, nil, nil, err
 	}
 
-	proxyStateChan := make(chan *pbmesh.ProxyState)
+	// This buffering is crucial otherwise we'd block immediately trying to
+	// deliver the current snapshot below if we already have one.
+	proxyStateChan := make(chan *pbmesh.ProxyState, 1)
 	watchData := &proxyWatchData{
 		notifyCh: proxyStateChan,
 		state:    nil,
@@ -146,6 +148,11 @@ func (pt *ProxyTracker) notifyNewProxyChannel(proxyID *pbresource.ID) error {
 	select {
 	case pt.newProxyConnectionCh <- controllerEvent:
 		return nil
+		// using default here to return errors is only safe when we have a large buffer.
+		// the receiver is on a loop to read from the channel.  If the sequence of
+		// sender blocks on the channel and then the receiver blocks on the channel is not
+		// aligned, then extraneous errors could be returned to the proxy that are just
+		// false negatives and the controller could be up and healthy.
 	default:
 		return fmt.Errorf("failed to notify the controller of the proxy connecting")
 	}
