@@ -66,7 +66,6 @@ func ConditionRejectedPushChangeFailed(pstRef string) *pbresource.Condition {
 		Message: fmt.Sprintf("failed to push change for proxy state template %q", pstRef),
 	}
 }
-
 func ConditionRejectedTrustBundleFetchFailed(pstRef string) *pbresource.Condition {
 	return &pbresource.Condition{
 		Type:    StatusConditionProxyStateAccepted,

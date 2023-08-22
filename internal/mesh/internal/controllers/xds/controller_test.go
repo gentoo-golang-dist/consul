@@ -37,6 +37,7 @@ type xdsControllerTestSuite struct {
 	ctl     *xdsReconciler
 	mapper  *bimapper.Mapper
 	updater *mockUpdater
+	fetcher TrustBundleFetcher
 
 	fooProxyStateTemplate          *pbresource.Resource
 	barProxyStateTemplate          *pbresource.Resource
@@ -48,7 +49,6 @@ type xdsControllerTestSuite struct {
 	fooBarService                  *pbresource.Resource
 	expectedFooProxyStateEndpoints map[string]*pbproxystate.Endpoints
 	expectedBarProxyStateEndpoints map[string]*pbproxystate.Endpoints
-	fetcher                        TrustBundleFetcher
 	expectedTrustBundle            map[string]*pbproxystate.TrustBundle
 }
 
@@ -230,10 +230,6 @@ func (suite *xdsControllerTestSuite) TestReconcile_ProxyStateTemplateComputesEnd
 	prototest.AssertDeepEqual(suite.T(), suite.expectedFooProxyStateEndpoints, actualEndpoints)
 }
 
-// This test is a happy path creation test that calls reconcile multiple times with a more complex setup. This
-// scenario is trickier to test in the controller test because the end computation of the xds controller is not
-// stored in the state store. So this test ensures that between multiple reconciles the correct ProxyStates are
-// computed for each ProxyStateTemplate.
 func (suite *xdsControllerTestSuite) TestReconcile_ProxyStateTemplateSetsTrustBundles() {
 	// This test is a happy path creation test to make sure pbproxystate.Template.TrustBundles are created in the computed
 	// pbmesh.ProxyState from the TrustBundleFetcher.
@@ -253,8 +249,11 @@ func (suite *xdsControllerTestSuite) TestReconcile_ProxyStateTemplateSetsTrustBu
 	prototest.AssertDeepEqual(suite.T(), suite.expectedTrustBundle, actualTrustBundle)
 }
 
+// This test is a happy path creation test that calls reconcile multiple times with a more complex setup. This
+// scenario is trickier to test in the controller test because the end computation of the xds controller is not
+// stored in the state store. So this test ensures that between multiple reconciles the correct ProxyStates are
+// computed for each ProxyStateTemplate.
 func (suite *xdsControllerTestSuite) TestReconcile_MultipleProxyStateTemplatesComputesMultipleEndpoints() {
-
 	// Set up fooProxyStateTemplate and barProxyStateTemplate and their associated resources and store them. Resources
 	// and expected results are stored in the suite to assert against.
 	suite.setupFooBarProxyStateTemplateAndEndpoints()
@@ -290,7 +289,7 @@ func (suite *xdsControllerTestSuite) TestReconcile_MultipleProxyStateTemplatesCo
 func (suite *xdsControllerTestSuite) TestController_ComputeAddUpdateEndpoints() {
 	// Run the controller manager.
 	mgr := controller.NewManager(suite.client, suite.runtime.Logger)
-	mgr.Register(Controller(suite.mapper, suite.updater, mockFetcher))
+	mgr.Register(Controller(suite.mapper, suite.updater, suite.fetcher))
 	mgr.SetRaftLeader(true)
 	go mgr.Run(suite.ctx)
 
@@ -510,6 +509,7 @@ func (suite *xdsControllerTestSuite) setupFooProxyStateTemplateAndEndpoints() {
 			Roots:       []string{"some-root", "some-other-root"},
 		},
 	}
+
 	suite.fooService = fooService
 	suite.fooEndpoints = fooEndpoints
 	suite.fooEndpointRefs = fooRequiredEndpoints

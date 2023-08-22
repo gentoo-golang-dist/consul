@@ -890,7 +890,6 @@ func (s *Server) registerControllers(deps Deps) {
 				return &bundle, nil
 			},
 		})
-
 	}
 
 	reaper.RegisterControllers(s.controllerManager)
