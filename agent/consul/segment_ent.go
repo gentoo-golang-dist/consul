@@ -19,7 +19,7 @@ import (
 
 const serfLANSegmentSnapshot = "serf/local-segment-%s.snapshot"
 
-var SegmentOSSSummaries []prometheus.SummaryDefinition
+var SegmentCESummaries []prometheus.SummaryDefinition
 
 // LANSegmentAddr is used to return the address used for the given LAN segment.
 func (s *Server) LANSegmentAddr(name string) string {
