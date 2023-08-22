@@ -17,6 +17,7 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/authmethod/testauth"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/private/pbcommon"
 	"github.com/hashicorp/consul/proto/private/pbnamespace"
 	"github.com/hashicorp/consul/proto/private/pbpartition"
@@ -412,10 +413,8 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 
 	t.Run("namespace-not-found", func(t *testing.T) {
 		body := &structs.ACLToken{
-			ServiceIdentities: []*structs.ACLServiceIdentity{
-				{
-					ServiceName: "foo",
-				},
+			TemplatedPolicies: []*structs.ACLTemplatedPolicy{
+				{TemplateName: api.ACLTemplatedPolicyServiceName, TemplateVariables: &structs.ACLTemplatedPolicyVariables{Name: "foo"}},
 			},
 			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "baz"},
 		}
@@ -435,10 +434,8 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 
 	t.Run("success", func(t *testing.T) {
 		body := &structs.ACLToken{
-			ServiceIdentities: []*structs.ACLServiceIdentity{
-				{
-					ServiceName: "foo",
-				},
+			TemplatedPolicies: []*structs.ACLTemplatedPolicy{
+				{TemplateName: api.ACLTemplatedPolicyServiceName, TemplateVariables: &structs.ACLTemplatedPolicyVariables{Name: "foo"}},
 			},
 		}
 
@@ -462,10 +459,8 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 
 	t.Run("ns-in-body", func(t *testing.T) {
 		body := &structs.ACLToken{
-			ServiceIdentities: []*structs.ACLServiceIdentity{
-				{
-					ServiceName: "foo",
-				},
+			TemplatedPolicies: []*structs.ACLTemplatedPolicy{
+				{TemplateName: api.ACLTemplatedPolicyServiceName, TemplateVariables: &structs.ACLTemplatedPolicyVariables{Name: "foo"}},
 			},
 			EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
 		}

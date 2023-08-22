@@ -64,6 +64,48 @@ Node Identities:
 			}
 			
 
+Templated Policies:
+	builtin/service
+		Name: web
+		Datacenters: middleearth-northwest
+		Description: synthetic policy generated from templated policy: builtin/service
+		Rules:
+			partition "default" {
+				namespace "foo" {
+					service "web" {
+						policy = "write"
+					}
+					service "web-sidecar-proxy" {
+						policy = "write"
+					}
+					service_prefix "" {
+						policy = "read"
+					}
+					node_prefix "" {
+						policy = "read"
+					}
+				}
+			}
+
+	builtin/node
+		Name: api
+		Datacenters: all
+		Description: synthetic policy generated from templated policy: builtin/node
+		Rules:
+			partition "default" {
+				namespace "default" {
+					node "api" {
+						policy = "write"
+					}
+				}
+			
+				namespace_prefix "" {
+					service_prefix "" {
+						policy = "read"
+					}
+				}
+			}
+
 Roles:
 	Role Name: shire
 		ID: 3b0a78fe-b9c3-40de-b8ea-7d4d6674b366

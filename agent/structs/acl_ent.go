@@ -312,6 +312,10 @@ func (id *MSPTokenIdentity) NodeIdentityList() []*ACLNodeIdentity {
 	return nil
 }
 
+func (id *MSPTokenIdentity) TemplatedPolicyList() []*ACLTemplatedPolicy {
+	return nil
+}
+
 func (id *MSPTokenIdentity) IsExpired(asOf time.Time) bool {
 	return false
 }

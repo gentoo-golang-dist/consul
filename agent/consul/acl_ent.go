@@ -131,6 +131,10 @@ func (n *namespaceACLIdentity) NodeIdentityList() []*structs.ACLNodeIdentity {
 	return nil
 }
 
+func (n *namespaceACLIdentity) TemplatedPolicyList() []*structs.ACLTemplatedPolicy {
+	return nil
+}
+
 func (n *namespaceACLIdentity) IsExpired(asOf time.Time) bool {
 	return false
 }
