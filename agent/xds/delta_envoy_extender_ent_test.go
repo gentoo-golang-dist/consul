@@ -12,7 +12,6 @@ import (
 	envoy_endpoint_v3 "github.com/envoyproxy/go-control-plane/envoy/config/endpoint/v3"
 	envoy_listener_v3 "github.com/envoyproxy/go-control-plane/envoy/config/listener/v3"
 	envoy_route_v3 "github.com/envoyproxy/go-control-plane/envoy/config/route/v3"
-	"github.com/hashicorp/consul/version"
 	"github.com/hashicorp/go-hclog"
 	goversion "github.com/hashicorp/go-version"
 	testinf "github.com/mitchellh/go-testing-interface"
@@ -23,6 +22,7 @@ import (
 	"github.com/hashicorp/consul/agent/configentry"
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/consul/discoverychain"
+	"github.com/hashicorp/consul/agent/envoyextensions/enterprise/localratelimiter"
 	"github.com/hashicorp/consul/agent/proxycfg"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/agent/xds/extensionruntime"
@@ -31,6 +31,7 @@ import (
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/envoyextensions/xdscommon"
 	"github.com/hashicorp/consul/sdk/testutil"
+	"github.com/hashicorp/consul/version"
 )
 
 func TestEnvoyExtenderWithSnapshot(t *testing.T) {
@@ -289,6 +290,37 @@ func TestEnvoyExtenderWithSnapshot(t *testing.T) {
 						"insert=AfterLastMatch:envoy.filters.network.rbac",
 						"config-type=full",
 					)
+				}, nil)
+			},
+		},
+		{
+			name: "http-local-ratelimit",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot_Partitions(t, false, func(ns *structs.NodeService) {
+					ns.Proxy.Config = map[string]any{"protocol": "http"}
+					ns.Proxy.EnvoyExtensions = []structs.EnvoyExtension{
+						{
+							Name: localratelimiter.Name,
+							Arguments: map[string]any{
+								"Local": map[string]any{
+									"RequestsPerSecond":       1111,
+									"RequestsMaxBurst":        2222,
+									"RequestsPercentEnabled":  100,
+									"RequestsPercentEnforced": 100,
+									"Routes": []map[string]any{
+										{
+											"PathPrefix":              "/admin",
+											"RequestsPerSecond":       3333,
+											"RequestsMaxBurst":        4444,
+											"RequestsPercentEnabled":  100,
+											"RequestsPercentEnforced": 100,
+										},
+									},
+								},
+							},
+							Required: true,
+						},
+					}
 				}, nil)
 			},
 		},
