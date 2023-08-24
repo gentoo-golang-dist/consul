@@ -13,7 +13,7 @@ const (
 // used in the determination of an ACL enforcement decision.
 type AuthorizerContext struct {
 	// Peer is the name of the peer that the resource was imported from.
-	// OSS and Enterprise.
+	// CE and Enterprise.
 	Peer string
 
 	// Scope is a Sentinel-specific scope (Enterprise)

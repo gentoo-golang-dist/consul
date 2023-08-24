@@ -278,7 +278,7 @@ func (m *EnterpriseMeta) FillAuthzContext(ctx *AuthorizerContext) {
 }
 
 // NormalizeNamespace is used in cases where we need to default the namespace in enterprise but keep it
-// empty in OSS. Using NamespaceOrEmpty wouldn't work because an empty meta in enterprise would not
+// empty in CE. Using NamespaceOrEmpty wouldn't work because an empty meta in enterprise would not
 // become "default".
 func NormalizeNamespace(namespace string) string {
 	return NamespaceOrDefault(namespace)

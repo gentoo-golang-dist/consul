@@ -348,7 +348,7 @@ func (s *Server) reconcile() (err error) {
 	defer metrics.MeasureSince([]string{"leader", "reconcile"}, time.Now())
 
 	// This version reconciles across all the segments and partitions, unlike
-	// the OSS version. Note that lanPoolAllMembers *won't* return the servers
+	// the CE version. Note that lanPoolAllMembers *won't* return the servers
 	// multiple times (only for the default segment and partition), so this
 	// should be robust to spurious server events in other segments and
 	// partitions.

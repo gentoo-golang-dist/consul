@@ -64,7 +64,7 @@ type EnterpriseConfig struct {
 	LicenseUpdateMaxTime time.Duration
 }
 
-// finalize is a noop for OSS
+// finalize is a noop for CE
 func (c *EnterpriseConfig) validateAndFinalize() error {
 	if c.LicenseManager == nil {
 		return fmt.Errorf("a license manager must be provided in the AutoConfig config")

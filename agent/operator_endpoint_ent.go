@@ -20,10 +20,10 @@ func autopilotToAPIServerEnterprise(srv *autopilot.ServerState, apiSrv *api.Auto
 
 func autopilotToAPIStateEnterprise(state *autopilot.State, apiState *api.AutopilotState) {
 	// The length checks to prevent allocations of slices and maps might seem arbitrary but
-	// then help to simplify the test shared with oss. As an added bonus we don't allocated
+	// then help to simplify the test shared with ce. As an added bonus we don't allocated
 	// slices to not fill them and to discard due to their emptiness.
 
-	// with no enterprise state we just perform the same behavior as OSS
+	// with no enterprise state we just perform the same behavior as CE
 	if state.Ext == nil {
 		apiState.OptimisticFailureTolerance = state.FailureTolerance
 		return

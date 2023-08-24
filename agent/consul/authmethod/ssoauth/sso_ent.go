@@ -93,7 +93,7 @@ func (v *Validator) ssoEntMetaFromClaims(_ *oidcauth.Claims) *acl.EnterpriseMeta
 // enterpriseConfig is the set of fields exclusive to OIDC. These are
 // technically public knowledge, but by keeping them out of the main Config
 // struct the mapstructure decoder will give us errors for free if someone
-// tries to configure an oidc-specific setting in OSS.
+// tries to configure an oidc-specific setting in CE.
 type enterpriseConfig struct {
 	OIDCClientID        string   `json:",omitempty"`
 	OIDCClientSecret    string   `json:",omitempty"`

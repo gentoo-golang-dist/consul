@@ -30,7 +30,7 @@ func UpstreamIDString(typ, dc, name string, entMeta *acl.EnterpriseMeta, peerNam
 func parseInnerUpstreamIDString(input string) (string, *acl.EnterpriseMeta) {
 	parts := strings.SplitN(input, "/", 3)
 
-	if len(parts) == 1 { // OSS
+	if len(parts) == 1 { // CE
 		return input, structs.DefaultEnterpriseMetaInDefaultPartition()
 	}
 
