@@ -4,12 +4,14 @@
 package xds
 
 import (
+	"testing"
+
 	testinf "github.com/mitchellh/go-testing-interface"
 
 	"github.com/hashicorp/consul/agent/proxycfg"
 )
 
-func getEnterpriseGoldenTestCases() []goldenTestCase {
+func getEnterpriseGoldenTestCases(t *testing.T) []goldenTestCase {
 	cases := []goldenTestCase{
 		{
 			name:   "enterprise-mesh-gateway-partitioned",
