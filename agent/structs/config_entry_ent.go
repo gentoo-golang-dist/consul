@@ -1,5 +1,4 @@
 //go:build consulent
-// +build consulent
 
 package structs
 
@@ -9,6 +8,7 @@ import (
 	"github.com/hashicorp/go-multierror"
 
 	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/envoyextensions/enterprise/localratelimiter"
 )
 
 func (e *ProxyConfigEntry) validateEnterpriseMeta() error {
@@ -65,5 +65,44 @@ func makeEnterpriseConfigEntry(kind, name string) ConfigEntry {
 		return &RateLimitIPConfigEntry{Name: name}
 	default:
 		return nil
+	}
+}
+
+// validateRatelimit returns an error in CE and returns nil in enterprise.
+// The actual validation of the envoy extension is handled at the extension layer.
+func validateRatelimit(_ *RateLimits) error {
+	return nil
+}
+
+func (rl RateLimits) ToEnvoyExtension() *EnvoyExtension {
+	local := rl.InstanceLevel
+	if local.RequestsPerSecond == 0 && len(local.Routes) == 0 {
+		return nil
+	}
+	routes := make([]map[string]any, len(local.Routes))
+	for i, route := range local.Routes {
+		routes[i] = map[string]any{
+			"PathExact":               route.PathExact,
+			"PathPrefix":              route.PathPrefix,
+			"PathRegex":               route.PathRegex,
+			"RequestsPerSecond":       route.RequestsPerSecond,
+			"RequestsMaxBurst":        route.RequestsMaxBurst,
+			"RequestsPercentEnabled":  100,
+			"RequestsPercentEnforced": 100,
+		}
+	}
+	args := map[string]any{
+		"Local": map[string]any{
+			"RequestsPerSecond":       local.RequestsPerSecond,
+			"RequestsMaxBurst":        local.RequestsMaxBurst,
+			"RequestsPercentEnabled":  100,
+			"RequestsPercentEnforced": 100,
+			"Routes":                  routes,
+		},
+	}
+	return &EnvoyExtension{
+		Name:      localratelimiter.Name,
+		Required:  true,
+		Arguments: args,
 	}
 }

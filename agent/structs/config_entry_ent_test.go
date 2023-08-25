@@ -8,9 +8,11 @@ import (
 	"time"
 
 	"github.com/hashicorp/hcl"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/envoyextensions/enterprise/localratelimiter"
 )
 
 func TestConfigEntry_Enterprise(t *testing.T) {
@@ -1369,6 +1371,69 @@ func TestDecodeConfigEntry_Enterprise(t *testing.T) {
 		})
 		t.Run(tc.name+" (camel case)", func(t *testing.T) {
 			testbody(t, tc.camel)
+		})
+	}
+}
+
+func TestRateLimitConfig_ToEnvoyExtension(t *testing.T) {
+	type fields struct {
+		RequestsPerSecond int
+		RequestsMaxBurst  int
+		Routes            []InstanceLevelRouteRateLimits
+	}
+	tests := []struct {
+		name   string
+		config RateLimits
+		want   *EnvoyExtension
+	}{
+		{
+			name:   "returns nil correctly",
+			config: RateLimits{},
+			want:   nil,
+		},
+		{
+			name: "converts correctly",
+			config: RateLimits{
+				InstanceLevel: InstanceLevelRateLimits{
+					RequestsPerSecond: 1234,
+					RequestsMaxBurst:  2345,
+					Routes: []InstanceLevelRouteRateLimits{
+						{
+							PathPrefix:        "/",
+							RequestsPerSecond: 3333,
+							RequestsMaxBurst:  4444,
+						},
+					},
+				},
+			},
+			want: &EnvoyExtension{
+				Name:     localratelimiter.Name,
+				Required: true,
+				Arguments: map[string]any{
+					"Local": map[string]any{
+						"RequestsPerSecond":       1234,
+						"RequestsMaxBurst":        2345,
+						"RequestsPercentEnabled":  100,
+						"RequestsPercentEnforced": 100,
+						"Routes": []map[string]any{
+							{
+								"PathExact":               "",
+								"PathPrefix":              "/",
+								"PathRegex":               "",
+								"RequestsPerSecond":       3333,
+								"RequestsMaxBurst":        4444,
+								"RequestsPercentEnabled":  100,
+								"RequestsPercentEnforced": 100,
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, tt.config.ToEnvoyExtension())
 		})
 	}
 }

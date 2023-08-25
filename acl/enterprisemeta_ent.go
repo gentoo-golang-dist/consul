@@ -23,17 +23,6 @@ type EnterpriseMeta struct {
 	Namespace string `json:",omitempty"`
 }
 
-var (
-	defaultEnterpriseMeta = &EnterpriseMeta{
-		Partition: DefaultPartitionName,
-		Namespace: DefaultNamespaceName,
-	}
-
-	wildcardEnterpriseMeta = &EnterpriseMeta{
-		Namespace: WildcardName,
-	}
-)
-
 func (m *EnterpriseMeta) ToEnterprisePolicyMeta() *EnterprisePolicyMeta {
 	if m == nil {
 		return &EnterprisePolicyMeta{}
