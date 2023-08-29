@@ -354,7 +354,7 @@ func newTestServer(t *testing.T, cb func(conf *consul.Config)) testServer {
 	conf.ACLResolverSettings.EnterpriseMeta = *conf.AgentEnterpriseMeta()
 
 	deps := newDefaultDeps(t, conf)
-	server, err := consul.NewServer(conf, deps, gogrpc.NewServer(), nil, deps.Logger)
+	server, err := consul.NewServer(conf, deps, gogrpc.NewServer(), nil, deps.Logger, nil)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		require.NoError(t, server.Shutdown())
