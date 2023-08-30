@@ -120,7 +120,7 @@ func (rl *ratelimit) validate() error {
 
 	if rl.Local.RequestsMaxBurst < 0 {
 		merr = multierror.Append(merr,
-			fmt.Errorf("RequestsMaxBurst must be greater than 0, got %d", rl.Local.RequestsMaxBurst))
+			fmt.Errorf("RequestsMaxBurst must be positive, got %d", rl.Local.RequestsMaxBurst))
 	}
 
 	// If RequestsMaxBurst is unset, default to RequestsPerSecond
@@ -145,6 +145,7 @@ func (rl *ratelimit) validate() error {
 				fmt.Errorf("Routes[%d] must define exactly one of PathExact, PathPrefix, or PathRegex", i))
 		}
 
+		// Set to true if there are any valid route-level rate limits.
 		isRatelimitSet = isRatelimitSet || route.RequestsPerSecond > 0
 
 		// Unlike top-level RequestsPerSecond, any route MUST have a RequestsPerSecond defined.
@@ -155,7 +156,7 @@ func (rl *ratelimit) validate() error {
 
 		if route.RequestsMaxBurst < 0 {
 			merr = multierror.Append(merr,
-				fmt.Errorf("Routes[%d].RequestsMaxBurst must be greater than 0, got %d", i, route.RequestsPerSecond))
+				fmt.Errorf("Routes[%d].RequestsMaxBurst must be positive, got %d", i, route.RequestsPerSecond))
 		}
 
 		// If RequestsMaxBurst is unset, default to RequestsPerSecond
