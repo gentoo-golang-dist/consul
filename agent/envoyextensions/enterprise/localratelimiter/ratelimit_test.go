@@ -55,7 +55,7 @@ func TestConstructor(t *testing.T) {
 					},
 				}
 			},
-			expectErr: "RequestsMaxBurst must be greater than 0, got -1",
+			expectErr: "RequestsMaxBurst must be positive, got -1",
 		},
 		"RequestsMaxBurst without RequestsPerSecond": {
 			args: func(config *extensioncommon.RuntimeConfig) {
@@ -164,7 +164,7 @@ func TestConstructor(t *testing.T) {
 					},
 				}
 			},
-			expectErr: "Routes[0].RequestsMaxBurst must be greater than 0, got 0",
+			expectErr: "Routes[0].RequestsMaxBurst must be positive, got 0",
 		},
 		"Route has negative RequestsPercentEnabled": {
 			args: func(config *extensioncommon.RuntimeConfig) {
