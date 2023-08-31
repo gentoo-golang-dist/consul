@@ -55,6 +55,27 @@ routes = [
 ]
 '
 
+upsert_config_entry primary '
+kind      = "service-router"
+name      = "s3"
+partition = "ap1"
+routes = [
+  {
+    match {
+      http {
+        path_prefix = "/default/"
+      }
+    }
+    destination {
+      prefix_rewrite = "/"
+      service        = "s3"
+      partition      = "default"
+    }
+  }
+  # Leave a default catch-all to send unmatched traffic to "default/ap1/s3"
+]
+'
+
 register_services primary
 
 gen_envoy_bootstrap s1 19000
