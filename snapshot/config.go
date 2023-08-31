@@ -105,7 +105,7 @@ type HumanConfig struct {
 		DeregisterAfter  flags.DurationValue `mapstructure:"deregister_after"`
 		LockKey          flags.StringValue   `mapstructure:"lock_key"`
 		MaxFailures      flags.UintValue     `mapstructure:"max_failures"`
-		LocalScratchPath flags.StringValue   `mapstructure:"local_scratch_path"` // TODO(oss): add website docs for this knob
+		LocalScratchPath flags.StringValue   `mapstructure:"local_scratch_path"` // TODO(ce): add website docs for this knob
 	} `mapstructure:"snapshot"`
 	Local struct {
 		Path flags.StringValue `mapstructure:"path"`

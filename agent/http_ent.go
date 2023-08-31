@@ -281,7 +281,7 @@ func (s *HTTPHandlers) auditReq(req *http.Request) interface{} {
 
 // auditResp takes the request payload and a response code, converting it into an audit payload and writing the event
 func (s *HTTPHandlers) auditResp(reqPayload interface{}, httpCode int, response []byte) {
-	// Convert the response struct because we return nil in oss
+	// Convert the response struct because we return nil in ce
 	req, ok := reqPayload.(event.AuditPayload)
 	if !ok {
 		s.agent.logger.Error("could not audit", "request", reqPayload)

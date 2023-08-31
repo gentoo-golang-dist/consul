@@ -80,7 +80,7 @@ func (s *Server) enterpriseAuthMethodTypeValidation(authMethodType string) error
 		return nil
 	}
 
-	// For OSS call sites we won't include a comment, but you should assume:
+	// For CE call sites we won't include a comment, but you should assume:
 	//
 	// - Strict enforcement for write request - if not licensed the request will be denied
 	// - Only warn for expiration of a read request
