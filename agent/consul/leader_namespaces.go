@@ -6,6 +6,8 @@ package consul
 import (
 	"context"
 	"fmt"
+	"github.com/hashicorp/consul/internal/resource"
+	"github.com/hashicorp/consul/proto-public/pbresource"
 	"sort"
 	"strings"
 	"time"
@@ -524,6 +526,11 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 		return false
 	}
 
+	// delete namespaced services
+	if err := s.deleteAllV2ResourcesInNamespace(ctx, limiter, entMeta); err != nil {
+		namespaceLogger.Error("Failed to remove Resources for namespace", "error", err)
+		return false
+	}
 	// global data still remains - must defer namespace deletion for longer
 	if !canDelete {
 		return false
@@ -1053,6 +1060,51 @@ func (s *Server) deleteAllConfigEntriesInNamespace(ctx context.Context, limiter 
 	}
 
 	return merr
+}
+
+func (s *Server) deleteAllV2ResourcesInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta acl.EnterpriseMeta) error {
+
+	var mErr error
+	registrations := s.registry.Types()
+
+	for _, r := range registrations {
+		// Avoid deleting tombstone as they need to outlive the namespace
+		if resource.EqualType(r.Type, resource.TypeV1Tombstone) {
+			continue
+		}
+		// Only delete resources that are namespace scoped
+		if r.Scope != resource.ScopeNamespace {
+			continue
+		}
+
+		//TODO(peering): maybe make peerName normalized on the server side?
+		listReq := &pbresource.ListRequest{
+			Type: r.Type,
+			// This is to ensure that peerName is initialized properly.
+			Tenancy: &pbresource.Tenancy{
+				Partition: entMeta.PartitionOrDefault(),
+				Namespace: entMeta.NamespaceOrDefault(),
+				PeerName:  "local",
+			}}
+		list, err := s.insecureResourceServiceClient.List(ctx, listReq)
+		if err != nil {
+			return err
+		}
+		for _, rs := range list.Resources {
+			req := &pbresource.DeleteRequest{
+				Id: rs.Id,
+			}
+			_, err := s.insecureResourceServiceClient.Delete(ctx, req)
+			if err != nil {
+				mErr = multierror.Append(mErr, err)
+			}
+			if err := limiter.Wait(ctx); err != nil {
+				return err
+			}
+		}
+	}
+
+	return mErr
 }
 
 func (s *Server) deleteAllServicesInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta acl.EnterpriseMeta) error {

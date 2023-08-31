@@ -7,6 +7,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/hashicorp/consul/internal/catalog"
+	rtest "github.com/hashicorp/consul/internal/resource/resourcetest"
+	pbcatalog "github.com/hashicorp/consul/proto-public/pbcatalog/v1alpha1"
+	"github.com/hashicorp/consul/proto-public/pbresource"
 	"os"
 	"sync"
 	"testing"
@@ -702,6 +706,8 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 	require.NoError(t, err)
 
 	svcName := "test-service"
+	resourceID := upsertTestResources(t, s1.insecureResourceServiceClient, svcName, "default", "foo")
+
 	err = upsertTestService(codec, TestDefaultInitialManagementToken, "dc1", svcName, svcNode, "default", func(s *structs.NodeService) {
 		s.EnterpriseMeta.Namespace = "foo"
 	})
@@ -742,6 +748,7 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 			require.Nil(r, ns)
 		})
 
+		require.NoError(t, upsertTestNamespace(codec, TestDefaultInitialManagementToken, "dc1", "foo", nil))
 		// ensure that all namespaced resources were deleted
 		store := s1.fsm.State()
 		fooMeta := acl.EnterpriseMeta{Namespace: "foo"}
@@ -805,6 +812,10 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 		_, rcoord, err := store.Coordinate(nil, svcNode, nil)
 		require.NoError(t, err)
 		require.NotEmpty(t, rcoord)
+
+		// ensure resource is deleted
+		rtest.NewClient(s1.insecureResourceServiceClient).RequireResourceNotFound(t, resourceID)
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &deleteRequest, &ignored))
 	})
 
 	testutil.RunStep(t, "delete namespace via deleting partition", func(t *testing.T) {
@@ -895,6 +906,9 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 		_, rcoord, err := store.Coordinate(nil, svcNode, &partMeta)
 		require.NoError(t, err)
 		require.Empty(t, rcoord)
+
+		// ensure resource is deleted
+		rtest.NewClient(s1.insecureResourceServiceClient).RequireResourceNotFound(t, resourceID)
 	})
 
 	testutil.RunStep(t, "verify that we actually cleaned up all of the parts of memdb that we expected", func(t *testing.T) {
@@ -925,6 +939,18 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 			diffSnap(t, snap1, dumpDB(t, s1))
 		})
 	})
+}
+
+func upsertTestResources(t *testing.T, client pbresource.ResourceServiceClient, serviceName string, ap string, ns string) *pbresource.ID {
+	c := rtest.NewClient(client)
+	// TODO (dhia): Add more resource types with namespace scope when scope is added
+	write := rtest.Resource(catalog.ServiceV1Alpha1Type, serviceName).
+		WithData(t, &pbcatalog.Service{
+			Ports: []*pbcatalog.ServicePort{{TargetPort: "http", Protocol: pbcatalog.Protocol_PROTOCOL_HTTP}},
+		}).
+		WithTenancy(&pbresource.Tenancy{Partition: ap, Namespace: ns, PeerName: "local"}).
+		Write(t, c)
+	return write.Id
 }
 
 func testHelperDumpMemDB(t *testing.T, srv *Server) map[string][]interface{} {
