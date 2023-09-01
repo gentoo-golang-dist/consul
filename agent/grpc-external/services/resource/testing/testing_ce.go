@@ -1,5 +1,5 @@
 // Copyright (c) HashiCorp, Inc.
-// SPDX-License-Identifier: MPL-2.0
+// SPDX-License-Identifier: BSL-1.1
 
 //go:build !consulent
 // +build !consulent
@@ -11,9 +11,9 @@ import (
 )
 
 func FillEntMeta(entMeta *acl.EnterpriseMeta) {
-	// nothing to to in CE.
+	// nothing to do in CE.
 }
 
 func FillAuthorizerContext(authzContext *acl.AuthorizerContext) {
-	// nothing to to in CE.
+	// nothing to do in CE.
 }
