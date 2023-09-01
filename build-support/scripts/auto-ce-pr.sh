@@ -14,12 +14,12 @@ source "${SCRIPT_DIR}/functions.sh"
 
 function usage {
 cat <<-EOF
-Usage: ${SCRIPT_NAME} [<options ...>] <oss-destination-dir>
+Usage: ${SCRIPT_NAME} [<options ...>] <ce-destination-dir>
 
 Description:
    This script will diff the current source with an upstream
-   branch, detect which changes should live in OSS and will
-   then copy those to the OSS destination directory of your
+   branch, detect which changes should live in CE and will
+   then copy those to the CE destination directory of your
    choice. You should still review those changes prior to
    committing and ensure they are what you want as this
    tool isn't perfect.
@@ -44,7 +44,7 @@ Options:n
                                  a diff and process each revision
                                  individually. This will essentially
                                  cherry-pick the commits and filter
-                                 down to just the OSS files in the
+                                 down to just the CE files in the
                                  process.
 
    -e | --edit                   When processing commits in individual
@@ -131,7 +131,7 @@ function processFileCreationOrModification {
    then 
       debug "File: ${fname} is Consul Enterprise only - updating"
    else
-      status "File: ${fname} canonical location is in OSS - updating"
+      status "File: ${fname} canonical location is in CE - updating"
       if ! is_set "${dryrun}"
       then
          mkdir -p "$(dirname "${ddir}/${fname}")"
@@ -149,12 +149,12 @@ function processFileRenamed {
    
    content=$(git show "${gitRef}:${newName}")
    # if the original file path didn't indicate its ent nature then the new name shouldn't either
-   # in that case the files content must indicate oss or ent
+   # in that case the files content must indicate CE or ent
    if isEnterpriseFilePath "${originalName}" || isEnterpriseFileContent "${content}"
    then 
       debug "File: ${fname} is Consul Enterprise only - renamed to ${newName}"
    else
-      status "File: ${fname} canonical location is in OSS - renaming to ${newName}"
+      status "File: ${fname} canonical location is in CE - renaming to ${newName}"
       if ! is_set "${dryrun}"
       then
          mkdir -p "$(dirname "${ddir}/${newName}")"
@@ -175,7 +175,7 @@ function processFileDeletion {
    then
       debug "File: ${fname} was Consul Enterprise only - deleted"
    else
-      status "File: ${fname} canonical location was in OSS - deleting"
+      status "File: ${fname} canonical location was in CE - deleting"
       if ! is_set "${dryrun}"
       then
          rm "${ddir}/${fname}"
@@ -267,7 +267,7 @@ function processIndividualCommits {
    local ddir="$3"
    local editMessages="$4"
    local dryrun="$5"
-   local ossRef=""
+   local ceRef=""
    
    local gitCommitExtra=""
    if is_set "${editMessages}"
@@ -278,7 +278,7 @@ function processIndividualCommits {
    if ! is_set "${dryrun}"
    then
       pushd "${ddir}" > /dev/null
-      ossRef="$(git rev-parse HEAD)"
+      ceRef="$(git rev-parse HEAD)"
       popd > /dev/null
    fi
    
@@ -296,11 +296,11 @@ function processIndividualCommits {
       commitMessage="$(git log --format=%B --max-count=1 ${ref})"
       if ! copyFilteredChanges "${lastRef}" "${ref}" "${ddir}" "${dryrun}"
       then
-         err "Failed to completely apply changes between ${lastRef} and ${ref} to the OSS directory - rolling back all changes"
+         err "Failed to completely apply changes between ${lastRef} and ${ref} to the CE directory - rolling back all changes"
          if ! is_set "${dryrun}"
          then
             pushd "${ddir}" > /dev/null
-            git reset --hard "${ossRef}"
+            git reset --hard "${ceRef}"
             popd > /dev/null
          fi
       else
@@ -309,11 +309,11 @@ function processIndividualCommits {
             pushd "${ddir}" > /dev/null
             if test -n "$(git status -s)"
             then
-               debug "Commiting changes in the OSS repo"
+               debug "Commiting changes in the CE repo"
                # only add a commit if it would not be empty
                debug_run git commit ${gitCommitExtra} -m "${commitMessage}"
             else 
-               debug "Commit ${ref} didn't change any OSS files" 
+               debug "Commit ${ref} didn't change any CE files" 
             fi
             popd > /dev/null
          fi
@@ -402,7 +402,7 @@ function main {
             then
                if ! test -d "$1"
                then
-                  err_usage "ERROR: '$1' is not a directory and not suitable for the OSS destination"
+                  err_usage "ERROR: '$1' is not a directory and not suitable for the CE destination"
                   return 1
                fi
                ddir="$1"
@@ -418,7 +418,7 @@ function main {
    
    if test -z "$ddir"
    then
-      err_usage "ERROR: No destination OSS directory specified"
+      err_usage "ERROR: No destination CE directory specified"
       return 1
    fi
    
