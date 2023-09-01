@@ -1,5 +1,7 @@
-//go:build fips
-// +build fips
+// Copyright (c) HashiCorp, Inc.
+// SPDX-License-Identifier: BUSL-1.1
+//go:build windows && fips && consulent
+// +build windows,fips,consulent
 
 package envoy
 
