@@ -8,9 +8,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/hashicorp/consul/internal/catalog"
+	"github.com/hashicorp/consul/internal/resource/demo"
 	rtest "github.com/hashicorp/consul/internal/resource/resourcetest"
 	pbcatalog "github.com/hashicorp/consul/proto-public/pbcatalog/v1alpha1"
 	"github.com/hashicorp/consul/proto-public/pbresource"
+	pbdemov1 "github.com/hashicorp/consul/proto/private/pbdemo/v1"
 	"os"
 	"sync"
 	"testing"
@@ -708,6 +710,9 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 	svcName := "test-service"
 	resourceID := upsertTestResources(t, s1.insecureResourceServiceClient, svcName, "default", "foo")
 
+	nodeName := "test-node"
+	nodeID := upsertTestResourcePartitionScope(t, s1.insecureResourceServiceClient, nodeName, "part1", "")
+
 	err = upsertTestService(codec, TestDefaultInitialManagementToken, "dc1", svcName, svcNode, "default", func(s *structs.NodeService) {
 		s.EnterpriseMeta.Namespace = "foo"
 	})
@@ -908,7 +913,7 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 		require.Empty(t, rcoord)
 
 		// ensure resource is deleted
-		rtest.NewClient(s1.insecureResourceServiceClient).RequireResourceNotFound(t, resourceID)
+		rtest.NewClient(s1.insecureResourceServiceClient).RequireResourceNotFound(t, nodeID)
 	})
 
 	testutil.RunStep(t, "verify that we actually cleaned up all of the parts of memdb that we expected", func(t *testing.T) {
@@ -949,6 +954,19 @@ func upsertTestResources(t *testing.T, client pbresource.ResourceServiceClient, 
 			Ports: []*pbcatalog.ServicePort{{TargetPort: "http", Protocol: pbcatalog.Protocol_PROTOCOL_HTTP}},
 		}).
 		WithTenancy(&pbresource.Tenancy{Partition: ap, Namespace: ns, PeerName: "local"}).
+		Write(t, c)
+	return write.Id
+}
+
+func upsertTestResourcePartitionScope(t *testing.T, client pbresource.ResourceServiceClient, name string, ap string, ns string) *pbresource.ID {
+	c := rtest.NewClient(client)
+	//TODO(dhia): change that to use node when node is scoped correctly.
+	res := rtest.Resource(demo.TypeV1RecordLabel, name).
+		WithData(t, &pbdemov1.RecordLabel{
+			Name: "label1",
+		}).
+		WithTenancy(&pbresource.Tenancy{Partition: ap, Namespace: ns, PeerName: "local"})
+	write := res.
 		Write(t, c)
 	return write.Id
 }

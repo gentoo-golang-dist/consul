@@ -526,8 +526,8 @@ func (s *Server) removeNamespaceAndData(ctx context.Context, limiter *rate.Limit
 		return false
 	}
 
-	// delete namespaced services
-	if err := s.deleteAllV2ResourcesInNamespace(ctx, limiter, entMeta); err != nil {
+	// delete namespaced resources
+	if err := s.deleteAllV2ResourcesInScope(ctx, limiter, entMeta, resource.ScopeNamespace); err != nil {
 		namespaceLogger.Error("Failed to remove Resources for namespace", "error", err)
 		return false
 	}
@@ -687,6 +687,12 @@ func (s *Server) removePartitionAndData(ctx context.Context, limiter *rate.Limit
 	if !canDelete {
 		partitionLogger.Debug("Namespaces still exist for partition - deferring partition deletion")
 		return
+	}
+
+	// delete partitioned resources
+	if err := s.deleteAllV2ResourcesInScope(ctx, limiter, acl.EnterpriseMeta{Partition: partition}, resource.ScopePartition); err != nil {
+		partitionLogger.Error("Failed to remove Resources for namespace", "error", err)
+		canDelete = false
 	}
 
 	// delete partitioned nodes only after anything that might reference them in a namespace is gone
@@ -1062,7 +1068,7 @@ func (s *Server) deleteAllConfigEntriesInNamespace(ctx context.Context, limiter 
 	return merr
 }
 
-func (s *Server) deleteAllV2ResourcesInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta acl.EnterpriseMeta) error {
+func (s *Server) deleteAllV2ResourcesInScope(ctx context.Context, limiter *rate.Limiter, entMeta acl.EnterpriseMeta, scope resource.Scope) error {
 
 	var mErr error
 	registrations := s.registry.Types()
@@ -1073,7 +1079,7 @@ func (s *Server) deleteAllV2ResourcesInNamespace(ctx context.Context, limiter *r
 			continue
 		}
 		// Only delete resources that are namespace scoped
-		if r.Scope != resource.ScopeNamespace {
+		if r.Scope != scope {
 			continue
 		}
 
@@ -1083,7 +1089,7 @@ func (s *Server) deleteAllV2ResourcesInNamespace(ctx context.Context, limiter *r
 			// This is to ensure that peerName is initialized properly.
 			Tenancy: &pbresource.Tenancy{
 				Partition: entMeta.PartitionOrDefault(),
-				Namespace: entMeta.NamespaceOrDefault(),
+				Namespace: entMeta.NamespaceOrEmpty(),
 				PeerName:  "local",
 			}}
 		list, err := s.insecureResourceServiceClient.List(ctx, listReq)
