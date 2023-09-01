@@ -531,6 +531,10 @@ function run_tests {
     echo "Verifying the alpha peer"
     verify alpha
   fi
+    if is_set $REQUIRE_PARTITIONS; then
+      echo "Verifying the ap1 partition"
+      verify ap1
+    fi
 }
 
 function test_teardown {
@@ -581,7 +585,7 @@ function suite_setup {
 }
 
 function suite_teardown {
-    docker_kill_rm verify-primary verify-secondary verify-alpha
+    docker_kill_rm verify-primary verify-secondary verify-alpha verify-ap1
 
     # this is some hilarious magic
     docker_kill_rm $(grep "^function run_container_" $self_name | \

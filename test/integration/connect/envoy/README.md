@@ -34,15 +34,18 @@ Where `case-basic` can be replaced by any directory name from this directory.
 4. The tests run Docker containers connected by a shared Docker network. All tests have at least one Consul server running and then
    depending on the test case they will spin up additional services or gateways. Some tests run multiple Consul servers to test
    multi-DC setups. See the [`case-wanfed-gateway` test](./case-wanfed-gw) for an example of this.
-5. At a high level, tests are set up by executing the `setup.sh` script in each directory. This script uses helper functions
+6. The verification uses tests from the `verify.bats` files. Verification is run from containers containing `*_verify_*` in the name.
+   The rest of container name matches the directory the `verify.bats` file is contained in, for example `envoy_verify-primary_1` or `envoy_verify-ap1_1`.
+   Each container has the necessary connection permissions and contexts to perform tests for the respective partition, datacenter or peer.
+7. At a high level, tests are set up by executing the `setup.sh` script in each directory. This script uses helper functions
    defined in `helpers.bash`. Once the test case is set up, the validations in `verify.bats` are run.
-6. If there exists a `vars.sh` file in the top-level of the case directory, the test runner will source it prior to invoking
+8. If there exists a `vars.sh` file in the top-level of the case directory, the test runner will source it prior to invoking
    the `run_tests`, `test_teardown` and `capture_logs` phases of the test scenario.
-7. If there exists a `capture.sh` file in the top-level of the case directory, it will be executed after the test is done, but prior to
+9. If there exists a `capture.sh` file in the top-level of the case directory, it will be executed after the test is done, but prior to
    the containers being removed. This is useful for capturing logs or Envoy snapshots for debugging test failures.
-8. Any files matching the `*.hcl` glob will be copied to the container `$WORKDIR/$CLUSTER/consul` directory prior to running the tests.
+10. Any files matching the `*.hcl` glob will be copied to the container `$WORKDIR/$CLUSTER/consul` directory prior to running the tests.
    This is useful for defining Consul configuration for each agent process to load on start up.
-9. In CI, the tests are executed against different Envoy versions and with both `XDS_TARGET=client` and `XDS_TARGET=server`.
+11. In CI, the tests are executed against different Envoy versions and with both `XDS_TARGET=client` and `XDS_TARGET=server`.
    If set to `client`, a Consul server and client are run, and services are registered against the client. If set to `server`,
    only a Consul server is run, and services are registered against the server. By default, `XDS_TARGET` is set to `server`.
    See [this comment](https://github.com/hashicorp/consul/blob/70bb6a2abdbc5ed4a6e728e8da243c5394a631d1/test/integration/connect/envoy/run-tests.sh#L178-L212) for more information.
