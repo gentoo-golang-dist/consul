@@ -202,13 +202,14 @@ func (a *auditor) nodes() []Node {
 	if 0 < len(a.sinks) {
 		s := a.sinks[0]
 		fileSinkNode = eventlogger.FileSink{
-			Format:      string(s.Format),
-			Path:        s.Path,
-			FileName:    s.FileName,
-			MaxBytes:    s.RotateBytes,
-			MaxDuration: s.RotateDuration,
-			MaxFiles:    s.RotateMaxFiles,
-			Mode:        s.Mode,
+			Format:                string(s.Format),
+			Path:                  s.Path,
+			FileName:              s.FileName,
+			MaxBytes:              s.RotateBytes,
+			MaxDuration:           s.RotateDuration,
+			MaxFiles:              s.RotateMaxFiles,
+			Mode:                  s.Mode,
+			TimestampOnlyOnRotate: true,
 		}
 	}
 

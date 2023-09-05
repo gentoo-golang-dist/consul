@@ -48,7 +48,7 @@ require (
 	github.com/hashicorp/consul/proto-public v0.4.1
 	github.com/hashicorp/consul/sdk v0.14.1
 	github.com/hashicorp/consul/troubleshoot v0.3.1
-	github.com/hashicorp/eventlogger v0.1.0
+	github.com/hashicorp/eventlogger v0.2.3
 	github.com/hashicorp/go-bexpr v0.1.2
 	github.com/hashicorp/go-census v0.1.0
 	github.com/hashicorp/go-checkpoint v0.5.0
