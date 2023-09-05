@@ -44,7 +44,19 @@ func NewEventer(cfg Config) (*Eventer, error) {
 	auditor := newAuditor(cfg.AuditConfig)
 
 	// Create event broker
-	broker := *eventlogger.NewBroker()
+	brokerPtr, err := eventlogger.NewBroker()
+
+	if err != nil {
+		e.Log.Error("unable to create new broker", err)
+		return nil, err
+	}
+
+	var broker eventlogger.Broker
+	if brokerPtr != nil {
+		broker = *brokerPtr
+	} else {
+		e.Log.Error("broker pointer is nil")
+	}
 
 	// Create audit nodes and register with broker
 	auditNodes := auditor.nodes()
@@ -59,7 +71,7 @@ func NewEventer(cfg Config) (*Eventer, error) {
 
 	// Associate all nodes together into audit pipeline, and register with broker
 	auditPipeline := auditor.newPipeline(auditNodes)
-	err := broker.RegisterPipeline(auditPipeline)
+	err = broker.RegisterPipeline(auditPipeline)
 	if err != nil {
 		e.Log.Error("failed to register audit pipeline",
 			"error", err,
