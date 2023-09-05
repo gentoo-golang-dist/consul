@@ -730,6 +730,13 @@ function run_container_s1-sidecar-proxy-consul-exec {
     -l trace >/dev/null
 }
 
+function run_container_s4-sidecar-proxy {
+  common_run_container_sidecar_proxy s4 primary
+}
+function run_container_s4-ap1-sidecar-proxy {
+  common_run_container_sidecar_proxy s4 ap1
+}
+
 function run_container_s2-sidecar-proxy {
   common_run_container_sidecar_proxy s2 primary
 }

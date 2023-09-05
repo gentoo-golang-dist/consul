@@ -1,1 +1,9 @@
-# We don't want an s1 service in partition ap1
+services {
+  name = "s1"
+  port = 8080
+  connect {
+    sidecar_service {}
+  }
+  namespace = "bar"
+  partition = "ap1"
+}
