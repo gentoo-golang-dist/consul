@@ -11,9 +11,9 @@ import (
 )
 
 func FillEntMeta(entMeta *acl.EnterpriseMeta) {
-	// nothing to do in CE.
+	// nothing to to in CE.
 }
 
 func FillAuthorizerContext(authzContext *acl.AuthorizerContext) {
-	// nothing to do in CE.
+	// nothing to to in CE.
 }
