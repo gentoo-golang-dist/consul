@@ -167,7 +167,7 @@ func (c *FSM) applyRegister(buf []byte, index uint64) interface{} {
 func (c *FSM) applyDeregister(buf []byte, index uint64) interface{} {
 	defer metrics.MeasureSince([]string{"fsm", "deregister"}, time.Now())
 	var req structs.DeregisterRequest
-	if err := structs.Decode(buf, &req); err != nil {
+	if err := decodeDeregistrationReq(buf, &req); err != nil {
 		panic(fmt.Errorf("failed to decode request: %v", err))
 	}
 
@@ -195,7 +195,7 @@ func (c *FSM) applyDeregister(buf []byte, index uint64) interface{} {
 
 func (c *FSM) applyKVSOperation(buf []byte, index uint64) interface{} {
 	var req structs.KVSRequest
-	if err := structs.Decode(buf, &req); err != nil {
+	if err := decodeKVSRequest(buf, &req); err != nil {
 		panic(fmt.Errorf("failed to decode request: %v", err))
 	}
 	defer metrics.MeasureSinceWithLabels([]string{"fsm", "kvs"}, time.Now(),

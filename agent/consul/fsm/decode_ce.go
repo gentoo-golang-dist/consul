@@ -78,3 +78,67 @@ func decodeRegistrationReq(buf []byte, req *structs.RegisterRequest) error {
 	*req = *newReq.RegisterRequest
 	return nil
 }
+
+func decodeDeregistrationReq(buf []byte, req *structs.DeregisterRequest) error {
+	type NewRegReq struct {
+		*structs.DeregisterRequest
+
+		// Allows parsing the namespace of the whole request/node
+		Namespace string
+
+		// Allows parsing the partition of the whole request/node
+		Partition string
+	}
+	var newReq NewRegReq
+	if err := structs.Decode(buf, &newReq); err != nil {
+		return err
+	}
+
+	// checks if the node is tenanted
+	if isEnterpriseData(newReq.Namespace, newReq.Partition) {
+		// the whole request can be dropped because the node itself is tenanted
+		return errors.New("dropping enterprise req")
+	}
+
+	// copy the data to the output request value
+	*req = *newReq.DeregisterRequest
+	return nil
+}
+
+func decodeKVSRequest(buf []byte, req *structs.KVSRequest) error {
+	type dirEntryReq struct {
+		*structs.DirEntry
+		Namespace string
+		Partition string
+	}
+	type NewDirEntReq struct {
+		*structs.KVSRequest
+
+		// shadows the DirEnt field from  KVSRequest  so that we can detect
+		// tenanted service registrations for untenanted nodes
+		DirEnt *dirEntryReq
+
+		// Allows parsing the namespace of the whole request/node
+		Namespace string
+
+		// Allows parsing the partition of the whole request/node
+		Partition string
+	}
+	var newReq NewDirEntReq
+	if err := structs.Decode(buf, &newReq); err != nil {
+		return err
+	}
+
+	// checks if the node is tenanted
+	if isEnterpriseData(newReq.Namespace, newReq.Partition) {
+		// the whole request can be dropped because the node itself is tenanted
+		return errors.New("dropping enterprise req")
+	}
+
+	if newReq.DirEnt != nil && !isEnterpriseData(newReq.DirEnt.Namespace, newReq.DirEnt.Partition) {
+		newReq.KVSRequest.DirEnt = *newReq.DirEnt.DirEntry
+	}
+
+	*req = *newReq.KVSRequest
+	return nil
+}
