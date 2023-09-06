@@ -736,6 +736,7 @@ func (s *Server) sendNamespaceDeletionCompletion(name string, partition string) 
 }
 
 func (s *Server) deleteAllACLTokensInNamespace(ctx context.Context, limiter *rate.Limiter, entMeta acl.EnterpriseMeta, global bool) (bool, error) {
+	// nolint:staticcheck
 	_, tokens, err := s.fsm.State().ACLTokenList(nil, true, true, "", "", "", nil, &entMeta)
 	if err != nil {
 		return false, err

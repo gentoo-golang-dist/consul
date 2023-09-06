@@ -1948,6 +1948,7 @@ func TestACLToken_Enterprise(t *testing.T) {
 		// tests listing tokens from all namespaces at once.
 		t.Run("all", func(t *testing.T) {
 			t.Parallel()
+			// nolint:staticcheck
 			idx, tokens, err := s.ACLTokenList(nil, true, true, "", "", "", nil, &wildcardMeta)
 			require.NoError(t, err)
 			require.Equal(t, maxIdx, idx)
@@ -1958,6 +1959,7 @@ func TestACLToken_Enterprise(t *testing.T) {
 		// tests listing tokens from a single namespace
 		t.Run("namespace", func(t *testing.T) {
 			t.Parallel()
+			// nolint:staticcheck
 			idx, tokens, err := s.ACLTokenList(nil, true, true, "", "", "", nil, &fooMeta)
 			require.NoError(t, err)
 			require.Equal(t, maxIndices["foo"], idx)
@@ -1967,6 +1969,7 @@ func TestACLToken_Enterprise(t *testing.T) {
 		// tests listing tokens by policy within a namespace
 		t.Run("policy", func(t *testing.T) {
 			t.Parallel()
+			// nolint:staticcheck
 			idx, tokens, err := s.ACLTokenList(nil, true, true, testPolicyID_A, "", "", nil, &fooMeta)
 			require.NoError(t, err)
 			require.Equal(t, maxIndices["foo"], idx)
@@ -1976,6 +1979,7 @@ func TestACLToken_Enterprise(t *testing.T) {
 		// tests that you cannot use a wildcard ns and a policy for listing
 		t.Run("policy-wildcard", func(t *testing.T) {
 			t.Parallel()
+			// nolint:staticcheck
 			_, _, err := s.ACLTokenList(nil, true, true, testPolicyID_A, "", "", nil, &wildcardMeta)
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "Cannot list tokens by linked policy")
@@ -1984,6 +1988,7 @@ func TestACLToken_Enterprise(t *testing.T) {
 		// tests listing tokens by role within a namespace
 		t.Run("role", func(t *testing.T) {
 			t.Parallel()
+			// nolint:staticcheck
 			idx, tokens, err := s.ACLTokenList(nil, true, true, "", testRoleID_A, "", nil, &fooMeta)
 			require.NoError(t, err)
 			require.Equal(t, maxIndices["foo"], idx)
@@ -1993,14 +1998,30 @@ func TestACLToken_Enterprise(t *testing.T) {
 		// tests that you cannot use a wildcard ns and a role for listing
 		t.Run("role-wildcard", func(t *testing.T) {
 			t.Parallel()
+			// nolint:staticcheck
 			_, _, err := s.ACLTokenList(nil, true, true, "", testRoleID_A, "", nil, &wildcardMeta)
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "Cannot list tokens by linked role")
 		})
 
+		// tests that you cannot use a wildcard ns and a serviceName for listing
+		t.Run("serviceName-wildcard", func(t *testing.T) {
+			t.Parallel()
+			_, _, err := s.ACLTokenListWithParameters(nil, ACLTokenListParameters{
+				Local:          true,
+				Global:         true,
+				ServiceName:    "something",
+				EnterpriseMeta: &wildcardMeta,
+			})
+
+			require.Error(t, err)
+			require.Contains(t, err.Error(), "Cannot list tokens by service-name")
+		})
+
 		// tests listing tokens by an authmethod within a namespace
 		t.Run("authmethod-default", func(t *testing.T) {
 			t.Parallel()
+			// nolint:staticcheck
 			idx, tokens, err := s.ACLTokenList(nil, true, true, "", "", "A", nil, &fooMeta)
 			require.NoError(t, err)
 			// still only considering tokens from the foo namespace so we shouldn't consider the default token insertion.
@@ -2013,6 +2034,7 @@ func TestACLToken_Enterprise(t *testing.T) {
 		// tests listing tokens by an authmethod within a namespace
 		t.Run("authmethod-foo", func(t *testing.T) {
 			t.Parallel()
+			// nolint:staticcheck
 			idx, tokens, err := s.ACLTokenList(nil, true, true, "", "", "A", &fooMeta, &fooMeta)
 			require.NoError(t, err)
 			require.Equal(t, maxIndices["foo"], idx)
@@ -2025,6 +2047,7 @@ func TestACLToken_Enterprise(t *testing.T) {
 		// Note that we still will not allow using a wildcard for the authmethods ent meta
 		t.Run("method-wildcard", func(t *testing.T) {
 			t.Parallel()
+			// nolint:staticcheck
 			idx, tokens, err := s.ACLTokenList(nil, true, true, "", "", "A", &defaultMeta, &wildcardMeta)
 			require.NoError(t, err)
 			require.Equal(t, maxIdx, idx)
@@ -2047,11 +2070,13 @@ func TestACLToken_Enterprise(t *testing.T) {
 		// tests listing tokens by locality within a namespace
 		t.Run("local", func(t *testing.T) {
 			t.Parallel()
+			// nolint:staticcheck
 			idx, tokens, err := s.ACLTokenList(nil, true, false, "", "", "", nil, &fooMeta)
 			require.NoError(t, err)
 			require.Equal(t, maxIndices["foo"], idx)
 			require.Len(t, tokens, 1)
 
+			// nolint:staticcheck
 			idx, tokens, err = s.ACLTokenList(nil, false, true, "", "", "", nil, &fooMeta)
 			require.NoError(t, err)
 			require.Equal(t, maxIndices["foo"], idx)
@@ -2062,12 +2087,14 @@ func TestACLToken_Enterprise(t *testing.T) {
 		t.Run("local-wildcard", func(t *testing.T) {
 			t.Parallel()
 			// 1 from each namespace
+			// nolint:staticcheck
 			idx, tokens, err := s.ACLTokenList(nil, true, false, "", "", "", nil, &wildcardMeta)
 			require.NoError(t, err)
 			require.Equal(t, maxIdx, idx)
 			require.Len(t, tokens, 2)
 
 			// anonymous token is one global token + the one we created in this test
+			// nolint:staticcheck
 			idx, tokens, err = s.ACLTokenList(nil, false, true, "", "", "", nil, &wildcardMeta)
 			require.NoError(t, err)
 			require.Equal(t, maxIdx, idx)
@@ -2190,6 +2217,7 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 	t.Parallel()
 
 	fooMeta := acl.EnterpriseMeta{Partition: "team-foo"}
+	fooTeamFooMeta := acl.EnterpriseMeta{Namespace: "foo", Partition: "team-foo"}
 	barMeta := acl.EnterpriseMeta{Partition: "team-bar"}
 	defaultMeta := *structs.DefaultEnterpriseMetaInDefaultPartition()
 	wildcardMeta := *structs.WildcardEnterpriseMetaInDefaultPartition()
@@ -2425,6 +2453,42 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 
 		tokens := []*structs.ACLToken{
 			{
+				AccessorID: "81969d3e-1e55-4e6f-babb-9e3b3245a275",
+				SecretID:   "9c9ac051-6a4f-4fe7-a27d-06a9b616e7e3",
+				ServiceIdentities: []*structs.ACLServiceIdentity{
+					{
+						ServiceName: "s1",
+					},
+				},
+				Local:          false,
+				EnterpriseMeta: defaultMeta,
+			},
+			{
+				AccessorID: "459a834a-f06f-4154-bb9f-bb97bb804f28",
+				SecretID:   "b932dd33-c7a3-4c9c-8984-71972f48d5b1",
+				ServiceIdentities: []*structs.ACLServiceIdentity{
+					{
+						ServiceName: "s1",
+					},
+				},
+				Local:          true,
+				EnterpriseMeta: fooMeta,
+			},
+			{
+				AccessorID: "efaa9e42-f7a3-4fd7-a53d-6665642d081f",
+				SecretID:   "beff81e6-3995-4643-ada0-e1c70420f1c4",
+				ServiceIdentities: []*structs.ACLServiceIdentity{
+					{
+						ServiceName: "s1",
+					},
+					{
+						ServiceName: "s2",
+					},
+				},
+				Local:          true,
+				EnterpriseMeta: fooTeamFooMeta,
+			},
+			{
 				AccessorID: "e7c6ee2b-d111-4d0f-beb3-4aab0cfe50e7",
 				SecretID:   "612fc9ef-406d-4155-aa68-b3e07c7ec411",
 				Policies: []structs.ACLTokenPolicyLink{
@@ -2521,16 +2585,18 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 		// tests listing tokens from all namespaces at once (in default partition).
 		t.Run("all", func(t *testing.T) {
 			t.Parallel()
+			// nolint:staticcheck
 			idx, tokens, err := s.ACLTokenList(nil, true, true, "", "", "", nil, &wildcardMeta)
 			require.NoError(t, err)
 			require.Equal(t, maxIdx, idx)
 			// includes the anonymous token
-			require.Len(t, tokens, 3)
+			require.Len(t, tokens, 5)
 		})
 
 		// tests listing tokens by policy within a namespace
 		t.Run("policy", func(t *testing.T) {
 			t.Parallel()
+			// nolint:staticcheck
 			idx, tokens, err := s.ACLTokenList(nil, true, true, testPolicyID_A, "", "", nil, &fooMeta)
 			require.NoError(t, err)
 			require.Equal(t, maxIndices["team-foo"], idx)
@@ -2540,6 +2606,7 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 		// tests that you cannot use a wildcard ns and a policy for listing
 		t.Run("policy-wildcard", func(t *testing.T) {
 			t.Parallel()
+			// nolint:staticcheck
 			_, _, err := s.ACLTokenList(nil, true, true, testPolicyID_A, "", "", nil, &wildcardMeta)
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "Cannot list tokens by linked policy")
@@ -2548,6 +2615,7 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 		// tests listing tokens by role within a namespace
 		t.Run("role", func(t *testing.T) {
 			t.Parallel()
+			// nolint:staticcheck
 			idx, tokens, err := s.ACLTokenList(nil, true, true, "", testRoleID_A, "", nil, &fooMeta)
 			require.NoError(t, err)
 			require.Equal(t, maxIndices["team-foo"], idx)
@@ -2557,6 +2625,7 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 		// tests that you cannot use a wildcard ns and a role for listing
 		t.Run("role-wildcard", func(t *testing.T) {
 			t.Parallel()
+			// nolint:staticcheck
 			_, _, err := s.ACLTokenList(nil, true, true, "", testRoleID_A, "", nil, &wildcardMeta)
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "Cannot list tokens by linked role")
@@ -2569,6 +2638,7 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 				Partition: "team-foo",
 				Namespace: "foo",
 			}
+			// nolint:staticcheck
 			idx, tokens, err := s.ACLTokenList(nil, true, true, "", "", "A", &meta, &fooMeta)
 			require.NoError(t, err)
 			// still only considering tokens from the foo namespace so we shouldn't consider the default token insertion.
@@ -2583,6 +2653,7 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 		// tests listing tokens by an authmethod within a namespace
 		t.Run("authmethod-default", func(t *testing.T) {
 			t.Parallel()
+			// nolint:staticcheck
 			idx, tokens, err := s.ACLTokenList(nil, true, true, "", "", "A-def", &defaultMeta, &defaultMeta)
 			require.NoError(t, err)
 			require.Equal(t, maxIndices["default"], idx)
@@ -2591,12 +2662,67 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 			require.Equal(t, "default", tokens[0].PartitionOrDefault())
 		})
 
+		// tests listing tokens by an servicename within the default namespace and partition
+		t.Run("servicename-default", func(t *testing.T) {
+			t.Parallel()
+			idx, tokens, err := s.ACLTokenListWithParameters(nil, ACLTokenListParameters{
+				ServiceName:    "s1",
+				EnterpriseMeta: &defaultMeta,
+			})
+			require.NoError(t, err)
+			require.Len(t, tokens, 1)
+			require.Equal(t, maxIndices["default"], idx)
+			require.Equal(t, "81969d3e-1e55-4e6f-babb-9e3b3245a275", tokens[0].AccessorID)
+			require.Equal(t, "default", tokens[0].PartitionOrDefault())
+			require.Equal(t, "default", tokens[0].NamespaceOrDefault())
+		})
+
+		// tests listing tokens by an servicename within a non-default partition and the default namespace
+		t.Run("servicename-team-foo", func(t *testing.T) {
+			t.Parallel()
+			idx, tokens, err := s.ACLTokenListWithParameters(nil, ACLTokenListParameters{
+				ServiceName:    "s1",
+				EnterpriseMeta: &fooMeta,
+			})
+			require.NoError(t, err)
+			require.Len(t, tokens, 1)
+			require.Equal(t, maxIndices["team-foo"], idx)
+			require.Equal(t, "459a834a-f06f-4154-bb9f-bb97bb804f28", tokens[0].AccessorID)
+			require.Equal(t, "team-foo", tokens[0].PartitionOrDefault())
+			require.Equal(t, "default", tokens[0].NamespaceOrDefault())
+		})
+
+		// tests listing tokens by an servicename within a non-default partition and a non-default namespace
+		t.Run("servicename-team-foo-foo", func(t *testing.T) {
+			t.Parallel()
+			// The token has two service names, so it should be possible to fetch with either.
+			for _, name := range []string{"s1", "s2"} {
+				_, tokens, err := s.ACLTokenListWithParameters(nil, ACLTokenListParameters{
+					ServiceName:    name,
+					EnterpriseMeta: &fooTeamFooMeta,
+				})
+				require.NoError(t, err)
+				require.Len(t, tokens, 1)
+				require.Equal(t, "efaa9e42-f7a3-4fd7-a53d-6665642d081f", tokens[0].AccessorID)
+				require.Equal(t, "team-foo", tokens[0].PartitionOrDefault())
+				require.Equal(t, "foo", tokens[0].NamespaceOrDefault())
+			}
+			// Ensure we do not select a token when no name match exists.
+			_, tokens, err := s.ACLTokenListWithParameters(nil, ACLTokenListParameters{
+				ServiceName:    "s3",
+				EnterpriseMeta: &fooTeamFooMeta,
+			})
+			require.NoError(t, err)
+			require.Len(t, tokens, 0)
+		})
+
 		// tests that you can use a wildcard ns and an auth method for listing
 		// Note that we still will not allow using a wildcard for the authmethods ent meta
 		t.Run("method-wildcard", func(t *testing.T) {
 			t.Parallel()
 			authmeta := acl.EnterpriseMeta{Partition: "team-foo", Namespace: "foo"}
 			meta := acl.EnterpriseMeta{Partition: "team-foo", Namespace: "*"}
+			// nolint:staticcheck
 			idx, tokens, err := s.ACLTokenList(nil, true, true, "", "", "A", &authmeta, &meta)
 			require.NoError(t, err)
 			require.Equal(t, maxIdx, idx)
@@ -2613,27 +2739,44 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 		// tests listing tokens by locality within a namespace
 		t.Run("local", func(t *testing.T) {
 			t.Parallel()
+			// nolint:staticcheck
 			idx, tokens, err := s.ACLTokenList(nil, true, false, "", "", "", nil, &fooMeta)
 			require.NoError(t, err)
 			require.Equal(t, maxIndices["team-foo"], idx)
-			require.Len(t, tokens, 1)
+			require.Len(t, tokens, 2)
+			for _, token := range tokens {
+				require.Contains(t, []string{"459a834a-f06f-4154-bb9f-bb97bb804f28", "8fffaaa0-cc88-42d7-a051-a40e1dc2d9bc"}, token.AccessorID)
+			}
 
+			// nolint:staticcheck
 			idx, tokens, err = s.ACLTokenList(nil, false, true, "", "", "", nil, &fooMeta)
 			require.NoError(t, err)
 			require.Equal(t, maxIndices["team-foo"], idx)
 			require.Len(t, tokens, 2)
+			for _, token := range tokens {
+				require.Contains(t, []string{"e7c6ee2b-d111-4d0f-beb3-4aab0cfe50e7", "d4e6430e-3816-4a5a-ba0d-eaac5b4d71e0"}, token.AccessorID)
+			}
 		})
 
 		// tests that you can list tokens by locality with a wildcard namespace
 		t.Run("local-wildcard", func(t *testing.T) {
 			t.Parallel()
 			// 1 from each namespace
+			// nolint:staticcheck
 			idx, tokens, err := s.ACLTokenList(nil, true, false, "", "", "", nil, &wildcardMeta)
 			require.NoError(t, err)
 			require.Equal(t, maxIdx, idx)
-			require.Len(t, tokens, 1)
+			require.Len(t, tokens, 3)
+			for _, token := range tokens {
+				require.Contains(t, []string{
+					"8fffaaa0-cc88-42d7-a051-a40e1dc2d9bc",
+					"efaa9e42-f7a3-4fd7-a53d-6665642d081f",
+					"459a834a-f06f-4154-bb9f-bb97bb804f28",
+				}, token.AccessorID)
+			}
 
 			// anonymous token is one global token + the one we created in this test
+			// nolint:staticcheck
 			idx, tokens, err = s.ACLTokenList(nil, false, true, "", "", "", nil, &wildcardMeta)
 			require.NoError(t, err)
 			require.Equal(t, maxIdx, idx)

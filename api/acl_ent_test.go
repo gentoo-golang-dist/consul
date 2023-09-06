@@ -5,6 +5,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -320,6 +321,57 @@ func TestAPI_AuthMethod_List_Partitioned(t *testing.T) {
 			require.Equal(t, "test_2", entry.Name)
 			require.Equal(t, time.Duration(0), entry.MaxTokenTTL)
 			require.Equal(t, "local", entry.TokenLocality)
+		}
+	}
+}
+
+func TestAPI_ACLToken_ListFiltered_Partitioned(t *testing.T) {
+	t.Parallel()
+	c, s := makeACLClient(t)
+	defer s.Stop()
+
+	acl := c.ACL()
+	s.WaitForSerfCheck(t)
+
+	_, _, err := c.Partitions().Create(context.Background(), &Partition{Name: "ap1"}, nil)
+	require.NoError(t, err)
+	_, _, err = c.Namespaces().Create(&Namespace{Name: "ns1"}, nil)
+	require.NoError(t, err)
+	_, _, err = c.Namespaces().Create(&Namespace{Name: "ns1", Partition: "ap1"}, nil)
+	require.NoError(t, err)
+
+	for _, p := range []string{"default", "ap1"} {
+		for _, n := range []string{"default", "ns1"} {
+			created, _, err := acl.TokenCreate(&ACLToken{
+				Partition:   p,
+				Namespace:   n,
+				Description: fmt.Sprintf("%s/%s", p, n),
+				ServiceIdentities: []*ACLServiceIdentity{
+					{ServiceName: "mysvc"},
+				},
+			}, nil)
+			require.NoError(t, err)
+			require.NotNil(t, created)
+			require.NotEqual(t, "", created.AccessorID)
+			require.NotEqual(t, "", created.SecretID)
+		}
+	}
+
+	for _, p := range []string{"default", "ap1"} {
+		for _, n := range []string{"default", "ns1"} {
+			tokens, _, err := acl.TokenListFiltered(ACLTokenFilterOptions{
+				ServiceName: "mysvc",
+			}, &QueryOptions{
+				Partition: p,
+				Namespace: n,
+			})
+			require.NoError(t, err)
+			require.Len(t, tokens, 1)
+			require.Len(t, tokens[0].ServiceIdentities, 1)
+			require.Equal(t, p, tokens[0].Partition)
+			require.Equal(t, n, tokens[0].Namespace)
+			require.Equal(t, fmt.Sprintf("%s/%s", p, n), tokens[0].Description)
+			require.Equal(t, "mysvc", tokens[0].ServiceIdentities[0].ServiceName)
 		}
 	}
 }

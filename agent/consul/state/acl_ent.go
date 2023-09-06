@@ -36,6 +36,10 @@ func addEnterpriseIndexTableACLTokens(table *memdb.TableSchema) {
 		readIndex:       indexWithEnterpriseIndexable(indexFromAuthMethodQuery),
 		writeIndexMulti: indexWithWildcardNamespace(indexAuthMethodFromACLToken),
 	}
+	table.Indexes[indexServiceName].Indexer = indexerMulti[Query, *structs.ACLToken]{
+		readIndex:       indexWithEnterpriseIndexable(indexFromQuery),
+		writeIndexMulti: multiIndexWithEnterpriseIndexable(indexServiceNameFromACLToken),
+	}
 
 	table.Indexes[indexNamespace] = &memdb.IndexSchema{
 		Name:         indexNamespace,
@@ -309,6 +313,16 @@ func aclTokenListByAuthMethod(tx ReadTxn, authMethod string, authMethodMeta, ent
 	}
 
 	return tx.Get(tableACLTokens, indexAuthMethod, AuthMethodQuery{Value: authMethod, EnterpriseMeta: *entMeta, AuthMethodEntMeta: *authMethodMeta})
+}
+
+func aclTokenListByServiceName(tx ReadTxn, serviceName string, entMeta *acl.EnterpriseMeta) (memdb.ResultIterator, error) {
+	if entMeta == nil {
+		entMeta = structs.DefaultEnterpriseMetaInDefaultPartition()
+	}
+	if entMeta.NamespaceOrDefault() == pbnamespace.WildcardName {
+		return nil, fmt.Errorf("Cannot list tokens by service-name with the wildcard namespace specifier")
+	}
+	return tx.Get(tableACLTokens, indexServiceName, Query{Value: serviceName, EnterpriseMeta: *entMeta})
 }
 
 func aclTokenDeleteWithToken(tx WriteTxn, token *structs.ACLToken, idx uint64) error {
