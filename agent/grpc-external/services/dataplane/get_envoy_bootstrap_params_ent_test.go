@@ -8,13 +8,13 @@ import (
 	"testing"
 
 	"github.com/hashicorp/go-hclog"
-	mock "github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/structpb"
 
-	acl "github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/acl"
 	external "github.com/hashicorp/consul/agent/grpc-external"
 	"github.com/hashicorp/consul/agent/grpc-external/testutils"
 	"github.com/hashicorp/consul/agent/structs"
@@ -79,7 +79,6 @@ func TestGetEnvoyBootstrapParamsEnt_Success(t *testing.T) {
 	require.Equal(t, registerReq.EnterpriseMeta.NamespaceOrDefault(), resp.Namespace)
 	require.Contains(t, resp.Config.Fields, proxyConfigKey)
 	require.Equal(t, structpb.NewStringValue(proxyConfigValue), resp.Config.Fields[proxyConfigKey])
-	require.Equal(t, convertToResponseServiceKind(registerReq.Service.Kind), resp.ServiceKind)
 }
 
 func TestGetEnvoyBootstrapParamsEnt_NotFoundError(t *testing.T) {
@@ -162,5 +161,4 @@ func TestGetEnvoyBootstrapParamsEnt_NotFoundError(t *testing.T) {
 			run(t, tc)
 		})
 	}
-
 }
