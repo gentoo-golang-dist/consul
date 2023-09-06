@@ -11,7 +11,7 @@ services {
       proxy {
         upstreams = [
           {
-            destination_name = "split-s1"
+            destination_name = "split-s1-prime"
             local_bind_port  = 5000
           },
           {

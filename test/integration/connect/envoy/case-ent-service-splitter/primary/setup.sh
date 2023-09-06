@@ -53,6 +53,24 @@ splits = [
 
 upsert_config_entry primary '
 kind = "service-splitter"
+name = "split-s1-prime"
+partition = "ap1"
+namespace = "bar"
+splits = [
+  {
+    Weight  = 100
+    Service = "split-s1"
+    ResponseHeaders {
+      Set {
+        "x-test-split-the-split" = "split"
+      }
+    }
+  },
+]
+'
+
+upsert_config_entry primary '
+kind = "service-splitter"
 name = "split-s1"
 partition = "ap1"
 namespace = "bar"

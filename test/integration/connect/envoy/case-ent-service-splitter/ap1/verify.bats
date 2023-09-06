@@ -44,6 +44,8 @@ load helpers
   [ "$status" -eq 0 ]
   retry_long assert_url_header "http://127.0.0.1:5000/" "x-test-split" "ap1"
   [ "$status" -eq 0 ]
+  retry_long assert_url_header "http://127.0.0.1:5000/" "x-test-split-the-split" "split"
+  [ "$status" -eq 0 ]
   retry_long assert_expected_fortio_name s1 127.0.0.1 5000
   retry_long assert_expected_fortio_name s1-ap1 127.0.0.1 5000
 }
