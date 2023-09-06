@@ -7,5 +7,5 @@ load helpers
 }
 
 @test "ingress should be able to connect to s1 using a user-specified Host" {
-  assert_expected_fortio_name s1 foo.example.com 9998
+  assert_expected_fortio_name s1-ap1 foo.example.com 9998
 }

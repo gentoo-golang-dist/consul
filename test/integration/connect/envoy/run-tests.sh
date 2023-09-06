@@ -634,7 +634,7 @@ function run_container_s1 {
 }
 
 function run_container_s1-ap1 {
-  common_run_container_service s1 ap1 8080 8079
+  common_run_container_service s1-ap1 ap1 8080 8079
 }
 
 function run_container_s2 {
@@ -673,11 +673,11 @@ function run_container_s2-secondary {
 }
 
 function run_container_s2-ap1 {
-  common_run_container_service s2 ap1 8480 8479
+  common_run_container_service s2-ap1 ap1 8480 8479
 }
 
 function run_container_s3-ap1 {
-  common_run_container_service s3 ap1 8580 8579
+  common_run_container_service s3-ap1 ap1 8580 8579
 }
 
 function run_container_s1-alpha {
