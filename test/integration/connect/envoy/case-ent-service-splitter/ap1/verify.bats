@@ -31,7 +31,7 @@ load helpers
 }
 
 @test "s2 upstream made 1 connection to default s1" {
-  assert_envoy_metric_at_least 127.0.0.1:19003 "cluster.s1.default.primary.*cx_total" 1
+  assert_envoy_metric_at_least 127.0.0.1:19003 "cluster.s1.default.primary.internal.*upstream_rq_total" 1
 }
 
 @test "reset envoy statistics" {
@@ -55,5 +55,5 @@ load helpers
 }
 
 @test "s2 upstream made at least 1 connection to ap1 s1 split" {
-  retry_long assert_envoy_metric_at_least 127.0.0.1:19003 "cluster.s1.bar.ap1.primary.*cx_total" 1
+  retry_long assert_envoy_metric_at_least 127.0.0.1:19003 "cluster.s1.bar.ap1.primary.internal.*upstream_rq_total" 1
 }

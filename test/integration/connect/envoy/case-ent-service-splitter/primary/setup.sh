@@ -53,6 +53,40 @@ splits = [
 
 upsert_config_entry primary '
 kind = "service-splitter"
+name = "complex-split"
+splits = [
+  {
+    Weight  = 15
+    Service = "local-s2"
+    ResponseHeaders {
+      Set {
+        "x-test-split" = "primary"
+      }
+    }
+  },
+  {
+    Weight  = 75
+    Service = "ap1-s2"
+    ResponseHeaders {
+      Set {
+        "x-test-split" = "ap1-s2"
+      }
+    }
+  },
+  {
+    Weight  = 10
+    Service = "s3"
+    ResponseHeaders {
+      Set {
+        "x-test-split" = "s3"
+      }
+    }
+  },
+]
+'
+
+upsert_config_entry primary '
+kind = "service-splitter"
 name = "split-s1-prime"
 partition = "ap1"
 namespace = "bar"
@@ -142,3 +176,4 @@ register_services primary
 
 gen_envoy_bootstrap s1 19000 primary
 gen_envoy_bootstrap s2 19001 primary
+gen_envoy_bootstrap s3 19004 primary
