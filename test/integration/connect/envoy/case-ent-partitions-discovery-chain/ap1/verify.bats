@@ -10,10 +10,9 @@ load helpers
   assert_envoy_aggregate_metric_at_least 127.0.0.1:19004 "cluster.s3.default.ap1.*cx_total" 1
 }
 
-@test "s2 in partition ap1 should be able to connect to s3 in the default partition" {
-  run retry_default curl -s -d redirected localhost:5003/default/echo
+@test "s2 upstream should be able to connect to s3 in the default partition using router splitter resolver" {
+  retry_long assert_url_header "http://127.0.0.1:5003/default/" "x-test-split" "s3"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"redirected"* ]]
 }
 
 @test "s2 upstream made 1 connection to s3 in partition default" {

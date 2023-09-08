@@ -21,7 +21,11 @@ services {
           {
             destination_name = "local-s2"
             local_bind_port  = 5002
-          }
+          },
+          {
+            destination_name = "complex-split"
+            local_bind_port  = 5003
+          },
         ]
       }
     }

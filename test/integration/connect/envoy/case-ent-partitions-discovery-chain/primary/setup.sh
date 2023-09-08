@@ -80,8 +80,7 @@ routes = [
     }
     destination {
       prefix_rewrite = "/"
-      service        = "s3"
-      partition      = "default"
+      service        = "split-s3"
     }
   }
   # Leave a default catch-all to send unmatched traffic to "default/ap1/s3"
@@ -102,12 +101,37 @@ routes = [
     }
     destination {
       prefix_rewrite = "/"
-      service        = "s1"
-      partition      = "ap1"
-      namespace      = "bar"
+      service        = "s1-ap1"
     }
   }
   # Leave a default catch-all to send unmatched traffic to "default/default/s1"
+]
+'
+
+upsert_config_entry primary '
+kind      = "service-resolver"
+name      = "s3-default"
+partition = "ap1"
+redirect {
+  service   = "s3"
+  partition = "default"
+}
+'
+
+upsert_config_entry primary '
+kind = "service-splitter"
+name = "split-s3"
+partition = "ap1"
+splits = [
+  {
+    Weight  = 100
+    Service = "s3-default"
+    ResponseHeaders {
+      Set {
+        "x-test-split" = "s3"
+      }
+    }
+  },
 ]
 '
 
