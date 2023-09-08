@@ -48,6 +48,11 @@ func (a *ACL) roleUpsertValidateEnterprise(role *structs.ACLRole, existing *stru
 			return fmt.Errorf("Node identity %q is in a non-default partition, which is only supported in the primary datacenter", nodeid.NodeName)
 		}
 	}
+	for _, templatedPolicy := range role.TemplatedPolicies {
+		if !structs.PartitionIsAllowedInDatacenter(role.EnterpriseMeta, templatedPolicy.Datacenters, a.srv.config.PrimaryDatacenter) {
+			return fmt.Errorf("Templated policy %q is in a non-default partition, which is only supported in the primary datacenter", templatedPolicy.TemplateName)
+		}
+	}
 
 	return state.ACLRoleUpsertValidateEnterprise(role, existing)
 }
