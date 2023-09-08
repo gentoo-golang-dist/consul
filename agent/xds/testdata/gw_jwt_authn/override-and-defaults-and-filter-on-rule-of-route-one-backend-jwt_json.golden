@@ -1,0 +1,53 @@
+{
+  "name": "envoy.filters.http.jwt_authn",
+  "typedConfig": {
+    "@type": "type.googleapis.com/envoy.extensions.filters.http.jwt_authn.v3.JwtAuthentication",
+    "providers": {
+      "okta": {
+        "issuer": "okta",
+        "remoteJwks": {
+          "httpUri": {
+            "uri": "okta.com",
+            "cluster": "jwks_cluster_okta",
+            "timeout": "0s"
+          },
+          "asyncFetch": {}
+        },
+        "payloadInMetadata": "jwt_payload_okta"
+      }
+    },
+    "rules": [
+      {
+        "match": {
+          "prefix": "/"
+        },
+        "requires": {
+          "requiresAny": {
+            "requirements": [
+              {
+                "providerName": "okta"
+              },
+              {
+                "allowMissingOrFailed": {}
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "requirementMap": {
+      "my-route./bender": {
+        "requiresAny": {
+          "requirements": [
+            {
+              "providerName": "okta"
+            },
+            {
+              "allowMissingOrFailed": {}
+            }
+          ]
+        }
+      }
+    }
+  }
+}
