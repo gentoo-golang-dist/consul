@@ -1,46 +1,46 @@
 {
-  "name":  "envoy.filters.http.rbac",
-  "typedConfig":  {
-    "@type":  "type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC",
-    "rules":  {
-      "policies":  {
-        "gateway-policy":  {
-          "permissions":  [
+  "name": "envoy.filters.http.rbac",
+  "typedConfig": {
+    "@type": "type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC",
+    "rules": {
+      "policies": {
+        "gateway-policy": {
+          "permissions": [
             {
-              "andRules":  {
-                "rules":  [
+              "andRules": {
+                "rules": [
                   {
-                    "metadata":  {
-                      "filter":  "envoy.filters.http.jwt_authn",
-                      "path":  [
+                    "metadata": {
+                      "filter": "envoy.filters.http.jwt_authn",
+                      "path": [
                         {
-                          "key":  "jwt_payload_okta"
+                          "key": "jwt_payload_okta"
                         },
                         {
-                          "key":  "iss"
+                          "key": "iss"
                         }
                       ],
-                      "value":  {
-                        "stringMatch":  {
-                          "exact":  "okta"
+                      "value": {
+                        "stringMatch": {
+                          "exact": "okta"
                         }
                       }
                     }
                   },
                   {
-                    "metadata":  {
-                      "filter":  "envoy.filters.http.jwt_authn",
-                      "path":  [
+                    "metadata": {
+                      "filter": "envoy.filters.http.jwt_authn",
+                      "path": [
                         {
-                          "key":  "jwt_payload_okta"
+                          "key": "jwt_payload_okta"
                         },
                         {
-                          "key":  "role"
+                          "key": "role"
                         }
                       ],
-                      "value":  {
-                        "stringMatch":  {
-                          "exact":  "admin"
+                      "value": {
+                        "stringMatch": {
+                          "exact": "admin"
                         }
                       }
                     }
@@ -49,42 +49,42 @@
               }
             }
           ],
-          "principals":  [
+          "principals": [
             {
-              "andIds":  {
-                "ids":  [
+              "andIds": {
+                "ids": [
                   {
-                    "metadata":  {
-                      "filter":  "envoy.filters.http.jwt_authn",
-                      "path":  [
+                    "metadata": {
+                      "filter": "envoy.filters.http.jwt_authn",
+                      "path": [
                         {
-                          "key":  "jwt_payload_okta"
+                          "key": "jwt_payload_okta"
                         },
                         {
-                          "key":  "iss"
+                          "key": "iss"
                         }
                       ],
-                      "value":  {
-                        "stringMatch":  {
-                          "exact":  "okta"
+                      "value": {
+                        "stringMatch": {
+                          "exact": "okta"
                         }
                       }
                     }
                   },
                   {
-                    "metadata":  {
-                      "filter":  "envoy.filters.http.jwt_authn",
-                      "path":  [
+                    "metadata": {
+                      "filter": "envoy.filters.http.jwt_authn",
+                      "path": [
                         {
-                          "key":  "jwt_payload_okta"
+                          "key": "jwt_payload_okta"
                         },
                         {
-                          "key":  "role"
+                          "key": "role"
                         }
                       ],
-                      "value":  {
-                        "stringMatch":  {
-                          "exact":  "admin"
+                      "value": {
+                        "stringMatch": {
+                          "exact": "admin"
                         }
                       }
                     }

@@ -5,15 +5,29 @@
     "providers": {
       "okta": {
         "issuer": "okta",
+        "payloadInMetadata": "jwt_payload_okta",
         "remoteJwks": {
+          "asyncFetch": {},
           "httpUri": {
-            "uri": "okta.com",
             "cluster": "jwks_cluster_okta",
-            "timeout": "0s"
-          },
-          "asyncFetch": {}
-        },
-        "payloadInMetadata": "jwt_payload_okta"
+            "timeout": "0s",
+            "uri": "okta.com"
+          }
+        }
+      }
+    },
+    "requirementMap": {
+      "my-route./bender": {
+        "requiresAny": {
+          "requirements": [
+            {
+              "providerName": "okta"
+            },
+            {
+              "allowMissingOrFailed": {}
+            }
+          ]
+        }
       }
     },
     "rules": [
@@ -34,20 +48,6 @@
           }
         }
       }
-    ],
-    "requirementMap": {
-      "my-route./bender": {
-        "requiresAny": {
-          "requirements": [
-            {
-              "providerName": "okta"
-            },
-            {
-              "allowMissingOrFailed": {}
-            }
-          ]
-        }
-      }
-    }
+    ]
   }
 }

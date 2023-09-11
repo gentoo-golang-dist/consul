@@ -1,65 +1,65 @@
 {
-  "name":  "envoy.filters.http.jwt_authn",
-  "typedConfig":  {
-    "@type":  "type.googleapis.com/envoy.extensions.filters.http.jwt_authn.v3.JwtAuthentication",
-    "providers":  {
-      "okta":  {
-        "issuer":  "okta",
-        "remoteJwks":  {
-          "httpUri":  {
-            "uri":  "okta.com",
-            "cluster":  "jwks_cluster_okta",
-            "timeout":  "0s"
-          },
-          "asyncFetch":  {}
-        },
-        "payloadInMetadata":  "jwt_payload_okta"
+  "name": "envoy.filters.http.jwt_authn",
+  "typedConfig": {
+    "@type": "type.googleapis.com/envoy.extensions.filters.http.jwt_authn.v3.JwtAuthentication",
+    "providers": {
+      "okta": {
+        "issuer": "okta",
+        "payloadInMetadata": "jwt_payload_okta",
+        "remoteJwks": {
+          "asyncFetch": {},
+          "httpUri": {
+            "cluster": "jwks_cluster_okta",
+            "timeout": "0s",
+            "uri": "okta.com"
+          }
+        }
       }
     },
-    "rules":  [
+    "requirementMap": {
+      "my-route": {
+        "requiresAny": {
+          "requirements": [
+            {
+              "providerName": "okta"
+            },
+            {
+              "allowMissingOrFailed": {}
+            }
+          ]
+        }
+      },
+      "my-route.bender": {
+        "requiresAny": {
+          "requirements": [
+            {
+              "providerName": "okta"
+            },
+            {
+              "allowMissingOrFailed": {}
+            }
+          ]
+        }
+      }
+    },
+    "rules": [
       {
-        "match":  {
-          "prefix":  "/"
+        "match": {
+          "prefix": "/"
         },
-        "requires":  {
-          "requiresAny":  {
-            "requirements":  [
+        "requires": {
+          "requiresAny": {
+            "requirements": [
               {
-                "providerName":  "okta"
+                "providerName": "okta"
               },
               {
-                "allowMissingOrFailed":  {}
+                "allowMissingOrFailed": {}
               }
             ]
           }
         }
       }
-    ],
-    "requirementMap":  {
-      "my-route":  {
-        "requiresAny":  {
-          "requirements":  [
-            {
-              "providerName":  "okta"
-            },
-            {
-              "allowMissingOrFailed":  {}
-            }
-          ]
-        }
-      },
-      "my-route.bender":  {
-        "requiresAny":  {
-          "requirements":  [
-            {
-              "providerName":  "okta"
-            },
-            {
-              "allowMissingOrFailed":  {}
-            }
-          ]
-        }
-      }
-    }
+    ]
   }
 }

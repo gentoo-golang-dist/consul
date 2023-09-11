@@ -1,31 +1,31 @@
 {
-  "versionInfo":  "00000001",
-  "resources":  [
+  "nonce": "00000001",
+  "resources": [
     {
-      "@type":  "type.googleapis.com/envoy.config.route.v3.RouteConfiguration",
-      "name":  "9191",
-      "virtualHosts":  [
+      "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration",
+      "name": "9191",
+      "validateClusters": true,
+      "virtualHosts": [
         {
-          "name":  "ap2/ns3/db",
-          "domains":  [
+          "domains": [
             "db.ingress.ns3.*",
             "db.ingress.ns3.*:9191"
           ],
-          "routes":  [
+          "name": "ap2/ns3/db",
+          "routes": [
             {
-              "match":  {
-                "prefix":  "/"
+              "match": {
+                "prefix": "/"
               },
-              "route":  {
-                "cluster":  "db.ns3.ap2.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul"
+              "route": {
+                "cluster": "db.ns3.ap2.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul"
               }
             }
           ]
         }
-      ],
-      "validateClusters":  true
+      ]
     }
   ],
-  "typeUrl":  "type.googleapis.com/envoy.config.route.v3.RouteConfiguration",
-  "nonce":  "00000001"
+  "typeUrl": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration",
+  "versionInfo": "00000001"
 }

@@ -1,11 +1,11 @@
 {
-  "weightedClusters":  {
-    "clusters":  [
+  "weightedClusters": {
+    "clusters": [
       {
-        "name":  "bender.default.dc1.somethingelse.consul"
+        "name": "bender.default.dc1.somethingelse.consul"
       },
       {
-        "name":  "nibbler.default.dc1.somethingelse.consul"
+        "name": "nibbler.default.dc1.somethingelse.consul"
       }
     ]
   }

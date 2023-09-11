@@ -1,37 +1,37 @@
 {
-  "name":  "envoy.filters.http.rbac",
-  "typedConfig":  {
-    "@type":  "type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC",
-    "rules":  {
-      "action":  "DENY",
-      "policies":  {
-        "consul-intentions-layer4":  {
-          "permissions":  [
+  "name": "envoy.filters.http.rbac",
+  "typedConfig": {
+    "@type": "type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC",
+    "rules": {
+      "action": "DENY",
+      "policies": {
+        "consul-intentions-layer4": {
+          "permissions": [
             {
-              "any":  true
+              "any": true
             }
           ],
-          "principals":  [
+          "principals": [
             {
-              "andIds":  {
-                "ids":  [
+              "andIds": {
+                "ids": [
                   {
-                    "authenticated":  {
-                      "principalName":  {
-                        "safeRegex":  {
-                          "googleRe2":  {},
-                          "regex":  "^spiffe://test.consul/gateway/mesh/dc/[^/]+$"
+                    "authenticated": {
+                      "principalName": {
+                        "safeRegex": {
+                          "googleRe2": {},
+                          "regex": "^spiffe://test.consul/gateway/mesh/dc/[^/]+$"
                         }
                       }
                     }
                   },
                   {
-                    "header":  {
-                      "name":  "x-forwarded-client-cert",
-                      "stringMatch":  {
-                        "safeRegex":  {
-                          "googleRe2":  {},
-                          "regex":  "^[^,]+;URI=spiffe://peer1.domain/ap/peer1ap/ns/foo/dc/[^/]+/svc/web(?:,.*)?$"
+                    "header": {
+                      "name": "x-forwarded-client-cert",
+                      "stringMatch": {
+                        "safeRegex": {
+                          "googleRe2": {},
+                          "regex": "^[^,]+;URI=spiffe://peer1.domain/ap/peer1ap/ns/foo/dc/[^/]+/svc/web(?:,.*)?$"
                         }
                       }
                     }

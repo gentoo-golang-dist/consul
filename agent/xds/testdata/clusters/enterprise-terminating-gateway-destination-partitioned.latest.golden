@@ -1,10 +1,8 @@
 {
-  "versionInfo": "00000001",
+  "nonce": "00000001",
   "resources": [
     {
       "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster",
-      "name": "destination.192-168-0-1.external-IP-TCP.default.part1.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
-      "type": "STATIC",
       "connectTimeout": "5s",
       "loadAssignment": {
         "clusterName": "destination.192-168-0-1.external-IP-TCP.default.part1.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
@@ -25,15 +23,15 @@
           }
         ]
       },
-      "outlierDetection": {
-
-      }
+      "name": "destination.192-168-0-1.external-IP-TCP.default.part1.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
+      "outlierDetection": {},
+      "type": "STATIC"
     },
     {
       "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster",
-      "name": "destination.api-hashicorp-com.external-hostname-TCP.ns2.part2.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
-      "type": "LOGICAL_DNS",
       "connectTimeout": "5s",
+      "dnsLookupFamily": "V4_ONLY",
+      "dnsRefreshRate": "10s",
       "loadAssignment": {
         "clusterName": "destination.api-hashicorp-com.external-hostname-TCP.ns2.part2.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
         "endpoints": [
@@ -53,13 +51,11 @@
           }
         ]
       },
-      "dnsRefreshRate": "10s",
-      "dnsLookupFamily": "V4_ONLY",
-      "outlierDetection": {
-
-      }
+      "name": "destination.api-hashicorp-com.external-hostname-TCP.ns2.part2.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
+      "outlierDetection": {},
+      "type": "LOGICAL_DNS"
     }
   ],
   "typeUrl": "type.googleapis.com/envoy.config.cluster.v3.Cluster",
-  "nonce": "00000001"
+  "versionInfo": "00000001"
 }

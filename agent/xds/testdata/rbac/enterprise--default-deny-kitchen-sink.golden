@@ -1,86 +1,86 @@
 {
-  "name":  "envoy.filters.network.rbac",
-  "typedConfig":  {
-    "@type":  "type.googleapis.com/envoy.extensions.filters.network.rbac.v3.RBAC",
-    "rules":  {
-      "policies":  {
-        "consul-intentions-layer4":  {
-          "permissions":  [
+  "name": "envoy.filters.network.rbac",
+  "typedConfig": {
+    "@type": "type.googleapis.com/envoy.extensions.filters.network.rbac.v3.RBAC",
+    "rules": {
+      "policies": {
+        "consul-intentions-layer4": {
+          "permissions": [
             {
-              "any":  true
+              "any": true
             }
           ],
-          "principals":  [
+          "principals": [
             {
-              "authenticated":  {
-                "principalName":  {
-                  "safeRegex":  {
-                    "googleRe2":  {},
-                    "regex":  "^spiffe://test.consul/ns/one/dc/[^/]+/svc/cron$"
+              "authenticated": {
+                "principalName": {
+                  "safeRegex": {
+                    "googleRe2": {},
+                    "regex": "^spiffe://test.consul/ns/one/dc/[^/]+/svc/cron$"
                   }
                 }
               }
             },
             {
-              "authenticated":  {
-                "principalName":  {
-                  "safeRegex":  {
-                    "googleRe2":  {},
-                    "regex":  "^spiffe://test.consul/ns/one/dc/[^/]+/svc/web$"
+              "authenticated": {
+                "principalName": {
+                  "safeRegex": {
+                    "googleRe2": {},
+                    "regex": "^spiffe://test.consul/ns/one/dc/[^/]+/svc/web$"
                   }
                 }
               }
             },
             {
-              "authenticated":  {
-                "principalName":  {
-                  "safeRegex":  {
-                    "googleRe2":  {},
-                    "regex":  "^spiffe://test.consul/ns/two/dc/[^/]+/svc/unsafe$"
+              "authenticated": {
+                "principalName": {
+                  "safeRegex": {
+                    "googleRe2": {},
+                    "regex": "^spiffe://test.consul/ns/two/dc/[^/]+/svc/unsafe$"
                   }
                 }
               }
             },
             {
-              "authenticated":  {
-                "principalName":  {
-                  "safeRegex":  {
-                    "googleRe2":  {},
-                    "regex":  "^spiffe://test.consul/ns/wild-a/dc/[^/]+/svc/foo$"
+              "authenticated": {
+                "principalName": {
+                  "safeRegex": {
+                    "googleRe2": {},
+                    "regex": "^spiffe://test.consul/ns/wild-a/dc/[^/]+/svc/foo$"
                   }
                 }
               }
             },
             {
-              "authenticated":  {
-                "principalName":  {
-                  "safeRegex":  {
-                    "googleRe2":  {},
-                    "regex":  "^spiffe://test.consul/ap/other/ns/two/dc/[^/]+/svc/cron$"
+              "authenticated": {
+                "principalName": {
+                  "safeRegex": {
+                    "googleRe2": {},
+                    "regex": "^spiffe://test.consul/ap/other/ns/two/dc/[^/]+/svc/cron$"
                   }
                 }
               }
             },
             {
-              "andIds":  {
-                "ids":  [
+              "andIds": {
+                "ids": [
                   {
-                    "authenticated":  {
-                      "principalName":  {
-                        "safeRegex":  {
-                          "googleRe2":  {},
-                          "regex":  "^spiffe://test.consul/ns/wild-b/dc/[^/]+/svc/[^/]+$"
+                    "authenticated": {
+                      "principalName": {
+                        "safeRegex": {
+                          "googleRe2": {},
+                          "regex": "^spiffe://test.consul/ns/wild-b/dc/[^/]+/svc/[^/]+$"
                         }
                       }
                     }
                   },
                   {
-                    "notId":  {
-                      "authenticated":  {
-                        "principalName":  {
-                          "safeRegex":  {
-                            "googleRe2":  {},
-                            "regex":  "^spiffe://test.consul/ns/wild-b/dc/[^/]+/svc/bar$"
+                    "notId": {
+                      "authenticated": {
+                        "principalName": {
+                          "safeRegex": {
+                            "googleRe2": {},
+                            "regex": "^spiffe://test.consul/ns/wild-b/dc/[^/]+/svc/bar$"
                           }
                         }
                       }
@@ -90,109 +90,109 @@
               }
             },
             {
-              "andIds":  {
-                "ids":  [
+              "andIds": {
+                "ids": [
                   {
-                    "authenticated":  {
-                      "principalName":  {
-                        "safeRegex":  {
-                          "googleRe2":  {},
-                          "regex":  "^spiffe://test.consul/ns/[^/]+/dc/[^/]+/svc/[^/]+$"
+                    "authenticated": {
+                      "principalName": {
+                        "safeRegex": {
+                          "googleRe2": {},
+                          "regex": "^spiffe://test.consul/ns/[^/]+/dc/[^/]+/svc/[^/]+$"
                         }
                       }
                     }
                   },
                   {
-                    "notId":  {
-                      "authenticated":  {
-                        "principalName":  {
-                          "safeRegex":  {
-                            "googleRe2":  {},
-                            "regex":  "^spiffe://test.consul/ns/two/dc/[^/]+/svc/web$"
+                    "notId": {
+                      "authenticated": {
+                        "principalName": {
+                          "safeRegex": {
+                            "googleRe2": {},
+                            "regex": "^spiffe://test.consul/ns/two/dc/[^/]+/svc/web$"
                           }
                         }
                       }
                     }
                   },
                   {
-                    "notId":  {
-                      "authenticated":  {
-                        "principalName":  {
-                          "safeRegex":  {
-                            "googleRe2":  {},
-                            "regex":  "^spiffe://test.consul/ns/two/dc/[^/]+/svc/unsafe$"
+                    "notId": {
+                      "authenticated": {
+                        "principalName": {
+                          "safeRegex": {
+                            "googleRe2": {},
+                            "regex": "^spiffe://test.consul/ns/two/dc/[^/]+/svc/unsafe$"
                           }
                         }
                       }
                     }
                   },
                   {
-                    "notId":  {
-                      "authenticated":  {
-                        "principalName":  {
-                          "safeRegex":  {
-                            "googleRe2":  {},
-                            "regex":  "^spiffe://test.consul/ns/two/dc/[^/]+/svc/cron$"
+                    "notId": {
+                      "authenticated": {
+                        "principalName": {
+                          "safeRegex": {
+                            "googleRe2": {},
+                            "regex": "^spiffe://test.consul/ns/two/dc/[^/]+/svc/cron$"
                           }
                         }
                       }
                     }
                   },
                   {
-                    "notId":  {
-                      "authenticated":  {
-                        "principalName":  {
-                          "safeRegex":  {
-                            "googleRe2":  {},
-                            "regex":  "^spiffe://test.consul/ns/one/dc/[^/]+/svc/web$"
+                    "notId": {
+                      "authenticated": {
+                        "principalName": {
+                          "safeRegex": {
+                            "googleRe2": {},
+                            "regex": "^spiffe://test.consul/ns/one/dc/[^/]+/svc/web$"
                           }
                         }
                       }
                     }
                   },
                   {
-                    "notId":  {
-                      "authenticated":  {
-                        "principalName":  {
-                          "safeRegex":  {
-                            "googleRe2":  {},
-                            "regex":  "^spiffe://test.consul/ns/one/dc/[^/]+/svc/unsafe$"
+                    "notId": {
+                      "authenticated": {
+                        "principalName": {
+                          "safeRegex": {
+                            "googleRe2": {},
+                            "regex": "^spiffe://test.consul/ns/one/dc/[^/]+/svc/unsafe$"
                           }
                         }
                       }
                     }
                   },
                   {
-                    "notId":  {
-                      "authenticated":  {
-                        "principalName":  {
-                          "safeRegex":  {
-                            "googleRe2":  {},
-                            "regex":  "^spiffe://test.consul/ns/one/dc/[^/]+/svc/cron$"
+                    "notId": {
+                      "authenticated": {
+                        "principalName": {
+                          "safeRegex": {
+                            "googleRe2": {},
+                            "regex": "^spiffe://test.consul/ns/one/dc/[^/]+/svc/cron$"
                           }
                         }
                       }
                     }
                   },
                   {
-                    "notId":  {
-                      "authenticated":  {
-                        "principalName":  {
-                          "safeRegex":  {
-                            "googleRe2":  {},
-                            "regex":  "^spiffe://test.consul/ns/wild-b/dc/[^/]+/svc/[^/]+$"
+                    "notId": {
+                      "authenticated": {
+                        "principalName": {
+                          "safeRegex": {
+                            "googleRe2": {},
+                            "regex": "^spiffe://test.consul/ns/wild-b/dc/[^/]+/svc/[^/]+$"
                           }
                         }
                       }
                     }
                   },
                   {
-                    "notId":  {
-                      "authenticated":  {
-                        "principalName":  {
-                          "safeRegex":  {
-                            "googleRe2":  {},
-                            "regex":  "^spiffe://test.consul/ns/wild-a/dc/[^/]+/svc/[^/]+$"
+                    "notId": {
+                      "authenticated": {
+                        "principalName": {
+                          "safeRegex": {
+                            "googleRe2": {},
+                            "regex": "^spiffe://test.consul/ns/wild-a/dc/[^/]+/svc/[^/]+$"
                           }
                         }
                       }
@@ -205,6 +205,6 @@
         }
       }
     },
-    "statPrefix":  "connect_authz"
+    "statPrefix": "connect_authz"
   }
 }

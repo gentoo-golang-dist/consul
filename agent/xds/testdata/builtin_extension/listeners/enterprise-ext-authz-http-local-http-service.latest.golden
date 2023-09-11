@@ -1,9 +1,8 @@
 {
-  "versionInfo": "00000001",
+  "nonce": "00000001",
   "resources": [
     {
       "@type": "type.googleapis.com/envoy.config.listener.v3.Listener",
-      "name": "public_listener:0.0.0.0:9999",
       "address": {
         "socketAddress": {
           "address": "0.0.0.0",
@@ -17,28 +16,7 @@
               "name": "envoy.filters.network.http_connection_manager",
               "typedConfig": {
                 "@type": "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager",
-                "statPrefix": "public_listener",
-                "routeConfig": {
-                  "name": "public_listener",
-                  "virtualHosts": [
-                    {
-                      "name": "public_listener",
-                      "domains": [
-                        "*"
-                      ],
-                      "routes": [
-                        {
-                          "match": {
-                            "prefix": "/"
-                          },
-                          "route": {
-                            "cluster": "local_app"
-                          }
-                        }
-                      ]
-                    }
-                  ]
-                },
+                "forwardClientCertDetails": "APPEND_FORWARD",
                 "httpFilters": [
                   {
                     "name": "envoy.filters.http.rbac",
@@ -55,8 +33,8 @@
                         {
                           "header": "x-forwarded-client-cert",
                           "onHeaderPresent": {
-                            "metadataNamespace": "consul",
                             "key": "trust-domain",
+                            "metadataNamespace": "consul",
                             "regexValueRewrite": {
                               "pattern": {
                                 "googleRe2": {},
@@ -69,8 +47,8 @@
                         {
                           "header": "x-forwarded-client-cert",
                           "onHeaderPresent": {
-                            "metadataNamespace": "consul",
                             "key": "partition",
+                            "metadataNamespace": "consul",
                             "regexValueRewrite": {
                               "pattern": {
                                 "googleRe2": {},
@@ -83,8 +61,8 @@
                         {
                           "header": "x-forwarded-client-cert",
                           "onHeaderPresent": {
-                            "metadataNamespace": "consul",
                             "key": "namespace",
+                            "metadataNamespace": "consul",
                             "regexValueRewrite": {
                               "pattern": {
                                 "googleRe2": {},
@@ -97,8 +75,8 @@
                         {
                           "header": "x-forwarded-client-cert",
                           "onHeaderPresent": {
-                            "metadataNamespace": "consul",
                             "key": "datacenter",
+                            "metadataNamespace": "consul",
                             "regexValueRewrite": {
                               "pattern": {
                                 "googleRe2": {},
@@ -111,8 +89,8 @@
                         {
                           "header": "x-forwarded-client-cert",
                           "onHeaderPresent": {
-                            "metadataNamespace": "consul",
                             "key": "service",
+                            "metadataNamespace": "consul",
                             "regexValueRewrite": {
                               "pattern": {
                                 "googleRe2": {},
@@ -129,18 +107,18 @@
                     "name": "envoy.filters.http.ext_authz",
                     "typedConfig": {
                       "@type": "type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthz",
+                      "failureModeAllow": true,
                       "httpService": {
                         "serverUri": {
-                          "uri": "local_ext_authz",
-                          "cluster": "local_ext_authz"
+                          "cluster": "local_ext_authz",
+                          "uri": "local_ext_authz"
                         }
                       },
-                      "transportApiVersion": "V3",
-                      "failureModeAllow": true,
                       "metadataContextNamespaces": [
                         "consul"
                       ],
-                      "statPrefix": "response"
+                      "statPrefix": "response",
+                      "transportApiVersion": "V3"
                     }
                   },
                   {
@@ -150,16 +128,37 @@
                     }
                   }
                 ],
-                "tracing": {
-                  "randomSampling": {}
+                "routeConfig": {
+                  "name": "public_listener",
+                  "virtualHosts": [
+                    {
+                      "domains": [
+                        "*"
+                      ],
+                      "name": "public_listener",
+                      "routes": [
+                        {
+                          "match": {
+                            "prefix": "/"
+                          },
+                          "route": {
+                            "cluster": "local_app"
+                          }
+                        }
+                      ]
+                    }
+                  ]
                 },
-                "forwardClientCertDetails": "APPEND_FORWARD",
                 "setCurrentClientCertDetails": {
-                  "subject": true,
                   "cert": true,
                   "chain": true,
                   "dns": true,
+                  "subject": true,
                   "uri": true
+                },
+                "statPrefix": "public_listener",
+                "tracing": {
+                  "randomSampling": {}
                 },
                 "upgradeConfigs": [
                   {
@@ -174,7 +173,9 @@
             "typedConfig": {
               "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext",
               "commonTlsContext": {
-                "tlsParams": {},
+                "alpnProtocols": [
+                  "http/1.1"
+                ],
                 "tlsCertificates": [
                   {
                     "certificateChain": {
@@ -185,25 +186,23 @@
                     }
                   }
                 ],
+                "tlsParams": {},
                 "validationContext": {
                   "trustedCa": {
                     "inlineString": "-----BEGIN CERTIFICATE-----\nMIICXDCCAgKgAwIBAgIICpZq70Z9LyUwCgYIKoZIzj0EAwIwFDESMBAGA1UEAxMJ\nVGVzdCBDQSAyMB4XDTE5MDMyMjEzNTgyNloXDTI5MDMyMjEzNTgyNlowFDESMBAG\nA1UEAxMJVGVzdCBDQSAyMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEIhywH1gx\nAsMwuF3ukAI5YL2jFxH6Usnma1HFSfVyxbXX1/uoZEYrj8yCAtdU2yoHETyd+Zx2\nThhRLP79pYegCaOCATwwggE4MA4GA1UdDwEB/wQEAwIBhjAPBgNVHRMBAf8EBTAD\nAQH/MGgGA1UdDgRhBF9kMToxMToxMTphYzoyYTpiYTo5NzpiMjozZjphYzo3Yjpi\nZDpkYTpiZTpiMTo4YTpmYzo5YTpiYTpiNTpiYzo4MzplNzo1ZTo0MTo2ZjpmMjo3\nMzo5NTo1ODowYzpkYjBqBgNVHSMEYzBhgF9kMToxMToxMTphYzoyYTpiYTo5Nzpi\nMjozZjphYzo3YjpiZDpkYTpiZTpiMTo4YTpmYzo5YTpiYTpiNTpiYzo4MzplNzo1\nZTo0MTo2ZjpmMjo3Mzo5NTo1ODowYzpkYjA/BgNVHREEODA2hjRzcGlmZmU6Ly8x\nMTExMTExMS0yMjIyLTMzMzMtNDQ0NC01NTU1NTU1NTU1NTUuY29uc3VsMAoGCCqG\nSM49BAMCA0gAMEUCICOY0i246rQHJt8o8Oya0D5PLL1FnmsQmQqIGCi31RwnAiEA\noR5f6Ku+cig2Il8T8LJujOp2/2A72QcHZA57B13y+8o=\n-----END CERTIFICATE-----\n"
                   }
-                },
-                "alpnProtocols": [
-                  "http/1.1"
-                ]
+                }
               },
               "requireClientCertificate": true
             }
           }
         }
       ],
+      "name": "public_listener:0.0.0.0:9999",
       "trafficDirection": "INBOUND"
     },
     {
       "@type": "type.googleapis.com/envoy.config.listener.v3.Listener",
-      "name": "zap/foo/cache:127.0.0.1:8181",
       "address": {
         "socketAddress": {
           "address": "127.0.0.1",
@@ -217,18 +216,18 @@
               "name": "envoy.filters.network.tcp_proxy",
               "typedConfig": {
                 "@type": "type.googleapis.com/envoy.extensions.filters.network.tcp_proxy.v3.TcpProxy",
-                "statPrefix": "upstream.cache.foo.zap.dc1",
-                "cluster": "cache.foo.zap.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul"
+                "cluster": "cache.foo.zap.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
+                "statPrefix": "upstream.cache.foo.zap.dc1"
               }
             }
           ]
         }
       ],
+      "name": "zap/foo/cache:127.0.0.1:8181",
       "trafficDirection": "OUTBOUND"
     },
     {
       "@type": "type.googleapis.com/envoy.config.listener.v3.Listener",
-      "name": "zip/bar/db:127.0.0.1:9191",
       "address": {
         "socketAddress": {
           "address": "127.0.0.1",
@@ -242,16 +241,17 @@
               "name": "envoy.filters.network.tcp_proxy",
               "typedConfig": {
                 "@type": "type.googleapis.com/envoy.extensions.filters.network.tcp_proxy.v3.TcpProxy",
-                "statPrefix": "upstream.db.bar.zip.dc1",
-                "cluster": "db.bar.zip.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul"
+                "cluster": "db.bar.zip.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
+                "statPrefix": "upstream.db.bar.zip.dc1"
               }
             }
           ]
         }
       ],
+      "name": "zip/bar/db:127.0.0.1:9191",
       "trafficDirection": "OUTBOUND"
     }
   ],
   "typeUrl": "type.googleapis.com/envoy.config.listener.v3.Listener",
-  "nonce": "00000001"
+  "versionInfo": "00000001"
 }

@@ -1,11 +1,11 @@
 {
-  "versionInfo": "00000001",
+  "nonce": "00000001",
   "resources": [
     {
       "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster",
-      "name": "api.api-ns.dc1.internal.11111111-2222-3333-4444-555555555555.consul",
-      "type": "LOGICAL_DNS",
       "connectTimeout": "5s",
+      "dnsLookupFamily": "V4_ONLY",
+      "dnsRefreshRate": "10s",
       "loadAssignment": {
         "clusterName": "api.api-ns.dc1.internal.11111111-2222-3333-4444-555555555555.consul",
         "endpoints": [
@@ -27,19 +27,13 @@
           }
         ]
       },
-      "dnsRefreshRate": "10s",
-      "dnsLookupFamily": "V4_ONLY",
-      "outlierDetection": {
-
-      },
+      "name": "api.api-ns.dc1.internal.11111111-2222-3333-4444-555555555555.consul",
+      "outlierDetection": {},
       "transportSocket": {
         "name": "tls",
         "typedConfig": {
           "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext",
           "commonTlsContext": {
-            "tlsParams": {
-
-            },
             "tlsCertificates": [
               {
                 "certificateChain": {
@@ -50,6 +44,7 @@
                 }
               }
             ],
+            "tlsParams": {},
             "validationContext": {
               "trustedCa": {
                 "filename": "ca.cert.pem"
@@ -57,13 +52,14 @@
             }
           }
         }
-      }
+      },
+      "type": "LOGICAL_DNS"
     },
     {
       "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster",
-      "name": "cache.default.dc1.internal.11111111-2222-3333-4444-555555555555.consul",
-      "type": "LOGICAL_DNS",
       "connectTimeout": "5s",
+      "dnsLookupFamily": "V4_ONLY",
+      "dnsRefreshRate": "10s",
       "loadAssignment": {
         "clusterName": "cache.default.dc1.internal.11111111-2222-3333-4444-555555555555.consul",
         "endpoints": [
@@ -85,17 +81,15 @@
           }
         ]
       },
-      "dnsRefreshRate": "10s",
-      "dnsLookupFamily": "V4_ONLY",
-      "outlierDetection": {
-
-      }
+      "name": "cache.default.dc1.internal.11111111-2222-3333-4444-555555555555.consul",
+      "outlierDetection": {},
+      "type": "LOGICAL_DNS"
     },
     {
       "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster",
-      "name": "db.default.db-part.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
-      "type": "LOGICAL_DNS",
       "connectTimeout": "5s",
+      "dnsLookupFamily": "V4_ONLY",
+      "dnsRefreshRate": "10s",
       "loadAssignment": {
         "clusterName": "db.default.db-part.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
         "endpoints": [
@@ -117,17 +111,14 @@
           }
         ]
       },
-      "dnsRefreshRate": "10s",
-      "dnsLookupFamily": "V4_ONLY",
-      "outlierDetection": {
-
-      }
+      "name": "db.default.db-part.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
+      "outlierDetection": {},
+      "type": "LOGICAL_DNS"
     },
     {
       "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster",
-      "name": "web.web-ns.web-part.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
-      "type": "LOGICAL_DNS",
       "connectTimeout": "5s",
+      "dnsLookupFamily": "V4_ONLY",
       "loadAssignment": {
         "clusterName": "web.web-ns.web-part.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
         "endpoints": [
@@ -147,7 +138,14 @@
           }
         ]
       },
-      "dnsLookupFamily": "V4_ONLY",
+      "metadata": {
+        "filterMetadata": {
+          "com.amazonaws.lambda": {
+            "egress_gateway": true
+          }
+        }
+      },
+      "name": "web.web-ns.web-part.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
       "transportSocket": {
         "name": "tls",
         "typedConfig": {
@@ -155,15 +153,9 @@
           "sni": "*.amazonaws.com"
         }
       },
-      "metadata": {
-        "filterMetadata": {
-          "com.amazonaws.lambda": {
-              "egress_gateway": true
-            }
-        }
-      }
+      "type": "LOGICAL_DNS"
     }
   ],
   "typeUrl": "type.googleapis.com/envoy.config.cluster.v3.Cluster",
-  "nonce": "00000001"
+  "versionInfo": "00000001"
 }

@@ -1,46 +1,46 @@
 {
-  "name":  "envoy.filters.network.rbac",
-  "typedConfig":  {
-    "@type":  "type.googleapis.com/envoy.extensions.filters.network.rbac.v3.RBAC",
-    "rules":  {
-      "policies":  {
-        "consul-intentions-layer4":  {
-          "permissions":  [
+  "name": "envoy.filters.network.rbac",
+  "typedConfig": {
+    "@type": "type.googleapis.com/envoy.extensions.filters.network.rbac.v3.RBAC",
+    "rules": {
+      "policies": {
+        "consul-intentions-layer4": {
+          "permissions": [
             {
-              "any":  true
+              "any": true
             }
           ],
-          "principals":  [
+          "principals": [
             {
-              "authenticated":  {
-                "principalName":  {
-                  "safeRegex":  {
-                    "googleRe2":  {},
-                    "regex":  "^spiffe://peer1.domain/ap/peer1ap/ns/foo/dc/[^/]+/svc/[^/]+$"
+              "authenticated": {
+                "principalName": {
+                  "safeRegex": {
+                    "googleRe2": {},
+                    "regex": "^spiffe://peer1.domain/ap/peer1ap/ns/foo/dc/[^/]+/svc/[^/]+$"
                   }
                 }
               }
             },
             {
-              "andIds":  {
-                "ids":  [
+              "andIds": {
+                "ids": [
                   {
-                    "authenticated":  {
-                      "principalName":  {
-                        "safeRegex":  {
-                          "googleRe2":  {},
-                          "regex":  "^spiffe://peer1.domain/ap/peer1ap/ns/[^/]+/dc/[^/]+/svc/[^/]+$"
+                    "authenticated": {
+                      "principalName": {
+                        "safeRegex": {
+                          "googleRe2": {},
+                          "regex": "^spiffe://peer1.domain/ap/peer1ap/ns/[^/]+/dc/[^/]+/svc/[^/]+$"
                         }
                       }
                     }
                   },
                   {
-                    "notId":  {
-                      "authenticated":  {
-                        "principalName":  {
-                          "safeRegex":  {
-                            "googleRe2":  {},
-                            "regex":  "^spiffe://peer1.domain/ap/peer1ap/ns/foo/dc/[^/]+/svc/[^/]+$"
+                    "notId": {
+                      "authenticated": {
+                        "principalName": {
+                          "safeRegex": {
+                            "googleRe2": {},
+                            "regex": "^spiffe://peer1.domain/ap/peer1ap/ns/foo/dc/[^/]+/svc/[^/]+$"
                           }
                         }
                       }
@@ -50,11 +50,11 @@
               }
             },
             {
-              "authenticated":  {
-                "principalName":  {
-                  "safeRegex":  {
-                    "googleRe2":  {},
-                    "regex":  "^spiffe://peer2.domain/ap/peer2ap/ns/[^/]+/dc/[^/]+/svc/[^/]+$"
+              "authenticated": {
+                "principalName": {
+                  "safeRegex": {
+                    "googleRe2": {},
+                    "regex": "^spiffe://peer2.domain/ap/peer2ap/ns/[^/]+/dc/[^/]+/svc/[^/]+$"
                   }
                 }
               }
@@ -63,6 +63,6 @@
         }
       }
     },
-    "statPrefix":  "connect_authz"
+    "statPrefix": "connect_authz"
   }
 }
