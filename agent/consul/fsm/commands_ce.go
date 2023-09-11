@@ -240,7 +240,7 @@ func (c *FSM) applyKVSOperation(buf []byte, index uint64) interface{} {
 
 func (c *FSM) applySessionOperation(buf []byte, index uint64) interface{} {
 	var req structs.SessionRequest
-	if err := structs.Decode(buf, &req); err != nil {
+	if err := decodeSessionRequest(buf, &req); err != nil {
 		panic(fmt.Errorf("failed to decode request: %v", err))
 	}
 	defer metrics.MeasureSinceWithLabels([]string{"fsm", "session"}, time.Now(),
@@ -299,7 +299,7 @@ func (c *FSM) applyCoordinateBatchUpdate(buf []byte, index uint64) interface{} {
 // state store.
 func (c *FSM) applyPreparedQueryOperation(buf []byte, index uint64) interface{} {
 	var req structs.PreparedQueryRequest
-	if err := structs.Decode(buf, &req); err != nil {
+	if err := decodePreparedQueryRequest(buf, &req); err != nil {
 		panic(fmt.Errorf("failed to decode request: %v", err))
 	}
 
@@ -318,7 +318,7 @@ func (c *FSM) applyPreparedQueryOperation(buf []byte, index uint64) interface{} 
 
 func (c *FSM) applyTxn(buf []byte, index uint64) interface{} {
 	var req structs.TxnRequest
-	if err := structs.Decode(buf, &req); err != nil {
+	if err := decodeTxnRequest(buf, &req); err != nil {
 		panic(fmt.Errorf("failed to decode request: %v", err))
 	}
 	defer metrics.MeasureSince([]string{"fsm", "txn"}, time.Now())
@@ -594,7 +594,7 @@ func (c *FSM) applyConfigEntryOperation(buf []byte, index uint64) interface{} {
 
 func (c *FSM) applyACLRoleSetOperation(buf []byte, index uint64) interface{} {
 	var req structs.ACLRoleBatchSetRequest
-	if err := structs.Decode(buf, &req); err != nil {
+	if err := decodeACLRoleBatchSetRequest(buf, &req); err != nil {
 		panic(fmt.Errorf("failed to decode request: %v", err))
 	}
 	defer metrics.MeasureSinceWithLabels([]string{"fsm", "acl", "role"}, time.Now(),
@@ -616,7 +616,7 @@ func (c *FSM) applyACLRoleDeleteOperation(buf []byte, index uint64) interface{} 
 
 func (c *FSM) applyACLBindingRuleSetOperation(buf []byte, index uint64) interface{} {
 	var req structs.ACLBindingRuleBatchSetRequest
-	if err := structs.Decode(buf, &req); err != nil {
+	if err := decodeACLBindingRuleBatchSetRequest(buf, &req); err != nil {
 		panic(fmt.Errorf("failed to decode request: %v", err))
 	}
 	defer metrics.MeasureSinceWithLabels([]string{"fsm", "acl", "bindingrule"}, time.Now(),
@@ -638,7 +638,7 @@ func (c *FSM) applyACLBindingRuleDeleteOperation(buf []byte, index uint64) inter
 
 func (c *FSM) applyACLAuthMethodSetOperation(buf []byte, index uint64) interface{} {
 	var req structs.ACLAuthMethodBatchSetRequest
-	if err := structs.Decode(buf, &req); err != nil {
+	if err := decodeACLAuthMethodBatchSetRequest(buf, &req); err != nil {
 		panic(fmt.Errorf("failed to decode request: %v", err))
 	}
 	defer metrics.MeasureSinceWithLabels([]string{"fsm", "acl", "authmethod"}, time.Now(),
@@ -790,7 +790,7 @@ func (f *FSM) applyResourceOperation(buf []byte, idx uint64) any {
 
 func (c *FSM) applyManualVirtualIPs(buf []byte, index uint64) interface{} {
 	var req state.ServiceVirtualIP
-	if err := structs.Decode(buf, &req); err != nil {
+	if err := decodeServiceVirtualIP(buf, &req); err != nil {
 		panic(fmt.Errorf("failed to decode request: %v", err))
 	}
 
