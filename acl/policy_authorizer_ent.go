@@ -352,6 +352,98 @@ func (n *namespaceAuthorizer) EventWrite(name string, ctx *AuthorizerContext) En
 	return Default
 }
 
+// IdentityRead checks for permission to read a given workload identity.
+func (n *namespaceAuthorizer) IdentityRead(name string, ctx *AuthorizerContext) EnforcementDecision {
+	exactAuthz, prefixAuthz := n.getAuthorizersForNamespace(n.targetNamespace(ctx))
+	if exactAuthz != nil {
+		if decision := exactAuthz.IdentityRead(name, ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.IdentityRead(name, ctx); decision != Default {
+			return decision
+		}
+	}
+	return Default
+}
+
+// IdentityReadAllInAnyNamespace will check whether all workload identities can be read in
+// any namespace of this partition or partition_prefix authorizer.
+//
+// We will return Allow upon encountering a namespace or namespace_prefix rule containing
+// `identity_prefix "" { policy = "<read | write>" }`.
+func (n *namespaceAuthorizer) IdentityReadAllInAnyNamespace(ctx *AuthorizerContext) EnforcementDecision {
+	return n.anyAllowed(func(authz *policyAuthorizer) EnforcementDecision {
+		return authz.IdentityReadAll(ctx)
+	})
+}
+
+// IdentityReadAll checks for permission to read all workload identities.
+func (n *namespaceAuthorizer) IdentityReadAll(ctx *AuthorizerContext) EnforcementDecision {
+	ns := n.targetNamespace(ctx)
+
+	if ns == n.config.GetWildcardNamespaceName() {
+		return n.allAllowed(func(authz *policyAuthorizer) EnforcementDecision {
+			return authz.IdentityReadAll(ctx)
+		})
+	}
+
+	exactAuthz, prefixAuthz := n.getAuthorizersForNamespace(ns)
+	if exactAuthz != nil {
+		if decision := exactAuthz.IdentityReadAll(ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.IdentityReadAll(ctx); decision != Default {
+			return decision
+		}
+	}
+	return Default
+}
+
+// IdentityWrite checks for permission to create or update a given
+// workload identity.
+func (n *namespaceAuthorizer) IdentityWrite(name string, ctx *AuthorizerContext) EnforcementDecision {
+	exactAuthz, prefixAuthz := n.getAuthorizersForNamespace(n.targetNamespace(ctx))
+	if exactAuthz != nil {
+		if decision := exactAuthz.IdentityWrite(name, ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.IdentityWrite(name, ctx); decision != Default {
+			return decision
+		}
+	}
+	return Default
+}
+
+// IdentityWriteAny checks for write permission on any workload identity.
+func (n *namespaceAuthorizer) IdentityWriteAny(ctx *AuthorizerContext) EnforcementDecision {
+	ns := n.targetNamespace(ctx)
+
+	if ns == n.config.GetWildcardNamespaceName() {
+		return n.anyAllowed(func(authz *policyAuthorizer) EnforcementDecision {
+			return authz.IdentityWriteAny(ctx)
+		})
+	}
+
+	exactAuthz, prefixAuthz := n.getAuthorizersForNamespace(ns)
+	if exactAuthz != nil {
+		if decision := exactAuthz.IdentityWriteAny(ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.IdentityWriteAny(ctx); decision != Default {
+			return decision
+		}
+	}
+	return Default
+}
+
 // IntentionDefaultAllow determines the default authorized behavior
 // when no intentions match a Connect request.
 func (n *namespaceAuthorizer) IntentionDefaultAllow(ctx *AuthorizerContext) EnforcementDecision {
@@ -1119,6 +1211,104 @@ func (p *partitionAuthorizer) EventWrite(name string, ctx *AuthorizerContext) En
 	return Default
 }
 
+// IdentityRead checks for permission to read a given workload identity.
+func (p *partitionAuthorizer) IdentityRead(name string, ctx *AuthorizerContext) EnforcementDecision {
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
+	if exactAuthz != nil {
+		if decision := exactAuthz.IdentityRead(name, ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.IdentityRead(name, ctx); decision != Default {
+			return decision
+		}
+	}
+	return Default
+}
+
+// IdentityReadAllInAnyNamespaceOfPartition will check whether all workload identities
+// can be read in any namespace of the partition specified in the authorizer context.
+func (p *partitionAuthorizer) IdentityReadAllInAnyNamespaceOfPartition(ctx *AuthorizerContext) EnforcementDecision {
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
+	if exactAuthz != nil {
+		if decision := exactAuthz.IdentityReadAllInAnyNamespace(ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.IdentityReadAllInAnyNamespace(ctx); decision != Default {
+			return decision
+		}
+	}
+	return Default
+}
+
+// IdentityReadAll checks for permission to read all workload identities.
+func (p *partitionAuthorizer) IdentityReadAll(ctx *AuthorizerContext) EnforcementDecision {
+	partition := p.targetPartition(ctx)
+
+	if partition == p.config.GetWildcardPartitionName() {
+		return p.allAllowed(func(authz *namespaceAuthorizer) EnforcementDecision {
+			return authz.IdentityReadAll(ctx)
+		})
+	}
+
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
+	if exactAuthz != nil {
+		if decision := exactAuthz.IdentityReadAll(ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.IdentityReadAll(ctx); decision != Default {
+			return decision
+		}
+	}
+	return Default
+}
+
+// IdentityWrite checks for permission to create or update a given
+// workload identity.
+func (p *partitionAuthorizer) IdentityWrite(name string, ctx *AuthorizerContext) EnforcementDecision {
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
+	if exactAuthz != nil {
+		if decision := exactAuthz.IdentityWrite(name, ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.IdentityWrite(name, ctx); decision != Default {
+			return decision
+		}
+	}
+	return Default
+}
+
+// IdentityWriteAny checks for write permission on any workload identity.
+func (p *partitionAuthorizer) IdentityWriteAny(ctx *AuthorizerContext) EnforcementDecision {
+	partition := p.targetPartition(ctx)
+
+	if partition == p.config.GetWildcardPartitionName() {
+		return p.anyAllowed(func(authz *namespaceAuthorizer) EnforcementDecision {
+			return authz.IdentityWriteAny(ctx)
+		})
+	}
+
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(partition)
+	if exactAuthz != nil {
+		if decision := exactAuthz.IdentityWriteAny(ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.IdentityWriteAny(ctx); decision != Default {
+			return decision
+		}
+	}
+	return Default
+}
+
 // IntentionDefaultAllow determines the default authorized behavior
 // when no intentions match a Connect request.
 func (p *partitionAuthorizer) IntentionDefaultAllow(ctx *AuthorizerContext) EnforcementDecision {
@@ -1719,6 +1909,29 @@ func (p *partitionAuthorizer) ServiceWrite(name string, ctx *AuthorizerContext) 
 	return Default
 }
 
+func (p *partitionAuthorizer) ServiceWriteAny(ctx *AuthorizerContext) EnforcementDecision {
+	partition := p.targetPartition(ctx)
+
+	if partition == p.config.GetWildcardPartitionName() {
+		return p.anyAllowed(func(authz *namespaceAuthorizer) EnforcementDecision {
+			return authz.ServiceWriteAny(ctx)
+		})
+	}
+
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(partition)
+	if exactAuthz != nil {
+		if decision := exactAuthz.ServiceWriteAny(ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.ServiceWriteAny(ctx); decision != Default {
+			return decision
+		}
+	}
+	return Default
+}
+
 // SessionRead checks for permission to read sessions for a given node.
 func (p *partitionAuthorizer) SessionRead(node string, ctx *AuthorizerContext) EnforcementDecision {
 	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
@@ -1796,29 +2009,6 @@ func (p *partitionAuthorizer) NamespaceWrite(ns string, ctx *AuthorizerContext) 
 	}
 
 	return p.OperatorWrite(ctx)
-}
-
-func (p *partitionAuthorizer) ServiceWriteAny(ctx *AuthorizerContext) EnforcementDecision {
-	partition := p.targetPartition(ctx)
-
-	if partition == p.config.GetWildcardPartitionName() {
-		return p.anyAllowed(func(authz *namespaceAuthorizer) EnforcementDecision {
-			return authz.ServiceWriteAny(ctx)
-		})
-	}
-
-	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(partition)
-	if exactAuthz != nil {
-		if decision := exactAuthz.ServiceWriteAny(ctx); decision != Default {
-			return decision
-		}
-	}
-	if prefixAuthz != nil {
-		if decision := prefixAuthz.ServiceWriteAny(ctx); decision != Default {
-			return decision
-		}
-	}
-	return Default
 }
 
 func (p *partitionAuthorizer) ToAllowAuthorizer() AllowAuthorizer {

@@ -35,6 +35,16 @@ const allTheRules = `
 	node_prefix "" {
 		policy = "read"
 	}
+
+	identity "foo" {
+		policy = "write"
+		intentions = "write"
+	}
+	
+	identity_prefix "" {
+		policy = "read"
+		intentions = "deny"
+	}
 	
 	service "foo" {
 		policy = "write"
@@ -97,6 +107,16 @@ const allTheRules = `
 			policy = "deny"
 		}
 		
+		identity "baz" {
+			policy = "write"
+			intentions = "write"
+		}
+		
+		identity_prefix "" {
+			policy = "read"
+			intentions = "deny"
+		}
+
 		service "baz" {
 			policy = "write"
 			intentions = "write"
@@ -142,7 +162,17 @@ const allTheRules = `
 		node_prefix "" {
 			policy = "deny"
 		}
+
+		identity "baz" {
+			policy = "write"
+			intentions = "write"
+		}
 		
+		identity_prefix "" {
+			policy = "read"
+			intentions = "deny"
+		}
+
 		service "baz" {
 			policy = "write"
 			intentions = "write"
@@ -187,6 +217,16 @@ const allTheRules = `
 
 		node_prefix "" {
 			policy = "deny"
+		}
+
+		identity "baz" {
+			policy = "write"
+			intentions = "write"
+		}
+
+		identity_prefix "" {
+			policy = "read"
+			intentions = "deny"
 		}
 
 		service "baz" {
@@ -234,6 +274,16 @@ const allTheRules = `
 				policy = "deny"
 			}
 
+			identity "baz" {
+				policy = "write"
+				intentions = "write"
+			}
+
+			identity_prefix "" {
+				policy = "read"
+				intentions = "deny"
+			}
+
 			service "baz" {
 				policy = "write"
 				intentions = "write"
@@ -278,6 +328,16 @@ const allTheRules = `
 
 			node_prefix "" {
 				policy = "deny"
+			}
+
+			identity "baz" {
+				policy = "write"
+				intentions = "write"
+			}
+
+			identity_prefix "" {
+				policy = "read"
+				intentions = "deny"
 			}
 
 			service "baz" {
@@ -327,6 +387,16 @@ const allTheRules = `
 			policy = "deny"
 		}
 
+		identity "baz" {
+			policy = "write"
+			intentions = "write"
+		}
+
+		identity_prefix "" {
+			policy = "read"
+			intentions = "deny"
+		}
+
 		service "baz" {
 			policy = "write"
 			intentions = "write"
@@ -370,6 +440,16 @@ const allTheRules = `
 
 			node_prefix "" {
 				policy = "deny"
+			}
+
+			identity "baz" {
+				policy = "write"
+				intentions = "write"
+			}
+
+			identity_prefix "" {
+				policy = "read"
+				intentions = "deny"
 			}
 
 			service "baz" {
@@ -416,6 +496,16 @@ const allTheRules = `
 
 			node_prefix "" {
 				policy = "deny"
+			}
+
+			identity "baz" {
+				policy = "write"
+				intentions = "write"
+			}
+
+			identity_prefix "" {
+				policy = "read"
+				intentions = "deny"
 			}
 
 			service "baz" {
@@ -484,6 +574,20 @@ var allTheRulesPolicy *Policy = &Policy{
 			{
 				Name:   "",
 				Policy: PolicyRead,
+			},
+		},
+		Identities: []*IdentityRule{
+			{
+				Name:       "foo",
+				Policy:     PolicyWrite,
+				Intentions: PolicyWrite,
+			},
+		},
+		IdentityPrefixes: []*IdentityRule{
+			{
+				Name:       "",
+				Policy:     PolicyRead,
+				Intentions: PolicyDeny,
 			},
 		},
 		Services: []*ServiceRule{
@@ -580,6 +684,20 @@ var allTheRulesPolicy *Policy = &Policy{
 							Policy: PolicyDeny,
 						},
 					},
+					Identities: []*IdentityRule{
+						{
+							Name:       "baz",
+							Policy:     PolicyWrite,
+							Intentions: PolicyWrite,
+						},
+					},
+					IdentityPrefixes: []*IdentityRule{
+						{
+							Name:       "",
+							Policy:     PolicyRead,
+							Intentions: PolicyDeny,
+						},
+					},
 					Services: []*ServiceRule{
 						{
 							Name:       "baz",
@@ -648,6 +766,20 @@ var allTheRulesPolicy *Policy = &Policy{
 						{
 							Name:   "",
 							Policy: PolicyDeny,
+						},
+					},
+					Identities: []*IdentityRule{
+						{
+							Name:       "baz",
+							Policy:     PolicyWrite,
+							Intentions: PolicyWrite,
+						},
+					},
+					IdentityPrefixes: []*IdentityRule{
+						{
+							Name:       "",
+							Policy:     PolicyRead,
+							Intentions: PolicyDeny,
 						},
 					},
 					Services: []*ServiceRule{
@@ -720,6 +852,20 @@ var allTheRulesPolicy *Policy = &Policy{
 							Policy: PolicyDeny,
 						},
 					},
+					Identities: []*IdentityRule{
+						{
+							Name:       "baz",
+							Policy:     PolicyWrite,
+							Intentions: PolicyWrite,
+						},
+					},
+					IdentityPrefixes: []*IdentityRule{
+						{
+							Name:       "",
+							Policy:     PolicyRead,
+							Intentions: PolicyDeny,
+						},
+					},
 					Services: []*ServiceRule{
 						{
 							Name:       "baz",
@@ -786,6 +932,20 @@ var allTheRulesPolicy *Policy = &Policy{
 								{
 									Name:   "",
 									Policy: PolicyDeny,
+								},
+							},
+							Identities: []*IdentityRule{
+								{
+									Name:       "baz",
+									Policy:     PolicyWrite,
+									Intentions: PolicyWrite,
+								},
+							},
+							IdentityPrefixes: []*IdentityRule{
+								{
+									Name:       "",
+									Policy:     PolicyRead,
+									Intentions: PolicyDeny,
 								},
 							},
 							Services: []*ServiceRule{
@@ -856,6 +1016,20 @@ var allTheRulesPolicy *Policy = &Policy{
 								{
 									Name:   "",
 									Policy: PolicyDeny,
+								},
+							},
+							Identities: []*IdentityRule{
+								{
+									Name:       "baz",
+									Policy:     PolicyWrite,
+									Intentions: PolicyWrite,
+								},
+							},
+							IdentityPrefixes: []*IdentityRule{
+								{
+									Name:       "",
+									Policy:     PolicyRead,
+									Intentions: PolicyDeny,
 								},
 							},
 							Services: []*ServiceRule{
@@ -930,6 +1104,20 @@ var allTheRulesPolicy *Policy = &Policy{
 							Policy: PolicyDeny,
 						},
 					},
+					Identities: []*IdentityRule{
+						{
+							Name:       "baz",
+							Policy:     PolicyWrite,
+							Intentions: PolicyWrite,
+						},
+					},
+					IdentityPrefixes: []*IdentityRule{
+						{
+							Name:       "",
+							Policy:     PolicyRead,
+							Intentions: PolicyDeny,
+						},
+					},
 					Services: []*ServiceRule{
 						{
 							Name:       "baz",
@@ -996,6 +1184,20 @@ var allTheRulesPolicy *Policy = &Policy{
 								{
 									Name:   "",
 									Policy: PolicyDeny,
+								},
+							},
+							Identities: []*IdentityRule{
+								{
+									Name:       "baz",
+									Policy:     PolicyWrite,
+									Intentions: PolicyWrite,
+								},
+							},
+							IdentityPrefixes: []*IdentityRule{
+								{
+									Name:       "",
+									Policy:     PolicyRead,
+									Intentions: PolicyDeny,
 								},
 							},
 							Services: []*ServiceRule{
@@ -1066,6 +1268,20 @@ var allTheRulesPolicy *Policy = &Policy{
 								{
 									Name:   "",
 									Policy: PolicyDeny,
+								},
+							},
+							Identities: []*IdentityRule{
+								{
+									Name:       "baz",
+									Policy:     PolicyWrite,
+									Intentions: PolicyWrite,
+								},
+							},
+							IdentityPrefixes: []*IdentityRule{
+								{
+									Name:       "",
+									Policy:     PolicyRead,
+									Intentions: PolicyDeny,
 								},
 							},
 							Services: []*ServiceRule{

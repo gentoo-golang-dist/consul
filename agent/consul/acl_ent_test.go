@@ -178,7 +178,6 @@ func TestACLResolver_Enterprise_LocalNamespaces(t *testing.T) {
 	delegate := &ACLResolverTestDelegate{
 		enabled:       true,
 		datacenter:    "dc1",
-		legacy:        false,
 		localTokens:   true,
 		localPolicies: true,
 		localRoles:    true,
@@ -197,7 +196,6 @@ func TestACLResolver_Enterprise_RemoteNamespaces(t *testing.T) {
 	delegate := &ACLResolverTestDelegate{
 		enabled:       true,
 		datacenter:    "dc1",
-		legacy:        false,
 		localTokens:   true,
 		localPolicies: true,
 		localRoles:    true,
@@ -681,7 +679,6 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		delegate := &ACLResolverTestDelegate{
 			enabled:       true,
 			datacenter:    "dc1",
-			legacy:        false,
 			localTokens:   true,
 			localPolicies: true,
 			localRoles:    true,
@@ -711,7 +708,6 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		delegate := &ACLResolverTestDelegate{
 			enabled:       true,
 			datacenter:    "dc1",
-			legacy:        false,
 			localTokens:   true,
 			localPolicies: true,
 			localRoles:    true,
@@ -740,7 +736,6 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		delegate := &ACLResolverTestDelegate{
 			enabled:       true,
 			datacenter:    "dc1",
-			legacy:        false,
 			localTokens:   true,
 			localPolicies: true,
 			localRoles:    true,
@@ -775,7 +770,6 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		delegate := &ACLResolverTestDelegate{
 			enabled:       true,
 			datacenter:    "dc1",
-			legacy:        false,
 			localTokens:   true,
 			localPolicies: true,
 			localRoles:    true,
@@ -810,7 +804,6 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		delegate := &ACLResolverTestDelegate{
 			enabled:       true,
 			datacenter:    "dc1",
-			legacy:        false,
 			localTokens:   true,
 			localPolicies: true,
 			localRoles:    true,
@@ -845,7 +838,6 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 		delegate := &ACLResolverTestDelegate{
 			enabled:       true,
 			datacenter:    "dc1",
-			legacy:        false,
 			localTokens:   true,
 			localPolicies: true,
 			localRoles:    true,
@@ -1604,7 +1596,6 @@ func TestStructsCreateACLAuthorizationResponses(t *testing.T) {
 	delegate := &ACLResolverTestDelegate{
 		enabled:       true,
 		datacenter:    "dc1",
-		legacy:        false,
 		localTokens:   true,
 		localPolicies: true,
 		localRoles:    true,
@@ -1718,6 +1709,7 @@ func newACLAuthorizationRequests(t *testing.T, readAccess bool) []structs.ACLAut
 		newReq(t, "acl:default/default/:"+accessLevel),
 		newReq(t, "agent:default/default/:"+accessLevel),
 		newReq(t, "event:default/default/:"+accessLevel),
+		newReq(t, "identity:default/default/:"+accessLevel),
 		newReq(t, "intention:default/default/:"+accessLevel),
 		newReq(t, "key:default/default/:"+accessLevel),
 		newReq(t, "keyring:default/default/:"+accessLevel),
@@ -1732,6 +1724,7 @@ func newACLAuthorizationRequests(t *testing.T, readAccess bool) []structs.ACLAut
 		newReq(t, "acl:default/foo/:"+accessLevel),
 		newReq(t, "agent:default/foo/:"+accessLevel),
 		newReq(t, "event:default/foo/:"+accessLevel),
+		newReq(t, "identity:default/foo/:"+accessLevel),
 		newReq(t, "intention:default/foo/:"+accessLevel),
 		newReq(t, "key:default/foo/:"+accessLevel),
 		newReq(t, "keyring:default/foo/:"+accessLevel),
@@ -1746,6 +1739,7 @@ func newACLAuthorizationRequests(t *testing.T, readAccess bool) []structs.ACLAut
 		newReq(t, "acl:blah/default/:"+accessLevel),
 		newReq(t, "agent:blah/default/:"+accessLevel),
 		newReq(t, "event:blah/default/:"+accessLevel),
+		newReq(t, "identity:blah/default/:"+accessLevel),
 		newReq(t, "intention:blah/default/:"+accessLevel),
 		newReq(t, "key:blah/default/:"+accessLevel),
 		newReq(t, "keyring:blah/default/:"+accessLevel),
@@ -1760,6 +1754,7 @@ func newACLAuthorizationRequests(t *testing.T, readAccess bool) []structs.ACLAut
 		newReq(t, "acl:blah/foo/:"+accessLevel),
 		newReq(t, "agent:blah/foo/:"+accessLevel),
 		newReq(t, "event:blah/foo/:"+accessLevel),
+		newReq(t, "identity:blah/foo/:"+accessLevel),
 		newReq(t, "intention:blah/foo/:"+accessLevel),
 		newReq(t, "key:blah/foo/:"+accessLevel),
 		newReq(t, "keyring:blah/foo/:"+accessLevel),

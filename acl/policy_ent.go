@@ -297,6 +297,24 @@ func (p *PolicyRules) anyReadAccess() bool {
 		}
 	}
 
+	for _, rule := range p.Identities {
+		if rule.Policy == PolicyRead || rule.Policy == PolicyWrite {
+			return true
+		}
+		if rule.Intentions == PolicyRead || rule.Intentions == PolicyWrite {
+			return true
+		}
+	}
+
+	for _, rule := range p.IdentityPrefixes {
+		if rule.Policy == PolicyRead || rule.Policy == PolicyWrite {
+			return true
+		}
+		if rule.Intentions == PolicyRead || rule.Intentions == PolicyWrite {
+			return true
+		}
+	}
+
 	for _, rule := range p.Keys {
 		if rule.Policy == PolicyRead || rule.Policy == PolicyWrite || rule.Policy == PolicyList {
 			return true
