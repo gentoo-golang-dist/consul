@@ -13,7 +13,7 @@ import (
 )
 
 func init() {
-	registerPersister(persistEnt)
+	entPersister = persistEnt
 	registerRestorer(structs.AreaRequestType, restoreArea)
 	registerRestorer(structs.LicenseRequestType, restoreLicense)
 	registerRestorer(structs.NamespaceWriteRequestType, restoreNamespace)
