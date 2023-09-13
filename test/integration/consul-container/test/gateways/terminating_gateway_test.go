@@ -32,7 +32,7 @@ var requestRetryTimer = &retry.Timer{Timeout: 120 * time.Second, Wait: 500 * tim
 //   - Create a cluster (1 server and 1 client).
 //   - Create the external service static-server (a single container, no proxy).
 //   - Register an external node and the static-server on that node in Consul.
-//   - Create a terminating gateway config entry that includes an entry for  the "external" static-server.
+//   - Create a terminating gateway config entry that includes an entry for the "external" static-server.
 //   - Create the terminating gateway and register it with Consul.
 //   - Create a static-client proxy (no need for a service container).
 //   - Verify that the static-client can communicate with the static-server.
