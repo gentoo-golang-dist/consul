@@ -12,8 +12,6 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"github.com/hashicorp/raft"
-
 	"github.com/hashicorp/consul-net-rpc/go-msgpack/codec"
 
 	"github.com/hashicorp/consul/acl"
@@ -387,35 +385,10 @@ func testFSM_SnapshotRestore_Ent(t *testing.T, partitionsInsteadOfAreas bool) {
 	require.NoError(t, err)
 	defer snap.Release()
 
-	// although license managed in the state store is going away we need to be able to restore
-	// snapshots that would have the license within it. This registers the persister to inject
-	// a license in the exact same manner as it would have done previously. In this way
-	// we can ensure that we will not panic on seeing "unknown" data whether the leader is
-	// on a newer version and is restoring an older snapshot or this is during an upgrade and
-	// the new nodes are receiving a snapshot from the leader to get caught up.
-	registerPersister(func(s *snapshot, sink raft.SnapshotSink, encoder *codec.Encoder) error {
-		lic := structs.StoredLicense{
-			Valid:  true,
-			Signed: "this is not the license you are looking for",
-		}
-
-		if _, err := sink.Write([]byte{byte(structs.LicenseRequestType)}); err != nil {
-			return err
-		}
-		if err := encoder.Encode(lic); err != nil {
-			return err
-		}
-		return nil
-	})
-
 	// Persist
 	buf := bytes.NewBuffer(nil)
 	sink := &MockSink{buf, false}
 	require.NoError(t, snap.Persist(sink))
-
-	// now "deregister" the latest persister so that we don't negatively impact other
-	// tests
-	persisters = persisters[0 : len(persisters)-1]
 
 	// Try to restore on a new FSM
 	fsm2 := NewFromDeps(Deps{
