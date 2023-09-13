@@ -81,7 +81,7 @@ func TestTerminatingGatewayServiceDifferentNamespace(t *testing.T) {
 }
 
 // TestTerminatingGatewayServiceDifferentNamespace tests that both the terminating gateway and
-// and the external service live in non-default namespaces
+// and the external service live in different non-default namespaces
 func TestTerminatingGatewayBothNonDefaultNamespaces(t *testing.T) {
 	// - Term gw lives and service both live in a non-default partition
 	t.Parallel()
