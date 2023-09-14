@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hashicorp/consul/api"
 	libassert "github.com/hashicorp/consul/test/integration/consul-container/libs/assert"
 	libcluster "github.com/hashicorp/consul/test/integration/consul-container/libs/cluster"
 	libservice "github.com/hashicorp/consul/test/integration/consul-container/libs/service"
@@ -20,7 +20,7 @@ import (
 	"github.com/hashicorp/consul/test/integration/consul-container/libs/utils"
 )
 
-const staticServerName = libservice.StaticServerServiceName
+const externalServerName = libservice.StaticServerServiceName
 
 var requestRetryTimer = &retry.Timer{Timeout: 120 * time.Second, Wait: 500 * time.Millisecond}
 
@@ -31,11 +31,11 @@ var requestRetryTimer = &retry.Timer{Timeout: 120 * time.Second, Wait: 500 * tim
 // Steps:
 //   - Create a cluster (1 server and 1 client).
 //   - Create the external service static-server (a single container, no proxy).
-//   - Register an external node and the static-server on that node in Consul.
+//   - Register an external node and the external service on that node in Consul.
 //   - Create a terminating gateway config entry that includes an entry for the "external" static-server.
 //   - Create the terminating gateway and register it with Consul.
 //   - Create a static-client proxy (no need for a service container).
-//   - Verify that the static-client can communicate with the static-server.
+//   - Verify that the static-client can communicate with the external static-server through the terminating gateway
 func TestTerminatingGatewayBasic(t *testing.T) {
 	t.Parallel()
 	var deferClean utils.ResettableDefer
@@ -54,21 +54,24 @@ func TestTerminatingGatewayBasic(t *testing.T) {
 	})
 	node := cluster.Clients()[0]
 
-	t.Logf("creating static server: %s", staticServerName)
-	staticServerPort := 8080
-	staticServerGRPCPort := 8079
-	staticServer, err := libservice.NewExampleService(context.Background(), staticServerName, staticServerPort, staticServerGRPCPort, node)
+	// Creates an external server that is not part of consul (no proxy)
+	t.Logf("creating external server: %s", externalServerName)
+	externalServerPort := 8080
+	externalServerGRPCPort := 8079
+	externalServer, err := libservice.NewExampleService(context.Background(), externalServerName, externalServerPort, externalServerGRPCPort, node)
 	require.NoError(t, err)
 	deferClean.Add(func() {
-		_ = staticServer.Terminate()
+		_ = externalServer.Terminate()
 	})
 
-	// Register the external service
-	registerExternalService(t, client, "", "")
+	// Register the external service in the default namespace. Tell consul it is located on an 'external node' and
+	// not part of the service mesh.
+	registerExternalService(t, client, externalServerName, "", "")
 
-	// Create the config entry for the terminating gateway.
-	createTerminatingGatewayConfigEntry(t, client, "", "", staticServerName)
+	// Create the config entry for the external service that associates it with the terminating gateway
+	createTerminatingGatewayConfigEntry(t, client, "", "", externalServerName)
 
+	// Create the terminating gateway in the default namespace.
 	gwCfg := libservice.GatewayConfig{
 		Name: api.TerminatingGateway,
 		Kind: "terminating",
@@ -78,24 +81,25 @@ func TestTerminatingGatewayBasic(t *testing.T) {
 	libassert.AssertContainerState(t, gatewayService, "running")
 	libassert.CatalogServiceExists(t, client, gwCfg.Name, nil)
 
+	// Creates a static client that is part of the mesh
 	t.Logf("creating static client proxy")
 	staticClient, err := libservice.CreateAndRegisterStaticClientSidecar(node, "", false, true, nil)
 	require.NoError(t, err)
 	libassert.CatalogServiceExists(t, client, "static-client-sidecar-proxy", nil)
 
-	t.Logf("message static-server")
-	assertHTTPRequestToServiceAddress(t, staticClient, staticServerName, staticServerPort, true)
+	// Verify that the static client can reach the external service by going through the terminating gateway
+	assertHTTPRequestToServiceAddress(t, staticClient, externalServerName, externalServerPort, true)
 }
 
 // registerExternalService registers a service on an external node so that Consul knows
-// that it is not running alongside an agent.
-func registerExternalService(t *testing.T, consulClient *api.Client, namespace, partition string) {
+// that the service is not being managed by an agent.
+func registerExternalService(t *testing.T, consulClient *api.Client, name, namespace, partition string) {
 	t.Helper()
 
-	address := staticServerName
+	address := name
 	service := &api.AgentService{
-		ID:      staticServerName,
-		Service: staticServerName,
+		ID:      name,
+		Service: name,
 		Port:    80,
 	}
 
@@ -105,7 +109,7 @@ func registerExternalService(t *testing.T, consulClient *api.Client, namespace, 
 	}
 
 	if namespace != "" {
-		address = fmt.Sprintf("%s.%s.%s", staticServerName, namespace, part)
+		address = fmt.Sprintf("%s.%s.%s", name, namespace, part)
 		service.Namespace = namespace
 
 		t.Logf("creating the %s namespace in Consul", namespace)
