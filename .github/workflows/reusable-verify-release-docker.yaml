@@ -1,0 +1,39 @@
+# Copyright (c) HashiCorp, Inc.
+# SPDX-License-Identifier: MPL-2.0
+
+name: Verify Release - Docker Images
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: The x.y.z version (also need to specify applicable suffixes like +ent and -dev)'
+        required: true
+        type: string
+      runs-on:
+        description: An expression indicating which kind of runners to use.
+        required: true
+        type: string
+      include-fips:
+        description: Indicates whether we should check for FIPS binaries and docker images. Versions below 1.16.0 should be false.
+        required: false
+        type: boolean
+        default: true
+
+jobs:
+  verify-docker-images:
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        registry: ["hashicorp","public.ecr.aws/hashicorp"]
+        release: [
+          { repo: "consul", version-suffix: "", fips: false },
+          { repo: "consul-enterprise", version-suffix: "-ent", fips: false },
+          { repo: "consul-enterprise-fips", version-suffix: "-ent.fips1402", fips: true },
+        ]
+    steps:
+      - uses: actions/checkout@c85c95e3d7251135ab7dc9ce3241c5835cc595a9 # v3.5.3
+      - name: docker pull - ${{ matrix.registry }}/${{ matrix.release.repo }}
+        if: ${{ !matrix.release.fips || (inputs.include-fips && matrix.release.fips) }}
+        run: docker pull ${{ matrix.registry }}/${{ matrix.release.repo }}:${{ inputs.version }}${{ matrix.release.version-suffix }}
