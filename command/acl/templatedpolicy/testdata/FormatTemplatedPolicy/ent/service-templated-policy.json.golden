@@ -1,0 +1,5 @@
+{
+    "TemplateName": "builtin/service",
+    "Schema": "\n{\n\t\"type\": \"object\",\n\t\"properties\": {\n\t\t\"name\": { \"type\": \"string\", \"$ref\": \"#/definitions/min-length-one\" }\n\t},\n\t\"required\": [\"name\"],\n\t\"definitions\": {\n\t\t\"min-length-one\": {\n\t\t\t\t\"type\": \"string\",\n\t\t\t\t\"minLength\": 1\n\t\t}\n\t}\n}",
+    "Template": "\npartition \"{{.Partition}}\" {\n\tnamespace \"{{.Namespace}}\" {\n\t\tservice \"{{.Name}}\" {\n\t\t\tpolicy = \"write\"\n\t\t}\n\t\tservice \"{{.Name}}-sidecar-proxy\" {\n\t\t\tpolicy = \"write\"\n\t\t}\n\t\tservice_prefix \"\" {\n\t\t\tpolicy = \"read\"\n\t\t}\n\t\tnode_prefix \"\" {\n\t\t\tpolicy = \"read\"\n\t\t}\n\t}\n}"
+}

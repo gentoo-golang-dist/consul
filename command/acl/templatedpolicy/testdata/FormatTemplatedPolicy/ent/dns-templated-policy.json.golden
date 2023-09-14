@@ -1,0 +1,5 @@
+{
+    "TemplateName": "builtin/dns",
+    "Schema": "",
+    "Template": "\npartition_prefix \"\" {\n\tnamespace_prefix \"\" {\n\t\tnode_prefix \"\" {\n\t\t\tpolicy = \"read\"\n\t\t}\n\t\tservice_prefix \"\" {\n\t\t\tpolicy = \"read\"\n\t\t}\n\t\tquery_prefix \"\" {\n\t\t\tpolicy = \"read\"\n\t\t}\n\t}\n}"
+}
