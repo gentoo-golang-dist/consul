@@ -70,7 +70,7 @@ func TestServerReporting(t *testing.T) {
 		}
 
 		// Transfer leader
-		_, err = client.Operator().RaftLeaderTransfer(nil)
+		_, err = client.Operator().RaftLeaderTransfer("", nil)
 		require.NoError(t, err)
 
 		// wait to confirm leadership change
