@@ -146,8 +146,11 @@ func (s *Sprawl) checkPeeringDirection(logger hclog.Logger, client *api.Client, 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
+	startTime := time.Now()
+
 	for {
 		opts := &api.QueryOptions{}
+		logger2 := logger.With("dur", time.Since(startTime))
 		if enterprise {
 			opts.Partition = pc.Partition
 		}
@@ -157,21 +160,21 @@ func (s *Sprawl) checkPeeringDirection(logger hclog.Logger, client *api.Client, 
 			continue
 		}
 		if err != nil {
-			logger.Info("error looking up peering", "error", err)
+			logger2.Debug("error looking up peering", "error", err)
 			time.Sleep(100 * time.Millisecond)
 			continue
 		}
 		if res == nil {
-			logger.Info("peering not found")
+			logger2.Debug("peering not found")
 			time.Sleep(100 * time.Millisecond)
 			continue
 		}
 
 		if res.State == api.PeeringStateActive {
-			logger.Info("peering is active")
+			logger2.Debug("peering is active")
 			return
 		}
-		logger.Info("peering not active yet", "state", res.State)
+		logger2.Debug("peering not active yet", "state", res.State)
 		time.Sleep(500 * time.Millisecond)
 	}
 }
