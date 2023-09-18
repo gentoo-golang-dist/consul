@@ -91,7 +91,6 @@ func TestIsDenyListed(t *testing.T) {
 }
 
 func TestIsUnredactedField(t *testing.T) {
-	t.Skip("TODO(flaky): investigate test")
 	tests := []struct {
 		name     string
 		field    string
@@ -105,9 +104,15 @@ func TestIsUnredactedField(t *testing.T) {
 			expected: false,
 		},
 		{
-			name:     "with allow listed field",
+			name:     "with allow listed field for long url",
 			field:    "Name",
 			endpoint: "/v1/acl/policy",
+			expected: true,
+		},
+		{
+			name:     "with field allow listed for short url",
+			field:    "AuthMethod",
+			endpoint: "/v1/acl",
 			expected: true,
 		},
 		{

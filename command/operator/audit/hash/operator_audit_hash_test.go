@@ -18,8 +18,8 @@ const (
 		acl {
 			enabled = true
 			default_policy = "deny"
-			tokens = { 
-				agent = "53973d5a-8490-aeac-bdc8-751f7f8c4a7c"   
+			tokens {
+				initial_management = "root"
 			}
 		}
 		audit { enabled = true }
@@ -34,7 +34,6 @@ func TestOperatorAuditHashCommand_noTabs(t *testing.T) {
 }
 
 func TestOperatorAuditHashCommand(t *testing.T) {
-	t.Skip("TODO(flaky): investigate test")
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
 	}
@@ -44,7 +43,11 @@ func TestOperatorAuditHashCommand(t *testing.T) {
 
 	ui := cli.NewMockUi()
 	c := New(ui)
-	args := []string{"-http-addr=" + a.HTTPAddr(), "-input=test"}
+	args := []string{
+		"-http-addr=" + a.HTTPAddr(),
+		"-input=test",
+		"-token=root",
+	}
 
 	// run with just input
 	code := c.Run(args)

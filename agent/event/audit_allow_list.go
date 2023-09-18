@@ -451,10 +451,14 @@ func isUnredactedField(field string, endpoint string) bool {
 	if slices.Contains(GlobalAllowFields, field) {
 		return true
 	}
-	v := UnredactedEndpointFields[endpoint]
-	if v == nil {
+	v, found := UnredactedEndpointFields[endpoint]
+
+	if !found {
+		var matchingKeySize int
 		for k, val := range UnredactedEndpointFields {
-			if strings.Contains(endpoint, k) {
+			// ensure we always match the longest endpoint
+			if strings.Contains(endpoint, k) && len(k) > matchingKeySize {
+				matchingKeySize = len(k)
 				v = val
 			}
 		}
