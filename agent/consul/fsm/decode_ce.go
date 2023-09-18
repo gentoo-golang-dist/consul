@@ -10,6 +10,8 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 )
 
+const droppingTenantedReq = "dropping tenanted request"
+
 func isEnterpriseData(namespace, partition string) bool {
 	if (namespace != "" && namespace != "default") || (partition != "" && partition != "default") {
 		return true
@@ -55,7 +57,7 @@ func decodeRegistrationReq(buf []byte, req *structs.RegisterRequest) error {
 	// checks if the node is tenanted
 	if isEnterpriseData(newReq.Namespace, newReq.Partition) {
 		// the whole request can be dropped because the node itself is tenanted
-		return errors.New("dropping enterprise req")
+		return errors.New(droppingTenantedReq)
 	}
 
 	// check if the service is tenanted
@@ -98,7 +100,7 @@ func decodeDeregistrationReq(buf []byte, req *structs.DeregisterRequest) error {
 	// checks if the node is tenanted
 	if isEnterpriseData(newReq.Namespace, newReq.Partition) {
 		// the whole request can be dropped because the node itself is tenanted
-		return errors.New("dropping enterprise req")
+		return errors.New(droppingTenantedReq)
 	}
 
 	// copy the data to the output request value

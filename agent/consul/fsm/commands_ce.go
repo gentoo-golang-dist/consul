@@ -153,6 +153,9 @@ func (c *FSM) applyRegister(buf []byte, index uint64) interface{} {
 	defer metrics.MeasureSince([]string{"fsm", "register"}, time.Now())
 	var req structs.RegisterRequest
 	if err := decodeRegistrationReq(buf, &req); err != nil {
+		if err.Error() == droppingTenantedReq {
+			return nil
+		}
 		panic(fmt.Errorf("failed to decode request: %v", err))
 	}
 
@@ -168,6 +171,9 @@ func (c *FSM) applyDeregister(buf []byte, index uint64) interface{} {
 	defer metrics.MeasureSince([]string{"fsm", "deregister"}, time.Now())
 	var req structs.DeregisterRequest
 	if err := decodeDeregistrationReq(buf, &req); err != nil {
+		if err.Error() == droppingTenantedReq {
+			return nil
+		}
 		panic(fmt.Errorf("failed to decode request: %v", err))
 	}
 
