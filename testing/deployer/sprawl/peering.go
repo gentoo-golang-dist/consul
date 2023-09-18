@@ -150,7 +150,7 @@ func (s *Sprawl) checkPeeringDirection(logger hclog.Logger, client *api.Client, 
 
 	for {
 		opts := &api.QueryOptions{}
-		logger2 := logger.With("dur", time.Since(startTime))
+		logger2 := logger.With("dur", time.Since(startTime).Round(time.Second))
 		if enterprise {
 			opts.Partition = pc.Partition
 		}
