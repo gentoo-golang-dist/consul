@@ -8,6 +8,8 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 )
 
+const droppingTenantedReq = "dropping tenanted request"
+
 func decodeRegistrationReq(buf []byte, req *structs.RegisterRequest) error {
 	if err := structs.Decode(buf, &req); err != nil {
 		return err
