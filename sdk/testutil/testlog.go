@@ -20,11 +20,15 @@ import (
 var TestLogLevel = testLogLevel()
 
 func testLogLevel() hclog.Level {
+	return TestLogLevelWithDefault(hclog.Warn)
+}
+
+func TestLogLevelWithDefault(l hclog.Level) hclog.Level {
 	level := hclog.LevelFromString(os.Getenv("TEST_LOG_LEVEL"))
 	if level != hclog.NoLevel {
 		return level
 	}
-	return hclog.Warn
+	return l
 }
 
 func Logger(t TestingTB) hclog.InterceptLogger {

@@ -73,7 +73,7 @@ func (s *Sprawl) initPeerings() error {
 		}
 
 		peeringToken := resp.PeeringToken
-		logger.Info("generated peering token", "peering", peering.String())
+		logger.Debug("generated peering token", "peering", peering.String())
 
 		req2 := api.PeeringEstablishRequest{
 			PeerName:     peering.Dialing.PeerName,
@@ -83,7 +83,7 @@ func (s *Sprawl) initPeerings() error {
 			req2.Partition = peering.Dialing.Partition
 		}
 
-		logger.Info("establishing peering with token", "peering", peering.String())
+		logger.Info("registering peering with token", "peering", peering.String())
 	ESTABLISH:
 		_, _, err = dialingClient.Peerings().Establish(context.Background(), req2, nil)
 		if err != nil {
@@ -101,7 +101,7 @@ func (s *Sprawl) initPeerings() error {
 			return fmt.Errorf("error establishing peering with token for %q: %#v", peering.String(), err)
 		}
 
-		logger.Info("peering established", "peering", peering.String())
+		logger.Info("peering registered", "peering", peering.String())
 	}
 
 	return nil
@@ -111,6 +111,8 @@ func (s *Sprawl) waitForPeeringEstablishment() error {
 	var (
 		logger = s.logger.Named("peering")
 	)
+	logger.Info("awaiting peering establishment")
+	startTimeTotal := time.Now()
 
 	for _, peering := range s.topology.Peerings {
 		dialingCluster, ok := s.topology.Clusters[peering.Dialing.Name]
@@ -139,6 +141,7 @@ func (s *Sprawl) waitForPeeringEstablishment() error {
 		s.checkPeeringDirection(dialingLogger, dialingClient, peering.Dialing, dialingCluster.Enterprise)
 		s.checkPeeringDirection(acceptingLogger, acceptingClient, peering.Accepting, acceptingCluster.Enterprise)
 	}
+	logger.Info("peering established", "dur", time.Since(startTimeTotal).Round(time.Second))
 	return nil
 }
 
@@ -171,10 +174,10 @@ func (s *Sprawl) checkPeeringDirection(logger hclog.Logger, client *api.Client, 
 		}
 
 		if res.State == api.PeeringStateActive {
-			logger2.Debug("peering is active")
-			return
+			break
 		}
 		logger2.Debug("peering not active yet", "state", res.State)
 		time.Sleep(500 * time.Millisecond)
 	}
+	logger.Debug("peering is active", "dur", time.Since(startTime).Round(time.Second))
 }
