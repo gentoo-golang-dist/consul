@@ -13,14 +13,14 @@ import (
 	"github.com/hashicorp/consul/testing/deployer/topology"
 )
 
-func (g *Generator) generateAgentHCL(node *topology.Node) string {
+func (g *Generator) generateAgentHCL(node *topology.Node) (string, error) {
 	if !node.IsAgent() {
-		panic("generateAgentHCL only applies to agents")
+		return "", fmt.Errorf("not an agent")
 	}
 
 	cluster, ok := g.topology.Clusters[node.Cluster]
 	if !ok {
-		panic(fmt.Sprintf("no such cluster: %s", node.Cluster))
+		return "", fmt.Errorf("no such cluster: %s", node.Cluster)
 	}
 
 	var b HCLBuilder
@@ -167,7 +167,7 @@ func (g *Generator) generateAgentHCL(node *topology.Node) string {
 		}
 	}
 
-	return b.String()
+	return b.String(), nil
 }
 
 type HCLBuilder struct {

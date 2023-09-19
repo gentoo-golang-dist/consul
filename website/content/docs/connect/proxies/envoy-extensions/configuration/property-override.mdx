@@ -20,7 +20,7 @@ Click on a property name to view additional details, including default values.
 - [`ProxyType`](#proxytype): string | `connect-proxy`
 - [`Debug`](#debug): bool | `false` 
 - [`Patches`](#patches): list | required
-   - [`ResourceFilter`](#patches-resourcefilter): map         
+   - [`ResourceFilter`](#patches-resourcefilter): map
       - [`ResourceType`](#patches-resourcefilter-resourcetype): string | required
       - [`TrafficDirection`](#patches-resourcefilter-trafficdirection): string | required
       - [`Services`](#patches-resourcefilter-services): list
@@ -57,7 +57,7 @@ Patches = [
     Value = "<values or map of field-values>"
   }
 ]
-```       
+```
 
 ## Specification
 
@@ -74,7 +74,7 @@ Specifies the type of Envoy proxy that the extension applies to. The only suppor
 
 ### `Debug`
 
-Enables full debug mode. When `Debug` is set to `true`, all possible fields for the given `ResourceType` and first unmatched segment of `Path` are returned on error. When set to `false`, the error message only includes the first ten possible fields. 
+Enables full debug mode. When `Debug` is set to `true`, all possible fields for the given `ResourceType` and first unmatched segment of `Path` are returned on error. When set to `false`, the error message only includes the first ten possible fields.
 
 #### Values
 
@@ -83,7 +83,7 @@ Enables full debug mode. When `Debug` is set to `true`, all possible fields for 
 
 ### `Patches[]`
 
-Specifies a list of one or more JSON Patches that map to the Envoy proxy configurations you want to modify. Refer to [IETF RFC 6902](https://datatracker.ietf.org/doc/html/rfc6902/) for information about the JSON Patch specification. 
+Specifies a list of one or more JSON Patches that map to the Envoy proxy configurations you want to modify. Refer to [IETF RFC 6902](https://datatracker.ietf.org/doc/html/rfc6902/) for information about the JSON Patch specification.
 
 #### Values
 
@@ -97,7 +97,7 @@ Specifies a list of one or more JSON Patches that map to the Envoy proxy configu
 
 ### `Patches[].ResourceFilter{}`
 
-Specifies the filter for targeting specific Envoy resources. The `ResourceFilter` configuration is not part of the JSON Patch specification. 
+Specifies the filter for targeting specific Envoy resources. The `ResourceFilter` configuration is not part of the JSON Patch specification.
 
 #### Values
 
@@ -131,9 +131,9 @@ Specifies the JSON Patch operation to perform when the `ResourceFilter` matches 
 
 ### `Patches[].Path`
 
-Specifies where the extension performs the associated operation on the specified resource type. Refer to [`ResourceType`](#patches-resourcefilter) for information about specifying a resource type to target. Refer to [`Op`](#patches-op) for information about setting an operation to perform on the resources. 
+Specifies where the extension performs the associated operation on the specified resource type. Refer to [`ResourceType`](#patches-resourcefilter) for information about specifying a resource type to target. Refer to [`Op`](#patches-op) for information about setting an operation to perform on the resources.
 
-The `Path` field does not support addressing array elements or protobuf map field entries. Refer to [Constructing paths](/consul/docs/connect/proxies/envoy-extensions/usage/property-override#constructing-paths) for information about how to construct paths. 
+The `Path` field does not support addressing array elements or protobuf map field entries. Refer to [Constructing paths](/consul/docs/connect/proxies/envoy-extensions/usage/property-override#constructing-paths) for information about how to construct paths.
 
 When setting fields, the extension sets any unset intermediate fields to their default values. A single operation on a nested field can set multiple intermediate fields. Because Consul sets the intermediate fields to their default values, you may need to configure subsequent patches to satisfy Envoy or Consul validation. 
 
@@ -156,7 +156,7 @@ If Envoy specifies a wrapper as the target field type, the extension automatical
 - This field takes one of the following data types:
    - scalar
    - enum
-   - map 
+   - map
 
 ## Examples
 

@@ -1,0 +1,43 @@
+//go:build consulent
+// +build consulent
+
+package structs
+
+import (
+	_ "embed"
+
+	"github.com/hashicorp/consul/acl"
+)
+
+//go:embed acltemplatedpolicy/policies/ent/service.hcl
+var ACLTemplatedPolicyService string
+
+//go:embed acltemplatedpolicy/policies/ent/node.hcl
+var ACLTemplatedPolicyNode string
+
+//go:embed acltemplatedpolicy/policies/ent/dns.hcl
+var ACLTemplatedPolicyDNS string
+
+func (t *ACLToken) TemplatedPolicyList() []*ACLTemplatedPolicy {
+	if len(t.TemplatedPolicies) == 0 || t.NamespaceOrDefault() != acl.DefaultNamespaceName {
+		return nil
+	}
+
+	out := make([]*ACLTemplatedPolicy, 0, len(t.TemplatedPolicies))
+	for _, n := range t.TemplatedPolicies {
+		out = append(out, n.Clone())
+	}
+	return out
+}
+
+func (t *ACLRole) TemplatedPolicyList() []*ACLTemplatedPolicy {
+	if len(t.TemplatedPolicies) == 0 || t.NamespaceOrDefault() != acl.DefaultNamespaceName {
+		return nil
+	}
+
+	out := make([]*ACLTemplatedPolicy, 0, len(t.TemplatedPolicies))
+	for _, n := range t.TemplatedPolicies {
+		out = append(out, n.Clone())
+	}
+	return out
+}
