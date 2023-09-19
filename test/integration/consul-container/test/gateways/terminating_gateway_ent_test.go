@@ -41,7 +41,7 @@ func TestTerminatingGatewayServiceDifferentNamespace(t *testing.T) {
 
 	// Creates an external server that is not part of consul (no proxy).
 	t.Logf("creating external server: %s", externalServerName)
-	externalServerPort := 8080
+	externalServerPort := 8083
 	externalServerGRPCPort := 8079
 	externalServer, err := libservice.NewExampleService(
 		context.Background(),

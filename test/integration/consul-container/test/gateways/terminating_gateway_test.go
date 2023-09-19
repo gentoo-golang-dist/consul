@@ -20,7 +20,7 @@ import (
 	"github.com/hashicorp/consul/test/integration/consul-container/libs/utils"
 )
 
-const externalServerName = libservice.StaticServerServiceName
+const externalServerName = "fooservice"
 
 var requestRetryTimer = &retry.Timer{Timeout: 120 * time.Second, Wait: 500 * time.Millisecond}
 
@@ -56,7 +56,7 @@ func TestTerminatingGatewayBasic(t *testing.T) {
 
 	// Creates an external server that is not part of consul (no proxy)
 	t.Logf("creating external server: %s", externalServerName)
-	externalServerPort := 8080
+	externalServerPort := 8083
 	externalServerGRPCPort := 8079
 	externalServer, err := libservice.NewExampleService(context.Background(), externalServerName, externalServerPort, externalServerGRPCPort, node)
 	require.NoError(t, err)
