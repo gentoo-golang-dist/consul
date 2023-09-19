@@ -39,7 +39,7 @@ func TestTerminatingGatewayServiceDifferentNamespace(t *testing.T) {
 	})
 	node := cluster.Clients()[0]
 
-	// Creates an extenral server that is not part of consul (no proxy).
+	// Creates an external server that is not part of consul (no proxy).
 	t.Logf("creating external server: %s", externalServerName)
 	externalServerPort := 8080
 	externalServerGRPCPort := 8079
