@@ -18,6 +18,9 @@ var ACLTemplatedPolicyNode string
 //go:embed acltemplatedpolicy/policies/ent/dns.hcl
 var ACLTemplatedPolicyDNS string
 
+//go:embed acltemplatedpolicy/policies/ent/nomad-server.hcl
+var ACLTemplatedPolicyNomadServer string
+
 func (t *ACLToken) TemplatedPolicyList() []*ACLTemplatedPolicy {
 	if len(t.TemplatedPolicies) == 0 || t.NamespaceOrDefault() != acl.DefaultNamespaceName {
 		return nil
