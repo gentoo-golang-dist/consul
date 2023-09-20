@@ -6,8 +6,9 @@ package structs
 import (
 	"testing"
 
-	"github.com/hashicorp/consul/api"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/api"
 )
 
 func TestStructs_ACLTemplatedPolicy_SyntheticPolicy(t *testing.T) {
@@ -80,15 +81,20 @@ partition "default" {
 			expectedPolicy: &ACLPolicy{
 				Description: "synthetic policy generated from templated policy: builtin/dns",
 				Rules: `
+partition "default" {
+	namespace "default" {
+		query_prefix "" {
+			policy = "read"
+		}
+	}
+}
+
 partition_prefix "" {
 	namespace_prefix "" {
 		node_prefix "" {
 			policy = "read"
 		}
 		service_prefix "" {
-			policy = "read"
-		}
-		query_prefix "" {
 			policy = "read"
 		}
 	}
