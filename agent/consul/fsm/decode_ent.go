@@ -104,3 +104,9 @@ func decodePeeringTrustBundleDelete(buf []byte, req *pbpeering.PeeringTrustBundl
 		return err
 	}
 }
+
+func decodeConfigEntryOperation(buf []byte, req *structs.ConfigEntryRequest) error {
+	if err := structs.Decode(buf, &req); err != nil {
+		return err
+	}
+}
