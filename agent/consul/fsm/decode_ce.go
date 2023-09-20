@@ -8,9 +8,16 @@ import (
 
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/private/pbpeering"
 )
 
-const droppingTenantedReq = "dropping tenanted request"
+var (
+	droppingTenantedReqErr                 = errors.New("dropping tenanted request")
+	droppingPeeringWriteReqErr             = errors.New("dropping peering write request")
+	droppingPeeringDeleteReqErr            = errors.New("dropping peering delete request")
+	droppingPeeringTrustBundleWriteReqErr  = errors.New("dropping peering trust bundle write request")
+	droppingPeeringTrustBundleDeleteReqErr = errors.New("dropping peering trust bundle delete request")
+)
 
 func isEnterpriseData(namespace, partition string) bool {
 	if (namespace != "" && namespace != "default") || (partition != "" && partition != "default") {
@@ -57,7 +64,7 @@ func decodeRegistrationReq(buf []byte, req *structs.RegisterRequest) error {
 	// checks if the node is tenanted
 	if isEnterpriseData(newReq.Namespace, newReq.Partition) {
 		// the whole request can be dropped because the node itself is tenanted
-		return errors.New(droppingTenantedReq)
+		return droppingTenantedReqErr
 	}
 
 	// check if the service is tenanted
@@ -100,7 +107,7 @@ func decodeDeregistrationReq(buf []byte, req *structs.DeregisterRequest) error {
 	// checks if the node is tenanted
 	if isEnterpriseData(newReq.Namespace, newReq.Partition) {
 		// the whole request can be dropped because the node itself is tenanted
-		return errors.New(droppingTenantedReq)
+		return droppingTenantedReqErr
 	}
 
 	// copy the data to the output request value
@@ -392,5 +399,53 @@ func decodeServiceVirtualIP(buf []byte, req *state.ServiceVirtualIP) error {
 	}
 
 	*req = *newReq.ServiceVirtualIP
+	return nil
+}
+
+func decodePeeringWrite(buf []byte, req *pbpeering.PeeringWriteRequest) error {
+	if err := structs.Decode(buf, &req); err != nil {
+		return err
+	}
+
+	if isEnterpriseData("", req.Peering.Partition) {
+		return droppingPeeringWriteReqErr
+	}
+
+	return nil
+}
+
+func decodePeeringDelete(buf []byte, req *pbpeering.PeeringDeleteRequest) error {
+	if err := structs.Decode(buf, &req); err != nil {
+		return err
+	}
+
+	if isEnterpriseData("", req.Partition) {
+		return droppingPeeringDeleteReqErr
+	}
+
+	return nil
+}
+
+func decodePeeringTrustBundleWrite(buf []byte, req *pbpeering.PeeringTrustBundleWriteRequest) error {
+	if err := structs.Decode(buf, &req); err != nil {
+		return err
+	}
+
+	if isEnterpriseData("", req.PeeringTrustBundle.Partition) {
+		return droppingPeeringTrustBundleWriteReqErr
+	}
+
+	return nil
+}
+
+func decodePeeringTrustBundleDelete(buf []byte, req *pbpeering.PeeringTrustBundleDeleteRequest) error {
+	if err := structs.Decode(buf, &req); err != nil {
+		return err
+	}
+
+	if isEnterpriseData("", req.Partition) {
+		return droppingPeeringTrustBundleDeleteReqErr
+	}
+
 	return nil
 }

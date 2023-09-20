@@ -34,10 +34,6 @@ type unboundCommand func(c *FSM, buf []byte, index uint64) interface{}
 // commands is a map from message type to unbound command.
 var commands map[structs.MessageType]unboundCommand
 
-const (
-	ConsulEnterpriseDowngradeToOssEnv = "CONSUL_ENTERPRISE_DOWNGRADE_TO_OSS"
-)
-
 // registerCommand registers a new command with the FSM, which should be done
 // at package init() time.
 func registerCommand(msg structs.MessageType, fn unboundCommand) {
@@ -200,7 +196,7 @@ func (c *FSM) Apply(log *raft.Log) interface{} {
 		c.logger.Warn("ignoring unknown message type, upgrade to newer version", "type", msgType)
 		return nil
 	}
-	if os.Getenv(ConsulEnterpriseDowngradeToOssEnv) == "true" && msgType >= 64 {
+	if os.Getenv(structs.ConsulEnterpriseDowngradeToOssEnv) == "true" && msgType >= 64 {
 		c.logger.Warn("ignoring enterprise message, for downgrading to oss", "type", msgType)
 		return nil
 	}
@@ -272,7 +268,7 @@ func (c *FSM) Restore(old io.ReadCloser) error {
 				return err
 			}
 		default:
-			if os.Getenv(ConsulEnterpriseDowngradeToOssEnv) == "true" && msg >= 64 {
+			if os.Getenv(structs.ConsulEnterpriseDowngradeToOssEnv) == "true" && msg >= 64 {
 				c.logger.Warn("ignoring enterprise message , for downgrading to oss", "type", msg)
 				return nil
 			} else if msg >= 64 {

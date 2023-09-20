@@ -6,6 +6,7 @@ package fsm
 import (
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/private/pbpeering"
 )
 
 const droppingTenantedReq = "dropping tenanted request"
@@ -78,4 +79,28 @@ func decodeServiceVirtualIP(buf []byte, req *state.ServiceVirtualIP) error {
 		return err
 	}
 	return nil
+}
+
+func decodePeeringWrite(buf []byte, req *pbpeering.PeeringWriteRequest) error {
+	if err := structs.Decode(buf, &req); err != nil {
+		return err
+	}
+}
+
+func decodePeeringDelete(buf []byte, req *pbpeering.PeeringDeleteRequest) error {
+	if err := structs.Decode(buf, &req); err != nil {
+		return err
+	}
+}
+
+func decodePeeringTrustBundleWrite(buf []byte, req *pbpeering.PeeringTrustBundleWriteRequest) error {
+	if err := structs.Decode(buf, &req); err != nil {
+		return err
+	}
+}
+
+func decodePeeringTrustBundleDelete(buf []byte, req *pbpeering.PeeringTrustBundleDeleteRequest) error {
+	if err := structs.Decode(buf, &req); err != nil {
+		return err
+	}
 }

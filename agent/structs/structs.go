@@ -223,6 +223,9 @@ const (
 
 	// MetaConsulVersion is the node metadata key used to store the node's consul version
 	MetaConsulVersion = "consul-version"
+
+	// ConsulEnterpriseDowngradeToOssEnv is the env var to enable enterprise to oss downgrade
+	ConsulEnterpriseDowngradeToOssEnv = "CONSUL_ENTERPRISE_DOWNGRADE_TO_OSS"
 )
 
 var allowedConsulMetaKeysForMeshGateway = map[string]struct{}{MetaWANFederationKey: {}}

@@ -6,6 +6,7 @@ package state
 import (
 	"errors"
 	"fmt"
+	"os"
 	"sort"
 	"strings"
 
@@ -202,6 +203,9 @@ func (s *Store) peeringSecretsWriteTxn(tx WriteTxn, req *pbpeering.SecretsWriteR
 		return fmt.Errorf("failed to read peering by id: %w", err)
 	}
 	if peering == nil {
+		if os.Getenv(structs.ConsulEnterpriseDowngradeToOssEnv) == "true" {
+			return nil
+		}
 		return fmt.Errorf("unknown peering %q for secret", req.PeerID)
 	}
 
