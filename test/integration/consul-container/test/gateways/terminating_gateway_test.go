@@ -20,7 +20,7 @@ import (
 	"github.com/hashicorp/consul/test/integration/consul-container/libs/utils"
 )
 
-const externalServerName = "fooservice"
+const externalServerName = libservice.StaticServerServiceName
 
 var requestRetryTimer = &retry.Timer{Timeout: 120 * time.Second, Wait: 500 * time.Millisecond}
 
@@ -65,8 +65,9 @@ func TestTerminatingGatewayBasic(t *testing.T) {
 	})
 
 	// Register the external service in the default namespace. Tell consul it is located on an 'external node' and
-	// not part of the service mesh.
-	registerExternalService(t, client, externalServerName, "", "")
+	// not part of the service mesh. Because of the way that containers are created, the terminating gateway can
+	// make a call to the address `localhost:<externalServerPort` and reach the external service.
+	registerExternalService(t, client, externalServerName, "", "", "localhost", externalServerPort)
 
 	// Create the config entry for the external service that associates it with the terminating gateway
 	createTerminatingGatewayConfigEntry(t, client, "", "", externalServerName)
@@ -83,24 +84,24 @@ func TestTerminatingGatewayBasic(t *testing.T) {
 
 	// Creates a static client that is part of the mesh
 	t.Logf("creating static client proxy")
-	staticClient, err := libservice.CreateAndRegisterStaticClientSidecar(node, "", false, true, nil)
+	staticClient, err := libservice.CreateAndRegisterStaticClientSidecar(node, "", false, false, nil)
 	require.NoError(t, err)
 	libassert.CatalogServiceExists(t, client, "static-client-sidecar-proxy", nil)
 
 	// Verify that the static client can reach the external service by going through the terminating gateway
-	assertHTTPRequestToServiceAddress(t, staticClient, externalServerName, externalServerPort, true)
+	// The `static-server` upstream is listening on port 5000 by default.
+	assertHTTPRequestToServiceAddress(t, staticClient, externalServerName, libcluster.ServiceUpstreamLocalBindPort, true)
 }
 
 // registerExternalService registers a service on an external node so that Consul knows
 // that the service is not being managed by an agent.
-func registerExternalService(t *testing.T, consulClient *api.Client, name, namespace, partition string) {
+func registerExternalService(t *testing.T, consulClient *api.Client, name, namespace, partition, address string, port int) {
 	t.Helper()
 
-	address := name
 	service := &api.AgentService{
 		ID:      name,
 		Service: name,
-		Port:    80,
+		Port:    port,
 	}
 
 	part := "default"
@@ -109,7 +110,6 @@ func registerExternalService(t *testing.T, consulClient *api.Client, name, names
 	}
 
 	if namespace != "" {
-		address = fmt.Sprintf("%s.%s.%s", name, namespace, part)
 		service.Namespace = namespace
 
 		t.Logf("creating the %s namespace in Consul", namespace)
@@ -186,16 +186,4 @@ func assertHTTPRequestToServiceAddress(t *testing.T, client *libservice.ConnectC
 			require.Contains(r, err.Error(), "exit code 52")
 		}
 	})
-}
-
-func createNamespace(t *testing.T, consulClient *api.Client, namespace string) {
-	t.Helper()
-
-	if namespace != "" {
-		t.Logf("creating the %s namespace in Consul", namespace)
-		_, _, err := consulClient.Namespaces().Create(&api.Namespace{
-			Name: namespace,
-		}, nil)
-		require.NoError(t, err)
-	}
 }

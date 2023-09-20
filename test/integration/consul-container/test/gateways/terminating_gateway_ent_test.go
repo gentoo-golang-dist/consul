@@ -57,7 +57,7 @@ func TestTerminatingGatewayServiceDifferentNamespace(t *testing.T) {
 
 	// Register the external service in the ns2 namespace. Tell consul it is located on an 'external node' and not part
 	// of the service mesh.
-	registerExternalService(t, client, externalServerName, ns2, "")
+	registerExternalService(t, client, externalServerName, ns2, "", "localhost", externalServerPort)
 
 	// Create the config entry for the external service that associates it with the terminating gateway.
 	createTerminatingGatewayConfigEntry(t, client, "", ns2, externalServerName)
@@ -74,11 +74,18 @@ func TestTerminatingGatewayServiceDifferentNamespace(t *testing.T) {
 
 	// Creates a static client that is part of the mesh
 	t.Logf("creating static client proxy")
-	staticClient, err := libservice.CreateAndRegisterStaticClientSidecar(node, "", false, true, nil)
+	staticClient, err := libservice.CreateAndRegisterStaticClientSidecar(node, "", false, false, &libservice.ServiceOpts{
+		Upstreams: []api.Upstream{{
+			DestinationName:      externalServerName,
+			DestinationNamespace: ns2,
+			LocalBindAddress:     "0.0.0.0",
+			LocalBindPort:        5000,
+		}},
+	})
 	require.NoError(t, err)
 	libassert.CatalogServiceExists(t, client, "static-client-sidecar-proxy", nil)
 	// Verify that the static client can reach the external service by going through the terminating gateway
-	assertHTTPRequestToServiceAddress(t, staticClient, externalServerName, externalServerPort, true)
+	assertHTTPRequestToServiceAddress(t, staticClient, externalServerName, 5000, true)
 }
 
 // TestTerminatingGatewayServiceDifferentNamespace tests that both the terminating gateway and
@@ -122,13 +129,13 @@ func TestTerminatingGatewayBothNonDefaultNamespaces(t *testing.T) {
 		_ = externalServer.Terminate()
 	})
 
+	createNamespace(t, client, ns1)
+
 	// Register the external service in the 'ns2' namespace. Tell consul it is located on an 'external node'
-	registerExternalService(t, client, externalServerName, ns2, "")
+	registerExternalService(t, client, externalServerName, ns2, "", "localhost", externalServerPort)
 
 	// Create the config entry for the external service that associates it with the terminating gateway
-	createTerminatingGatewayConfigEntry(t, client, "", ns2, externalServerName)
-
-	createNamespace(t, client, ns1)
+	createTerminatingGatewayConfigEntry(t, client, ns1, ns2, externalServerName)
 
 	// Create the terminating gateway in 'ns1'
 	gwCfg := libservice.GatewayConfig{
@@ -143,9 +150,28 @@ func TestTerminatingGatewayBothNonDefaultNamespaces(t *testing.T) {
 
 	// Creates a static client that is part of the mesh
 	t.Logf("creating static client proxy")
-	staticClient, err := libservice.CreateAndRegisterStaticClientSidecar(node, "", false, true, nil)
+	staticClient, err := libservice.CreateAndRegisterStaticClientSidecar(node, "", false, false, &libservice.ServiceOpts{
+		Upstreams: []api.Upstream{{
+			DestinationName:      externalServerName,
+			DestinationNamespace: ns2,
+			LocalBindAddress:     "0.0.0.0",
+			LocalBindPort:        5000,
+		}},
+	})
 	require.NoError(t, err)
 	libassert.CatalogServiceExists(t, client, "static-client-sidecar-proxy", nil)
 	t.Logf("message static-server")
-	assertHTTPRequestToServiceAddress(t, staticClient, externalServerName, externalServerPort, true)
+	assertHTTPRequestToServiceAddress(t, staticClient, externalServerName, 5000, true)
+}
+
+func createNamespace(t *testing.T, consulClient *api.Client, namespace string) {
+	t.Helper()
+
+	if namespace != "" {
+		t.Logf("creating the %s namespace in Consul", namespace)
+		_, _, err := consulClient.Namespaces().Create(&api.Namespace{
+			Name: namespace,
+		}, nil)
+		require.NoError(t, err)
+	}
 }
