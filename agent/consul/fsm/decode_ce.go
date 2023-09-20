@@ -5,10 +5,14 @@ package fsm
 
 import (
 	"errors"
+	"fmt"
+	"reflect"
 
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/proto/private/pbpeering"
+	"github.com/hashicorp/go-msgpack/codec"
 )
 
 var (
@@ -447,5 +451,169 @@ func decodePeeringTrustBundleDelete(buf []byte, req *pbpeering.PeeringTrustBundl
 		return droppingPeeringTrustBundleDeleteReqErr
 	}
 
+	return nil
+}
+
+func decodeConfigEntryOperation(buf []byte, req *structs.ConfigEntryRequest) error {
+
+	newReq := &ShadowConfigEntryRequest{
+		ConfigEntryRequest: req,
+	}
+	if err := structs.Decode(buf, newReq); err != nil {
+		return err
+	}
+	shadowConfigEntry := newReq.ConfigEntryRequest.Entry.(ShadowConfigentry)
+	if shadowConfigEntry.CheckEnt() {
+		return errors.New("err")
+	}
+	req.Entry = shadowConfigEntry.GetRealConfigEntry()
+	return nil
+}
+
+type ShadowConfigEntryRequest struct {
+	*structs.ConfigEntryRequest
+}
+
+// MsgpackHandle is a shared handle for encoding/decoding msgpack payloads
+var MsgpackHandle = &codec.MsgpackHandle{
+	RawToString: true,
+	BasicHandle: codec.BasicHandle{
+		DecodeOptions: codec.DecodeOptions{
+			MapType: reflect.TypeOf(map[string]interface{}{}),
+		},
+	},
+}
+
+func (c *ShadowConfigEntryRequest) UnmarshalBinary(data []byte) error {
+	// First decode the kind prefix
+	var kind string
+	dec := codec.NewDecoderBytes(data, MsgpackHandle)
+	if err := dec.Decode(&kind); err != nil {
+		return err
+	}
+
+	// Then decode the real thing with appropriate kind of ConfigEntry
+	entry, err := MakeShadowConfigEntry(kind, "")
+	if err != nil {
+		return err
+	}
+	c.Entry = entry
+	// Alias juggling to prevent infinite recursive calls back to this decode
+	// method.
+	type Alias structs.ConfigEntryRequest
+	as := struct {
+		*Alias
+	}{
+		Alias: (*Alias)(c.ConfigEntryRequest),
+	}
+	if err := dec.Decode(&as); err != nil {
+		return err
+	}
+	return nil
+}
+func MakeShadowConfigEntry(kind, name string) (structs.ConfigEntry, error) {
+	if configEntry, err := makeEnterpriseConfigEntry(kind, name); err != nil {
+		return nil, err
+	} else if configEntry != nil {
+		return configEntry, nil
+	}
+
+	switch kind {
+	// case structs.ServiceDefaults:
+	// 	return &ShadowServiceConfigEntry{Name: name}, nil
+	case structs.ProxyDefaults:
+		return &ShadowProxyConfigEntry{ProxyConfigEntry: &structs.ProxyConfigEntry{Name: name}}, nil
+	// case structs.ServiceRouter:
+	// 	return &ShadowServiceRouterConfigEntry{Name: name}, nil
+	// case structs.ServiceSplitter:
+	// 	return &ShadowServiceSplitterConfigEntry{Name: name}, nil
+	// case structs.ServiceResolver:
+	// 	return &ShadowServiceResolverConfigEntry{Name: name}, nil
+	// case structs.IngressGateway:
+	// 	return &ShadowIngressGatewayConfigEntry{Name: name}, nil
+	// case structs.TerminatingGateway:
+	// 	return &ShadowTerminatingGatewayConfigEntry{Name: name}, nil
+	// case structs.ServiceIntentions:
+	// 	return &ShadowServiceIntentionsConfigEntry{Name: name}, nil
+	// case structs.MeshConfig:
+	// 	return &ShadowMeshConfigEntry{}, nil
+	// case structs.ExportedServices:
+	// 	return &ShadowExportedServicesConfigEntry{Name: name}, nil
+	// case structs.SamenessGroup:
+	// 	return &ShadowSamenessGroupConfigEntry{Name: name}, nil
+	// case structs.APIGateway:
+	// 	return &ShadowAPIGatewayConfigEntry{Name: name}, nil
+	// case structs.BoundAPIGateway:
+	// 	return &ShadowBoundAPIGatewayConfigEntry{Name: name}, nil
+	// case structs.InlineCertificate:
+	// 	return &ShadowInlineCertificateConfigEntry{Name: name}, nil
+	// case structs.HTTPRoute:
+	// 	return &ShadowHTTPRouteConfigEntry{Name: name}, nil
+	// case structs.TCPRoute:
+	// 	return &ShadowTCPRouteConfigEntry{Name: name}, nil
+	// case structs.JWTProvider:
+	// 	return &ShadowJWTProviderConfigEntry{Name: name}, nil
+	default:
+		return nil, fmt.Errorf("invalid config entry kind: %s", kind)
+	}
+}
+
+// modify makeEnterpriseConfigEntry
+// ent - needs signature update to return a nil error
+// oss - needs signature update + implementation to return the dropped tenant error
+//
+//	for config entry kinds
+func makeEnterpriseConfigEntry(kind, name string) (structs.ConfigEntry, error) {
+	switch kind {
+	case structs.RateLimitIPConfig:
+		return nil, errors.New("droppedTenantError")
+	default:
+		return nil, nil
+	}
+}
+
+type ShadowBase struct {
+	Namespace string
+	Partition string
+}
+
+func (s ShadowBase) CheckEnt() bool {
+
+	return isEnterpriseData(s.Namespace, s.Partition)
+}
+
+type ShadowConfigentry interface {
+	CheckEnt() bool
+	GetRealConfigEntry() structs.ConfigEntry
+}
+
+type ShadowProxyConfigEntry struct {
+	*structs.ProxyConfigEntry
+	ShadowBase
+}
+
+func (sce ShadowProxyConfigEntry) GetRealConfigEntry() structs.ConfigEntry {
+	return sce.ProxyConfigEntry
+}
+
+func (e *ShadowProxyConfigEntry) UnmarshalBinary(data []byte) error {
+	// The goal here is to add a post-decoding operation to
+	// decoding of a ProxyConfigEntry. The cleanest way I could
+	// find to do so was to implement the BinaryMarshaller interface
+	// and use a type alias to do the original round of decoding,
+	// followed by a MapWalk of the Config to coerce everything
+	// into JSON compatible types.
+	type alias ShadowProxyConfigEntry
+	var a alias
+	dec := codec.NewDecoderBytes(data, MsgpackHandle)
+	if err := dec.Decode(&a); err != nil {
+		return err
+	}
+	*e = ShadowProxyConfigEntry(a)
+	config, err := lib.MapWalk(e.Config)
+	if err != nil {
+		return err
+	}
+	e.Config = config
 	return nil
 }

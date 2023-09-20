@@ -553,10 +553,8 @@ func (c *FSM) applyACLPolicyDeleteOperation(buf []byte, index uint64) interface{
 }
 
 func (c *FSM) applyConfigEntryOperation(buf []byte, index uint64) interface{} {
-	req := structs.ConfigEntryRequest{
-		Entry: &structs.ProxyConfigEntry{},
-	}
-	if err := structs.Decode(buf, &req); err != nil {
+	req := structs.ConfigEntryRequest{}
+	if err := decodeConfigEntryOperation(buf, &req); err != nil {
 		panic(fmt.Errorf("failed to decode request: %v", err))
 	}
 
