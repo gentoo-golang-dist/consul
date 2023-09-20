@@ -32,7 +32,7 @@ func TestTerminatingGatewayServiceDifferentNamespace(t *testing.T) {
 		NumClients: 1,
 		BuildOpts: &libcluster.BuildOptions{
 			Datacenter:      "dc1",
-			ConsulImageName: utils.GetLatestImageName(),
+			ConsulImageName: utils.LatestImageName,
 			ConsulVersion:   utils.LatestVersion,
 		},
 		ApplyDefaultProxySettings: true,
@@ -106,7 +106,7 @@ func TestTerminatingGatewayBothNonDefaultNamespaces(t *testing.T) {
 		NumClients: 1,
 		BuildOpts: &libcluster.BuildOptions{
 			Datacenter:      "dc1",
-			ConsulImageName: utils.GetLatestImageName(),
+			ConsulImageName: utils.LatestImageName,
 			ConsulVersion:   utils.LatestVersion,
 		},
 		ApplyDefaultProxySettings: true,
