@@ -15,9 +15,7 @@ import (
 	"github.com/hashicorp/go-msgpack/codec"
 )
 
-var (
-	errDroppingTenantedReq = errors.New("dropping tenanted request")
-)
+var errDroppingTenantedReq = errors.New("dropping tenanted request")
 
 func isEnterpriseData(namespace, partition string) bool {
 	if (namespace != "" && namespace != "default") || (partition != "" && partition != "default") {
