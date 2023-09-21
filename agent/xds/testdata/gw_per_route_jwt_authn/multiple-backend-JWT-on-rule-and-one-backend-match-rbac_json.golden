@@ -1,0 +1,99 @@
+{
+  "@type": "type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBACPerRoute",
+  "rbac": {
+    "rules": {
+      "policies": {
+        "l1.route": {
+          "permissions": [
+            {
+              "andRules": {
+                "rules": [
+                  {
+                    "metadata": {
+                      "filter": "envoy.filters.http.jwt_authn",
+                      "path": [
+                        {
+                          "key": "jwt_payload_local"
+                        },
+                        {
+                          "key": "iss"
+                        }
+                      ],
+                      "value": {
+                        "stringMatch": {
+                          "exact": "local"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "metadata": {
+                      "filter": "envoy.filters.http.jwt_authn",
+                      "path": [
+                        {
+                          "key": "jwt_payload_local"
+                        },
+                        {
+                          "key": "role"
+                        }
+                      ],
+                      "value": {
+                        "stringMatch": {
+                          "exact": "admin"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "principals": [
+            {
+              "andIds": {
+                "ids": [
+                  {
+                    "metadata": {
+                      "filter": "envoy.filters.http.jwt_authn",
+                      "path": [
+                        {
+                          "key": "jwt_payload_local"
+                        },
+                        {
+                          "key": "iss"
+                        }
+                      ],
+                      "value": {
+                        "stringMatch": {
+                          "exact": "local"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "metadata": {
+                      "filter": "envoy.filters.http.jwt_authn",
+                      "path": [
+                        {
+                          "key": "jwt_payload_local"
+                        },
+                        {
+                          "key": "role"
+                        }
+                      ],
+                      "value": {
+                        "stringMatch": {
+                          "exact": "admin"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}
