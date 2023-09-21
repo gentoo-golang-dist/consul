@@ -831,6 +831,10 @@ function run_container_terminating-gateway-primary {
   common_run_container_gateway terminating-gateway primary
 }
 
+function run_container_terminating-gateway-ap1 {
+  common_run_container_gateway terminating-gateway ap1
+}
+
 function run_container_fake-statsd {
   # This magic SYSTEM incantation is needed since Envoy doesn't add newlines and so
   # we need each packet to be passed to echo to add a new line before
