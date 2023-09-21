@@ -17,11 +17,7 @@ import (
 // be used by tests to set the log level of a hclog.Logger. Defaults to
 // hclog.Warn if the environment variable is unset, or if the value of the
 // environment variable can not be matched to a log level.
-var TestLogLevel = testLogLevel()
-
-func testLogLevel() hclog.Level {
-	return TestLogLevelWithDefault(hclog.Warn)
-}
+var TestLogLevel = TestLogLevelWithDefault(hclog.Warn)
 
 func TestLogLevelWithDefault(l hclog.Level) hclog.Level {
 	level := hclog.LevelFromString(os.Getenv("TEST_LOG_LEVEL"))
