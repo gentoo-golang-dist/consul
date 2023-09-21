@@ -4,12 +4,14 @@
 package fsm
 
 import (
+	"errors"
+
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/private/pbpeering"
 )
 
-const droppingTenantedReq = "dropping tenanted request"
+var errDroppingTenantedReq = errors.New("dropping tenanted request")
 
 func decodeRegistrationReq(buf []byte, req *structs.RegisterRequest) error {
 	if err := structs.Decode(buf, &req); err != nil {
