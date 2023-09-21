@@ -308,8 +308,7 @@ jobs:
           DD_ENV: ci
         run: datadog-ci junit upload --service "$GITHUB_REPOSITORY" $TEST_RESULTS_DIR/results.xml
 
-
-   test-integrations-success:
+  test-integrations-success:
     needs: 
     - setup
     - dev-build
