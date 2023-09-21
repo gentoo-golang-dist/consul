@@ -106,7 +106,7 @@ jobs:
             -- \
             go test \
             -tags "${{ env.GOTAGS }}" \
-            -run "^${{ matrix.test-case }}$"
+            -run '^${{ matrix.test-case }}$' \
             -timeout=30m \
             -json . \
             --target-image ${{ env.CONSUL_LATEST_IMAGE_NAME }} \
