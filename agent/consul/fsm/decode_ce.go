@@ -458,7 +458,7 @@ func decodeConfigEntryOperation(buf []byte, req *structs.ConfigEntryRequest) err
 	}
 	shadowConfigEntry := newReq.ConfigEntryRequest.Entry.(ShadowConfigentry)
 	if shadowConfigEntry.CheckEnt() {
-		return errors.New("err")
+		return errDroppingTenantedReq
 	}
 	req.Entry = shadowConfigEntry.GetRealConfigEntry()
 	return nil
