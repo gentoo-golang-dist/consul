@@ -20,6 +20,7 @@
         "ACLAgentRecoveryToken": "hidden",
         "ACLAgentToken": "hidden",
         "ACLConfigFileRegistrationToken": "hidden",
+        "ACLDNSToken": "hidden",
         "ACLDefaultToken": "hidden",
         "ACLReplicationToken": "hidden",
         "DataDir": "",
@@ -227,9 +228,9 @@
         "LicenseUpdateMaxTime": "0s",
         "Partition": ""
     },
+    "Experiments": [],
     "ExposeMaxPort": 0,
     "ExposeMinPort": 0,
-    "Experiments": [],
     "GRPCAddrs": [],
     "GRPCPort": 0,
     "GRPCTLSAddrs": [],

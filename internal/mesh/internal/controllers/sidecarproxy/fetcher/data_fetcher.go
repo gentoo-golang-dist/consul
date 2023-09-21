@@ -227,6 +227,7 @@ func (f *Fetcher) FetchExplicitDestinationsData(
 			continue // the cache is out of sync
 		}
 
+		// NOTE: we collect both DIRECT and INDIRECT target information here.
 		for _, routeTarget := range d.ComputedPortRoutes.Targets {
 			targetServiceID := resource.IDFromReference(routeTarget.BackendRef.Ref)
 
@@ -339,6 +340,8 @@ func (f *Fetcher) FetchImplicitDestinationsData(
 		}
 
 		// Fetch the resources that may show up duplicated.
+		//
+		// NOTE: we collect both DIRECT and INDIRECT target information here.
 		endpointsMap := make(map[resource.ReferenceKey]*types.DecodedServiceEndpoints)
 		for _, portConfig := range computedRoutes.Data.PortedConfigs {
 			for _, routeTarget := range portConfig.Targets {
@@ -352,7 +355,12 @@ func (f *Fetcher) FetchImplicitDestinationsData(
 					if err != nil {
 						return nil, err
 					}
-					endpointsMap[seRK] = se
+					// We only add the endpoint to the map if it's not nil. If it's missing on lookup now, the
+					// controller should get triggered when the endpoint exists again since it watches service
+					// endpoints.
+					if se != nil {
+						endpointsMap[seRK] = se
+					}
 				}
 			}
 		}
@@ -437,6 +445,12 @@ func (f *Fetcher) FetchAndMergeProxyConfigurations(ctx context.Context, id *pbre
 		// will not be updated dynamically by this controller.
 		// todo (ishustava): do sorting etc.
 		proto.Merge(result.DynamicConfig, proxyCfg.DynamicConfig)
+	}
+
+	// Default the outbound listener port. If we don't do the nil check here, then BuildDestinations will panic creating
+	// the outbound listener.
+	if result.DynamicConfig.TransparentProxy == nil {
+		result.DynamicConfig.TransparentProxy = &pbmesh.TransparentProxy{OutboundListenerPort: 15001}
 	}
 
 	return result, nil
