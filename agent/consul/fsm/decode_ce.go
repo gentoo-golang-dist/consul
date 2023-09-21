@@ -506,11 +506,9 @@ func (c *ShadowConfigEntryRequest) UnmarshalBinary(data []byte) error {
 	return nil
 }
 func MakeShadowConfigEntry(kind, name string) (structs.ConfigEntry, error) {
-	if err := makeEnterpriseConfigEntry(kind, name); err != nil {
-		return nil, err
-	}
-
 	switch kind {
+	case structs.RateLimitIPConfig:
+		return nil, errDroppingTenantedReq
 	case structs.ServiceDefaults:
 		return &ShadowServiceConfigEntry{ServiceConfigEntry: &structs.ServiceConfigEntry{Name: name}}, nil
 	case structs.ProxyDefaults:
@@ -547,15 +545,6 @@ func MakeShadowConfigEntry(kind, name string) (structs.ConfigEntry, error) {
 		return &ShadowJWTProviderConfigEntry{JWTProviderConfigEntry: &structs.JWTProviderConfigEntry{Name: name}}, nil
 	default:
 		return nil, fmt.Errorf("invalid config entry kind: %s", kind)
-	}
-}
-
-func makeEnterpriseConfigEntry(kind, name string) error {
-	switch kind {
-	case structs.RateLimitIPConfig:
-		return errDroppingTenantedReq
-	default:
-		return nil
 	}
 }
 
