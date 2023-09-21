@@ -6,13 +6,12 @@ package fsm
 import (
 	"errors"
 	"fmt"
-	"reflect"
 
+	"github.com/hashicorp/consul-net-rpc/go-msgpack/codec"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/proto/private/pbpeering"
-	"github.com/hashicorp/go-msgpack/codec"
 )
 
 var errDroppingTenantedReq = errors.New("dropping tenanted request")
@@ -468,20 +467,10 @@ type ShadowConfigEntryRequest struct {
 	*structs.ConfigEntryRequest
 }
 
-// MsgpackHandle is a shared handle for encoding/decoding msgpack payloads
-var MsgpackHandle = &codec.MsgpackHandle{
-	RawToString: true,
-	BasicHandle: codec.BasicHandle{
-		DecodeOptions: codec.DecodeOptions{
-			MapType: reflect.TypeOf(map[string]interface{}{}),
-		},
-	},
-}
-
 func (c *ShadowConfigEntryRequest) UnmarshalBinary(data []byte) error {
 	// First decode the kind prefix
 	var kind string
-	dec := codec.NewDecoderBytes(data, MsgpackHandle)
+	dec := codec.NewDecoderBytes(data, structs.MsgpackHandle)
 	if err := dec.Decode(&kind); err != nil {
 		return err
 	}
@@ -596,7 +585,7 @@ func (e *ShadowProxyConfigEntry) UnmarshalBinary(data []byte) error {
 		Alias:      (*Alias)(e.ProxyConfigEntry),
 		ShadowBase: &e.ShadowBase,
 	}
-	dec := codec.NewDecoderBytes(data, MsgpackHandle)
+	dec := codec.NewDecoderBytes(data, structs.MsgpackHandle)
 	if err := dec.Decode(&as); err != nil {
 		return err
 	}
