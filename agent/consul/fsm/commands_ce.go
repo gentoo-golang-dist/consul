@@ -154,7 +154,7 @@ func (c *FSM) applyRegister(buf []byte, index uint64) interface{} {
 	defer metrics.MeasureSince([]string{"fsm", "register"}, time.Now())
 	var req structs.RegisterRequest
 	if err := decodeRegistrationReq(buf, &req); err != nil {
-		if errors.Is(err, droppingTenantedReqErr) {
+		if errors.Is(err, errDroppingTenantedReq) {
 			c.logger.Warn("dropping tenanted register request")
 			return nil
 		}
@@ -173,7 +173,7 @@ func (c *FSM) applyDeregister(buf []byte, index uint64) interface{} {
 	defer metrics.MeasureSince([]string{"fsm", "deregister"}, time.Now())
 	var req structs.DeregisterRequest
 	if err := decodeDeregistrationReq(buf, &req); err != nil {
-		if errors.Is(err, droppingTenantedReqErr) {
+		if errors.Is(err, errDroppingTenantedReq) {
 			c.logger.Warn("dropping tenanted deregister request")
 			return nil
 		}
@@ -555,6 +555,10 @@ func (c *FSM) applyACLPolicyDeleteOperation(buf []byte, index uint64) interface{
 func (c *FSM) applyConfigEntryOperation(buf []byte, index uint64) interface{} {
 	req := structs.ConfigEntryRequest{}
 	if err := decodeConfigEntryOperation(buf, &req); err != nil {
+		if errors.Is(err, errDroppingTenantedReq) {
+			c.logger.Warn("dropping tenanted config entry request")
+			return nil
+		}
 		panic(fmt.Errorf("failed to decode request: %v", err))
 	}
 
@@ -714,7 +718,7 @@ func (c *FSM) applySystemMetadataOperation(buf []byte, index uint64) interface{}
 func (c *FSM) applyPeeringWrite(buf []byte, index uint64) interface{} {
 	var req pbpeering.PeeringWriteRequest
 	if err := decodePeeringWrite(buf, &req); err != nil {
-		if errors.Is(err, droppingPeeringWriteReqErr) {
+		if errors.Is(err, errDroppingTenantedReq) {
 			c.logger.Warn("dropping tenanted peering write request")
 			return nil
 		}
@@ -730,7 +734,7 @@ func (c *FSM) applyPeeringWrite(buf []byte, index uint64) interface{} {
 func (c *FSM) applyPeeringDelete(buf []byte, index uint64) interface{} {
 	var req pbpeering.PeeringDeleteRequest
 	if err := decodePeeringDelete(buf, &req); err != nil {
-		if errors.Is(err, droppingPeeringDeleteReqErr) {
+		if errors.Is(err, errDroppingTenantedReq) {
 			c.logger.Warn("dropping tenanted peering delete request")
 			return nil
 		}
@@ -774,7 +778,7 @@ func (c *FSM) applyPeeringTerminate(buf []byte, index uint64) interface{} {
 func (c *FSM) applyPeeringTrustBundleWrite(buf []byte, index uint64) interface{} {
 	var req pbpeering.PeeringTrustBundleWriteRequest
 	if err := decodePeeringTrustBundleWrite(buf, &req); err != nil {
-		if errors.Is(err, droppingPeeringTrustBundleWriteReqErr) {
+		if errors.Is(err, errDroppingTenantedReq) {
 			c.logger.Warn("dropping tenanted peering trust bundle write request")
 			return nil
 		}
@@ -790,7 +794,7 @@ func (c *FSM) applyPeeringTrustBundleWrite(buf []byte, index uint64) interface{}
 func (c *FSM) applyPeeringTrustBundleDelete(buf []byte, index uint64) interface{} {
 	var req pbpeering.PeeringTrustBundleDeleteRequest
 	if err := decodePeeringTrustBundleDelete(buf, &req); err != nil {
-		if errors.Is(err, droppingPeeringTrustBundleDeleteReqErr) {
+		if errors.Is(err, errDroppingTenantedReq) {
 			c.logger.Warn("dropping tenanted peering trust bundle delete request")
 			return nil
 		}
