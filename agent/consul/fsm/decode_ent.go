@@ -84,28 +84,28 @@ func decodeServiceVirtualIP(buf []byte, req *state.ServiceVirtualIP) error {
 }
 
 func decodePeeringWrite(buf []byte, req *pbpeering.PeeringWriteRequest) error {
-	if err := structs.Decode(buf, req); err != nil {
+	if err := structs.DecodeProto(buf, req); err != nil {
 		return err
 	}
 	return nil
 }
 
 func decodePeeringDelete(buf []byte, req *pbpeering.PeeringDeleteRequest) error {
-	if err := structs.Decode(buf, req); err != nil {
+	if err := structs.DecodeProto(buf, req); err != nil {
 		return err
 	}
 	return nil
 }
 
 func decodePeeringTrustBundleWrite(buf []byte, req *pbpeering.PeeringTrustBundleWriteRequest) error {
-	if err := structs.Decode(buf, req); err != nil {
+	if err := structs.DecodeProto(buf, req); err != nil {
 		return err
 	}
 	return nil
 }
 
 func decodePeeringTrustBundleDelete(buf []byte, req *pbpeering.PeeringTrustBundleDeleteRequest) error {
-	if err := structs.Decode(buf, req); err != nil {
+	if err := structs.DecodeProto(buf, req); err != nil {
 		return err
 	}
 	return nil
