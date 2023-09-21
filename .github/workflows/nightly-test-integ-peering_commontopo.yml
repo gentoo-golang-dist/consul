@@ -114,13 +114,12 @@ jobs:
           GOTESTSUM_FORMAT: standard-verbose
           # tput complains if this isn't set to something.
           TERM: ansi
-      # NOTE: ENT specific step as we store secrets in Vault.
+
       - name: Authenticate to Vault
         if: ${{ endsWith(github.repository, '-enterprise') }}
         id: vault-auth
         run: vault-auth
 
-      # NOTE: ENT specific step as we store secrets in Vault.
       - name: Fetch Secrets
         if: ${{ endsWith(github.repository, '-enterprise') }}
         id: secrets
@@ -132,19 +131,17 @@ jobs:
           secrets: |
               kv/data/github/${{ github.repository }}/datadog apikey | DATADOG_API_KEY;
 
-      - name: prepare datadog-ci
-        if: ${{ !endsWith(github.repository, '-enterprise') }}
-        run: |
-          curl -L --fail "https://github.com/DataDog/datadog-ci/releases/latest/download/datadog-ci_linux-x64" --output "/usr/local/bin/datadog-ci"
-          chmod +x /usr/local/bin/datadog-ci
-
-      - name: upload coverage
-        # do not run on forks
-        if: github.event.pull_request.head.repo.full_name == github.repository
+      - name: upload test results
         env:
           DATADOG_API_KEY: "${{ endsWith(github.repository, '-enterprise') && env.DATADOG_API_KEY || secrets.DATADOG_API_KEY }}"
           DD_ENV: ci
-        run: datadog-ci junit upload --service "$GITHUB_REPOSITORY" $TEST_RESULTS_DIR/results.xml
+        run: |
+          # TODO: we should probably version this and check a shasum or something? or run a container?
+          which datadog-ci > /dev/null 2>&1 || {
+            curl -L --fail "https://github.com/DataDog/datadog-ci/releases/latest/download/datadog-ci_linux-x64" --output "/usr/local/bin/datadog-ci"
+            chmod +x /usr/local/bin/datadog-ci 
+          }
+          datadog-ci junit upload --service "$GITHUB_REPOSITORY" $TEST_RESULTS_DIR/results.xml
 
 
   success:
