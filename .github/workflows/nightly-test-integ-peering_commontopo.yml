@@ -69,6 +69,7 @@ jobs:
           - TestAC6Failovers
           - TestRotateGW
           - TestAC7_2RotateLeader
+    name: '${{matrix.test-case}}'
 
     env:
       ENVOY_VERSION: "1.24.6"
