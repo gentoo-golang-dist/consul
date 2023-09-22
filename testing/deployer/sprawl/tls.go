@@ -88,9 +88,7 @@ fi
 			"-i",
 			"--net=none",
 			"-v", cluster.TLSVolumeName + ":/data",
-			// TODO: latest busted?
-			// https://hashicorp.slack.com/archives/C03EUN3QF1C/p1691784078972959
-			"busybox:1.34",
+			"busybox:latest",
 			"sh", "-c",
 			// Need this so the permissions stick; docker seems to treat unused volumes differently.
 			`touch /data/VOLUME_PLACEHOLDER && chown -R ` + consulUserArg + ` /data`,
