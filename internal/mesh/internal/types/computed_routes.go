@@ -15,27 +15,15 @@ import (
 )
 
 const (
-	ComputedRoutesKind = "ComputedRoutes"
-
 	// NullRouteBackend is the sentinel string used in ComputedRoutes backend
 	// targets to indicate that traffic arriving at this destination should
 	// fail in a protocol-specific way (i.e. HTTP is 5xx)
 	NullRouteBackend = "NULL-ROUTE"
 )
 
-var (
-	ComputedRoutesV2Beta1Type = &pbresource.Type{
-		Group:        GroupName,
-		GroupVersion: VersionV2beta1,
-		Kind:         ComputedRoutesKind,
-	}
-
-	ComputedRoutesType = ComputedRoutesV2Beta1Type
-)
-
 func RegisterComputedRoutes(r resource.Registry) {
 	r.Register(resource.Registration{
-		Type:     ComputedRoutesV2Beta1Type,
+		Type:     pbmesh.ComputedRoutesType,
 		Proto:    &pbmesh.ComputedRoutes{},
 		Scope:    resource.ScopeNamespace,
 		Validate: ValidateComputedRoutes,
@@ -109,6 +97,36 @@ func ValidateComputedRoutes(res *pbresource.Resource) error {
 						Wrapped: fmt.Errorf("not a supported enum value: %v", target.Type),
 					},
 				))
+			}
+
+			if target.DestinationConfig == nil {
+				merr = multierror.Append(merr, wrapTargetErr(resource.ErrInvalidField{
+					Name:    "destination_config",
+					Wrapped: resource.ErrMissing,
+				}))
+			} else {
+				wrapDestConfigErr := func(err error) error {
+					return wrapTargetErr(resource.ErrInvalidField{
+						Name:    "destination_config",
+						Wrapped: err,
+					})
+				}
+
+				destConfig := target.DestinationConfig
+				if destConfig.ConnectTimeout == nil {
+					merr = multierror.Append(merr, wrapDestConfigErr(resource.ErrInvalidField{
+						Name:    "connect_timeout",
+						Wrapped: resource.ErrMissing,
+					}))
+				} else {
+					connectTimeout := destConfig.ConnectTimeout.AsDuration()
+					if connectTimeout < 0 {
+						merr = multierror.Append(merr, wrapDestConfigErr(resource.ErrInvalidField{
+							Name:    "connect_timeout",
+							Wrapped: errTimeoutCannotBeNegative(connectTimeout),
+						}))
+					}
+				}
 			}
 
 			if target.MeshPort == "" {
