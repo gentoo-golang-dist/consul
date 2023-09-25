@@ -131,7 +131,7 @@ func decodeKVSRequest(buf []byte, req *structs.KVSRequest) error {
 	}
 
 	if newReq.DirEnt != nil && !isEnterpriseData(newReq.DirEnt.Namespace, newReq.DirEnt.Partition) {
-		newReq.KVSRequest.DirEnt = *newReq.DirEnt.DirEntry
+		return errDroppingTenantedReq
 	}
 
 	*req = *newReq.KVSRequest
@@ -157,7 +157,7 @@ func decodeSessionRequest(buf []byte, req *structs.SessionRequest) error {
 	}
 
 	if newReq.Session != nil && !isEnterpriseData(newReq.Session.Namespace, newReq.Session.Partition) {
-		newReq.SessionRequest.Session = *newReq.Session.Session
+		return errDroppingTenantedReq
 
 	}
 
@@ -186,7 +186,7 @@ func decodePreparedQueryRequest(buf []byte, req *structs.PreparedQueryRequest) e
 	}
 
 	if newReq.Query != nil && newReq.Query.Service != nil && !isEnterpriseData(newReq.Query.Service.Namespace, newReq.Query.Service.Partition) {
-		newReq.PreparedQueryRequest.Query.Service = *newReq.Query.Service.ServiceQuery
+		return errDroppingTenantedReq
 	}
 
 	*req = *newReq.PreparedQueryRequest
@@ -248,43 +248,19 @@ func decodeTxnRequest(buf []byte, req *structs.TxnRequest) error {
 	}
 	for _, op := range newReq.Ops {
 		if op.KV != nil && op.KV.DirEnt != nil && !isEnterpriseData(op.KV.DirEnt.Namespace, op.KV.DirEnt.Partition) {
-			if newReq.TxnRequest != nil {
-				for _, newOps := range newReq.TxnRequest.Ops {
-					if newOps.KV != nil {
-						newOps.KV.DirEnt = *op.KV.DirEnt.DirEntry
-					}
-				}
-			}
+			newReq.TxnRequest..Ops = append(newReq.TxnRequest..Ops, op)
 		}
 
 		if op.Service != nil && op.Service.Service != nil && !isEnterpriseData(op.Service.Service.Namespace, op.Service.Service.Partition) {
-			if newReq.TxnRequest != nil {
-				for _, newOps := range newReq.TxnRequest.Ops {
-					if newOps.Service != nil {
-						newOps.Service.Service = *op.Service.Service.NodeService
-					}
-				}
-			}
+			newReq.TxnRequest..Ops = append(newReq.TxnRequest..Ops, op)
 		}
 
 		if op.Check != nil && op.Check.Check != nil && !isEnterpriseData(op.Check.Check.Namespace, op.Check.Check.Partition) {
-			if newReq.TxnRequest != nil {
-				for _, newOps := range newReq.TxnRequest.Ops {
-					if newOps.Check != nil {
-						newOps.Check.Check = *op.Check.Check.HealthCheck
-					}
-				}
-			}
+			newReq.TxnRequest..Ops = append(newReq.TxnRequest..Ops, op)
 		}
 
 		if op.Session != nil && op.Session.Session != nil && !isEnterpriseData(op.Session.Session.Namespace, op.Session.Session.Partition) {
-			if newReq.TxnRequest != nil {
-				for _, newOps := range newReq.TxnRequest.Ops {
-					if newOps.Session != nil {
-						newOps.Session.Session = *op.Session.Session.Session
-					}
-				}
-			}
+			newReq.TxnRequest..Ops = append(newReq.TxnRequest..Ops, op)
 		}
 	}
 
@@ -391,7 +367,7 @@ func decodeServiceVirtualIP(buf []byte, req *state.ServiceVirtualIP) error {
 	}
 
 	if newReq.Service != nil && newReq.Service.ServiceName != nil && !isEnterpriseData(newReq.Service.ServiceName.Namespace, newReq.Service.ServiceName.Partition) {
-		newReq.ServiceVirtualIP.Service.ServiceName = *newReq.Service.ServiceName.ServiceName
+		return errDroppingTenantedReq
 
 	}
 
