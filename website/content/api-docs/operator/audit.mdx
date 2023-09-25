@@ -1,0 +1,65 @@
+---
+layout: api
+page_title: Audit-hash Operator - HTTP API
+description: |-
+  The /operator/audit-hash API endpoint exposes Consul's audit logging subsystem.
+---
+
+# Audit-hash Operator HTTP API
+
+<EnterpriseAlert />
+
+The `/operator/audit-hash` HTTP API endpoint exposes Consul's audit logging subsystem. It is used to 
+calculate the audit log hash of a given string.
+
+This endpoint is available only in [Consul Enterprise](https://www.hashicorp.com/products/consul/) v1.16.0+. 
+
+## Audit hash
+
+This endpoint computes the audit hash of a string.
+
+| Method | Path                   | Produces           |
+| ------ | ---------------------- | ------------------ |
+| `POST` | `/operator/audit-hash` | `application/json` |
+
+The table below shows this endpoint's support for
+[blocking queries](/consul/api-docs/features/blocking),
+[consistency modes](/consul/api-docs/features/consistency),
+[agent caching](/consul/api-docs/features/caching), and
+[required ACLs](/consul/api-docs/api-structure#authentication).
+
+| Blocking Queries | Consistency Modes | Agent Caching | ACL Required     |
+| ---------------- | ----------------- | ------------- | ---------------- |
+| `NO`             | `none`            | `none`        | `operator:read`  |
+
+The corresponding CLI command is [`consul operator audit hash`](/consul/commands/operator/audit#hash).
+
+### JSON Request Body Schema
+
+- `Input` `(string: <required>)` - Specifies the input string to hash.
+
+
+### Sample Payload
+
+```json
+{
+  "Input": "test-input"
+}
+```
+
+### Sample Request
+
+```shell-session
+$ curl \
+    --request POST \
+    --data @payload.json \
+    http://127.0.0.1:8500/v1/operator/audit-hash
+```
+
+### Sample Response
+
+```json
+{
+  "Hash":"hmac_sha256:b82800e...."
+}
+```

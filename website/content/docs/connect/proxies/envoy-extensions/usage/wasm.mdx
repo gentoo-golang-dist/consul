@@ -5,9 +5,9 @@ description: Learn how to use the Consul wasm extension for Envoy, which directs
 ---
 
 
-# Run WebAssembly plug-ins in Envoy proxy     
+# Run WebAssembly plug-ins in Envoy proxy
 
-This topic describes how to use the `wasm` extension, which directs Consul to run your WebAssembly (Wasm) plug-ins for Envoy proxies. 
+This topic describes how to use the `wasm` extension, which directs Consul to run your WebAssembly (Wasm) plug-ins for Envoy proxies.
 
 ## Workflow
 
@@ -16,7 +16,7 @@ You can create Wasm plugins for Envoy and integrate them using the `wasm` extens
 The following steps describe the process of integrating Wasm plugins:
 
 - Create your Wasm plugin. You must ensure that your plugin functions as expected. Refer to the [WebAssembly website](https://webassembly.org/) for information and links to documentation.
-- Configure an `EnvoyExtensions` block in a service defaults or proxy defaults configuration entry. 
+- Configure an `EnvoyExtensions` block in a service defaults or proxy defaults configuration entry.
 - Apply the configuration entry.
 
 ## Add the `EnvoyExtensions`
@@ -28,7 +28,7 @@ Add Envoy extension configuration to a proxy defaults or service defaults config
 
 Consul applies Envoy extensions configured in proxy defaults before it applies extensions in service defaults. As a result, the Envoy extension configuration in service defaults may override configurations in proxy defaults.
 
-In the following example, the extension uses an upstream service named `file-server` to serve a Wasm-based web application firewall (WAF). 
+In the following example, the extension uses an upstream service named `file-server` to serve a Wasm-based web application firewall (WAF).
 
 <Tabs>
 <Tab heading="HCL" group="hcl">
@@ -159,9 +159,9 @@ spec:
 </Tabs>
 
 
-Refer to the [Wasm extension configuration reference](/consul/docs/connect/proxies/envoy-extensions/configuration/wasm) for details on how to configure the extension. 
+Refer to the [Wasm extension configuration reference](/consul/docs/connect/proxies/envoy-extensions/configuration/wasm) for details on how to configure the extension.
 
-Refer to the [proxy defaults configuration entry reference](/consul/docs/connect/config-entries/proxy-defaults) and [service defaults configuration entry reference](/consul/docs/connect/config-entries/service-defaults) for details on how to define the configuration entries. 
+Refer to the [proxy defaults configuration entry reference](/consul/docs/connect/config-entries/proxy-defaults) and [service defaults configuration entry reference](/consul/docs/connect/config-entries/service-defaults) for details on how to define the configuration entries.
 
 !> **Warning:** Adding Envoy extensions default proxy configurations may have unintended consequences. We recommend configuring `EnvoyExtensions` in service defaults configuration entries in most cases.
 
