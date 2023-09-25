@@ -23,6 +23,9 @@ func isEnterpriseData(namespace, partition string) bool {
 	return false
 }
 func decodeRegistrationReq(buf []byte, req *structs.RegisterRequest) error {
+	if !structs.OSSDowngrade {
+		return structs.Decode(buf, req)
+	}
 	type serviceRequest struct {
 		*structs.NodeService
 		Namespace string
@@ -87,6 +90,9 @@ func decodeRegistrationReq(buf []byte, req *structs.RegisterRequest) error {
 }
 
 func decodeDeregistrationReq(buf []byte, req *structs.DeregisterRequest) error {
+	if !structs.OSSDowngrade {
+		return structs.Decode(buf, req)
+	}
 	type NewDeRegReq struct {
 		*structs.DeregisterRequest
 
@@ -113,6 +119,9 @@ func decodeDeregistrationReq(buf []byte, req *structs.DeregisterRequest) error {
 }
 
 func decodeKVSRequest(buf []byte, req *structs.KVSRequest) error {
+	if !structs.OSSDowngrade {
+		return structs.Decode(buf, req)
+	}
 	type dirEntryReq struct {
 		*structs.DirEntry
 		Namespace string
@@ -139,6 +148,9 @@ func decodeKVSRequest(buf []byte, req *structs.KVSRequest) error {
 }
 
 func decodeSessionRequest(buf []byte, req *structs.SessionRequest) error {
+	if !structs.OSSDowngrade {
+		return structs.Decode(buf, req)
+	}
 	type sessionReq struct {
 		*structs.Session
 		Namespace string
@@ -171,6 +183,9 @@ func decodeSessionRequest(buf []byte, req *structs.SessionRequest) error {
 }
 
 func decodePreparedQueryRequest(buf []byte, req *structs.PreparedQueryRequest) error {
+	if !structs.OSSDowngrade {
+		return structs.Decode(buf, req)
+	}
 	type serviceQuery struct {
 		*structs.ServiceQuery
 		Namespace string
@@ -199,6 +214,9 @@ func decodePreparedQueryRequest(buf []byte, req *structs.PreparedQueryRequest) e
 }
 
 func decodeTxnRequest(buf []byte, req *structs.TxnRequest) error {
+	if !structs.OSSDowngrade {
+		return structs.Decode(buf, req)
+	}
 	type dirEntryReq struct {
 		*structs.DirEntry
 		Namespace string
@@ -308,6 +326,9 @@ func decodeTxnRequest(buf []byte, req *structs.TxnRequest) error {
 }
 
 func decodeACLRoleBatchSetRequest(buf []byte, req *structs.ACLRoleBatchSetRequest) error {
+	if !structs.OSSDowngrade {
+		return structs.Decode(buf, req)
+	}
 	type aclRole struct {
 		*structs.ACLRole
 		Namespace string
@@ -334,6 +355,9 @@ func decodeACLRoleBatchSetRequest(buf []byte, req *structs.ACLRoleBatchSetReques
 }
 
 func decodeACLBindingRuleBatchSetRequest(buf []byte, req *structs.ACLBindingRuleBatchSetRequest) error {
+	if !structs.OSSDowngrade {
+		return structs.Decode(buf, req)
+	}
 	type aCLBindingRule struct {
 		*structs.ACLBindingRule
 		Namespace string
@@ -360,6 +384,9 @@ func decodeACLBindingRuleBatchSetRequest(buf []byte, req *structs.ACLBindingRule
 }
 
 func decodeACLAuthMethodBatchSetRequest(buf []byte, req *structs.ACLAuthMethodBatchSetRequest) error {
+	if !structs.OSSDowngrade {
+		return structs.Decode(buf, req)
+	}
 	type aCLAuthMethod struct {
 		*structs.ACLAuthMethod
 		Namespace string
@@ -386,6 +413,9 @@ func decodeACLAuthMethodBatchSetRequest(buf []byte, req *structs.ACLAuthMethodBa
 }
 
 func decodeServiceVirtualIP(buf []byte, req *state.ServiceVirtualIP) error {
+	if !structs.OSSDowngrade {
+		return structs.Decode(buf, req)
+	}
 	type serviceName struct {
 		*structs.ServiceName
 		Namespace string
@@ -415,6 +445,9 @@ func decodeServiceVirtualIP(buf []byte, req *state.ServiceVirtualIP) error {
 }
 
 func decodePeeringWrite(buf []byte, req *pbpeering.PeeringWriteRequest) error {
+	if !structs.OSSDowngrade {
+		return structs.Decode(buf, req)
+	}
 	if err := structs.DecodeProto(buf, req); err != nil {
 		return err
 	}
@@ -427,6 +460,9 @@ func decodePeeringWrite(buf []byte, req *pbpeering.PeeringWriteRequest) error {
 }
 
 func decodePeeringDelete(buf []byte, req *pbpeering.PeeringDeleteRequest) error {
+	if !structs.OSSDowngrade {
+		return structs.Decode(buf, req)
+	}
 	if err := structs.DecodeProto(buf, req); err != nil {
 		return err
 	}
@@ -439,6 +475,9 @@ func decodePeeringDelete(buf []byte, req *pbpeering.PeeringDeleteRequest) error 
 }
 
 func decodePeeringTrustBundleWrite(buf []byte, req *pbpeering.PeeringTrustBundleWriteRequest) error {
+	if !structs.OSSDowngrade {
+		return structs.Decode(buf, req)
+	}
 	if err := structs.DecodeProto(buf, req); err != nil {
 		return err
 	}
@@ -451,6 +490,9 @@ func decodePeeringTrustBundleWrite(buf []byte, req *pbpeering.PeeringTrustBundle
 }
 
 func decodePeeringTrustBundleDelete(buf []byte, req *pbpeering.PeeringTrustBundleDeleteRequest) error {
+	if !structs.OSSDowngrade {
+		return structs.Decode(buf, req)
+	}
 	if err := structs.DecodeProto(buf, req); err != nil {
 		return err
 	}
@@ -463,6 +505,9 @@ func decodePeeringTrustBundleDelete(buf []byte, req *pbpeering.PeeringTrustBundl
 }
 
 func decodeConfigEntryOperation(buf []byte, req *structs.ConfigEntryRequest) error {
+	if !structs.OSSDowngrade {
+		return structs.Decode(buf, req)
+	}
 
 	newReq := &ShadowConfigEntryRequest{
 		ConfigEntryRequest: req,
