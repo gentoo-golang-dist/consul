@@ -8,10 +8,6 @@ on:
     # Run nightly at 12AM UTC/8PM EST/5PM PST
     - cron: '* 0 * * *'
   workflow_dispatch: {}
-  push:
-    branches:
-      # for testing
-      - nfi-split-integ-tests
 
 env:
   TEST_RESULTS_DIR: /tmp/test-results
