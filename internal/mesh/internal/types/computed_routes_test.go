@@ -5,12 +5,14 @@ package types
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/types/known/durationpb"
 
 	"github.com/hashicorp/consul/internal/resource/resourcetest"
-	pbcatalog "github.com/hashicorp/consul/proto-public/pbcatalog/v1alpha1"
-	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1"
+	pbcatalog "github.com/hashicorp/consul/proto-public/pbcatalog/v2beta1"
+	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v2beta1"
 	"github.com/hashicorp/consul/proto-public/pbresource"
 	"github.com/hashicorp/consul/proto/private/prototest"
 	"github.com/hashicorp/consul/sdk/testutil"
@@ -23,7 +25,7 @@ func TestValidateComputedRoutes(t *testing.T) {
 	}
 
 	run := func(t *testing.T, tc testcase) {
-		res := resourcetest.Resource(ComputedRoutesType, "api").
+		res := resourcetest.Resource(pbmesh.ComputedRoutesType, "api").
 			WithData(t, tc.routes).
 			Build()
 
@@ -197,6 +199,9 @@ func TestValidateComputedRoutes(t *testing.T) {
 							"foo": {
 								Type:     pbmesh.BackendTargetDetailsType_BACKEND_TARGET_DETAILS_TYPE_DIRECT,
 								MeshPort: "mesh",
+								DestinationConfig: &pbmesh.DestinationConfig{
+									ConnectTimeout: durationpb.New(5 * time.Second),
+								},
 							},
 						},
 					},
