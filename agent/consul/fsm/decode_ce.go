@@ -160,6 +160,11 @@ func decodeSessionRequest(buf []byte, req *structs.SessionRequest) error {
 		return errDroppingTenantedReq
 
 	}
+	for _, sessionServiceCheck := range newReq.Session.ServiceChecks {
+		if isEnterpriseData(sessionServiceCheck.Namespace, "") {
+			return errDroppingTenantedReq
+		}
+	}
 
 	*req = *newReq.SessionRequest
 	return nil
@@ -283,6 +288,11 @@ func decodeTxnRequest(buf []byte, req *structs.TxnRequest) error {
 		}
 
 		if op.Session != nil && op.Session.Session != nil && !isEnterpriseData(op.Session.Session.Namespace, op.Session.Session.Partition) {
+			for _, sessionServiceCheck := range op.Session.Session.ServiceChecks {
+				if isEnterpriseData(sessionServiceCheck.Namespace, "") {
+					return errDroppingTenantedReq
+				}
+			}
 			txnOp := &structs.TxnOp{
 				Session: &structs.TxnSessionOp{
 					Verb:    op.Session.Verb,

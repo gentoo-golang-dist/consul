@@ -206,9 +206,9 @@ func (c *FSM) applyKVSOperation(buf []byte, index uint64) interface{} {
 	var req structs.KVSRequest
 	if err := decodeKVSRequest(buf, &req); err != nil {
 		if errors.Is(err, errDroppingTenantedReq) {
- 			c.logger.Warn("dropping tenanted KV request")
- 			return nil
- 		}
+			c.logger.Warn("dropping tenanted KV request")
+			return nil
+		}
 		panic(fmt.Errorf("failed to decode request: %v", err))
 	}
 	defer metrics.MeasureSinceWithLabels([]string{"fsm", "kvs"}, time.Now(),
@@ -255,9 +255,9 @@ func (c *FSM) applySessionOperation(buf []byte, index uint64) interface{} {
 	var req structs.SessionRequest
 	if err := decodeSessionRequest(buf, &req); err != nil {
 		if errors.Is(err, errDroppingTenantedReq) {
- 			c.logger.Warn("dropping tenanted session request")
- 			return nil
- 		}
+			c.logger.Warn("dropping tenanted session request")
+			return nil
+		}
 		panic(fmt.Errorf("failed to decode request: %v", err))
 	}
 	defer metrics.MeasureSinceWithLabels([]string{"fsm", "session"}, time.Now(),
@@ -318,9 +318,9 @@ func (c *FSM) applyPreparedQueryOperation(buf []byte, index uint64) interface{} 
 	var req structs.PreparedQueryRequest
 	if err := decodePreparedQueryRequest(buf, &req); err != nil {
 		if errors.Is(err, errDroppingTenantedReq) {
- 			c.logger.Warn("dropping tenanted prepared query request")
- 			return nil
- 		}
+			c.logger.Warn("dropping tenanted prepared query request")
+			return nil
+		}
 		panic(fmt.Errorf("failed to decode request: %v", err))
 	}
 
@@ -340,6 +340,10 @@ func (c *FSM) applyPreparedQueryOperation(buf []byte, index uint64) interface{} 
 func (c *FSM) applyTxn(buf []byte, index uint64) interface{} {
 	var req structs.TxnRequest
 	if err := decodeTxnRequest(buf, &req); err != nil {
+		if errors.Is(err, errDroppingTenantedReq) {
+			c.logger.Warn("dropping tenanted txn request")
+			return nil
+		}
 		panic(fmt.Errorf("failed to decode request: %v", err))
 	}
 	defer metrics.MeasureSince([]string{"fsm", "txn"}, time.Now())
@@ -831,9 +835,9 @@ func (c *FSM) applyManualVirtualIPs(buf []byte, index uint64) interface{} {
 	var req state.ServiceVirtualIP
 	if err := decodeServiceVirtualIP(buf, &req); err != nil {
 		if errors.Is(err, errDroppingTenantedReq) {
- 			c.logger.Warn("dropping tenanted virtual ip request")
- 			return nil
- 		}
+			c.logger.Warn("dropping tenanted virtual ip request")
+			return nil
+		}
 		panic(fmt.Errorf("failed to decode request: %v", err))
 	}
 
