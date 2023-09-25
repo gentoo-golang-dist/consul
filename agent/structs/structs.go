@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/rand"
+	"os"
 	"reflect"
 	"regexp"
 	"sort"
@@ -223,12 +224,12 @@ const (
 
 	// MetaConsulVersion is the node metadata key used to store the node's consul version
 	MetaConsulVersion = "consul-version"
-
-	// ConsulEnterpriseDowngradeToOssEnv is the env var to enable enterprise to oss downgrade
-	ConsulEnterpriseDowngradeToOssEnv = "CONSUL_ENTERPRISE_DOWNGRADE_TO_OSS"
 )
 
 var allowedConsulMetaKeysForMeshGateway = map[string]struct{}{MetaWANFederationKey: {}}
+
+// OSSDowngrade indicates if we are in downgrading from ent to oss
+var OSSDowngrade = os.Getenv("CONSUL_ENTERPRISE_DOWNGRADE_TO_OSS") == "true"
 
 var (
 	NodeMaintCheckID = NewCheckID(NodeMaint, nil)
