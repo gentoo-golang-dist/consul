@@ -230,6 +230,7 @@ func decodeTxnRequest(buf []byte, req *structs.TxnRequest) error {
 		*structs.TxnSessionOp
 		Session *session
 	}
+	// Only one of the types should be filled out per entry.
 	type txnOp struct {
 		*structs.TxnOp
 		KV      *txnKVOp
@@ -248,19 +249,47 @@ func decodeTxnRequest(buf []byte, req *structs.TxnRequest) error {
 	}
 	for _, op := range newReq.Ops {
 		if op.KV != nil && op.KV.DirEnt != nil && !isEnterpriseData(op.KV.DirEnt.Namespace, op.KV.DirEnt.Partition) {
-			newReq.TxnRequest..Ops = append(newReq.TxnRequest..Ops, op)
+			txnOp := &structs.TxnOp{
+				KV: &structs.TxnKVOp{
+					Verb:   op.KV.Verb,
+					DirEnt: *op.KV.DirEnt.DirEntry,
+				},
+			}
+			newReq.TxnRequest.Ops = append(newReq.TxnRequest.Ops, txnOp)
+			continue
 		}
 
 		if op.Service != nil && op.Service.Service != nil && !isEnterpriseData(op.Service.Service.Namespace, op.Service.Service.Partition) {
-			newReq.TxnRequest..Ops = append(newReq.TxnRequest..Ops, op)
+			txnOp := &structs.TxnOp{
+				Service: &structs.TxnServiceOp{
+					Verb:    op.Service.Verb,
+					Node:    op.Service.Node,
+					Service: *op.Service.Service.NodeService,
+				},
+			}
+			newReq.TxnRequest.Ops = append(newReq.TxnRequest.Ops, txnOp)
+			continue
 		}
 
 		if op.Check != nil && op.Check.Check != nil && !isEnterpriseData(op.Check.Check.Namespace, op.Check.Check.Partition) {
-			newReq.TxnRequest..Ops = append(newReq.TxnRequest..Ops, op)
+			txnOp := &structs.TxnOp{
+				Check: &structs.TxnCheckOp{
+					Verb:  op.Check.Verb,
+					Check: *op.Check.Check.HealthCheck,
+				},
+			}
+			newReq.TxnRequest.Ops = append(newReq.TxnRequest.Ops, txnOp)
+			continue
 		}
 
 		if op.Session != nil && op.Session.Session != nil && !isEnterpriseData(op.Session.Session.Namespace, op.Session.Session.Partition) {
-			newReq.TxnRequest..Ops = append(newReq.TxnRequest..Ops, op)
+			txnOp := &structs.TxnOp{
+				Session: &structs.TxnSessionOp{
+					Verb:    op.Session.Verb,
+					Session: *op.Session.Session.Session,
+				},
+			}
+			newReq.TxnRequest.Ops = append(newReq.TxnRequest.Ops, txnOp)
 		}
 	}
 
