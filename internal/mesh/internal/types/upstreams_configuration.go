@@ -5,27 +5,12 @@ package types
 
 import (
 	"github.com/hashicorp/consul/internal/resource"
-	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1"
-	"github.com/hashicorp/consul/proto-public/pbresource"
-)
-
-const (
-	UpstreamsConfigurationKind = "UpstreamsConfiguration"
-)
-
-var (
-	UpstreamsConfigurationV1Alpha1Type = &pbresource.Type{
-		Group:        GroupName,
-		GroupVersion: VersionV1Alpha1,
-		Kind:         UpstreamsConfigurationKind,
-	}
-
-	UpstreamsConfigurationType = UpstreamsConfigurationV1Alpha1Type
+	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v2beta1"
 )
 
 func RegisterUpstreamsConfiguration(r resource.Registry) {
 	r.Register(resource.Registration{
-		Type:     UpstreamsConfigurationV1Alpha1Type,
+		Type:     pbmesh.UpstreamsConfigurationType,
 		Proto:    &pbmesh.UpstreamsConfiguration{},
 		Scope:    resource.ScopeNamespace,
 		Validate: nil,

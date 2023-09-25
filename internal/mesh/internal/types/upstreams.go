@@ -9,27 +9,13 @@ import (
 
 	"github.com/hashicorp/consul/internal/catalog"
 	"github.com/hashicorp/consul/internal/resource"
-	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1"
+	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v2beta1"
 	"github.com/hashicorp/consul/proto-public/pbresource"
-)
-
-const (
-	UpstreamsKind = "Upstreams"
-)
-
-var (
-	UpstreamsV1Alpha1Type = &pbresource.Type{
-		Group:        GroupName,
-		GroupVersion: VersionV1Alpha1,
-		Kind:         UpstreamsKind,
-	}
-
-	UpstreamsType = UpstreamsV1Alpha1Type
 )
 
 func RegisterUpstreams(r resource.Registry) {
 	r.Register(resource.Registration{
-		Type:     UpstreamsV1Alpha1Type,
+		Type:     pbmesh.UpstreamsType,
 		Proto:    &pbmesh.Upstreams{},
 		Scope:    resource.ScopeNamespace,
 		Mutate:   MutateUpstreams,
