@@ -676,7 +676,11 @@ func (c *FSM) applyACLAuthMethodSetOperation(buf []byte, index uint64) interface
 
 func (c *FSM) applyACLAuthMethodDeleteOperation(buf []byte, index uint64) interface{} {
 	var req structs.ACLAuthMethodBatchDeleteRequest
-	if err := structs.Decode(buf, &req); err != nil {
+	if err := decodeACLAuthMethodBatchDeleteRequest(buf, &req); err != nil {
+		if errors.Is(err, errDroppingTenantedReq) {
+			c.logger.Warn("dropping tenanted acl auth method delete request")
+			return nil
+		}
 		panic(fmt.Errorf("failed to decode request: %v", err))
 	}
 	defer metrics.MeasureSinceWithLabels([]string{"fsm", "acl", "authmethod"}, time.Now(),

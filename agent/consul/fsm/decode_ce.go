@@ -471,6 +471,31 @@ func decodeACLAuthMethodBatchSetRequest(buf []byte, req *structs.ACLAuthMethodBa
 	return nil
 }
 
+func decodeACLAuthMethodBatchDeleteRequest(buf []byte, req *structs.ACLAuthMethodBatchDeleteRequest) error {
+	if !structs.OSSDowngrade {
+		return structs.Decode(buf, req)
+	}
+
+	type NewACLAuthMethodBatchDeleteRequest struct {
+		*structs.ACLAuthMethodBatchDeleteRequest
+
+		Namespace string
+		Partition string
+	}
+
+	var newReq NewACLAuthMethodBatchDeleteRequest
+	if err := structs.Decode(buf, &newReq); err != nil {
+		return err
+	}
+
+	if isEnterpriseData(newReq.Namespace, newReq.Partition) {
+		return errDroppingTenantedReq
+	}
+
+	*req = *newReq.ACLAuthMethodBatchDeleteRequest
+	return nil
+}
+
 func decodeServiceVirtualIP(buf []byte, req *state.ServiceVirtualIP) error {
 	if !structs.OSSDowngrade {
 		return structs.Decode(buf, req)

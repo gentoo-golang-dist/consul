@@ -90,6 +90,13 @@ func decodeACLAuthMethodBatchSetRequest(buf []byte, req *structs.ACLAuthMethodBa
 	return nil
 }
 
+func decodeACLAuthMethodBatchDeleteRequest(buf []byte, req *structs.ACLAuthMethodBatchDeleteRequest) error {
+	if err := structs.Decode(buf, req); err != nil {
+		return err
+	}
+	return nil
+}
+
 func decodeServiceVirtualIP(buf []byte, req *state.ServiceVirtualIP) error {
 	if err := structs.Decode(buf, req); err != nil {
 		return err
