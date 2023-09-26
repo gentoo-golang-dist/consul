@@ -530,7 +530,7 @@ func decodeServiceVirtualIP(buf []byte, req *state.ServiceVirtualIP) error {
 
 func decodePeeringWrite(buf []byte, req *pbpeering.PeeringWriteRequest) error {
 	if !structs.OSSDowngrade {
-		return structs.Decode(buf, req)
+		return structs.DecodeProto(buf, req)
 	}
 	if err := structs.DecodeProto(buf, req); err != nil {
 		return err
@@ -545,7 +545,7 @@ func decodePeeringWrite(buf []byte, req *pbpeering.PeeringWriteRequest) error {
 
 func decodePeeringDelete(buf []byte, req *pbpeering.PeeringDeleteRequest) error {
 	if !structs.OSSDowngrade {
-		return structs.Decode(buf, req)
+		return structs.DecodeProto(buf, req)
 	}
 	if err := structs.DecodeProto(buf, req); err != nil {
 		return err
@@ -560,7 +560,7 @@ func decodePeeringDelete(buf []byte, req *pbpeering.PeeringDeleteRequest) error 
 
 func decodePeeringTrustBundleWrite(buf []byte, req *pbpeering.PeeringTrustBundleWriteRequest) error {
 	if !structs.OSSDowngrade {
-		return structs.Decode(buf, req)
+		return structs.DecodeProto(buf, req)
 	}
 	if err := structs.DecodeProto(buf, req); err != nil {
 		return err
@@ -575,7 +575,7 @@ func decodePeeringTrustBundleWrite(buf []byte, req *pbpeering.PeeringTrustBundle
 
 func decodePeeringTrustBundleDelete(buf []byte, req *pbpeering.PeeringTrustBundleDeleteRequest) error {
 	if !structs.OSSDowngrade {
-		return structs.Decode(buf, req)
+		return structs.DecodeProto(buf, req)
 	}
 	if err := structs.DecodeProto(buf, req); err != nil {
 		return err
