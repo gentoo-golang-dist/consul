@@ -340,10 +340,6 @@ func (c *FSM) applyPreparedQueryOperation(buf []byte, index uint64) interface{} 
 func (c *FSM) applyTxn(buf []byte, index uint64) interface{} {
 	var req structs.TxnRequest
 	if err := decodeTxnRequest(buf, &req); err != nil {
-		if errors.Is(err, errDroppingTenantedReq) {
-			c.logger.Warn("dropping tenanted txn request")
-			return nil
-		}
 		panic(fmt.Errorf("failed to decode request: %v", err))
 	}
 	defer metrics.MeasureSince([]string{"fsm", "txn"}, time.Now())
