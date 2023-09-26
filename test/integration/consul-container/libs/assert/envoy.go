@@ -106,6 +106,7 @@ func AssertUpstreamEndpointStatusWithClient(
 		}
 		require.Equal(r, 200, statusCode)
 
+		// TODO: this doesn't work with dataplane clients, because they don't have a host_statuses field
 		filter := fmt.Sprintf(
 			`.cluster_statuses[]
 			| select(.name|contains("%s"))
