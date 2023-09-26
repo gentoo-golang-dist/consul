@@ -510,7 +510,7 @@ func (c *FSM) applyConnectCALeafOperation(buf []byte, index uint64) interface{} 
 
 func (c *FSM) applyACLTokenSetOperation(buf []byte, index uint64) interface{} {
 	var req structs.ACLTokenBatchSetRequest
-	if err := structs.Decode(buf, &req); err != nil {
+	if err := decodeACLTokenBatchSetRequest(buf, &req); err != nil {
 		panic(fmt.Errorf("failed to decode request: %v", err))
 	}
 	defer metrics.MeasureSinceWithLabels([]string{"fsm", "acl", "token"}, time.Now(),
@@ -548,7 +548,7 @@ func (c *FSM) applyACLTokenBootstrap(buf []byte, index uint64) interface{} {
 
 func (c *FSM) applyACLPolicySetOperation(buf []byte, index uint64) interface{} {
 	var req structs.ACLPolicyBatchSetRequest
-	if err := structs.Decode(buf, &req); err != nil {
+	if err := decodeACLPolicyBatchSetRequest(buf, &req); err != nil {
 		panic(fmt.Errorf("failed to decode request: %v", err))
 	}
 	defer metrics.MeasureSinceWithLabels([]string{"fsm", "acl", "policy"}, time.Now(),

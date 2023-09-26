@@ -55,6 +55,20 @@ func decodeTxnRequest(buf []byte, req *structs.TxnRequest) error {
 	return nil
 }
 
+func decodeACLTokenBatchSetRequest(buf []byte, req *structs.ACLTokenBatchSetRequest) error {
+	if err := structs.Decode(buf, req); err != nil {
+		return err
+	}
+	return nil
+}
+
+func decodeACLPolicyBatchSetRequest(buf []byte, req *structs.ACLPolicyBatchSetRequest) error {
+	if err := structs.Decode(buf, req); err != nil {
+		return err
+	}
+	return nil
+}
+
 func decodeACLRoleBatchSetRequest(buf []byte, req *structs.ACLRoleBatchSetRequest) error {
 	if err := structs.Decode(buf, req); err != nil {
 		return err

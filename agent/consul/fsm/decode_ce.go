@@ -325,6 +325,65 @@ func decodeTxnRequest(buf []byte, req *structs.TxnRequest) error {
 	return nil
 }
 
+func decodeACLTokenBatchSetRequest(buf []byte, req *structs.ACLTokenBatchSetRequest) error {
+	if !structs.OSSDowngrade {
+		return structs.Decode(buf, req)
+	}
+	type aclToken struct {
+		*structs.ACLToken
+		Namespace string
+		Partition string
+	}
+	type NewACLTokenBatchSetRequest struct {
+		*structs.ACLTokenBatchSetRequest
+
+		Tokens []*aclToken
+	}
+	var newReq NewACLTokenBatchSetRequest
+	if err := structs.Decode(buf, &newReq); err != nil {
+		return err
+	}
+
+	for _, token := range newReq.Tokens {
+		if !isEnterpriseData(token.Namespace, token.Partition) {
+			newReq.ACLTokenBatchSetRequest.Tokens = append(newReq.ACLTokenBatchSetRequest.Tokens, token.ACLToken)
+		}
+	}
+
+	*req = *newReq.ACLTokenBatchSetRequest
+	return nil
+
+}
+
+func decodeACLPolicyBatchSetRequest(buf []byte, req *structs.ACLPolicyBatchSetRequest) error {
+	if !structs.OSSDowngrade {
+		return structs.Decode(buf, req)
+	}
+	type aclPolicy struct {
+		*structs.ACLPolicy
+		Namespace string
+		Partition string
+	}
+	type NewACLPolicyBatchSetRequest struct {
+		*structs.ACLPolicyBatchSetRequest
+		Policies []*aclPolicy
+	}
+	var newReq NewACLPolicyBatchSetRequest
+	if err := structs.Decode(buf, &newReq); err != nil {
+		return err
+	}
+
+	for _, policy := range newReq.Policies {
+		if !isEnterpriseData(policy.Namespace, policy.Partition) {
+			newReq.ACLPolicyBatchSetRequest.Policies = append(newReq.ACLPolicyBatchSetRequest.Policies, policy.ACLPolicy)
+		}
+	}
+
+	*req = *newReq.ACLPolicyBatchSetRequest
+	return nil
+
+}
+
 func decodeACLRoleBatchSetRequest(buf []byte, req *structs.ACLRoleBatchSetRequest) error {
 	if !structs.OSSDowngrade {
 		return structs.Decode(buf, req)
