@@ -31,11 +31,16 @@ func TestAPIGateway_JWT(t *testing.T) {
 	listenerPort := 6000
 	serviceHTTPPort := 6001
 	serviceGRPCPort := 6002
+	openServiceHTTPPort := 6003
+	openServiceGRPCPort := 6004
 
-	serviceName := randomName("service", 16)
+	protectedService := randomName("protected", 16)
+	openService := randomName("open", 16)
 	gatewayName := randomName("gw", 16)
-	protectedRouteName := randomName("route", 16)
+	protectedRouteName := randomName("protectedroute", 16)
+	openRouteName := randomName("openroute", 16)
 	protectedPath := "/jwtprotected"
+	openPath := "/open"
 	role := "admin"
 	statusCode := 200
 
@@ -55,6 +60,8 @@ func TestAPIGateway_JWT(t *testing.T) {
 			listenerPort,
 			serviceGRPCPort,
 			serviceHTTPPort,
+			openServiceGRPCPort,
+			openServiceHTTPPort,
 		},
 		ApplyDefaultProxySettings: true,
 	}
@@ -65,8 +72,8 @@ func TestAPIGateway_JWT(t *testing.T) {
 	namespace := getOrCreateNamespace(t, client)
 
 	_, _, err := libservice.CreateAndRegisterStaticServerAndSidecar(cluster.Agents[0], &libservice.ServiceOpts{
-		ID:        serviceName,
-		Name:      serviceName,
+		ID:        protectedService,
+		Name:      protectedService,
 		Namespace: namespace,
 		HTTPPort:  serviceHTTPPort,
 		GRPCPort:  serviceGRPCPort,
@@ -76,6 +83,19 @@ func TestAPIGateway_JWT(t *testing.T) {
 		"-echo-server-default-params", fmt.Sprintf("status=%d", statusCode),
 	)
 	require.NoError(t, err)
+
+	_, _, err = libservice.CreateAndRegisterStaticServerAndSidecar(cluster.Agents[0], &libservice.ServiceOpts{
+		ID:        openService,
+		Name:      openService,
+		Namespace: namespace,
+		HTTPPort:  openServiceHTTPPort,
+		GRPCPort:  openServiceGRPCPort,
+	},
+		// customizes response code so we can distinguish between which service is responding
+		"-echo-debug-path", protectedPath,
+		"-echo-server-default-params", fmt.Sprintf("status=%d", statusCode),
+	)
+
 	require.NoError(t, err)
 
 	// write config entries
@@ -87,9 +107,9 @@ func TestAPIGateway_JWT(t *testing.T) {
 		},
 	}
 
-	serviceIntention := &api.ServiceIntentionsConfigEntry{
+	protectedIntention := &api.ServiceIntentionsConfigEntry{
 		Kind:      api.ServiceIntentions,
-		Name:      serviceName,
+		Name:      protectedService,
 		Partition: "",
 		Namespace: namespace,
 		Sources: []*api.SourceIntention{
@@ -141,15 +161,6 @@ func TestAPIGateway_JWT(t *testing.T) {
 				Name:     "listener",
 				Port:     listenerPort,
 				Protocol: "http",
-				Default: &api.APIGatewayPolicy{
-					JWT: &api.APIGatewayJWTRequirement{
-						Providers: []*api.APIGatewayJWTProvider{
-							{
-								Name: "local",
-							},
-						},
-					},
-				},
 			},
 		},
 		Namespace: namespace,
@@ -177,13 +188,19 @@ func TestAPIGateway_JWT(t *testing.T) {
 						Providers: []*api.APIGatewayJWTProvider{
 							{
 								Name: "local",
+								VerifyClaims: []*api.APIGatewayJWTClaimVerification{
+									{
+										Path:  []string{"role"},
+										Value: role,
+									},
+								},
 							},
 						},
 					},
 				},
 				Services: []api.HTTPService{
 					{
-						Name:      serviceName,
+						Name:      protectedService,
 						Namespace: namespace,
 						Filters: api.HTTPFilters{
 							JWT: &api.JWTFilter{
@@ -214,12 +231,49 @@ func TestAPIGateway_JWT(t *testing.T) {
 		},
 	}
 
+	openRoute := &api.HTTPRouteConfigEntry{
+		Kind:      api.HTTPRoute,
+		Name:      openRouteName,
+		Namespace: namespace,
+		Parents: []api.ResourceReference{
+			{
+				Kind:      api.APIGateway,
+				Name:      gatewayName,
+				Namespace: namespace,
+			},
+		},
+		Hostnames: []string{
+			"test.foo",
+			"test.example",
+		},
+		Rules: []api.HTTPRouteRule{
+			{
+				Services: []api.HTTPService{
+					{
+						Name:      openService,
+						Namespace: namespace,
+					},
+				},
+				Matches: []api.HTTPMatch{
+					{
+						Path: api.HTTPPathMatch{
+							Match: api.HTTPPathMatchPrefix,
+							Value: openPath,
+						},
+					},
+				},
+			},
+		},
+	}
+
 	require.NoError(t, cluster.ConfigEntryWrite(jwtProvider))
-	require.NoError(t, cluster.ConfigEntryWrite(serviceIntention))
+	require.NoError(t, cluster.ConfigEntryWrite(protectedIntention))
 
 	require.NoError(t, cluster.ConfigEntryWrite(apiGateway))
 
+	//if these are applied in opposite order things break
 	require.NoError(t, cluster.ConfigEntryWrite(protectedRoute))
+	require.NoError(t, cluster.ConfigEntryWrite(openRoute))
 
 	// create gateway service
 	gwCfg := libservice.GatewayConfig{
@@ -245,6 +299,11 @@ func TestAPIGateway_JWT(t *testing.T) {
 	simpletoken := makeJWT(t, priv, claims, testClaimPayload{})
 	adminToken := makeJWT(t, priv, claims, testClaimPayload{Role: "admin"})
 
+	checkRoute(t, gatewayPort, openPath, map[string]string{
+		"Host":          "test.foo",
+		"Authorization": fmt.Sprintf("Bearer %s", simpletoken),
+	}, checkOptions{debug: false, statusCode: 200, testName: "open path should pass with simple jwt"})
+
 	// hit protected route
 	checkRoute(t, gatewayPort, protectedPath, map[string]string{
 		"Host": "test.foo",
@@ -254,8 +313,6 @@ func TestAPIGateway_JWT(t *testing.T) {
 		"Host":          "test.foo",
 		"Authorization": fmt.Sprintf("Bearer %s", simpletoken),
 	}, checkOptions{debug: false, expectedBody: "RBAC: access denied", statusCode: 403, testName: "protected path should fail with simple jwt"})
-
-	fmt.Println(adminToken)
 
 	checkRoute(t, gatewayPort, protectedPath, map[string]string{
 		"Host":          "test.foo",
