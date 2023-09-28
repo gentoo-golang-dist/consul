@@ -300,8 +300,7 @@ func TestAPIGateway_JWT(t *testing.T) {
 	adminToken := makeJWT(t, priv, claims, testClaimPayload{Role: "admin"})
 
 	checkRoute(t, gatewayPort, openPath, map[string]string{
-		"Host":          "test.foo",
-		"Authorization": fmt.Sprintf("Bearer %s", simpletoken),
+		"Host": "test.foo",
 	}, checkOptions{debug: false, statusCode: 200, testName: "open path should pass with simple jwt"})
 
 	// hit protected route
