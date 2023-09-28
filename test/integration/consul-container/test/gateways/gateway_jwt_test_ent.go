@@ -1,3 +1,6 @@
+//go:build consulent
+// +build consulent
+
 package gateways
 
 import (
