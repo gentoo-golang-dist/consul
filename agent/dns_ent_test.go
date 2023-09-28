@@ -8,12 +8,13 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/hashicorp/consul/agent/consul"
-	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/miekg/dns"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/agent/consul"
+	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/sdk/testutil/retry"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
@@ -711,6 +712,94 @@ func TestDNS_Enterprise_LookupNodeInSameNonDefaultPartition(t *testing.T) {
 	require.Empty(t, in.Extra)
 }
 
+// Test that sameness group queries against non-default partitions
+// work without the admin partition being specified as it should default to the local partition.
+func TestDNS_Enterprise_SamenessLocalPartitionDefaulting(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+
+	// Create a server.
+	server := NewTestAgent(t, "")
+	defer server.Shutdown()
+	testrpc.WaitForTestAgent(t, server.RPC, "dc1")
+
+	_, err := upsertTestPartition(server.RPCClientPartitions(), "", "alpha", nil)
+	require.NoError(t, err)
+
+	// Create a client in the 'alpha' partition. This is the client we'll make our DNS requests against.
+	entMeta := acl.EnterpriseMeta{Partition: "alpha"}
+	clientInNonDefaultPartition := NewTestAgent(t, `
+	  partition = "alpha"
+	  bootstrap = false
+	  server = false
+	`)
+	defer clientInNonDefaultPartition.Shutdown()
+	addr := fmt.Sprintf("127.0.0.1:%d", server.Config.SerfPortLAN)
+	_, err = clientInNonDefaultPartition.Agent.JoinLAN([]string{addr}, &entMeta)
+	require.NoError(t, err)
+	testrpc.WaitForTestAgent(t, clientInNonDefaultPartition.RPC, "dc1")
+
+	// Register a service with the alpha partition.
+	partitionServiceIP := "199.0.0.3"
+	partitionPort := 54322
+	partitionReq := &structs.RegisterRequest{
+		Datacenter: "dc1",
+		Node:       "foo",
+		Address:    "198.18.1.3",
+		Service: &structs.NodeService{
+			Service:        "web",
+			Address:        partitionServiceIP,
+			Port:           partitionPort,
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "alpha"},
+		},
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: "alpha"},
+	}
+	require.NoError(t, server.RPC(context.Background(), "Catalog.Register", &partitionReq, &struct{}{}))
+
+	// Register a sameness group with the alpha partition
+	sg := structs.SamenessGroupConfigEntry{
+		Name:         "sg1",
+		IncludeLocal: true,
+		Members: []structs.SamenessGroupMember{
+			{
+				Peer: "alpha",
+			},
+		},
+		EnterpriseMeta: acl.EnterpriseMeta{
+			Partition: "alpha",
+		},
+	}
+	sgReq := structs.ConfigEntryRequest{
+		Op:    structs.ConfigEntryUpsert,
+		Entry: &sg,
+	}
+	var resp bool
+	require.NoError(t, server.RPC(context.Background(), "ConfigEntry.Apply", &sgReq, &resp))
+
+	m := new(dns.Msg)
+	// Query does not include partition name, should be defaulted to alpha since query is against alpha client.
+	m.SetQuestion("web.service.sg1.sg.consul.", dns.TypeSRV)
+
+	c := new(dns.Client)
+	reply, _, err := c.Exchange(m, clientInNonDefaultPartition.DNSAddr())
+	require.NoError(t, err)
+	require.Len(t, reply.Answer, 1)
+	require.Len(t, reply.Extra, 1)
+
+	answer := reply.Answer[0]
+	srvRec, ok := answer.(*dns.SRV)
+	require.True(t, ok, "Answer is not a SRV record: %T", answer)
+	require.Equal(t, uint16(54322), srvRec.Port)
+
+	extra := reply.Extra[0]
+	aRec, ok := extra.(*dns.A)
+	require.True(t, ok, "Extra is not an A record: %T", extra)
+	require.Equal(t, partitionServiceIP, aRec.A.String())
+}
+
 func TestDNS_Enterprise_NamespacedServices_PreferNamespace(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
@@ -1168,6 +1257,7 @@ func TestDNS_parseSameness(t *testing.T) {
 		labels                []string
 		isOk                  bool
 		expectedQuerySameness querySameness
+		localEntMeta          acl.EnterpriseMeta
 	}{
 		{
 			name:   "sg only",
@@ -1175,6 +1265,16 @@ func TestDNS_parseSameness(t *testing.T) {
 			isOk:   true,
 			expectedQuerySameness: querySameness{
 				sg: "group1",
+			},
+		},
+		{
+			name:         "sg only different local partition",
+			labels:       []string{"group1", "sg"},
+			isOk:         true,
+			localEntMeta: acl.EnterpriseMeta{Partition: "ap1"},
+			expectedQuerySameness: querySameness{
+				sg: "group1",
+				ap: "ap1",
 			},
 		},
 		{
@@ -1236,7 +1336,7 @@ func TestDNS_parseSameness(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			d := DNSServer{}
+			d := DNSServer{defaultEnterpriseMeta: tc.localEntMeta}
 			sg, ok := d.parseSameness(tc.labels)
 			assert.Equal(t, tc.isOk, ok)
 			assert.EqualValues(t, tc.expectedQuerySameness, sg)

@@ -123,6 +123,10 @@ func (d *DNSServer) parseSameness(labels []string) (querySameness, bool) {
 			return querySameness{}, false
 		} else if q.sg == "" {
 			return querySameness{}, true
+		} else if q.sg != "" && q.ap == "" {
+			// Need to default AP to local AP.
+			q.ap = d.defaultEnterpriseMeta.Partition
+			return q, true
 		} else {
 			return q, true
 		}
