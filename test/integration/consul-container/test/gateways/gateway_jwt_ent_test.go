@@ -40,7 +40,7 @@ func TestAPIGateway_JWT(t *testing.T) {
 	protectedRouteName := randomName("protectedroute", 16)
 	openRouteName := randomName("openroute", 16)
 	protectedPath := "/jwtprotected"
-	openPath := "/open"
+	openPath := "/"
 	role := "admin"
 	statusCode := 200
 
@@ -237,14 +237,6 @@ func TestAPIGateway_JWT(t *testing.T) {
 					{
 						Name:      protectedService,
 						Namespace: namespace,
-					},
-				},
-				Matches: []api.HTTPMatch{
-					{
-						Path: api.HTTPPathMatch{
-							Match: api.HTTPPathMatchPrefix,
-							Value: openPath,
-						},
 					},
 				},
 			},
