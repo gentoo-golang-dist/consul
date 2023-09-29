@@ -3,7 +3,7 @@
   "rbac": {
     "rules": {
       "policies": {
-        "l1.route": {
+        "l1.route./": {
           "permissions": [
             {
               "andRules": {

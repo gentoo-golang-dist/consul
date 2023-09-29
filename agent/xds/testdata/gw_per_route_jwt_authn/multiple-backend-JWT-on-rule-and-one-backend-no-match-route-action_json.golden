@@ -6,14 +6,14 @@
         "typedPerFilterConfig": {
           "envoy.filters.http.jwt_authn": {
             "@type": "type.googleapis.com/envoy.extensions.filters.http.jwt_authn.v3.PerRouteConfig",
-            "requirementName": "l1.route.bender"
+            "requirementName": "l1.route./.bender"
           },
           "envoy.filters.http.rbac": {
             "@type": "type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBACPerRoute",
             "rbac": {
               "rules": {
                 "policies": {
-                  "l1.route.bender": {
+                  "l1.route./.bender": {
                     "permissions": [
                       {
                         "andRules": {
