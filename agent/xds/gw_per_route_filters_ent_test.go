@@ -85,14 +85,7 @@ func Test_perRouteFilterBuilder_buildTypedPerFilterConfig(t *testing.T) {
 									},
 								},
 							},
-							Matches: []structs.HTTPMatch{
-								{
-									Path: structs.HTTPPathMatch{
-										Match: structs.HTTPPathMatchPrefix,
-										Value: "/",
-									},
-								},
-							},
+							Matches: []structs.HTTPMatch{},
 							Services: []structs.HTTPService{
 								{
 									Name: "bender",
@@ -171,14 +164,7 @@ func Test_perRouteFilterBuilder_buildTypedPerFilterConfig(t *testing.T) {
 									},
 								},
 							},
-							Matches: []structs.HTTPMatch{
-								{
-									Path: structs.HTTPPathMatch{
-										Match: structs.HTTPPathMatchPrefix,
-										Value: "/",
-									},
-								},
-							},
+							Matches: []structs.HTTPMatch{},
 							Services: []structs.HTTPService{
 								{
 									Name: "bender",
@@ -271,14 +257,7 @@ func Test_perRouteFilterBuilder_buildTypedPerFilterConfig(t *testing.T) {
 									},
 								},
 							},
-							Matches: []structs.HTTPMatch{
-								{
-									Path: structs.HTTPPathMatch{
-										Match: structs.HTTPPathMatchPrefix,
-										Value: "/",
-									},
-								},
-							},
+							Matches: []structs.HTTPMatch{},
 							Services: []structs.HTTPService{
 								{
 									Name: "bender",
@@ -373,14 +352,7 @@ func Test_perRouteFilterBuilder_buildTypedPerFilterConfig(t *testing.T) {
 									},
 								},
 							},
-							Matches: []structs.HTTPMatch{
-								{
-									Path: structs.HTTPPathMatch{
-										Match: structs.HTTPPathMatchPrefix,
-										Value: "/",
-									},
-								},
-							},
+							Matches: []structs.HTTPMatch{},
 							Services: []structs.HTTPService{
 								{
 									Name: "bender",

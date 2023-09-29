@@ -26,8 +26,24 @@ type perRouteFilterBuilder struct {
 	route       *structs.HTTPRouteConfigEntry
 }
 
+func matchIsDefaultMatch(match structs.HTTPMatch) bool {
+	defaultMatch := structs.HTTPMatch{
+		Path: structs.HTTPPathMatch{
+			Match: structs.HTTPPathMatchPrefix,
+			Value: "/",
+		},
+	}
+	return match.DeepEqual(defaultMatch)
+}
 func (p perRouteFilterBuilder) matchBelongsToRoute(match structs.HTTPMatch) bool {
 	for _, rule := range p.route.Rules {
+		if len(rule.Matches) == 0 {
+			//if there are no matches on this rule, check default match
+			if matchIsDefaultMatch(match) {
+				return true
+			}
+		}
+
 		for _, m := range rule.Matches {
 			if m.DeepEqual(match) {
 				return true
