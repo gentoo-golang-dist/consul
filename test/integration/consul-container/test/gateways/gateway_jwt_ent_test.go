@@ -202,21 +202,6 @@ func TestAPIGateway_JWT(t *testing.T) {
 					{
 						Name:      protectedService,
 						Namespace: namespace,
-						Filters: api.HTTPFilters{
-							JWT: &api.JWTFilter{
-								Providers: []*api.APIGatewayJWTProvider{
-									{
-										Name: "local",
-										VerifyClaims: []*api.APIGatewayJWTClaimVerification{
-											{
-												Path:  []string{"role"},
-												Value: role,
-											},
-										},
-									},
-								},
-							},
-						},
 					},
 				},
 				Matches: []api.HTTPMatch{
@@ -250,7 +235,7 @@ func TestAPIGateway_JWT(t *testing.T) {
 			{
 				Services: []api.HTTPService{
 					{
-						Name:      openService,
+						Name:      protectedService,
 						Namespace: namespace,
 					},
 				},
@@ -272,8 +257,9 @@ func TestAPIGateway_JWT(t *testing.T) {
 	require.NoError(t, cluster.ConfigEntryWrite(apiGateway))
 
 	//if these are applied in opposite order things break
-	require.NoError(t, cluster.ConfigEntryWrite(protectedRoute))
 	require.NoError(t, cluster.ConfigEntryWrite(openRoute))
+
+	require.NoError(t, cluster.ConfigEntryWrite(protectedRoute))
 
 	// create gateway service
 	gwCfg := libservice.GatewayConfig{

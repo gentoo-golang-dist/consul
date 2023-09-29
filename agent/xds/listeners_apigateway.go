@@ -275,6 +275,7 @@ func getReadyListeners(cfgSnap *proxycfg.ConfigSnapshot) map[string]readyListene
 			if !ok {
 				continue
 			}
+			routeKey := l.Name + routeRef.String()
 
 			routeKey := l.Name + routeRef.String()
 
