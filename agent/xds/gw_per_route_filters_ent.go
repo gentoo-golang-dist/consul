@@ -134,7 +134,7 @@ func (p perRouteFilterBuilder) buildSingleBackendConfig(m structs.HTTPMatch, rou
 	}
 
 	jwtFilter, err := p.makeJWTPerRouteConfigs(m, serviceName)
-	
+
 	if err != nil {
 		return nil, err
 	}
