@@ -26,6 +26,17 @@ type perRouteFilterBuilder struct {
 	route       *structs.HTTPRouteConfigEntry
 }
 
+func (p perRouteFilterBuilder) matchBelongsToRoute(match structs.HTTPMatch) bool {
+	for _, rule := range p.route.Rules {
+		for _, m := range rule.Matches {
+			if m.DeepEqual(match) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // buildTypedPerFilterConfig constructs the filter used in the typed per filter config per route
 func (p perRouteFilterBuilder) buildTypedPerFilterConfig(match *envoy_route_v3.RouteMatch, routeAction *envoy_route_v3.Route_Route) (map[string]*anypb.Any, error) {
 	if p.listener == nil || p.route == nil {
@@ -33,6 +44,11 @@ func (p perRouteFilterBuilder) buildTypedPerFilterConfig(match *envoy_route_v3.R
 	}
 
 	ruleMatch := makeRouteMatchFromEnvoyMatch(match)
+
+	//theres a chance that the discovery chain can pass a match that doesn't belong to the route on the perRouteFilterBuilder
+	if !p.matchBelongsToRoute(ruleMatch) {
+		return nil, nil
+	}
 
 	for _, rule := range p.route.Rules {
 		rule := rule
@@ -112,7 +128,12 @@ func (p perRouteFilterBuilder) buildSingleBackendConfig(m structs.HTTPMatch, rou
 		return nil, nil
 	}
 
-	jwtFilter, err := p.makeJWTPerRouteConfigs(m, service.Name)
+	serviceName := ""
+	if service.Filters.JWT != nil {
+		serviceName = service.Name
+	}
+
+	jwtFilter, err := p.makeJWTPerRouteConfigs(m, serviceName)
 	if err != nil {
 		return nil, err
 	}
