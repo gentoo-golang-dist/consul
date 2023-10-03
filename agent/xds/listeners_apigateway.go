@@ -277,8 +277,6 @@ func getReadyListeners(cfgSnap *proxycfg.ConfigSnapshot) map[string]readyListene
 			}
 			routeKey := l.Name + routeRef.String()
 
-			routeKey := l.Name + routeRef.String()
-
 			for _, upstream := range routeUpstreamsForListener {
 				// Insert or update readyListener for the listener to include this upstream
 				r, ok := ready[routeKey]
