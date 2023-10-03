@@ -1,0 +1,516 @@
+package fsm
+
+import (
+	"github.com/hashicorp/consul/agent/consul/state"
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/private/pbpeering"
+)
+
+func decodeRegistration(buf []byte, req *structs.RegisterRequest) error {
+	type serviceRequest struct {
+		Namespace string
+		Partition string
+		*structs.NodeService
+	}
+	type checkRequest struct {
+		Namespace string
+		Partition string
+		*structs.HealthCheck
+	}
+	type NewRegReq struct {
+
+		// shadows the Service field from the register request so that we can detect
+		// tenanted service registrations for untenanted nodes
+		Service *serviceRequest
+
+		// shadows the Check field from the register request so that we can detect
+		// tenanted check registrations for untenanted nodes.
+		Check *checkRequest
+
+		// shadows the Checks field for the same reasons as the singular version.
+		Checks []*checkRequest
+
+		// Allows parsing the namespace of the whole request/node
+		Namespace string
+
+		// Allows parsing the partition of the whole request/node
+		Partition string
+		*structs.RegisterRequest
+	}
+	var newReq NewRegReq
+	if err := structs.Decode(buf, &newReq); err != nil {
+		return err
+	}
+
+	// checks if the node is tenanted
+	if isEnterpriseData(newReq.Namespace, newReq.Partition) {
+		// the whole request can be dropped because the node itself is tenanted
+		return errDroppingTenantedReq
+	}
+
+	// check if the service is tenanted
+	if newReq.Service != nil && !isEnterpriseData(newReq.Service.Namespace, newReq.Service.Partition) {
+		// copy the shadow service pointer into the real RegisterRequest
+		newReq.RegisterRequest.Service = newReq.Service.NodeService
+	}
+
+	// check if the singular check is tenanted
+	if newReq.Check != nil && !isEnterpriseData(newReq.Check.Namespace, newReq.Check.Partition) {
+		newReq.RegisterRequest.Check = newReq.Check.HealthCheck
+	}
+
+	// check for tenanted checks in the slice
+	for _, chk := range newReq.Checks {
+		if !isEnterpriseData(chk.Namespace, chk.Partition) {
+			newReq.RegisterRequest.Checks = append(newReq.RegisterRequest.Checks, chk.HealthCheck)
+		}
+	}
+	// copy the data to the output request value
+	*req = *newReq.RegisterRequest
+	return nil
+}
+
+func decodeDeregistration(buf []byte, req *structs.DeregisterRequest) error {
+	type NewDeRegReq struct {
+		Namespace string
+
+		// Allows parsing the partition of the whole request/node
+		Partition string
+
+		*structs.DeregisterRequest
+
+		// Allows parsing the namespace of the whole request/node
+
+	}
+	var newReq NewDeRegReq
+	if err := structs.Decode(buf, &newReq); err != nil {
+		return err
+	}
+
+	// checks if the node is tenanted
+	if isEnterpriseData(newReq.Namespace, newReq.Partition) {
+		// the whole request can be dropped because the node itself is tenanted
+		return errDroppingTenantedReq
+	}
+
+	// copy the data to the output request value
+	*req = *newReq.DeregisterRequest
+	return nil
+}
+
+func decodeKVS(buf []byte, req *structs.KVSRequest) error {
+	type dirEntryReq struct {
+		Namespace string
+		Partition string
+		*structs.DirEntry
+	}
+	type NewDirEntReq struct {
+		// shadows the DirEnt field from  KVSRequest  so that we can detect
+		// tenanted service registrations for untenanted nodes
+		DirEnt *dirEntryReq
+		*structs.KVSRequest
+	}
+	var newReq NewDirEntReq
+	if err := structs.Decode(buf, &newReq); err != nil {
+		return err
+	}
+
+	if newReq.DirEnt != nil && isEnterpriseData(newReq.DirEnt.Namespace, newReq.DirEnt.Partition) {
+		return errDroppingTenantedReq
+	}
+
+	*req = *newReq.KVSRequest
+	return nil
+}
+
+func decodeSession(buf []byte, req *structs.SessionRequest) error {
+	type sessionReq struct {
+		Namespace string
+		Partition string
+		*structs.Session
+	}
+	type NewSessionReq struct {
+		// shadows the Session field from  SessionRequest  so that we can detect
+		// tenanted service registrations for untenanted nodes
+		Session *sessionReq
+		*structs.SessionRequest
+	}
+	var newReq NewSessionReq
+	if err := structs.Decode(buf, &newReq); err != nil {
+		return err
+	}
+
+	if newReq.Session != nil && isEnterpriseData(newReq.Session.Namespace, newReq.Session.Partition) {
+		return errDroppingTenantedReq
+
+	}
+	for _, sessionServiceCheck := range newReq.Session.ServiceChecks {
+		if !isEnterpriseData(sessionServiceCheck.Namespace, "") {
+			newReq.SessionRequest.Session.ServiceChecks = append(newReq.SessionRequest.Session.ServiceChecks, sessionServiceCheck)
+		}
+	}
+
+	*req = *newReq.SessionRequest
+	return nil
+}
+
+func decodePreparedQuery(buf []byte, req *structs.PreparedQueryRequest) error {
+	type serviceQuery struct {
+		Namespace string
+		Partition string
+		*structs.ServiceQuery
+	}
+	type prepQuery struct {
+		Service *serviceQuery
+		*structs.PreparedQuery
+	}
+	type NewPreparedQueryReq struct {
+		Query *prepQuery
+		*structs.PreparedQueryRequest
+	}
+	var newReq NewPreparedQueryReq
+	if err := structs.Decode(buf, &newReq); err != nil {
+		return err
+	}
+
+	if newReq.Query != nil && newReq.Query.Service != nil && isEnterpriseData(newReq.Query.Service.Namespace, newReq.Query.Service.Partition) {
+		return errDroppingTenantedReq
+	}
+
+	*req = *newReq.PreparedQueryRequest
+	return nil
+}
+
+func decodeTxn(buf []byte, req *structs.TxnRequest) error {
+	type dirEntryReq struct {
+		Namespace string
+		Partition string
+		*structs.DirEntry
+	}
+	type txnKVOp struct {
+		DirEnt *dirEntryReq
+		*structs.TxnKVOp
+	}
+	type nodeService struct {
+		Namespace string
+		Partition string
+		*structs.NodeService
+	}
+	type txnServiceOp struct {
+		Service *nodeService
+		*structs.TxnServiceOp
+	}
+	type healthCheck struct {
+		Namespace string
+		Partition string
+		*structs.HealthCheck
+	}
+	type txnCheckOp struct {
+		Check *healthCheck
+		*structs.TxnCheckOp
+	}
+	type session struct {
+		Namespace string
+		Partition string
+		*structs.Session
+	}
+	type txnSessionOp struct {
+		Session *session
+		*structs.TxnSessionOp
+	}
+	// Only one of the types should be filled out per entry.
+	type txnOp struct {
+		KV      *txnKVOp
+		Service *txnServiceOp
+		Check   *txnCheckOp
+		Session *txnSessionOp
+		*structs.TxnOp
+	}
+	type NewTxnRequest struct {
+		Ops []*txnOp
+		*structs.TxnRequest
+	}
+	var newReq NewTxnRequest
+	if err := structs.Decode(buf, &newReq); err != nil {
+		return err
+	}
+	for _, op := range newReq.Ops {
+		if op.KV != nil && op.KV.DirEnt != nil && !isEnterpriseData(op.KV.DirEnt.Namespace, op.KV.DirEnt.Partition) {
+			txnOp := &structs.TxnOp{
+				KV: &structs.TxnKVOp{
+					Verb:   op.KV.Verb,
+					DirEnt: *op.KV.DirEnt.DirEntry,
+				},
+			}
+			newReq.TxnRequest.Ops = append(newReq.TxnRequest.Ops, txnOp)
+			continue
+		}
+
+		if op.Service != nil && op.Service.Service != nil && !isEnterpriseData(op.Service.Service.Namespace, op.Service.Service.Partition) {
+			txnOp := &structs.TxnOp{
+				Service: &structs.TxnServiceOp{
+					Verb:    op.Service.Verb,
+					Node:    op.Service.Node,
+					Service: *op.Service.Service.NodeService,
+				},
+			}
+			newReq.TxnRequest.Ops = append(newReq.TxnRequest.Ops, txnOp)
+			continue
+		}
+
+		if op.Check != nil && op.Check.Check != nil && !isEnterpriseData(op.Check.Check.Namespace, op.Check.Check.Partition) {
+			txnOp := &structs.TxnOp{
+				Check: &structs.TxnCheckOp{
+					Verb:  op.Check.Verb,
+					Check: *op.Check.Check.HealthCheck,
+				},
+			}
+			newReq.TxnRequest.Ops = append(newReq.TxnRequest.Ops, txnOp)
+			continue
+		}
+
+		if op.Session != nil && op.Session.Session != nil && !isEnterpriseData(op.Session.Session.Namespace, op.Session.Session.Partition) {
+			txnOp := &structs.TxnOp{
+				Session: &structs.TxnSessionOp{
+					Verb:    op.Session.Verb,
+					Session: *op.Session.Session.Session,
+				},
+			}
+			for _, sessionServiceCheck := range op.Session.Session.ServiceChecks {
+				if !isEnterpriseData(sessionServiceCheck.Namespace, "") {
+					txnOp.Session.Session.ServiceChecks = append(txnOp.Session.Session.ServiceChecks, sessionServiceCheck)
+				}
+			}
+			newReq.TxnRequest.Ops = append(newReq.TxnRequest.Ops, txnOp)
+		}
+	}
+
+	*req = *newReq.TxnRequest
+	return nil
+}
+
+func decodeACLTokenBatchSet(buf []byte, req *structs.ACLTokenBatchSetRequest) error {
+	type aclToken struct {
+		Namespace string
+		Partition string
+		*structs.ACLToken
+	}
+	type NewACLTokenBatchSetRequest struct {
+		Tokens []*aclToken
+		*structs.ACLTokenBatchSetRequest
+	}
+	var newReq NewACLTokenBatchSetRequest
+	if err := structs.Decode(buf, &newReq); err != nil {
+		return err
+	}
+
+	for _, token := range newReq.Tokens {
+		if !isEnterpriseData(token.Namespace, token.Partition) {
+			newReq.ACLTokenBatchSetRequest.Tokens = append(newReq.ACLTokenBatchSetRequest.Tokens, token.ACLToken)
+		}
+	}
+
+	*req = *newReq.ACLTokenBatchSetRequest
+	return nil
+
+}
+
+func decodeACLPolicyBatchSet(buf []byte, req *structs.ACLPolicyBatchSetRequest) error {
+	type aclPolicy struct {
+		*structs.ACLPolicy
+		Namespace string
+		Partition string
+	}
+	type NewACLPolicyBatchSetRequest struct {
+		*structs.ACLPolicyBatchSetRequest
+		Policies []*aclPolicy
+	}
+	var newReq NewACLPolicyBatchSetRequest
+	if err := structs.Decode(buf, &newReq); err != nil {
+		return err
+	}
+
+	for _, policy := range newReq.Policies {
+		if !isEnterpriseData(policy.Namespace, policy.Partition) {
+			newReq.ACLPolicyBatchSetRequest.Policies = append(newReq.ACLPolicyBatchSetRequest.Policies, policy.ACLPolicy)
+		}
+	}
+
+	*req = *newReq.ACLPolicyBatchSetRequest
+	return nil
+
+}
+
+func decodeACLRoleBatchSet(buf []byte, req *structs.ACLRoleBatchSetRequest) error {
+	type aclRole struct {
+		Namespace string
+		Partition string
+		*structs.ACLRole
+	}
+	type NewACLRoleBatchSetRequest struct {
+		Roles []*aclRole
+		*structs.ACLRoleBatchSetRequest
+	}
+	var newReq NewACLRoleBatchSetRequest
+	if err := structs.Decode(buf, &newReq); err != nil {
+		return err
+	}
+
+	for _, role := range newReq.Roles {
+		if !isEnterpriseData(role.Namespace, role.Partition) {
+			newReq.ACLRoleBatchSetRequest.Roles = append(newReq.ACLRoleBatchSetRequest.Roles, role.ACLRole)
+		}
+	}
+
+	*req = *newReq.ACLRoleBatchSetRequest
+	return nil
+}
+
+func decodeACLBindingRuleBatchSet(buf []byte, req *structs.ACLBindingRuleBatchSetRequest) error {
+	type aCLBindingRule struct {
+		Namespace string
+		Partition string
+		*structs.ACLBindingRule
+	}
+	type NewACLBindingRuleBatchSetRequest struct {
+		BindingRules []*aCLBindingRule
+		*structs.ACLBindingRuleBatchSetRequest
+	}
+	var newReq NewACLBindingRuleBatchSetRequest
+	if err := structs.Decode(buf, &newReq); err != nil {
+		return err
+	}
+	if newReq.ACLBindingRuleBatchSetRequest == nil {
+		newReq.ACLBindingRuleBatchSetRequest = &structs.ACLBindingRuleBatchSetRequest{}
+	}
+	for _, rule := range newReq.BindingRules {
+		if !isEnterpriseData(rule.Namespace, rule.Partition) {
+			newReq.ACLBindingRuleBatchSetRequest.BindingRules = append(newReq.ACLBindingRuleBatchSetRequest.BindingRules, rule.ACLBindingRule)
+		}
+	}
+
+	*req = *newReq.ACLBindingRuleBatchSetRequest
+	return nil
+}
+
+func decodeACLAuthMethodBatchSet(buf []byte, req *structs.ACLAuthMethodBatchSetRequest) error {
+	type aCLAuthMethod struct {
+		Namespace string
+		Partition string
+		*structs.ACLAuthMethod
+	}
+	type NewACLAuthMethodBatchSetRequest struct {
+		AuthMethods []*aCLAuthMethod
+		*structs.ACLAuthMethodBatchSetRequest
+	}
+	var newReq NewACLAuthMethodBatchSetRequest
+	if err := structs.Decode(buf, &newReq); err != nil {
+		return err
+	}
+	if newReq.ACLAuthMethodBatchSetRequest == nil {
+		newReq.ACLAuthMethodBatchSetRequest = &structs.ACLAuthMethodBatchSetRequest{}
+	}
+	for _, authMethod := range newReq.AuthMethods {
+		if !isEnterpriseData(authMethod.Namespace, authMethod.Partition) {
+			newReq.ACLAuthMethodBatchSetRequest.AuthMethods = append(newReq.ACLAuthMethodBatchSetRequest.AuthMethods, authMethod.ACLAuthMethod)
+		}
+	}
+
+	*req = *newReq.ACLAuthMethodBatchSetRequest
+	return nil
+}
+
+func decodeACLAuthMethodBatchDelete(buf []byte, req *structs.ACLAuthMethodBatchDeleteRequest) error {
+	type NewACLAuthMethodBatchDeleteRequest struct {
+		Namespace string
+		Partition string
+		*structs.ACLAuthMethodBatchDeleteRequest
+	}
+
+	var newReq NewACLAuthMethodBatchDeleteRequest
+	if err := structs.Decode(buf, &newReq); err != nil {
+		return err
+	}
+
+	if isEnterpriseData(newReq.Namespace, newReq.Partition) {
+		return errDroppingTenantedReq
+	}
+
+	*req = *newReq.ACLAuthMethodBatchDeleteRequest
+	return nil
+}
+
+func decodeServiceVirtualIP(buf []byte, req *state.ServiceVirtualIP) error {
+	type serviceName struct {
+		Namespace string
+		Partition string
+		*structs.ServiceName
+	}
+	type peeredServiceName struct {
+		ServiceName *serviceName
+		*structs.PeeredServiceName
+	}
+	type NewServiceVirtualIP struct {
+		Service *peeredServiceName
+		*state.ServiceVirtualIP
+	}
+	var newReq NewServiceVirtualIP
+	if err := structs.Decode(buf, &newReq); err != nil {
+		return err
+	}
+
+	if newReq.Service != nil && newReq.Service.ServiceName != nil && isEnterpriseData(newReq.Service.ServiceName.Namespace, newReq.Service.ServiceName.Partition) {
+		return errDroppingTenantedReq
+	}
+
+	*req = *newReq.ServiceVirtualIP
+	return nil
+}
+
+func decodePeeringWrite(buf []byte, req *pbpeering.PeeringWriteRequest) error {
+	if err := structs.DecodeProto(buf, req); err != nil {
+		return err
+	}
+
+	if req.Peering != nil && isEnterpriseData("", req.Peering.Partition) {
+		return errDroppingTenantedReq
+	}
+
+	return nil
+}
+
+func decodePeeringDelete(buf []byte, req *pbpeering.PeeringDeleteRequest) error {
+	if err := structs.DecodeProto(buf, req); err != nil {
+		return err
+	}
+
+	if isEnterpriseData("", req.Partition) {
+		return errDroppingTenantedReq
+	}
+
+	return nil
+}
+
+func decodePeeringTrustBundleWrite(buf []byte, req *pbpeering.PeeringTrustBundleWriteRequest) error {
+	if err := structs.DecodeProto(buf, req); err != nil {
+		return err
+	}
+
+	if isEnterpriseData("", req.PeeringTrustBundle.Partition) {
+		return errDroppingTenantedReq
+	}
+
+	return nil
+}
+
+func decodePeeringTrustBundleDelete(buf []byte, req *pbpeering.PeeringTrustBundleDeleteRequest) error {
+	if err := structs.DecodeProto(buf, req); err != nil {
+		return err
+	}
+
+	if isEnterpriseData("", req.Partition) {
+		return errDroppingTenantedReq
+	}
+
+	return nil
+}

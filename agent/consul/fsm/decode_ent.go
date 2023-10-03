@@ -11,6 +11,13 @@ import (
 	"github.com/hashicorp/consul/proto/private/pbpeering"
 )
 
+func isEnterpriseData(namespace, partition string) bool {
+	if (namespace != "" && namespace != "default") || (partition != "" && partition != "default") {
+		return true
+	}
+	return false
+}
+
 var errDroppingTenantedReq = errors.New("dropping tenanted request")
 
 func decodeRegistrationReq(buf []byte, req *structs.RegisterRequest) error {
@@ -97,42 +104,42 @@ func decodeACLAuthMethodBatchDeleteRequest(buf []byte, req *structs.ACLAuthMetho
 	return nil
 }
 
-func decodeServiceVirtualIP(buf []byte, req *state.ServiceVirtualIP) error {
+func decodeServiceVirtualIPRequest(buf []byte, req *state.ServiceVirtualIP) error {
 	if err := structs.Decode(buf, req); err != nil {
 		return err
 	}
 	return nil
 }
 
-func decodePeeringWrite(buf []byte, req *pbpeering.PeeringWriteRequest) error {
+func decodePeeringWriteRequest(buf []byte, req *pbpeering.PeeringWriteRequest) error {
 	if err := structs.DecodeProto(buf, req); err != nil {
 		return err
 	}
 	return nil
 }
 
-func decodePeeringDelete(buf []byte, req *pbpeering.PeeringDeleteRequest) error {
+func decodePeeringDeleteRequest(buf []byte, req *pbpeering.PeeringDeleteRequest) error {
 	if err := structs.DecodeProto(buf, req); err != nil {
 		return err
 	}
 	return nil
 }
 
-func decodePeeringTrustBundleWrite(buf []byte, req *pbpeering.PeeringTrustBundleWriteRequest) error {
+func decodePeeringTrustBundleWriteRequest(buf []byte, req *pbpeering.PeeringTrustBundleWriteRequest) error {
 	if err := structs.DecodeProto(buf, req); err != nil {
 		return err
 	}
 	return nil
 }
 
-func decodePeeringTrustBundleDelete(buf []byte, req *pbpeering.PeeringTrustBundleDeleteRequest) error {
+func decodePeeringTrustBundleDeleteRequest(buf []byte, req *pbpeering.PeeringTrustBundleDeleteRequest) error {
 	if err := structs.DecodeProto(buf, req); err != nil {
 		return err
 	}
 	return nil
 }
 
-func decodeConfigEntryOperation(buf []byte, req *structs.ConfigEntryRequest) error {
+func decodeConfigEntryOperationRequest(buf []byte, req *structs.ConfigEntryRequest) error {
 	if err := structs.Decode(buf, req); err != nil {
 		return err
 	}
