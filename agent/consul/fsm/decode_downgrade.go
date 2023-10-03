@@ -1,8 +1,12 @@
 package fsm
 
 import (
+	"fmt"
+
+	"github.com/hashicorp/consul-net-rpc/go-msgpack/codec"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/proto/private/pbpeering"
 )
 
@@ -317,19 +321,21 @@ func decodeACLTokenBatchSet(buf []byte, req *structs.ACLTokenBatchSetRequest) er
 
 func decodeACLPolicyBatchSet(buf []byte, req *structs.ACLPolicyBatchSetRequest) error {
 	type aclPolicy struct {
-		*structs.ACLPolicy
 		Namespace string
 		Partition string
+		*structs.ACLPolicy
 	}
 	type NewACLPolicyBatchSetRequest struct {
-		*structs.ACLPolicyBatchSetRequest
 		Policies []*aclPolicy
+		*structs.ACLPolicyBatchSetRequest
 	}
 	var newReq NewACLPolicyBatchSetRequest
 	if err := structs.Decode(buf, &newReq); err != nil {
 		return err
 	}
-
+	if newReq.ACLPolicyBatchSetRequest == nil {
+		newReq.ACLPolicyBatchSetRequest = &structs.ACLPolicyBatchSetRequest{}
+	}
 	for _, policy := range newReq.Policies {
 		if !isEnterpriseData(policy.Namespace, policy.Partition) {
 			newReq.ACLPolicyBatchSetRequest.Policies = append(newReq.ACLPolicyBatchSetRequest.Policies, policy.ACLPolicy)
@@ -513,4 +519,289 @@ func decodePeeringTrustBundleDelete(buf []byte, req *pbpeering.PeeringTrustBundl
 	}
 
 	return nil
+}
+
+func decodeConfigEntryOperation(buf []byte, req *structs.ConfigEntryRequest) error {
+
+	newReq := &ShadowConfigEntryRequest{
+		ConfigEntryRequest: req,
+	}
+	if err := structs.Decode(buf, newReq); err != nil {
+		return err
+	}
+	shadowConfigEntry := newReq.ConfigEntryRequest.Entry.(ShadowConfigentry)
+	if shadowConfigEntry.CheckEnt() {
+		return errDroppingTenantedReq
+	}
+	req.Entry = shadowConfigEntry.GetRealConfigEntry()
+	return nil
+}
+
+type ShadowConfigEntryRequest struct {
+	*structs.ConfigEntryRequest
+}
+
+func (c *ShadowConfigEntryRequest) UnmarshalBinary(data []byte) error {
+	// First decode the kind prefix
+	var kind string
+	dec := codec.NewDecoderBytes(data, structs.MsgpackHandle)
+	if err := dec.Decode(&kind); err != nil {
+		return err
+	}
+
+	// Then decode the real thing with appropriate kind of ConfigEntry
+	entry, err := MakeShadowConfigEntry(kind, "")
+	if err != nil {
+		return err
+	}
+	c.Entry = entry
+	// Alias juggling to prevent infinite recursive calls back to this decode
+	// method.
+	type Alias structs.ConfigEntryRequest
+	as := struct {
+		*Alias
+	}{
+		Alias: (*Alias)(c.ConfigEntryRequest),
+	}
+	if err := dec.Decode(&as); err != nil {
+		return err
+	}
+	return nil
+}
+func MakeShadowConfigEntry(kind, name string) (structs.ConfigEntry, error) {
+	switch kind {
+	case structs.RateLimitIPConfig:
+		return nil, errDroppingTenantedReq
+	case structs.ServiceDefaults:
+		return &ShadowServiceConfigEntry{ServiceConfigEntry: &structs.ServiceConfigEntry{Name: name}}, nil
+	case structs.ProxyDefaults:
+		return &ShadowProxyConfigEntry{ProxyConfigEntry: &structs.ProxyConfigEntry{Name: name}}, nil
+	case structs.ServiceRouter:
+		return &ShadowServiceRouterConfigEntry{ServiceRouterConfigEntry: &structs.ServiceRouterConfigEntry{Name: name}}, nil
+	case structs.ServiceSplitter:
+		return &ShadowServiceSplitterConfigEntry{ServiceSplitterConfigEntry: &structs.ServiceSplitterConfigEntry{Name: name}}, nil
+	case structs.ServiceResolver:
+		return &ShadowServiceResolverConfigEntry{ServiceResolverConfigEntry: &structs.ServiceResolverConfigEntry{Name: name}}, nil
+	case structs.IngressGateway:
+		return &ShadowIngressGatewayConfigEntry{IngressGatewayConfigEntry: &structs.IngressGatewayConfigEntry{Name: name}}, nil
+	case structs.TerminatingGateway:
+		return &ShadowTerminatingGatewayConfigEntry{TerminatingGatewayConfigEntry: &structs.TerminatingGatewayConfigEntry{Name: name}}, nil
+	case structs.ServiceIntentions:
+		return &ShadowServiceIntentionsConfigEntry{ServiceIntentionsConfigEntry: &structs.ServiceIntentionsConfigEntry{Name: name}}, nil
+	case structs.MeshConfig:
+		return &ShadowMeshConfigEntry{MeshConfigEntry: &structs.MeshConfigEntry{}}, nil
+	case structs.ExportedServices:
+		return &ShadowExportedServicesConfigEntry{ExportedServicesConfigEntry: &structs.ExportedServicesConfigEntry{Name: name}}, nil
+	case structs.SamenessGroup:
+		return &ShadowSamenessGroupConfigEntry{SamenessGroupConfigEntry: &structs.SamenessGroupConfigEntry{Name: name}}, nil
+	case structs.APIGateway:
+		return &ShadowAPIGatewayConfigEntry{APIGatewayConfigEntry: &structs.APIGatewayConfigEntry{Name: name}}, nil
+	case structs.BoundAPIGateway:
+		return &ShadowBoundAPIGatewayConfigEntry{BoundAPIGatewayConfigEntry: &structs.BoundAPIGatewayConfigEntry{Name: name}}, nil
+	case structs.InlineCertificate:
+		return &ShadowInlineCertificateConfigEntry{InlineCertificateConfigEntry: &structs.InlineCertificateConfigEntry{Name: name}}, nil
+	case structs.HTTPRoute:
+		return &ShadowHTTPRouteConfigEntry{HTTPRouteConfigEntry: &structs.HTTPRouteConfigEntry{Name: name}}, nil
+	case structs.TCPRoute:
+		return &ShadowTCPRouteConfigEntry{TCPRouteConfigEntry: &structs.TCPRouteConfigEntry{Name: name}}, nil
+	case structs.JWTProvider:
+		return &ShadowJWTProviderConfigEntry{JWTProviderConfigEntry: &structs.JWTProviderConfigEntry{Name: name}}, nil
+	default:
+		return nil, fmt.Errorf("invalid config entry kind: %s", kind)
+	}
+}
+
+type ShadowBase struct {
+	Namespace string
+	Partition string
+}
+
+func (s ShadowBase) CheckEnt() bool {
+
+	return isEnterpriseData(s.Namespace, s.Partition)
+}
+
+type ShadowConfigentry interface {
+	CheckEnt() bool
+	GetRealConfigEntry() structs.ConfigEntry
+}
+
+type ShadowProxyConfigEntry struct {
+	ShadowBase
+	*structs.ProxyConfigEntry
+}
+
+func (s ShadowProxyConfigEntry) GetRealConfigEntry() structs.ConfigEntry {
+	return s.ProxyConfigEntry
+}
+
+type ShadowServiceResolverConfigEntry struct {
+	ShadowBase
+	*structs.ServiceResolverConfigEntry
+}
+
+func (s ShadowServiceResolverConfigEntry) GetRealConfigEntry() structs.ConfigEntry {
+	return s.ServiceResolverConfigEntry
+}
+
+func (e *ShadowProxyConfigEntry) UnmarshalBinary(data []byte) error {
+	// The goal here is to add a post-decoding operation to
+	// decoding of a ProxyConfigEntry. The cleanest way I could
+	// find to do so was to implement the BinaryMarshaller interface
+	// and use a type alias to do the original round of decoding,
+	// followed by a MapWalk of the Config to coerce everything
+	// into JSON compatible types.
+	type Alias structs.ProxyConfigEntry
+	as := struct {
+		*ShadowBase
+		*Alias
+	}{
+		ShadowBase: &e.ShadowBase,
+		Alias:      (*Alias)(e.ProxyConfigEntry),
+	}
+	dec := codec.NewDecoderBytes(data, structs.MsgpackHandle)
+	if err := dec.Decode(&as); err != nil {
+		return err
+	}
+	config, err := lib.MapWalk(e.Config)
+	if err != nil {
+		return err
+	}
+	e.Config = config
+	return nil
+}
+
+type ShadowServiceConfigEntry struct {
+	ShadowBase
+	*structs.ServiceConfigEntry
+}
+
+func (s ShadowServiceConfigEntry) GetRealConfigEntry() structs.ConfigEntry {
+	return s.ServiceConfigEntry
+}
+
+type ShadowServiceRouterConfigEntry struct {
+	ShadowBase
+	*structs.ServiceRouterConfigEntry
+}
+
+func (s ShadowServiceRouterConfigEntry) GetRealConfigEntry() structs.ConfigEntry {
+	return s.ServiceRouterConfigEntry
+}
+
+type ShadowServiceSplitterConfigEntry struct {
+	ShadowBase
+	*structs.ServiceSplitterConfigEntry
+}
+
+func (s ShadowServiceSplitterConfigEntry) GetRealConfigEntry() structs.ConfigEntry {
+	return s.ServiceSplitterConfigEntry
+}
+
+type ShadowIngressGatewayConfigEntry struct {
+	ShadowBase
+	*structs.IngressGatewayConfigEntry
+}
+
+func (s ShadowIngressGatewayConfigEntry) GetRealConfigEntry() structs.ConfigEntry {
+	return s.IngressGatewayConfigEntry
+}
+
+type ShadowTerminatingGatewayConfigEntry struct {
+	ShadowBase
+	*structs.TerminatingGatewayConfigEntry
+}
+
+func (s ShadowTerminatingGatewayConfigEntry) GetRealConfigEntry() structs.ConfigEntry {
+	return s.TerminatingGatewayConfigEntry
+}
+
+type ShadowServiceIntentionsConfigEntry struct {
+	ShadowBase
+	*structs.ServiceIntentionsConfigEntry
+}
+
+func (s ShadowServiceIntentionsConfigEntry) GetRealConfigEntry() structs.ConfigEntry {
+	return s.ServiceIntentionsConfigEntry
+}
+
+type ShadowMeshConfigEntry struct {
+	ShadowBase
+	*structs.MeshConfigEntry
+}
+
+func (s ShadowMeshConfigEntry) GetRealConfigEntry() structs.ConfigEntry {
+	return s.MeshConfigEntry
+}
+
+type ShadowExportedServicesConfigEntry struct {
+	ShadowBase
+	*structs.ExportedServicesConfigEntry
+}
+
+func (s ShadowExportedServicesConfigEntry) GetRealConfigEntry() structs.ConfigEntry {
+	return s.ExportedServicesConfigEntry
+}
+
+type ShadowSamenessGroupConfigEntry struct {
+	ShadowBase
+	*structs.SamenessGroupConfigEntry
+}
+
+func (s ShadowSamenessGroupConfigEntry) GetRealConfigEntry() structs.ConfigEntry {
+	return s.SamenessGroupConfigEntry
+}
+
+type ShadowAPIGatewayConfigEntry struct {
+	ShadowBase
+	*structs.APIGatewayConfigEntry
+}
+
+func (s ShadowAPIGatewayConfigEntry) GetRealConfigEntry() structs.ConfigEntry {
+	return s.APIGatewayConfigEntry
+}
+
+type ShadowBoundAPIGatewayConfigEntry struct {
+	ShadowBase
+	*structs.BoundAPIGatewayConfigEntry
+}
+
+func (s ShadowBoundAPIGatewayConfigEntry) GetRealConfigEntry() structs.ConfigEntry {
+	return s.BoundAPIGatewayConfigEntry
+}
+
+type ShadowInlineCertificateConfigEntry struct {
+	ShadowBase
+	*structs.InlineCertificateConfigEntry
+}
+
+func (s ShadowInlineCertificateConfigEntry) GetRealConfigEntry() structs.ConfigEntry {
+	return s.InlineCertificateConfigEntry
+}
+
+type ShadowHTTPRouteConfigEntry struct {
+	ShadowBase
+	*structs.HTTPRouteConfigEntry
+}
+
+func (s ShadowHTTPRouteConfigEntry) GetRealConfigEntry() structs.ConfigEntry {
+	return s.HTTPRouteConfigEntry
+}
+
+type ShadowTCPRouteConfigEntry struct {
+	ShadowBase
+	*structs.TCPRouteConfigEntry
+}
+
+func (s ShadowTCPRouteConfigEntry) GetRealConfigEntry() structs.ConfigEntry {
+	return s.TCPRouteConfigEntry
+}
+
+type ShadowJWTProviderConfigEntry struct {
+	ShadowBase
+	*structs.JWTProviderConfigEntry
+}
+
+func (s ShadowJWTProviderConfigEntry) GetRealConfigEntry() structs.ConfigEntry {
+	return s.JWTProviderConfigEntry
 }

@@ -353,3 +353,25 @@ func Test_decodePeeringTrustBundleDelete(t *testing.T) {
 	errx := decodePeeringTrustBundleDelete(buf[1:], &req)
 	require.Equal(t, errDroppingTenantedReq, errx)
 }
+
+func Test_decodeConfigEntryOperation(t *testing.T) {
+	cfgReq := structs.ConfigEntryRequest{
+		Op: structs.ConfigEntryUpsert,
+		Entry: &structs.ProxyConfigEntry{
+			Kind: structs.ProxyDefaults,
+			Name: "global",
+			Config: map[string]interface{}{
+				"foo": "bar",
+			},
+			EnterpriseMeta: acl.EnterpriseMeta{
+				Namespace: "default",
+				Partition: "dev",
+			},
+		},
+	}
+	buf, err := structs.Encode(structs.ConfigEntryRequestType, &cfgReq)
+	require.NoError(t, err)
+	var req structs.ConfigEntryRequest
+	errx := decodeConfigEntryOperation(buf[1:], &req)
+	require.Equal(t, errDroppingTenantedReq, errx)
+}
