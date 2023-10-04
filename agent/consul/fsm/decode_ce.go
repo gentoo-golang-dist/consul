@@ -4,21 +4,11 @@
 package fsm
 
 import (
-	"errors"
-
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/private/pbpeering"
 )
 
-var errDroppingTenantedReq = errors.New("dropping tenanted request")
-
-func isEnterpriseData(namespace, partition string) bool {
-	if (namespace != "" && namespace != "default") || (partition != "" && partition != "default") {
-		return true
-	}
-	return false
-}
 func decodeRegistrationReq(buf []byte, req *structs.RegisterRequest) error {
 	if !structs.OSSDowngrade {
 		return structs.Decode(buf, req)

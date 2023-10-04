@@ -1,6 +1,7 @@
 package fsm
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/hashicorp/consul-net-rpc/go-msgpack/codec"
@@ -9,6 +10,15 @@ import (
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/proto/private/pbpeering"
 )
+
+func isEnterpriseData(namespace, partition string) bool {
+	if (namespace != "" && namespace != "default") || (partition != "" && partition != "default") {
+		return true
+	}
+	return false
+}
+
+var errDroppingTenantedReq = errors.New("dropping tenanted request")
 
 func decodeRegistration(buf []byte, req *structs.RegisterRequest) error {
 	type serviceRequest struct {
