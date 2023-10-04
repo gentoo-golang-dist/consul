@@ -15,6 +15,136 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func Test_decodeRegistration(t *testing.T) {
+	cases := map[string]struct {
+		partition       string
+		namespace       string
+		tenantedDataErr error
+		service         *structs.NodeService
+		check           *structs.HealthCheck
+		checks          structs.HealthChecks
+	}{
+		"default-namespace-partition": {
+			partition:       "default",
+			namespace:       "default",
+			tenantedDataErr: nil,
+			service: &structs.NodeService{
+				ID:             "123",
+				EnterpriseMeta: *acl.DefaultEnterpriseMeta(),
+			},
+			check: &structs.HealthCheck{
+				CheckID:        "122",
+				EnterpriseMeta: *acl.DefaultEnterpriseMeta(),
+			},
+			checks: structs.HealthChecks{{
+				CheckID:        "123",
+				EnterpriseMeta: *acl.DefaultEnterpriseMeta(),
+			}},
+		},
+		"non-default-partition": {
+			partition:       "dev",
+			namespace:       "default",
+			tenantedDataErr: errDroppingTenantedReq,
+		},
+		"non-default-partition-service": {
+			partition:       "default",
+			namespace:       "default",
+			tenantedDataErr: nil,
+			service: &structs.NodeService{
+				ID: "123",
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: "default",
+					Partition: "dev",
+				},
+			},
+			check: &structs.HealthCheck{
+				CheckID:        "122",
+				EnterpriseMeta: *acl.DefaultEnterpriseMeta(),
+			},
+			checks: structs.HealthChecks{{
+				CheckID:        "123",
+				EnterpriseMeta: *acl.DefaultEnterpriseMeta(),
+			}},
+		},
+		"non-default-partition-check": {
+			partition:       "default",
+			namespace:       "default",
+			tenantedDataErr: nil,
+			service: &structs.NodeService{
+				ID:             "123",
+				EnterpriseMeta: *acl.DefaultEnterpriseMeta(),
+			},
+			check: &structs.HealthCheck{
+				CheckID: "122",
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: "dev",
+					Partition: "default",
+				},
+			},
+			checks: structs.HealthChecks{{
+				CheckID:        "123",
+				EnterpriseMeta: *acl.DefaultEnterpriseMeta(),
+			}},
+		},
+		"non-default-partition-checks": {
+			partition:       "default",
+			namespace:       "default",
+			tenantedDataErr: nil,
+			service: &structs.NodeService{
+				ID:             "123",
+				EnterpriseMeta: *acl.DefaultEnterpriseMeta(),
+			},
+			check: &structs.HealthCheck{
+				CheckID:        "122",
+				EnterpriseMeta: *acl.DefaultEnterpriseMeta(),
+			},
+			checks: structs.HealthChecks{{
+				CheckID: "123",
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: "dev",
+					Partition: "dev",
+				},
+			}},
+		},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			regReq := structs.RegisterRequest{
+				Datacenter: "dc1",
+				Node:       "foo",
+				Address:    "127.0.0.1",
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: c.namespace,
+					Partition: c.partition,
+				},
+				Service: c.service,
+				Check:   c.check,
+				Checks:  c.checks,
+			}
+			buf, err := structs.Encode(structs.RegisterRequestType, regReq)
+			require.NoError(t, err)
+			var req structs.RegisterRequest
+			errx := decodeRegistration(buf[1:], &req)
+			require.Equal(t, c.tenantedDataErr, errx)
+			if c.service != nil && c.service.EnterpriseMeta != *acl.DefaultEnterpriseMeta() {
+				require.Nil(t, req.Service)
+			} else if c.service != nil && c.service.EnterpriseMeta == *acl.DefaultEnterpriseMeta() {
+				require.NotNil(t, req.Service)
+			}
+			if c.check != nil && c.check.EnterpriseMeta != *acl.DefaultEnterpriseMeta() {
+				require.Nil(t, req.Check)
+			} else if c.check != nil && c.check.EnterpriseMeta == *acl.DefaultEnterpriseMeta() {
+				require.NotNil(t, req.Check)
+			}
+			if c.checks != nil && c.checks[0].EnterpriseMeta != *acl.DefaultEnterpriseMeta() {
+				require.Nil(t, req.Checks)
+			} else if c.checks != nil && c.checks[0].EnterpriseMeta == *acl.DefaultEnterpriseMeta() {
+				require.NotNil(t, req.Checks)
+			}
+		})
+	}
+}
+
 func Test_decodeDeregistration(t *testing.T) {
 	deregReq := structs.DeregisterRequest{
 		Datacenter: "dc1",
@@ -29,23 +159,6 @@ func Test_decodeDeregistration(t *testing.T) {
 	require.NoError(t, err)
 	var req structs.DeregisterRequest
 	errx := decodeDeregistration(buf[1:], &req)
-	require.Equal(t, errDroppingTenantedReq, errx)
-}
-
-func Test_decodeRegistration(t *testing.T) {
-	regReq := structs.RegisterRequest{
-		Datacenter: "dc1",
-		Node:       "foo",
-		Address:    "127.0.0.1",
-		EnterpriseMeta: acl.EnterpriseMeta{
-			Namespace: "default",
-			Partition: "dev",
-		},
-	}
-	buf, err := structs.Encode(structs.RegisterRequestType, regReq)
-	require.NoError(t, err)
-	var req structs.RegisterRequest
-	errx := decodeRegistration(buf[1:], &req)
 	require.Equal(t, errDroppingTenantedReq, errx)
 }
 
