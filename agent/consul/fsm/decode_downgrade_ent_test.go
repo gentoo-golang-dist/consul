@@ -146,20 +146,40 @@ func Test_decodeRegistration(t *testing.T) {
 }
 
 func Test_decodeDeregistration(t *testing.T) {
-	deregReq := structs.DeregisterRequest{
-		Datacenter: "dc1",
-		Node:       "foo",
-		ServiceID:  "db",
-		EnterpriseMeta: acl.EnterpriseMeta{
-			Namespace: "default",
-			Partition: "dev",
+	cases := map[string]struct {
+		partition       string
+		namespace       string
+		tenantedDataErr error
+	}{
+		"non-default-partition": {
+			partition:       "dev",
+			namespace:       "default",
+			tenantedDataErr: errDroppingTenantedReq,
+		},
+		"default-partition": {
+			partition:       "default",
+			namespace:       "default",
+			tenantedDataErr: nil,
 		},
 	}
-	buf, err := structs.Encode(structs.DeregisterRequestType, deregReq)
-	require.NoError(t, err)
-	var req structs.DeregisterRequest
-	errx := decodeDeregistration(buf[1:], &req)
-	require.Equal(t, errDroppingTenantedReq, errx)
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			deregReq := structs.DeregisterRequest{
+				Datacenter: "dc1",
+				Node:       "foo",
+				ServiceID:  "db",
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: c.namespace,
+					Partition: c.partition,
+				},
+			}
+			buf, err := structs.Encode(structs.DeregisterRequestType, deregReq)
+			require.NoError(t, err)
+			var req structs.DeregisterRequest
+			errx := decodeDeregistration(buf[1:], &req)
+			require.Equal(t, c.tenantedDataErr, errx)
+		})
+	}
 }
 
 func Test_decodeKvs(t *testing.T) {
