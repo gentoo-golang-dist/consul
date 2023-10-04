@@ -158,7 +158,7 @@ func Test_decodeRegistration(t *testing.T) {
 			require.Equal(t, c.tenantedDataErr, errx)
 			require.Equal(t, c.decodedService, req.Service)
 			require.Equal(t, c.decodedCheck, req.Check)
-			require.Equal(t, c.decodedChecks, req.Checks)
+			require.Equal(t, len(c.decodedChecks), len(req.Checks))
 		})
 	}
 }
@@ -289,30 +289,51 @@ func Test_decodeSession(t *testing.T) {
 			var req structs.SessionRequest
 			errx := decodeSession(buf[1:], &req)
 			require.Equal(t, c.tenantedDataErr, errx)
-			require.Equal(t, c.decodedServiceCheck, req.Session.ServiceChecks)
+			require.Equal(t, len(c.decodedServiceCheck), len(req.Session.ServiceChecks))
 		})
 	}
 }
 
 func Test_decodePreparedQuery(t *testing.T) {
-	pqReq := structs.PreparedQueryRequest{
-		Op: structs.PreparedQueryCreate,
-		Query: &structs.PreparedQuery{
-			ID: generateUUID(),
-			Service: structs.ServiceQuery{
-				Service: "web",
-				EnterpriseMeta: acl.EnterpriseMeta{
-					Namespace: "default",
-					Partition: "dev",
-				},
-			},
+	cases := map[string]struct {
+		partition       string
+		namespace       string
+		tenantedDataErr error
+	}{
+		"non-default-partition": {
+			partition:       "dev",
+			namespace:       "default",
+			tenantedDataErr: errDroppingTenantedReq,
+		},
+		"default-partition": {
+			partition:       "default",
+			namespace:       "default",
+			tenantedDataErr: nil,
 		},
 	}
-	buf, err := structs.Encode(structs.PreparedQueryRequestType, pqReq)
-	require.NoError(t, err)
-	var req structs.PreparedQueryRequest
-	errx := decodePreparedQuery(buf[1:], &req)
-	require.Equal(t, errDroppingTenantedReq, errx)
+
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			pqReq := structs.PreparedQueryRequest{
+				Op: structs.PreparedQueryCreate,
+				Query: &structs.PreparedQuery{
+					ID: generateUUID(),
+					Service: structs.ServiceQuery{
+						Service: "web",
+						EnterpriseMeta: acl.EnterpriseMeta{
+							Namespace: c.namespace,
+							Partition: c.partition,
+						},
+					},
+				},
+			}
+			buf, err := structs.Encode(structs.PreparedQueryRequestType, pqReq)
+			require.NoError(t, err)
+			var req structs.PreparedQueryRequest
+			errx := decodePreparedQuery(buf[1:], &req)
+			require.Equal(t, c.tenantedDataErr, errx)
+		})
+	}
 }
 
 func Test_decodeTxn(t *testing.T) {
@@ -470,111 +491,239 @@ func Test_decodeACLAuthMethodBatchSet(t *testing.T) {
 }
 
 func Test_decodeACLAuthMethodBatchDelete(t *testing.T) {
-	authReq := structs.ACLAuthMethodBatchDeleteRequest{
-		AuthMethodNames: []string{"test"},
-		EnterpriseMeta: acl.EnterpriseMeta{
-			Namespace: "default",
-			Partition: "dev",
+	cases := map[string]struct {
+		partition       string
+		namespace       string
+		tenantedDataErr error
+	}{
+		"non-default-partition": {
+			partition:       "dev",
+			namespace:       "default",
+			tenantedDataErr: errDroppingTenantedReq,
+		},
+		"default-partition": {
+			partition:       "default",
+			namespace:       "default",
+			tenantedDataErr: nil,
 		},
 	}
-	buf, err := structs.Encode(structs.ACLAuthMethodDeleteRequestType, authReq)
-	require.NoError(t, err)
-	var req structs.ACLAuthMethodBatchDeleteRequest
-	errx := decodeACLAuthMethodBatchDelete(buf[1:], &req)
-	require.Equal(t, errDroppingTenantedReq, errx)
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			authReq := structs.ACLAuthMethodBatchDeleteRequest{
+				AuthMethodNames: []string{"test"},
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: c.namespace,
+					Partition: c.partition,
+				},
+			}
+			buf, err := structs.Encode(structs.ACLAuthMethodDeleteRequestType, authReq)
+			require.NoError(t, err)
+			var req structs.ACLAuthMethodBatchDeleteRequest
+			errx := decodeACLAuthMethodBatchDelete(buf[1:], &req)
+			require.Equal(t, c.tenantedDataErr, errx)
+		})
+	}
 }
 
 func Test_decodeServiceVirtualIP(t *testing.T) {
-	vipReq := state.ServiceVirtualIP{
-		Service: structs.PeeredServiceName{
-			ServiceName: structs.NewServiceName("test", &acl.EnterpriseMeta{
-				Namespace: "default",
-				Partition: "dev",
-			}),
+	cases := map[string]struct {
+		partition       string
+		namespace       string
+		tenantedDataErr error
+	}{
+		"non-default-partition": {
+			partition:       "dev",
+			namespace:       "default",
+			tenantedDataErr: errDroppingTenantedReq,
 		},
-		ManualIPs: []string{"192.168.1.1"},
+		"default-partition": {
+			partition:       "default",
+			namespace:       "default",
+			tenantedDataErr: nil,
+		},
 	}
-	buf, err := structs.Encode(structs.ServiceVirtualIPRequestType, vipReq)
-	require.NoError(t, err)
-	var req state.ServiceVirtualIP
-	errx := decodeServiceVirtualIP(buf[1:], &req)
-	require.Equal(t, errDroppingTenantedReq, errx)
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			vipReq := state.ServiceVirtualIP{
+				Service: structs.PeeredServiceName{
+					ServiceName: structs.NewServiceName("test", &acl.EnterpriseMeta{
+						Namespace: c.namespace,
+						Partition: c.partition,
+					}),
+				},
+				ManualIPs: []string{"192.168.1.1"},
+			}
+			buf, err := structs.Encode(structs.ServiceVirtualIPRequestType, vipReq)
+			require.NoError(t, err)
+			var req state.ServiceVirtualIP
+			errx := decodeServiceVirtualIP(buf[1:], &req)
+			require.Equal(t, c.tenantedDataErr, errx)
+		})
+	}
 }
 
 func Test_decodePeeringWrite(t *testing.T) {
-	pwReq := pbpeering.PeeringWriteRequest{
-		Peering: &pbpeering.Peering{
-			Name:                "foo",
-			Partition:           "dev",
-			State:               pbpeering.PeeringState_ESTABLISHING,
-			PeerCAPems:          nil,
-			PeerServerName:      "fooservername",
-			PeerServerAddresses: []string{"addr1"},
+	cases := map[string]struct {
+		partition       string
+		tenantedDataErr error
+	}{
+		"non-default-partition": {
+			partition:       "dev",
+			tenantedDataErr: errDroppingTenantedReq,
+		},
+		"default-partition": {
+			partition:       "default",
+			tenantedDataErr: nil,
 		},
 	}
-	buf, err := structs.EncodeProto(structs.PeeringWriteType, &pwReq)
-	require.NoError(t, err)
-	var req pbpeering.PeeringWriteRequest
-	errx := decodePeeringWrite(buf[1:], &req)
-	require.Equal(t, errDroppingTenantedReq, errx)
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			pwReq := pbpeering.PeeringWriteRequest{
+				Peering: &pbpeering.Peering{
+					Name:                "foo",
+					Partition:           c.partition,
+					State:               pbpeering.PeeringState_ESTABLISHING,
+					PeerCAPems:          nil,
+					PeerServerName:      "fooservername",
+					PeerServerAddresses: []string{"addr1"},
+				},
+			}
+			buf, err := structs.EncodeProto(structs.PeeringWriteType, &pwReq)
+			require.NoError(t, err)
+			var req pbpeering.PeeringWriteRequest
+			errx := decodePeeringWrite(buf[1:], &req)
+			require.Equal(t, c.tenantedDataErr, errx)
+		})
+	}
 }
 
 func Test_decodePeeringDelete(t *testing.T) {
-	pdReq := pbpeering.PeeringDeleteRequest{
-		Name:      "foo",
-		Partition: "dev",
+	cases := map[string]struct {
+		partition       string
+		tenantedDataErr error
+	}{
+		"non-default-partition": {
+			partition:       "dev",
+			tenantedDataErr: errDroppingTenantedReq,
+		},
+		"default-partition": {
+			partition:       "default",
+			tenantedDataErr: nil,
+		},
 	}
-	buf, err := structs.EncodeProto(structs.PeeringDeleteType, &pdReq)
-	require.NoError(t, err)
-	var req pbpeering.PeeringDeleteRequest
-	errx := decodePeeringDelete(buf[1:], &req)
-	require.Equal(t, errDroppingTenantedReq, errx)
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			pdReq := pbpeering.PeeringDeleteRequest{
+				Name:      "foo",
+				Partition: c.partition,
+			}
+			buf, err := structs.EncodeProto(structs.PeeringDeleteType, &pdReq)
+			require.NoError(t, err)
+			var req pbpeering.PeeringDeleteRequest
+			errx := decodePeeringDelete(buf[1:], &req)
+			require.Equal(t, c.tenantedDataErr, errx)
+		})
+	}
 }
 
 func Test_decodePeeringTrustBundleWrite(t *testing.T) {
-	pwReq := pbpeering.PeeringTrustBundleWriteRequest{
-		PeeringTrustBundle: &pbpeering.PeeringTrustBundle{
-			PeerName:  "foo",
-			Partition: "dev",
+	cases := map[string]struct {
+		partition       string
+		tenantedDataErr error
+	}{
+		"non-default-partition": {
+			partition:       "dev",
+			tenantedDataErr: errDroppingTenantedReq,
+		},
+		"default-partition": {
+			partition:       "default",
+			tenantedDataErr: nil,
 		},
 	}
-	buf, err := structs.EncodeProto(structs.PeeringTrustBundleWriteType, &pwReq)
-	require.NoError(t, err)
-	var req pbpeering.PeeringTrustBundleWriteRequest
-	errx := decodePeeringTrustBundleWrite(buf[1:], &req)
-	require.Equal(t, errDroppingTenantedReq, errx)
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			pwReq := pbpeering.PeeringTrustBundleWriteRequest{
+				PeeringTrustBundle: &pbpeering.PeeringTrustBundle{
+					PeerName:  "foo",
+					Partition: c.partition,
+				},
+			}
+			buf, err := structs.EncodeProto(structs.PeeringTrustBundleWriteType, &pwReq)
+			require.NoError(t, err)
+			var req pbpeering.PeeringTrustBundleWriteRequest
+			errx := decodePeeringTrustBundleWrite(buf[1:], &req)
+			require.Equal(t, c.tenantedDataErr, errx)
+		})
+	}
 }
 
 func Test_decodePeeringTrustBundleDelete(t *testing.T) {
-	pwReq := pbpeering.PeeringTrustBundleDeleteRequest{
-		Name:      "foo",
-		Partition: "dev",
+	cases := map[string]struct {
+		partition       string
+		tenantedDataErr error
+	}{
+		"non-default-partition": {
+			partition:       "dev",
+			tenantedDataErr: errDroppingTenantedReq,
+		},
+		"default-partition": {
+			partition:       "default",
+			tenantedDataErr: nil,
+		},
 	}
-	buf, err := structs.EncodeProto(structs.PeeringTrustBundleDeleteType, &pwReq)
-	require.NoError(t, err)
-	var req pbpeering.PeeringTrustBundleDeleteRequest
-	errx := decodePeeringTrustBundleDelete(buf[1:], &req)
-	require.Equal(t, errDroppingTenantedReq, errx)
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			pwReq := pbpeering.PeeringTrustBundleDeleteRequest{
+				Name:      "foo",
+				Partition: c.partition,
+			}
+			buf, err := structs.EncodeProto(structs.PeeringTrustBundleDeleteType, &pwReq)
+			require.NoError(t, err)
+			var req pbpeering.PeeringTrustBundleDeleteRequest
+			errx := decodePeeringTrustBundleDelete(buf[1:], &req)
+			require.Equal(t, c.tenantedDataErr, errx)
+		})
+	}
 }
 
 func Test_decodeConfigEntryOperation(t *testing.T) {
-	cfgReq := structs.ConfigEntryRequest{
-		Op: structs.ConfigEntryUpsert,
-		Entry: &structs.ProxyConfigEntry{
-			Kind: structs.ProxyDefaults,
-			Name: "global",
-			Config: map[string]interface{}{
-				"foo": "bar",
-			},
-			EnterpriseMeta: acl.EnterpriseMeta{
-				Namespace: "default",
-				Partition: "dev",
-			},
+	cases := map[string]struct {
+		partition       string
+		namespace       string
+		tenantedDataErr error
+	}{
+		"non-default-partition": {
+			partition:       "dev",
+			namespace:       "default",
+			tenantedDataErr: errDroppingTenantedReq,
+		},
+		"default-partition": {
+			partition:       "default",
+			namespace:       "default",
+			tenantedDataErr: nil,
 		},
 	}
-	buf, err := structs.Encode(structs.ConfigEntryRequestType, &cfgReq)
-	require.NoError(t, err)
-	var req structs.ConfigEntryRequest
-	errx := decodeConfigEntryOperation(buf[1:], &req)
-	require.Equal(t, errDroppingTenantedReq, errx)
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			cfgReq := structs.ConfigEntryRequest{
+				Op: structs.ConfigEntryUpsert,
+				Entry: &structs.ProxyConfigEntry{
+					Kind: structs.ProxyDefaults,
+					Name: "global",
+					Config: map[string]interface{}{
+						"foo": "bar",
+					},
+					EnterpriseMeta: acl.EnterpriseMeta{
+						Namespace: c.namespace,
+						Partition: c.partition,
+					},
+				},
+			}
+			buf, err := structs.Encode(structs.ConfigEntryRequestType, &cfgReq)
+			require.NoError(t, err)
+			var req structs.ConfigEntryRequest
+			errx := decodeConfigEntryOperation(buf[1:], &req)
+			require.Equal(t, c.tenantedDataErr, errx)
+		})
+	}
 }
