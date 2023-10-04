@@ -21,8 +21,11 @@ func Test_decodeRegistration(t *testing.T) {
 		namespace       string
 		tenantedDataErr error
 		service         *structs.NodeService
+		decodedService  *structs.NodeService
 		check           *structs.HealthCheck
+		decodedCheck    *structs.HealthCheck
 		checks          structs.HealthChecks
+		decodedChecks   structs.HealthChecks
 	}{
 		"default-namespace-partition": {
 			partition:       "default",
@@ -32,13 +35,22 @@ func Test_decodeRegistration(t *testing.T) {
 				ID:             "123",
 				EnterpriseMeta: *acl.DefaultEnterpriseMeta(),
 			},
+			decodedService: &structs.NodeService{
+				ID: "123",
+			},
 			check: &structs.HealthCheck{
 				CheckID:        "122",
 				EnterpriseMeta: *acl.DefaultEnterpriseMeta(),
 			},
+			decodedCheck: &structs.HealthCheck{
+				CheckID: "122",
+			},
 			checks: structs.HealthChecks{{
 				CheckID:        "123",
 				EnterpriseMeta: *acl.DefaultEnterpriseMeta(),
+			}},
+			decodedChecks: structs.HealthChecks{{
+				CheckID: "123",
 			}},
 		},
 		"non-default-partition": {
@@ -61,9 +73,15 @@ func Test_decodeRegistration(t *testing.T) {
 				CheckID:        "122",
 				EnterpriseMeta: *acl.DefaultEnterpriseMeta(),
 			},
+			decodedCheck: &structs.HealthCheck{
+				CheckID: "122",
+			},
 			checks: structs.HealthChecks{{
 				CheckID:        "123",
 				EnterpriseMeta: *acl.DefaultEnterpriseMeta(),
+			}},
+			decodedChecks: structs.HealthChecks{{
+				CheckID: "123",
 			}},
 		},
 		"non-default-partition-check": {
@@ -73,6 +91,9 @@ func Test_decodeRegistration(t *testing.T) {
 			service: &structs.NodeService{
 				ID:             "123",
 				EnterpriseMeta: *acl.DefaultEnterpriseMeta(),
+			},
+			decodedService: &structs.NodeService{
+				ID: "123",
 			},
 			check: &structs.HealthCheck{
 				CheckID: "122",
@@ -85,6 +106,9 @@ func Test_decodeRegistration(t *testing.T) {
 				CheckID:        "123",
 				EnterpriseMeta: *acl.DefaultEnterpriseMeta(),
 			}},
+			decodedChecks: structs.HealthChecks{{
+				CheckID: "123",
+			}},
 		},
 		"non-default-partition-checks": {
 			partition:       "default",
@@ -94,9 +118,15 @@ func Test_decodeRegistration(t *testing.T) {
 				ID:             "123",
 				EnterpriseMeta: *acl.DefaultEnterpriseMeta(),
 			},
+			decodedService: &structs.NodeService{
+				ID: "123",
+			},
 			check: &structs.HealthCheck{
 				CheckID:        "122",
 				EnterpriseMeta: *acl.DefaultEnterpriseMeta(),
+			},
+			decodedCheck: &structs.HealthCheck{
+				CheckID: "122",
 			},
 			checks: structs.HealthChecks{{
 				CheckID: "123",
@@ -126,21 +156,9 @@ func Test_decodeRegistration(t *testing.T) {
 			var req structs.RegisterRequest
 			errx := decodeRegistration(buf[1:], &req)
 			require.Equal(t, c.tenantedDataErr, errx)
-			if c.service != nil && c.service.EnterpriseMeta != *acl.DefaultEnterpriseMeta() {
-				require.Nil(t, req.Service)
-			} else if c.service != nil && c.service.EnterpriseMeta == *acl.DefaultEnterpriseMeta() {
-				require.NotNil(t, req.Service)
-			}
-			if c.check != nil && c.check.EnterpriseMeta != *acl.DefaultEnterpriseMeta() {
-				require.Nil(t, req.Check)
-			} else if c.check != nil && c.check.EnterpriseMeta == *acl.DefaultEnterpriseMeta() {
-				require.NotNil(t, req.Check)
-			}
-			if c.checks != nil && c.checks[0].EnterpriseMeta != *acl.DefaultEnterpriseMeta() {
-				require.Nil(t, req.Checks)
-			} else if c.checks != nil && c.checks[0].EnterpriseMeta == *acl.DefaultEnterpriseMeta() {
-				require.NotNil(t, req.Checks)
-			}
+			require.Equal(t, c.decodedService, req.Service)
+			require.Equal(t, c.decodedCheck, req.Check)
+			require.Equal(t, c.decodedChecks, req.Checks)
 		})
 	}
 }
@@ -183,45 +201,97 @@ func Test_decodeDeregistration(t *testing.T) {
 }
 
 func Test_decodeKvs(t *testing.T) {
-	kvsReq := structs.KVSRequest{
-		Datacenter: "dc1",
-		Op:         api.KVSet,
-		DirEnt: structs.DirEntry{
-			Key:   "/test/path",
-			Flags: 0,
-			Value: []byte("test"),
-			EnterpriseMeta: acl.EnterpriseMeta{
-				Namespace: "default",
-				Partition: "dev",
-			},
+	cases := map[string]struct {
+		partition       string
+		namespace       string
+		tenantedDataErr error
+	}{
+		"non-default-partition": {
+			partition:       "dev",
+			namespace:       "default",
+			tenantedDataErr: errDroppingTenantedReq,
+		},
+		"default-partition": {
+			partition:       "default",
+			namespace:       "default",
+			tenantedDataErr: nil,
 		},
 	}
-	buf, err := structs.Encode(structs.KVSRequestType, kvsReq)
-	require.NoError(t, err)
-	var req structs.KVSRequest
-	errx := decodeKVS(buf[1:], &req)
-	require.Equal(t, errDroppingTenantedReq, errx)
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			kvsReq := structs.KVSRequest{
+				Datacenter: "dc1",
+				Op:         api.KVSet,
+				DirEnt: structs.DirEntry{
+					Key:   "/test/path",
+					Flags: 0,
+					Value: []byte("test"),
+					EnterpriseMeta: acl.EnterpriseMeta{
+						Namespace: c.namespace,
+						Partition: c.partition,
+					},
+				},
+			}
+			buf, err := structs.Encode(structs.KVSRequestType, kvsReq)
+			require.NoError(t, err)
+			var req structs.KVSRequest
+			errx := decodeKVS(buf[1:], &req)
+			require.Equal(t, c.tenantedDataErr, errx)
+		})
+	}
 }
 
 func Test_decodeSession(t *testing.T) {
-	sessionReq := structs.SessionRequest{
-		Datacenter: "dc1",
-		Op:         structs.SessionCreate,
-		Session: structs.Session{
-			ID:     generateUUID(),
-			Node:   "foo",
-			Checks: []types.CheckID{"web"},
-			EnterpriseMeta: acl.EnterpriseMeta{
+	cases := map[string]struct {
+		partition           string
+		namespace           string
+		tenantedDataErr     error
+		serviceChecks       []structs.ServiceCheck
+		decodedServiceCheck []structs.ServiceCheck
+	}{
+		"non-default-partition": {
+			partition:       "dev",
+			namespace:       "default",
+			tenantedDataErr: errDroppingTenantedReq,
+		},
+		"default-partition": {
+			partition:       "default",
+			namespace:       "default",
+			tenantedDataErr: nil,
+			serviceChecks: []structs.ServiceCheck{{
+				ID:        "124",
 				Namespace: "default",
-				Partition: "dev",
-			},
+			}},
+			decodedServiceCheck: []structs.ServiceCheck{{
+				ID:        "124",
+				Namespace: "default",
+			}},
 		},
 	}
-	buf, err := structs.Encode(structs.SessionRequestType, sessionReq)
-	require.NoError(t, err)
-	var req structs.SessionRequest
-	errx := decodeSession(buf[1:], &req)
-	require.Equal(t, errDroppingTenantedReq, errx)
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			sessionReq := structs.SessionRequest{
+				Datacenter: "dc1",
+				Op:         structs.SessionCreate,
+				Session: structs.Session{
+					ID:     generateUUID(),
+					Node:   "foo",
+					Checks: []types.CheckID{"web"},
+					EnterpriseMeta: acl.EnterpriseMeta{
+						Namespace: c.namespace,
+						Partition: c.partition,
+					},
+					ServiceChecks: c.serviceChecks,
+				},
+			}
+			buf, err := structs.Encode(structs.SessionRequestType, sessionReq)
+			require.NoError(t, err)
+			var req structs.SessionRequest
+			errx := decodeSession(buf[1:], &req)
+			require.Equal(t, c.tenantedDataErr, errx)
+			require.Equal(t, c.decodedServiceCheck, req.Session.ServiceChecks)
+		})
+	}
 }
 
 func Test_decodePreparedQuery(t *testing.T) {
