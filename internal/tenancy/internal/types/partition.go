@@ -25,11 +25,11 @@ var (
 
 func RegisterPartition(r resource.Registry) {
 	r.Register(resource.Registration{
-		Type:     PartitionV1Alpha1Type,
-		Proto:    &pbtenancy.Partition{},
-		Scope:    resource.ScopeCluster,
-		Validate: nil,
-		Mutate:   nil,
-		ACLs:     nil,
+		Type:  PartitionV1Alpha1Type,
+		Proto: &pbtenancy.Partition{},
+		Scope: resource.ScopeCluster,
+		// Mutate:   TODO
+		// Validate: TODO
+		// ACLs:     TODO
 	})
 }
