@@ -1,5 +1,4 @@
 //go:build consulent
-// +build consulent
 
 package structs
 
@@ -20,6 +19,9 @@ var ACLTemplatedPolicyDNS string
 
 //go:embed acltemplatedpolicy/policies/ent/nomad-server.hcl
 var ACLTemplatedPolicyNomadServer string
+
+//go:embed acltemplatedpolicy/policies/ent/workload-identity.hcl
+var ACLTemplatedPolicyWorkloadIdentity string
 
 func (t *ACLToken) TemplatedPolicyList() []*ACLTemplatedPolicy {
 	if len(t.TemplatedPolicies) == 0 || t.NamespaceOrDefault() != acl.DefaultNamespaceName {
