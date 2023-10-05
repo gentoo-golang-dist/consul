@@ -11,14 +11,14 @@ import (
 	"github.com/hashicorp/consul/proto/private/pbpeering"
 )
 
-func isEnterpriseData(namespace, partition string) bool {
+func IsEnterpriseData(namespace, partition string) bool {
 	if (namespace != "" && namespace != "default") || (partition != "" && partition != "default") {
 		return true
 	}
 	return false
 }
 
-var errDroppingTenantedReq = errors.New("dropping tenanted request")
+var ErrDroppingTenantedReq = errors.New("dropping tenanted request")
 
 func decodeRegistration(buf []byte, req *structs.RegisterRequest) error {
 	type serviceRequest struct {
@@ -57,25 +57,25 @@ func decodeRegistration(buf []byte, req *structs.RegisterRequest) error {
 	}
 
 	// checks if the node is tenanted
-	if isEnterpriseData(newReq.Namespace, newReq.Partition) {
+	if IsEnterpriseData(newReq.Namespace, newReq.Partition) {
 		// the whole request can be dropped because the node itself is tenanted
-		return errDroppingTenantedReq
+		return ErrDroppingTenantedReq
 	}
 
 	// check if the service is tenanted
-	if newReq.Service != nil && !isEnterpriseData(newReq.Service.Namespace, newReq.Service.Partition) {
+	if newReq.Service != nil && !IsEnterpriseData(newReq.Service.Namespace, newReq.Service.Partition) {
 		// copy the shadow service pointer into the real RegisterRequest
 		newReq.RegisterRequest.Service = newReq.Service.NodeService
 	}
 
 	// check if the singular check is tenanted
-	if newReq.Check != nil && !isEnterpriseData(newReq.Check.Namespace, newReq.Check.Partition) {
+	if newReq.Check != nil && !IsEnterpriseData(newReq.Check.Namespace, newReq.Check.Partition) {
 		newReq.RegisterRequest.Check = newReq.Check.HealthCheck
 	}
 
 	// check for tenanted checks in the slice
 	for _, chk := range newReq.Checks {
-		if !isEnterpriseData(chk.Namespace, chk.Partition) {
+		if !IsEnterpriseData(chk.Namespace, chk.Partition) {
 			newReq.RegisterRequest.Checks = append(newReq.RegisterRequest.Checks, chk.HealthCheck)
 		}
 	}
@@ -102,9 +102,9 @@ func decodeDeregistration(buf []byte, req *structs.DeregisterRequest) error {
 	}
 
 	// checks if the node is tenanted
-	if isEnterpriseData(newReq.Namespace, newReq.Partition) {
+	if IsEnterpriseData(newReq.Namespace, newReq.Partition) {
 		// the whole request can be dropped because the node itself is tenanted
-		return errDroppingTenantedReq
+		return ErrDroppingTenantedReq
 	}
 
 	// copy the data to the output request value
@@ -129,8 +129,8 @@ func decodeKVS(buf []byte, req *structs.KVSRequest) error {
 		return err
 	}
 
-	if newReq.DirEnt != nil && isEnterpriseData(newReq.DirEnt.Namespace, newReq.DirEnt.Partition) {
-		return errDroppingTenantedReq
+	if newReq.DirEnt != nil && IsEnterpriseData(newReq.DirEnt.Namespace, newReq.DirEnt.Partition) {
+		return ErrDroppingTenantedReq
 	}
 
 	*req = *newReq.KVSRequest
@@ -154,12 +154,12 @@ func decodeSession(buf []byte, req *structs.SessionRequest) error {
 		return err
 	}
 
-	if newReq.Session != nil && isEnterpriseData(newReq.Session.Namespace, newReq.Session.Partition) {
-		return errDroppingTenantedReq
+	if newReq.Session != nil && IsEnterpriseData(newReq.Session.Namespace, newReq.Session.Partition) {
+		return ErrDroppingTenantedReq
 
 	}
 	for _, sessionServiceCheck := range newReq.Session.ServiceChecks {
-		if !isEnterpriseData(sessionServiceCheck.Namespace, "") {
+		if !IsEnterpriseData(sessionServiceCheck.Namespace, "") {
 			newReq.SessionRequest.Session.ServiceChecks = append(newReq.SessionRequest.Session.ServiceChecks, sessionServiceCheck)
 		}
 	}
@@ -187,8 +187,8 @@ func decodePreparedQuery(buf []byte, req *structs.PreparedQueryRequest) error {
 		return err
 	}
 
-	if newReq.Query != nil && newReq.Query.Service != nil && isEnterpriseData(newReq.Query.Service.Namespace, newReq.Query.Service.Partition) {
-		return errDroppingTenantedReq
+	if newReq.Query != nil && newReq.Query.Service != nil && IsEnterpriseData(newReq.Query.Service.Namespace, newReq.Query.Service.Partition) {
+		return ErrDroppingTenantedReq
 	}
 
 	*req = *newReq.PreparedQueryRequest
@@ -249,7 +249,7 @@ func decodeTxn(buf []byte, req *structs.TxnRequest) error {
 		return err
 	}
 	for _, op := range newReq.Ops {
-		if op.KV != nil && op.KV.DirEnt != nil && !isEnterpriseData(op.KV.DirEnt.Namespace, op.KV.DirEnt.Partition) {
+		if op.KV != nil && op.KV.DirEnt != nil && !IsEnterpriseData(op.KV.DirEnt.Namespace, op.KV.DirEnt.Partition) {
 			txnOp := &structs.TxnOp{
 				KV: &structs.TxnKVOp{
 					Verb:   op.KV.Verb,
@@ -260,7 +260,7 @@ func decodeTxn(buf []byte, req *structs.TxnRequest) error {
 			continue
 		}
 
-		if op.Service != nil && op.Service.Service != nil && !isEnterpriseData(op.Service.Service.Namespace, op.Service.Service.Partition) {
+		if op.Service != nil && op.Service.Service != nil && !IsEnterpriseData(op.Service.Service.Namespace, op.Service.Service.Partition) {
 			txnOp := &structs.TxnOp{
 				Service: &structs.TxnServiceOp{
 					Verb:    op.Service.Verb,
@@ -272,7 +272,7 @@ func decodeTxn(buf []byte, req *structs.TxnRequest) error {
 			continue
 		}
 
-		if op.Check != nil && op.Check.Check != nil && !isEnterpriseData(op.Check.Check.Namespace, op.Check.Check.Partition) {
+		if op.Check != nil && op.Check.Check != nil && !IsEnterpriseData(op.Check.Check.Namespace, op.Check.Check.Partition) {
 			txnOp := &structs.TxnOp{
 				Check: &structs.TxnCheckOp{
 					Verb:  op.Check.Verb,
@@ -283,15 +283,16 @@ func decodeTxn(buf []byte, req *structs.TxnRequest) error {
 			continue
 		}
 
-		if op.Session != nil && op.Session.Session != nil && !isEnterpriseData(op.Session.Session.Namespace, op.Session.Session.Partition) {
+		if op.Session != nil && op.Session.Session != nil && !IsEnterpriseData(op.Session.Session.Namespace, op.Session.Session.Partition) {
 			txnOp := &structs.TxnOp{
 				Session: &structs.TxnSessionOp{
 					Verb:    op.Session.Verb,
 					Session: *op.Session.Session.Session,
 				},
 			}
+			txnOp.Session.Session.ServiceChecks = nil
 			for _, sessionServiceCheck := range op.Session.Session.ServiceChecks {
-				if !isEnterpriseData(sessionServiceCheck.Namespace, "") {
+				if !IsEnterpriseData(sessionServiceCheck.Namespace, "") {
 					txnOp.Session.Session.ServiceChecks = append(txnOp.Session.Session.ServiceChecks, sessionServiceCheck)
 				}
 			}
@@ -319,7 +320,7 @@ func decodeACLTokenBatchSet(buf []byte, req *structs.ACLTokenBatchSetRequest) er
 	}
 
 	for _, token := range newReq.Tokens {
-		if !isEnterpriseData(token.Namespace, token.Partition) {
+		if !IsEnterpriseData(token.Namespace, token.Partition) {
 			newReq.ACLTokenBatchSetRequest.Tokens = append(newReq.ACLTokenBatchSetRequest.Tokens, token.ACLToken)
 		}
 	}
@@ -347,7 +348,7 @@ func decodeACLPolicyBatchSet(buf []byte, req *structs.ACLPolicyBatchSetRequest) 
 		newReq.ACLPolicyBatchSetRequest = &structs.ACLPolicyBatchSetRequest{}
 	}
 	for _, policy := range newReq.Policies {
-		if !isEnterpriseData(policy.Namespace, policy.Partition) {
+		if !IsEnterpriseData(policy.Namespace, policy.Partition) {
 			newReq.ACLPolicyBatchSetRequest.Policies = append(newReq.ACLPolicyBatchSetRequest.Policies, policy.ACLPolicy)
 		}
 	}
@@ -373,7 +374,7 @@ func decodeACLRoleBatchSet(buf []byte, req *structs.ACLRoleBatchSetRequest) erro
 	}
 
 	for _, role := range newReq.Roles {
-		if !isEnterpriseData(role.Namespace, role.Partition) {
+		if !IsEnterpriseData(role.Namespace, role.Partition) {
 			newReq.ACLRoleBatchSetRequest.Roles = append(newReq.ACLRoleBatchSetRequest.Roles, role.ACLRole)
 		}
 	}
@@ -400,7 +401,7 @@ func decodeACLBindingRuleBatchSet(buf []byte, req *structs.ACLBindingRuleBatchSe
 		newReq.ACLBindingRuleBatchSetRequest = &structs.ACLBindingRuleBatchSetRequest{}
 	}
 	for _, rule := range newReq.BindingRules {
-		if !isEnterpriseData(rule.Namespace, rule.Partition) {
+		if !IsEnterpriseData(rule.Namespace, rule.Partition) {
 			newReq.ACLBindingRuleBatchSetRequest.BindingRules = append(newReq.ACLBindingRuleBatchSetRequest.BindingRules, rule.ACLBindingRule)
 		}
 	}
@@ -427,7 +428,7 @@ func decodeACLAuthMethodBatchSet(buf []byte, req *structs.ACLAuthMethodBatchSetR
 		newReq.ACLAuthMethodBatchSetRequest = &structs.ACLAuthMethodBatchSetRequest{}
 	}
 	for _, authMethod := range newReq.AuthMethods {
-		if !isEnterpriseData(authMethod.Namespace, authMethod.Partition) {
+		if !IsEnterpriseData(authMethod.Namespace, authMethod.Partition) {
 			newReq.ACLAuthMethodBatchSetRequest.AuthMethods = append(newReq.ACLAuthMethodBatchSetRequest.AuthMethods, authMethod.ACLAuthMethod)
 		}
 	}
@@ -448,8 +449,8 @@ func decodeACLAuthMethodBatchDelete(buf []byte, req *structs.ACLAuthMethodBatchD
 		return err
 	}
 
-	if isEnterpriseData(newReq.Namespace, newReq.Partition) {
-		return errDroppingTenantedReq
+	if IsEnterpriseData(newReq.Namespace, newReq.Partition) {
+		return ErrDroppingTenantedReq
 	}
 
 	*req = *newReq.ACLAuthMethodBatchDeleteRequest
@@ -475,8 +476,8 @@ func decodeServiceVirtualIP(buf []byte, req *state.ServiceVirtualIP) error {
 		return err
 	}
 
-	if newReq.Service != nil && newReq.Service.ServiceName != nil && isEnterpriseData(newReq.Service.ServiceName.Namespace, newReq.Service.ServiceName.Partition) {
-		return errDroppingTenantedReq
+	if newReq.Service != nil && newReq.Service.ServiceName != nil && IsEnterpriseData(newReq.Service.ServiceName.Namespace, newReq.Service.ServiceName.Partition) {
+		return ErrDroppingTenantedReq
 	}
 
 	*req = *newReq.ServiceVirtualIP
@@ -488,8 +489,8 @@ func decodePeeringWrite(buf []byte, req *pbpeering.PeeringWriteRequest) error {
 		return err
 	}
 
-	if req.Peering != nil && isEnterpriseData("", req.Peering.Partition) {
-		return errDroppingTenantedReq
+	if req.Peering != nil && IsEnterpriseData("", req.Peering.Partition) {
+		return ErrDroppingTenantedReq
 	}
 
 	return nil
@@ -500,8 +501,8 @@ func decodePeeringDelete(buf []byte, req *pbpeering.PeeringDeleteRequest) error 
 		return err
 	}
 
-	if isEnterpriseData("", req.Partition) {
-		return errDroppingTenantedReq
+	if IsEnterpriseData("", req.Partition) {
+		return ErrDroppingTenantedReq
 	}
 
 	return nil
@@ -512,8 +513,8 @@ func decodePeeringTrustBundleWrite(buf []byte, req *pbpeering.PeeringTrustBundle
 		return err
 	}
 
-	if isEnterpriseData("", req.PeeringTrustBundle.Partition) {
-		return errDroppingTenantedReq
+	if IsEnterpriseData("", req.PeeringTrustBundle.Partition) {
+		return ErrDroppingTenantedReq
 	}
 
 	return nil
@@ -524,8 +525,8 @@ func decodePeeringTrustBundleDelete(buf []byte, req *pbpeering.PeeringTrustBundl
 		return err
 	}
 
-	if isEnterpriseData("", req.Partition) {
-		return errDroppingTenantedReq
+	if IsEnterpriseData("", req.Partition) {
+		return ErrDroppingTenantedReq
 	}
 
 	return nil
@@ -541,7 +542,7 @@ func decodeConfigEntryOperation(buf []byte, req *structs.ConfigEntryRequest) err
 	}
 	shadowConfigEntry := newReq.ConfigEntryRequest.Entry.(ShadowConfigentry)
 	if shadowConfigEntry.CheckEnt() {
-		return errDroppingTenantedReq
+		return ErrDroppingTenantedReq
 	}
 	req.Entry = shadowConfigEntry.GetRealConfigEntry()
 	return nil
@@ -581,7 +582,7 @@ func (c *ShadowConfigEntryRequest) UnmarshalBinary(data []byte) error {
 func MakeShadowConfigEntry(kind, name string) (structs.ConfigEntry, error) {
 	switch kind {
 	case structs.RateLimitIPConfig:
-		return nil, errDroppingTenantedReq
+		return nil, ErrDroppingTenantedReq
 	case structs.ServiceDefaults:
 		return &ShadowServiceConfigEntry{ServiceConfigEntry: &structs.ServiceConfigEntry{Name: name}}, nil
 	case structs.ProxyDefaults:
@@ -628,7 +629,7 @@ type ShadowBase struct {
 
 func (s ShadowBase) CheckEnt() bool {
 
-	return isEnterpriseData(s.Namespace, s.Partition)
+	return IsEnterpriseData(s.Namespace, s.Partition)
 }
 
 type ShadowConfigentry interface {

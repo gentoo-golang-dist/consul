@@ -4,7 +4,9 @@
 package fsm
 
 import (
+	"fmt"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
@@ -56,7 +58,7 @@ func Test_decodeRegistration(t *testing.T) {
 		"non-default-partition": {
 			partition:       "dev",
 			namespace:       "default",
-			tenantedDataErr: errDroppingTenantedReq,
+			tenantedDataErr: ErrDroppingTenantedReq,
 		},
 		"non-default-partition-service": {
 			partition:       "default",
@@ -65,8 +67,8 @@ func Test_decodeRegistration(t *testing.T) {
 			service: &structs.NodeService{
 				ID: "123",
 				EnterpriseMeta: acl.EnterpriseMeta{
-					Namespace: "default",
-					Partition: "dev",
+					Namespace: "dev",
+					Partition: "default",
 				},
 			},
 			check: &structs.HealthCheck{
@@ -89,14 +91,17 @@ func Test_decodeRegistration(t *testing.T) {
 			namespace:       "default",
 			tenantedDataErr: nil,
 			service: &structs.NodeService{
-				ID:             "123",
-				EnterpriseMeta: *acl.DefaultEnterpriseMeta(),
-			},
-			decodedService: &structs.NodeService{
-				ID: "123",
+				ID:       "123",
+				PeerName: "test",
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: "dev",
+					Partition: "default",
+				},
 			},
 			check: &structs.HealthCheck{
-				CheckID: "122",
+				CheckID:     "122",
+				ServiceID:   "123",
+				ServiceName: "test",
 				EnterpriseMeta: acl.EnterpriseMeta{
 					Namespace: "dev",
 					Partition: "default",
@@ -115,11 +120,12 @@ func Test_decodeRegistration(t *testing.T) {
 			namespace:       "default",
 			tenantedDataErr: nil,
 			service: &structs.NodeService{
-				ID:             "123",
-				EnterpriseMeta: *acl.DefaultEnterpriseMeta(),
-			},
-			decodedService: &structs.NodeService{
-				ID: "123",
+				ID:       "123",
+				PeerName: "test",
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: "dev",
+					Partition: "default",
+				},
 			},
 			check: &structs.HealthCheck{
 				CheckID:        "122",
@@ -129,10 +135,12 @@ func Test_decodeRegistration(t *testing.T) {
 				CheckID: "122",
 			},
 			checks: structs.HealthChecks{{
-				CheckID: "123",
+				CheckID:     "123",
+				ServiceID:   "123",
+				ServiceName: "test",
 				EnterpriseMeta: acl.EnterpriseMeta{
 					Namespace: "dev",
-					Partition: "dev",
+					Partition: "default",
 				},
 			}},
 		},
@@ -158,7 +166,7 @@ func Test_decodeRegistration(t *testing.T) {
 			require.Equal(t, c.tenantedDataErr, errx)
 			require.Equal(t, c.decodedService, req.Service)
 			require.Equal(t, c.decodedCheck, req.Check)
-			require.Equal(t, len(c.decodedChecks), len(req.Checks))
+			require.Equal(t, c.decodedChecks, req.Checks)
 		})
 	}
 }
@@ -172,7 +180,12 @@ func Test_decodeDeregistration(t *testing.T) {
 		"non-default-partition": {
 			partition:       "dev",
 			namespace:       "default",
-			tenantedDataErr: errDroppingTenantedReq,
+			tenantedDataErr: ErrDroppingTenantedReq,
+		},
+		"non-default-namespace": {
+			partition:       "default",
+			namespace:       "dev",
+			tenantedDataErr: ErrDroppingTenantedReq,
 		},
 		"default-partition": {
 			partition:       "default",
@@ -209,7 +222,12 @@ func Test_decodeKvs(t *testing.T) {
 		"non-default-partition": {
 			partition:       "dev",
 			namespace:       "default",
-			tenantedDataErr: errDroppingTenantedReq,
+			tenantedDataErr: ErrDroppingTenantedReq,
+		},
+		"non-default-namespace": {
+			partition:       "default",
+			namespace:       "dev",
+			tenantedDataErr: ErrDroppingTenantedReq,
 		},
 		"default-partition": {
 			partition:       "default",
@@ -252,7 +270,12 @@ func Test_decodeSession(t *testing.T) {
 		"non-default-partition": {
 			partition:       "dev",
 			namespace:       "default",
-			tenantedDataErr: errDroppingTenantedReq,
+			tenantedDataErr: ErrDroppingTenantedReq,
+		},
+		"non-default-namespace": {
+			partition:       "default",
+			namespace:       "dev",
+			tenantedDataErr: ErrDroppingTenantedReq,
 		},
 		"default-partition": {
 			partition:       "default",
@@ -261,6 +284,9 @@ func Test_decodeSession(t *testing.T) {
 			serviceChecks: []structs.ServiceCheck{{
 				ID:        "124",
 				Namespace: "default",
+			}, {
+				ID:        "124",
+				Namespace: "dev",
 			}},
 			decodedServiceCheck: []structs.ServiceCheck{{
 				ID:        "124",
@@ -289,7 +315,7 @@ func Test_decodeSession(t *testing.T) {
 			var req structs.SessionRequest
 			errx := decodeSession(buf[1:], &req)
 			require.Equal(t, c.tenantedDataErr, errx)
-			require.Equal(t, len(c.decodedServiceCheck), len(req.Session.ServiceChecks))
+			require.Equal(t, c.decodedServiceCheck, req.Session.ServiceChecks)
 		})
 	}
 }
@@ -303,7 +329,12 @@ func Test_decodePreparedQuery(t *testing.T) {
 		"non-default-partition": {
 			partition:       "dev",
 			namespace:       "default",
-			tenantedDataErr: errDroppingTenantedReq,
+			tenantedDataErr: ErrDroppingTenantedReq,
+		},
+		"non-default-namespace": {
+			partition:       "default",
+			namespace:       "dev",
+			tenantedDataErr: ErrDroppingTenantedReq,
 		},
 		"default-partition": {
 			partition:       "default",
@@ -337,36 +368,184 @@ func Test_decodePreparedQuery(t *testing.T) {
 }
 
 func Test_decodeTxn(t *testing.T) {
-	pqReq := structs.TxnRequest{
-		Datacenter: "dc1",
-		Ops: structs.TxnOps{
-			&structs.TxnOp{
-				KV: &structs.TxnKVOp{
-					Verb: api.KVSet,
-					DirEnt: structs.DirEntry{
-						Key:   "/test/path",
-						Flags: 0,
-						Value: []byte("test"),
-						EnterpriseMeta: acl.EnterpriseMeta{
-							Namespace: "default",
-							Partition: "dev",
+	cases := map[string]struct {
+		partition       string
+		namespace       string
+		tenantedDataErr error
+	}{
+		"non-default-partition": {
+			partition: "dev",
+			namespace: "default",
+		},
+		"non-default-namespace": {
+			partition: "default",
+			namespace: "dev",
+		},
+		"default-partition": {
+			partition: "default",
+			namespace: "default",
+		},
+	}
+	testOps := map[string]func(string, string) (structs.TxnOps, structs.TxnOps){
+		"kvop": func(namespace string, partition string) (structs.TxnOps, structs.TxnOps) {
+			var decodedTxnOp structs.TxnOps
+			if !IsEnterpriseData(namespace, partition) {
+				decodedTxnOp = structs.TxnOps{
+					{
+						KV: &structs.TxnKVOp{
+							Verb: api.KVSet,
+							DirEnt: structs.DirEntry{
+								Key:   "/test/path",
+								Flags: 0,
+								Value: []byte("test"),
+							},
+						},
+					},
+				}
+			}
+			return structs.TxnOps{
+				{
+					KV: &structs.TxnKVOp{
+						Verb: api.KVSet,
+						DirEnt: structs.DirEntry{
+							Key:   "/test/path",
+							Flags: 0,
+							Value: []byte("test"),
+							EnterpriseMeta: acl.EnterpriseMeta{
+								Namespace: namespace,
+								Partition: partition,
+							},
 						},
 					},
 				},
-			},
+			}, decodedTxnOp
+		},
+		"serviceop": func(namespace string, partition string) (structs.TxnOps, structs.TxnOps) {
+			var decodedTxnOp structs.TxnOps
+			if !IsEnterpriseData(namespace, partition) {
+				decodedTxnOp = structs.TxnOps{
+					{
+						Service: &structs.TxnServiceOp{
+							Verb: api.ServiceSet,
+							Node: "node1",
+							Service: structs.NodeService{
+								ID: "svc5",
+							},
+						},
+					},
+				}
+			}
+			return structs.TxnOps{
+				{
+					Service: &structs.TxnServiceOp{
+						Verb: api.ServiceSet,
+						Node: "node1",
+						Service: structs.NodeService{
+							ID: "svc5",
+							EnterpriseMeta: acl.EnterpriseMeta{
+								Namespace: namespace,
+								Partition: partition,
+							},
+						},
+					},
+				},
+			}, decodedTxnOp
+		},
+		"checkop": func(namespace string, partition string) (structs.TxnOps, structs.TxnOps) {
+			var decodedTxnOp structs.TxnOps
+			if !IsEnterpriseData(namespace, partition) {
+				decodedTxnOp = structs.TxnOps{
+					{
+						Check: &structs.TxnCheckOp{
+							Verb:  api.CheckSet,
+							Check: structs.HealthCheck{Node: "node1", CheckID: "check5", Status: "passing"},
+						},
+					},
+				}
+			}
+			return structs.TxnOps{
+				{
+					Check: &structs.TxnCheckOp{
+						Verb: api.CheckSet,
+						Check: structs.HealthCheck{
+							Node:    "node1",
+							CheckID: "check5",
+							Status:  "passing",
+							EnterpriseMeta: acl.EnterpriseMeta{
+								Namespace: namespace,
+								Partition: partition,
+							},
+						},
+					},
+				},
+			}, decodedTxnOp
+		},
+		"sessionop": func(namespace string, partition string) (structs.TxnOps, structs.TxnOps) {
+			var decodedTxnOp structs.TxnOps
+			if !IsEnterpriseData(namespace, partition) {
+				decodedTxnOp = structs.TxnOps{
+					{
+						Session: &structs.TxnSessionOp{
+							Verb: api.SessionDelete,
+							Session: structs.Session{
+								ID:   "123",
+								Name: "test",
+								Node: "node1",
+								ServiceChecks: []structs.ServiceCheck{{
+									ID:        "124",
+									Namespace: "default",
+								}},
+							},
+						},
+					},
+				}
+			}
+			return structs.TxnOps{
+				{
+					Session: &structs.TxnSessionOp{
+						Verb: api.SessionDelete,
+						Session: structs.Session{
+							ID:   "123",
+							Name: "test",
+							Node: "node1",
+							ServiceChecks: []structs.ServiceCheck{{
+								ID:        "124",
+								Namespace: "default",
+							}},
+							EnterpriseMeta: acl.EnterpriseMeta{
+								Namespace: namespace,
+								Partition: partition,
+							},
+						},
+					},
+				},
+			}, decodedTxnOp
 		},
 	}
-	buf, err := structs.Encode(structs.TxnRequestType, pqReq)
-	require.NoError(t, err)
-	var req structs.TxnRequest
-	errx := decodeTxn(buf[1:], &req)
-	require.NoError(t, errx)
+	for name, c := range cases {
+		for op, f := range testOps {
+			t.Run(fmt.Sprintf("%s-%s", op, name), func(t *testing.T) {
+				txnOp, decodedTxnOp := f(c.namespace, c.partition)
+				pqReq := structs.TxnRequest{
+					Datacenter: "dc1",
+					Ops:        txnOp,
+				}
+				buf, err := structs.Encode(structs.TxnRequestType, pqReq)
+				require.NoError(t, err)
+				var req structs.TxnRequest
+				errx := decodeTxn(buf[1:], &req)
+				require.NoError(t, errx)
+				t.Log(decodedTxnOp, req.Ops)
+				require.Equal(t, decodedTxnOp, req.Ops)
+			})
+		}
+	}
 }
 
 func Test_decodeACLTokenBatchSet(t *testing.T) {
 	tokenReq := structs.ACLTokenBatchSetRequest{
 		Tokens: structs.ACLTokens{
-			&structs.ACLToken{
+			{
 				SecretID:    "3546546",
 				AccessorID:  generateUUID(),
 				Description: "default node token",
@@ -376,6 +555,36 @@ func Test_decodeACLTokenBatchSet(t *testing.T) {
 					Partition: "dev",
 				},
 			},
+			{
+				SecretID:    "3546546",
+				AccessorID:  generateUUID(),
+				Description: "default node token",
+				Policies:    []structs.ACLTokenPolicyLink{{ID: "57686"}},
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: "default",
+					Partition: "default",
+				},
+			},
+			{
+				SecretID:    "3546546",
+				AccessorID:  generateUUID(),
+				Description: "default node token",
+				Policies:    []structs.ACLTokenPolicyLink{{ID: "57686"}},
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: "dev",
+					Partition: "default",
+				},
+			},
+		},
+	}
+	decodedReq := structs.ACLTokenBatchSetRequest{
+		Tokens: structs.ACLTokens{
+			{
+				SecretID:    "3546546",
+				AccessorID:  tokenReq.Tokens[1].AccessorID,
+				Description: "default node token",
+				Policies:    []structs.ACLTokenPolicyLink{{ID: "57686"}},
+			},
 		},
 	}
 	buf, err := structs.Encode(structs.ACLTokenSetRequestType, tokenReq)
@@ -383,12 +592,13 @@ func Test_decodeACLTokenBatchSet(t *testing.T) {
 	var req structs.ACLTokenBatchSetRequest
 	errx := decodeACLTokenBatchSet(buf[1:], &req)
 	require.NoError(t, errx)
+	require.Equal(t, decodedReq, req)
 }
 
 func Test_decodeACLPolicyBatchSet(t *testing.T) {
 	policyReq := structs.ACLPolicyBatchSetRequest{
 		Policies: structs.ACLPolicies{
-			&structs.ACLPolicy{
+			{
 				ID:    "668799",
 				Name:  "default node policy with east permissions",
 				Rules: `partition "east" { node "windows-ME" { policy = "write" } }`,
@@ -397,6 +607,33 @@ func Test_decodeACLPolicyBatchSet(t *testing.T) {
 					Partition: "dev",
 				},
 			},
+			{
+				ID:    "668799",
+				Name:  "default node policy with east permissions",
+				Rules: `partition "east" { node "windows-ME" { policy = "write" } }`,
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: "default",
+					Partition: "default",
+				},
+			},
+			{
+				ID:    "668799",
+				Name:  "default node policy with east permissions",
+				Rules: `partition "east" { node "windows-ME" { policy = "write" } }`,
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: "dev",
+					Partition: "default",
+				},
+			},
+		},
+	}
+	decodedReq := structs.ACLPolicyBatchSetRequest{
+		Policies: structs.ACLPolicies{
+			{
+				ID:    "668799",
+				Name:  "default node policy with east permissions",
+				Rules: `partition "east" { node "windows-ME" { policy = "write" } }`,
+			},
 		},
 	}
 	buf, err := structs.Encode(structs.ACLPolicySetRequestType, policyReq)
@@ -404,12 +641,13 @@ func Test_decodeACLPolicyBatchSet(t *testing.T) {
 	var req structs.ACLPolicyBatchSetRequest
 	errx := decodeACLPolicyBatchSet(buf[1:], &req)
 	require.NoError(t, errx)
+	require.Equal(t, decodedReq, req)
 }
 
 func Test_decodeACLRoleBatchSet(t *testing.T) {
 	roleReq := structs.ACLRoleBatchSetRequest{
 		Roles: structs.ACLRoles{
-			&structs.ACLRole{
+			{
 				ID:   "69799",
 				Name: "role1",
 				Policies: []structs.ACLRolePolicyLink{
@@ -425,7 +663,7 @@ func Test_decodeACLRoleBatchSet(t *testing.T) {
 					Partition: "dev",
 				},
 			},
-			&structs.ACLRole{
+			{
 				ID:   "70980",
 				Name: "role2",
 				Policies: []structs.ACLRolePolicyLink{
@@ -441,6 +679,38 @@ func Test_decodeACLRoleBatchSet(t *testing.T) {
 					Partition: "default",
 				},
 			},
+			{
+				ID:   "70980",
+				Name: "role2",
+				Policies: []structs.ACLRolePolicyLink{
+					{
+						ID: "979870",
+					},
+					{
+						ID: "u798080",
+					},
+				},
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: "dev",
+					Partition: "default",
+				},
+			},
+		},
+	}
+	decodedReq := structs.ACLRoleBatchSetRequest{
+		Roles: structs.ACLRoles{
+			{
+				ID:   "70980",
+				Name: "role2",
+				Policies: []structs.ACLRolePolicyLink{
+					{
+						ID: "979870",
+					},
+					{
+						ID: "u798080",
+					},
+				},
+			},
 		},
 	}
 	buf, err := structs.Encode(structs.ACLRoleSetRequestType, roleReq)
@@ -448,6 +718,7 @@ func Test_decodeACLRoleBatchSet(t *testing.T) {
 	var req structs.ACLRoleBatchSetRequest
 	errx := decodeACLRoleBatchSet(buf[1:], &req)
 	require.NoError(t, errx)
+	require.Equal(t, decodedReq, req)
 }
 
 func Test_decodeACLBindingRuleBatchSet(t *testing.T) {
@@ -459,8 +730,35 @@ func Test_decodeACLBindingRuleBatchSet(t *testing.T) {
 				BindType: "service",
 				EnterpriseMeta: acl.EnterpriseMeta{
 					Namespace: "default",
+					Partition: "dev",
+				},
+			},
+			{
+				ID: "53t3",
+
+				BindType: "service",
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: "default",
 					Partition: "default",
 				},
+			},
+			{
+				ID: "53t3",
+
+				BindType: "service",
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: "dev",
+					Partition: "default",
+				},
+			},
+		},
+	}
+	decodedReq := structs.ACLBindingRuleBatchSetRequest{
+		BindingRules: structs.ACLBindingRules{
+			{
+				ID: "53t3",
+
+				BindType: "service",
 			},
 		},
 	}
@@ -469,6 +767,7 @@ func Test_decodeACLBindingRuleBatchSet(t *testing.T) {
 	var req structs.ACLBindingRuleBatchSetRequest
 	errx := decodeACLBindingRuleBatchSet(buf[1:], &req)
 	require.NoError(t, errx)
+	require.Equal(t, decodedReq, req)
 }
 
 func Test_decodeACLAuthMethodBatchSet(t *testing.T) {
@@ -478,8 +777,29 @@ func Test_decodeACLAuthMethodBatchSet(t *testing.T) {
 				Name: "test",
 				EnterpriseMeta: acl.EnterpriseMeta{
 					Namespace: "default",
+					Partition: "dev",
+				},
+			},
+			{
+				Name: "test",
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: "default",
 					Partition: "default",
 				},
+			},
+			{
+				Name: "test",
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: "dev",
+					Partition: "default",
+				},
+			},
+		},
+	}
+	decodedReq := structs.ACLAuthMethodBatchSetRequest{
+		AuthMethods: structs.ACLAuthMethods{
+			{
+				Name: "test",
 			},
 		},
 	}
@@ -488,6 +808,7 @@ func Test_decodeACLAuthMethodBatchSet(t *testing.T) {
 	var req structs.ACLAuthMethodBatchSetRequest
 	errx := decodeACLAuthMethodBatchSet(buf[1:], &req)
 	require.NoError(t, errx)
+	require.Equal(t, decodedReq, req)
 }
 
 func Test_decodeACLAuthMethodBatchDelete(t *testing.T) {
@@ -499,7 +820,12 @@ func Test_decodeACLAuthMethodBatchDelete(t *testing.T) {
 		"non-default-partition": {
 			partition:       "dev",
 			namespace:       "default",
-			tenantedDataErr: errDroppingTenantedReq,
+			tenantedDataErr: ErrDroppingTenantedReq,
+		},
+		"non-default-namespace": {
+			partition:       "default",
+			namespace:       "dev",
+			tenantedDataErr: ErrDroppingTenantedReq,
 		},
 		"default-partition": {
 			partition:       "default",
@@ -534,7 +860,12 @@ func Test_decodeServiceVirtualIP(t *testing.T) {
 		"non-default-partition": {
 			partition:       "dev",
 			namespace:       "default",
-			tenantedDataErr: errDroppingTenantedReq,
+			tenantedDataErr: ErrDroppingTenantedReq,
+		},
+		"non-default-namespace": {
+			partition:       "default",
+			namespace:       "dev",
+			tenantedDataErr: ErrDroppingTenantedReq,
 		},
 		"default-partition": {
 			partition:       "default",
@@ -569,7 +900,7 @@ func Test_decodePeeringWrite(t *testing.T) {
 	}{
 		"non-default-partition": {
 			partition:       "dev",
-			tenantedDataErr: errDroppingTenantedReq,
+			tenantedDataErr: ErrDroppingTenantedReq,
 		},
 		"default-partition": {
 			partition:       "default",
@@ -604,7 +935,7 @@ func Test_decodePeeringDelete(t *testing.T) {
 	}{
 		"non-default-partition": {
 			partition:       "dev",
-			tenantedDataErr: errDroppingTenantedReq,
+			tenantedDataErr: ErrDroppingTenantedReq,
 		},
 		"default-partition": {
 			partition:       "default",
@@ -633,7 +964,7 @@ func Test_decodePeeringTrustBundleWrite(t *testing.T) {
 	}{
 		"non-default-partition": {
 			partition:       "dev",
-			tenantedDataErr: errDroppingTenantedReq,
+			tenantedDataErr: ErrDroppingTenantedReq,
 		},
 		"default-partition": {
 			partition:       "default",
@@ -664,7 +995,7 @@ func Test_decodePeeringTrustBundleDelete(t *testing.T) {
 	}{
 		"non-default-partition": {
 			partition:       "dev",
-			tenantedDataErr: errDroppingTenantedReq,
+			tenantedDataErr: ErrDroppingTenantedReq,
 		},
 		"default-partition": {
 			partition:       "default",
@@ -695,7 +1026,12 @@ func Test_decodeConfigEntryOperation(t *testing.T) {
 		"non-default-partition": {
 			partition:       "dev",
 			namespace:       "default",
-			tenantedDataErr: errDroppingTenantedReq,
+			tenantedDataErr: ErrDroppingTenantedReq,
+		},
+		"non-default-namespace": {
+			partition:       "default",
+			namespace:       "dev",
+			tenantedDataErr: ErrDroppingTenantedReq,
 		},
 		"default-partition": {
 			partition:       "default",
@@ -703,27 +1039,299 @@ func Test_decodeConfigEntryOperation(t *testing.T) {
 			tenantedDataErr: nil,
 		},
 	}
-	for name, c := range cases {
-		t.Run(name, func(t *testing.T) {
-			cfgReq := structs.ConfigEntryRequest{
-				Op: structs.ConfigEntryUpsert,
-				Entry: &structs.ProxyConfigEntry{
-					Kind: structs.ProxyDefaults,
-					Name: "global",
-					Config: map[string]interface{}{
-						"foo": "bar",
-					},
-					EnterpriseMeta: acl.EnterpriseMeta{
-						Namespace: c.namespace,
-						Partition: c.partition,
-					},
+	testTypes := map[string]func(string, string) structs.ConfigEntry{
+		"proxy-config": func(namespace string, partition string) structs.ConfigEntry {
+			return &structs.ProxyConfigEntry{
+				Kind: structs.ProxyDefaults,
+				Name: "global",
+				Config: map[string]interface{}{
+					"foo": "bar",
+				},
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: namespace,
+					Partition: partition,
 				},
 			}
-			buf, err := structs.Encode(structs.ConfigEntryRequestType, &cfgReq)
-			require.NoError(t, err)
-			var req structs.ConfigEntryRequest
-			errx := decodeConfigEntryOperation(buf[1:], &req)
-			require.Equal(t, c.tenantedDataErr, errx)
-		})
+		},
+		"svc-config": func(namespace string, partition string) structs.ConfigEntry {
+			return &structs.ServiceConfigEntry{
+				Kind:     structs.ServiceDefaults,
+				Name:     "web",
+				Protocol: "http",
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: namespace,
+					Partition: partition,
+				},
+			}
+		},
+		"rate-config": func(namespace string, partition string) structs.ConfigEntry {
+			return &structs.RateLimitIPConfigEntry{
+				Kind: structs.RateLimitIPConfig,
+				Name: "cfg1",
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: namespace,
+					Partition: partition,
+				},
+			}
+		},
+		"svcrouter-config": func(namespace string, partition string) structs.ConfigEntry {
+			return &structs.ServiceRouterConfigEntry{
+				Kind: structs.ServiceRouter,
+				Name: "routing-config",
+				Routes: []structs.ServiceRoute{
+					{
+						Match: &structs.ServiceRouteMatch{
+							HTTP: &structs.ServiceRouteHTTPMatch{
+								PathPrefix: "/v2",
+							},
+						},
+						Destination: &structs.ServiceRouteDestination{
+							Service: "counting-v2",
+						},
+					},
+				},
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: namespace,
+					Partition: partition,
+				},
+			}
+		},
+		"svcsplitter-config": func(namespace string, partition string) structs.ConfigEntry {
+			return &structs.ServiceSplitterConfigEntry{
+				Kind: structs.ServiceSplitter,
+				Name: "web",
+				Splits: []structs.ServiceSplit{
+					{Weight: 100, Service: "web"},
+				},
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: namespace,
+					Partition: partition,
+				},
+			}
+		},
+		"svcresolver-config": func(namespace string, partition string) structs.ConfigEntry {
+			return &structs.ServiceResolverConfigEntry{
+				Kind:           structs.ServiceResolver,
+				Name:           "web",
+				ConnectTimeout: 33 * time.Second,
+				Failover: map[string]structs.ServiceResolverFailover{
+					"*": {
+						Datacenters: []string{"dc2"},
+					},
+				},
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: namespace,
+					Partition: partition,
+				},
+			}
+		},
+		"inggtw-config": func(namespace string, partition string) structs.ConfigEntry {
+			return &structs.IngressGatewayConfigEntry{
+				Name: "ingress",
+				Kind: structs.IngressGateway,
+				Listeners: []structs.IngressListener{
+					{
+						Port:     8080,
+						Protocol: "tcp",
+						Services: []structs.IngressService{
+							{
+								Name:           "web",
+								EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
+							},
+						},
+					},
+				},
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: namespace,
+					Partition: partition,
+				},
+			}
+		},
+		"tmgtw-config": func(namespace string, partition string) structs.ConfigEntry {
+			return &structs.TerminatingGatewayConfigEntry{
+				Kind: "terminating-gateway",
+				Name: "terminating",
+				Services: []structs.LinkedService{
+					{
+						Name:     "api",
+						CAFile:   "api/ca.crt",
+						CertFile: "api/client.crt",
+						KeyFile:  "api/client.key",
+						SNI:      "my-domain",
+					},
+				},
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: namespace,
+					Partition: partition,
+				},
+			}
+		},
+		"svcint-config": func(namespace string, partition string) structs.ConfigEntry {
+			return &structs.ServiceIntentionsConfigEntry{
+				Kind: structs.ServiceIntentions,
+				Name: "foo",
+				Sources: []*structs.SourceIntention{
+					{
+						Name:   "bar",
+						Action: structs.IntentionActionAllow,
+					},
+				},
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: namespace,
+					Partition: partition,
+				},
+			}
+		},
+		"mesh-config": func(namespace string, partition string) structs.ConfigEntry {
+			return &structs.MeshConfigEntry{
+				TransparentProxy: structs.TransparentProxyMeshConfig{
+					MeshDestinationsOnly: true,
+				},
+				Meta: map[string]string{
+					"key1": "value1",
+					"key2": "value2",
+				},
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: namespace,
+					Partition: partition,
+				},
+			}
+		},
+		"expsvc-config": func(namespace string, partition string) structs.ConfigEntry {
+			return &structs.ExportedServicesConfigEntry{
+				Name: "default",
+				Services: []structs.ExportedService{
+					{
+						Name: structs.WildcardSpecifier,
+						Consumers: []structs.ServiceConsumer{
+							{
+								Partition: partition,
+							},
+						},
+					},
+				},
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: namespace,
+					Partition: partition,
+				},
+			}
+		},
+		"sg-config": func(namespace string, partition string) structs.ConfigEntry {
+			return &structs.SamenessGroupConfigEntry{
+				Name:         "group-1",
+				IncludeLocal: true,
+				Members: []structs.SamenessGroupMember{
+					{Peer: "cluster-01"},
+				},
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: namespace,
+					Partition: partition,
+				},
+			}
+		},
+		"apigtw-config": func(namespace string, partition string) structs.ConfigEntry {
+			return &structs.APIGatewayConfigEntry{
+				Kind: structs.APIGateway,
+				Name: "global",
+				Status: structs.Status{
+					Conditions: []structs.Condition{{
+						Status: string(api.ConditionStatusTrue),
+					}},
+				},
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: namespace,
+					Partition: partition,
+				},
+			}
+		},
+		"boundapigtw-config": func(namespace string, partition string) structs.ConfigEntry {
+			return &structs.BoundAPIGatewayConfigEntry{
+				Kind: structs.BoundAPIGateway,
+				Name: "gateway",
+				Listeners: []structs.BoundAPIGatewayListener{
+					{Name: "l1"},
+				},
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: namespace,
+					Partition: partition,
+				},
+			}
+		},
+		"inlinecf-config": func(namespace string, partition string) structs.ConfigEntry {
+			return &structs.InlineCertificateConfigEntry{
+				Kind: structs.InlineCertificate,
+				Name: "certificate",
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: namespace,
+					Partition: partition,
+				},
+			}
+		},
+		"httproute-config": func(namespace string, partition string) structs.ConfigEntry {
+			return &structs.HTTPRouteConfigEntry{
+				Kind: structs.HTTPRoute,
+				Name: "route",
+				Hostnames: []string{
+					"example.com",
+				},
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: namespace,
+					Partition: partition,
+				},
+			}
+		},
+		"tcproute-config": func(namespace string, partition string) structs.ConfigEntry {
+			return &structs.TCPRouteConfigEntry{
+				Kind: structs.TCPRoute,
+				Name: "Route",
+				Parents: []structs.ResourceReference{
+					{
+						Kind:        structs.APIGateway,
+						Name:        "Gateway",
+						SectionName: "Listener",
+					},
+				},
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: namespace,
+					Partition: partition,
+				},
+			}
+		},
+		"jwt-config": func(namespace string, partition string) structs.ConfigEntry {
+			return &structs.JWTProviderConfigEntry{
+				Kind: structs.JWTProvider,
+				Name: "okta",
+				JSONWebKeySet: &structs.JSONWebKeySet{
+					Local: &structs.LocalJWKS{
+						JWKS: "xxx",
+					},
+				},
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: namespace,
+					Partition: partition,
+				},
+			}
+		},
+	}
+	for name, c := range cases {
+		for typName, f := range testTypes {
+			t.Run(fmt.Sprintf("%s-%s", typName, name), func(t *testing.T) {
+				entry := f(c.namespace, c.partition)
+				cfgReq := structs.ConfigEntryRequest{
+					Op:    structs.ConfigEntryUpsert,
+					Entry: entry,
+				}
+				buf, err := structs.Encode(structs.ConfigEntryRequestType, &cfgReq)
+				require.NoError(t, err)
+				var req structs.ConfigEntryRequest
+				errx := decodeConfigEntryOperation(buf[1:], &req)
+				if entry.GetKind() == structs.RateLimitIPConfig {
+					require.Equal(t, ErrDroppingTenantedReq, errx)
+					return
+				}
+				require.Equal(t, c.tenantedDataErr, errx)
+			})
+		}
+
 	}
 }
