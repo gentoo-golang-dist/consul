@@ -4,8 +4,8 @@
 package builder
 
 import (
-	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1"
-	"github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1/pbproxystate"
+	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v2beta1"
+	"github.com/hashicorp/consul/proto-public/pbmesh/v2beta1/pbproxystate"
 	"github.com/hashicorp/consul/proto-public/pbresource"
 )
 
@@ -16,6 +16,7 @@ type Builder struct {
 	proxyCfg           *pbmesh.ProxyConfiguration
 	trustDomain        string
 	localDatacenter    string
+	defaultAllow       bool
 }
 
 func New(
@@ -23,12 +24,14 @@ func New(
 	identity *pbresource.Reference,
 	trustDomain string,
 	dc string,
+	defaultAllow bool,
 	proxyCfg *pbmesh.ProxyConfiguration,
 ) *Builder {
 	return &Builder{
 		id:              id,
 		trustDomain:     trustDomain,
 		localDatacenter: dc,
+		defaultAllow:    defaultAllow,
 		proxyCfg:        proxyCfg,
 		proxyStateTemplate: &pbmesh.ProxyStateTemplate{
 			ProxyState: &pbmesh.ProxyState{
@@ -45,7 +48,32 @@ func New(
 }
 
 func (b *Builder) Build() *pbmesh.ProxyStateTemplate {
+	workloadIdentity := b.proxyStateTemplate.ProxyState.Identity.Name
+	b.proxyStateTemplate.RequiredLeafCertificates[workloadIdentity] = &pbproxystate.LeafCertificateRef{
+		Name:      workloadIdentity,
+		Namespace: b.id.Tenancy.Namespace,
+		Partition: b.id.Tenancy.Partition,
+	}
+
+	b.proxyStateTemplate.RequiredTrustBundles[b.id.Tenancy.PeerName] = &pbproxystate.TrustBundleRef{
+		Peer: b.id.Tenancy.PeerName,
+	}
+
+	finalCleanupOfProxyStateTemplate(b.proxyStateTemplate)
+
 	return b.proxyStateTemplate
+}
+
+func finalCleanupOfProxyStateTemplate(pst *pbmesh.ProxyStateTemplate) {
+	if pst.ProxyState != nil {
+		// Ensure all clusters have names by duplicating them from the map
+		// if the above assembly code neglected any.
+		for name, cluster := range pst.ProxyState.Clusters {
+			if cluster.Name == "" && name != "" {
+				cluster.Name = name
+			}
+		}
+	}
 }
 
 type ListenerBuilder struct {

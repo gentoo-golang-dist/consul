@@ -890,6 +890,55 @@ func (n *namespaceAuthorizer) Snapshot(ctx *AuthorizerContext) EnforcementDecisi
 	return Default
 }
 
+// TrafficPermissionsRead determines if specific traffic permissions can be read.
+func (n *namespaceAuthorizer) TrafficPermissionsRead(prefix string, ctx *AuthorizerContext) EnforcementDecision {
+	ns := n.targetNamespace(ctx)
+
+	if ns == n.config.GetWildcardNamespaceName() {
+		return n.anyAllowed(func(authz *policyAuthorizer) EnforcementDecision {
+			return authz.TrafficPermissionsRead(prefix, ctx)
+		})
+	}
+
+	exactAuthz, prefixAuthz := n.getAuthorizersForNamespace(ns)
+	if exactAuthz != nil {
+		if decision := exactAuthz.TrafficPermissionsRead(prefix, ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.TrafficPermissionsRead(prefix, ctx); decision != Default {
+			return decision
+		}
+	}
+	return Default
+}
+
+// TrafficPermissionsWrite determines if specific traffic permissions can be
+// created, modified, or deleted.
+func (n *namespaceAuthorizer) TrafficPermissionsWrite(prefix string, ctx *AuthorizerContext) EnforcementDecision {
+	ns := n.targetNamespace(ctx)
+
+	if ns == n.config.GetWildcardNamespaceName() {
+		return n.allAllowed(func(authz *policyAuthorizer) EnforcementDecision {
+			return authz.TrafficPermissionsWrite(prefix, ctx)
+		})
+	}
+
+	exactAuthz, prefixAuthz := n.getAuthorizersForNamespace(ns)
+	if exactAuthz != nil {
+		if decision := exactAuthz.TrafficPermissionsWrite(prefix, ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.TrafficPermissionsWrite(prefix, ctx); decision != Default {
+			return decision
+		}
+	}
+	return Default
+}
+
 // NamespaceRead checks for permissions to read or list namespaces
 func (n *namespaceAuthorizer) NamespaceRead(ns string, _ *AuthorizerContext) EnforcementDecision {
 	var decision = Default
@@ -1972,6 +2021,39 @@ func (p *partitionAuthorizer) Snapshot(ctx *AuthorizerContext) EnforcementDecisi
 	authz, _ := p.getAuthorizersForPartition(p.config.GetDefaultPartitionName())
 	if authz != nil {
 		return authz.ACLWrite(ctx)
+	}
+	return Default
+}
+
+// TrafficPermissionsRead determines if a specific traffic permissions can be read.
+func (p *partitionAuthorizer) TrafficPermissionsRead(prefix string, ctx *AuthorizerContext) EnforcementDecision {
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
+	if exactAuthz != nil {
+		if decision := exactAuthz.TrafficPermissionsRead(prefix, ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.TrafficPermissionsRead(prefix, ctx); decision != Default {
+			return decision
+		}
+	}
+	return Default
+}
+
+// TrafficPermissionsWrite determines if specific traffic permissions can be
+// created, modified, or deleted.
+func (p *partitionAuthorizer) TrafficPermissionsWrite(prefix string, ctx *AuthorizerContext) EnforcementDecision {
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
+	if exactAuthz != nil {
+		if decision := exactAuthz.TrafficPermissionsWrite(prefix, ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.TrafficPermissionsWrite(prefix, ctx); decision != Default {
+			return decision
+		}
 	}
 	return Default
 }

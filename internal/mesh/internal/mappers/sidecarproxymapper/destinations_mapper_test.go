@@ -17,54 +17,67 @@ import (
 	"github.com/hashicorp/consul/internal/mesh/internal/types/intermediate"
 	"github.com/hashicorp/consul/internal/resource"
 	"github.com/hashicorp/consul/internal/resource/resourcetest"
-	pbcatalog "github.com/hashicorp/consul/proto-public/pbcatalog/v1alpha1"
-	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1"
+	pbcatalog "github.com/hashicorp/consul/proto-public/pbcatalog/v2beta1"
+	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v2beta1"
 	"github.com/hashicorp/consul/proto/private/prototest"
 )
 
 func TestMapDestinationsToProxyStateTemplate(t *testing.T) {
 	client := svctest.RunResourceService(t, types.Register, catalog.RegisterTypes)
-	webWorkload1 := resourcetest.Resource(catalog.WorkloadType, "web-abc").
+	webWorkload1 := resourcetest.Resource(pbcatalog.WorkloadType, "web-abc").
+		WithTenancy(resource.DefaultNamespacedTenancy()).
 		WithData(t, &pbcatalog.Workload{
 			Addresses: []*pbcatalog.WorkloadAddress{{Host: "10.0.0.1"}},
 			Ports:     map[string]*pbcatalog.WorkloadPort{"tcp": {Port: 8081, Protocol: pbcatalog.Protocol_PROTOCOL_TCP}},
 		}).
 		Write(t, client)
-	webWorkload2 := resourcetest.Resource(catalog.WorkloadType, "web-def").
+	webWorkload2 := resourcetest.Resource(pbcatalog.WorkloadType, "web-def").
+		WithTenancy(resource.DefaultNamespacedTenancy()).
 		WithData(t, &pbcatalog.Workload{
 			Addresses: []*pbcatalog.WorkloadAddress{{Host: "10.0.0.2"}},
 			Ports:     map[string]*pbcatalog.WorkloadPort{"tcp": {Port: 8081, Protocol: pbcatalog.Protocol_PROTOCOL_TCP}},
 		}).
 		Write(t, client)
-	webWorkload3 := resourcetest.Resource(catalog.WorkloadType, "non-prefix-web").
+	webWorkload3 := resourcetest.Resource(pbcatalog.WorkloadType, "non-prefix-web").
+		WithTenancy(resource.DefaultNamespacedTenancy()).
 		WithData(t, &pbcatalog.Workload{
 			Addresses: []*pbcatalog.WorkloadAddress{{Host: "10.0.0.3"}},
 			Ports:     map[string]*pbcatalog.WorkloadPort{"tcp": {Port: 8081, Protocol: pbcatalog.Protocol_PROTOCOL_TCP}},
 		}).
 		Write(t, client)
 
-	webDestinationsData := &pbmesh.Upstreams{
+	var (
+		api1ServiceRef = resourcetest.Resource(pbcatalog.ServiceType, "api-1").
+				WithTenancy(resource.DefaultNamespacedTenancy()).
+				ReferenceNoSection()
+		api2ServiceRef = resourcetest.Resource(pbcatalog.ServiceType, "api-2").
+				WithTenancy(resource.DefaultNamespacedTenancy()).
+				ReferenceNoSection()
+	)
+
+	webDestinationsData := &pbmesh.Destinations{
 		Workloads: &pbcatalog.WorkloadSelector{
 			Names:    []string{"non-prefix-web"},
 			Prefixes: []string{"web"},
 		},
-		Upstreams: []*pbmesh.Upstream{
+		Destinations: []*pbmesh.Destination{
 			{
-				DestinationRef:  resourcetest.Resource(catalog.ServiceType, "api-1").ReferenceNoSection(),
+				DestinationRef:  api1ServiceRef,
 				DestinationPort: "tcp",
 			},
 			{
-				DestinationRef:  resourcetest.Resource(catalog.ServiceType, "api-2").ReferenceNoSection(),
+				DestinationRef:  api2ServiceRef,
 				DestinationPort: "tcp1",
 			},
 			{
-				DestinationRef:  resourcetest.Resource(catalog.ServiceType, "api-2").ReferenceNoSection(),
+				DestinationRef:  api2ServiceRef,
 				DestinationPort: "tcp2",
 			},
 		},
 	}
 
-	webDestinations := resourcetest.Resource(types.UpstreamsType, "web-destinations").
+	webDestinations := resourcetest.Resource(pbmesh.DestinationsType, "web-destinations").
+		WithTenancy(resource.DefaultNamespacedTenancy()).
 		WithData(t, webDestinationsData).
 		Write(t, client)
 
@@ -72,20 +85,24 @@ func TestMapDestinationsToProxyStateTemplate(t *testing.T) {
 	mapper := &Mapper{destinationsCache: c}
 
 	expRequests := []controller.Request{
-		{ID: resource.ReplaceType(types.ProxyStateTemplateType, webWorkload1.Id)},
-		{ID: resource.ReplaceType(types.ProxyStateTemplateType, webWorkload2.Id)},
-		{ID: resource.ReplaceType(types.ProxyStateTemplateType, webWorkload3.Id)},
+		{ID: resource.ReplaceType(pbmesh.ProxyStateTemplateType, webWorkload1.Id)},
+		{ID: resource.ReplaceType(pbmesh.ProxyStateTemplateType, webWorkload2.Id)},
+		{ID: resource.ReplaceType(pbmesh.ProxyStateTemplateType, webWorkload3.Id)},
 	}
 
 	requests, err := mapper.MapDestinationsToProxyStateTemplate(context.Background(), controller.Runtime{Client: client}, webDestinations)
 	require.NoError(t, err)
 	prototest.AssertElementsMatch(t, expRequests, requests)
 
-	//var expDestinations []*intermediate.CombinedDestinationRef
-	proxy1ID := resourcetest.Resource(types.ProxyStateTemplateType, webWorkload1.Id.Name).ID()
-	proxy2ID := resourcetest.Resource(types.ProxyStateTemplateType, webWorkload2.Id.Name).ID()
-	proxy3ID := resourcetest.Resource(types.ProxyStateTemplateType, webWorkload3.Id.Name).ID()
-	for _, u := range webDestinationsData.Upstreams {
+	var (
+		proxy1ID = resourcetest.Resource(pbmesh.ProxyStateTemplateType, webWorkload1.Id.Name).
+				WithTenancy(resource.DefaultNamespacedTenancy()).ID()
+		proxy2ID = resourcetest.Resource(pbmesh.ProxyStateTemplateType, webWorkload2.Id.Name).
+				WithTenancy(resource.DefaultNamespacedTenancy()).ID()
+		proxy3ID = resourcetest.Resource(pbmesh.ProxyStateTemplateType, webWorkload3.Id.Name).
+				WithTenancy(resource.DefaultNamespacedTenancy()).ID()
+	)
+	for _, u := range webDestinationsData.Destinations {
 		expDestination := intermediate.CombinedDestinationRef{
 			ServiceRef:             u.DestinationRef,
 			Port:                   u.DestinationPort,
