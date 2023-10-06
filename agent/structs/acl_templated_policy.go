@@ -11,12 +11,13 @@ import (
 	"hash/fnv"
 	"html/template"
 
-	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/lib/stringslice"
 	"github.com/hashicorp/go-multierror"
 	"github.com/xeipuuv/gojsonschema"
 	"golang.org/x/exp/slices"
+
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/lib/stringslice"
 )
 
 //go:embed acltemplatedpolicy/schemas/node.json
@@ -25,13 +26,19 @@ var ACLTemplatedPolicyNodeSchema string
 //go:embed acltemplatedpolicy/schemas/service.json
 var ACLTemplatedPolicyServiceSchema string
 
+//go:embed acltemplatedpolicy/schemas/workload-identity.json
+var ACLTemplatedPolicyWorkloadIdentitySchema string
+
 type ACLTemplatedPolicies []*ACLTemplatedPolicy
 
 const (
-	ACLTemplatedPolicyServiceID = "00000000-0000-0000-0000-000000000003"
-	ACLTemplatedPolicyNodeID    = "00000000-0000-0000-0000-000000000004"
-	ACLTemplatedPolicyDNSID     = "00000000-0000-0000-0000-000000000005"
-	ACLTemplatedPolicyDNSSchema = "" // empty schema as it does not require variables
+	ACLTemplatedPolicyServiceID          = "00000000-0000-0000-0000-000000000003"
+	ACLTemplatedPolicyNodeID             = "00000000-0000-0000-0000-000000000004"
+	ACLTemplatedPolicyDNSID              = "00000000-0000-0000-0000-000000000005"
+	ACLTemplatedPolicyNomadServerID      = "00000000-0000-0000-0000-000000000006"
+	ACLTemplatedPolicyWorkloadIdentityID = "00000000-0000-0000-0000-000000000007"
+
+	ACLTemplatedPolicyNoRequiredVariablesSchema = "" // catch-all schema for all templated policy that don't require a schema
 )
 
 // ACLTemplatedPolicyBase contains basic information about builtin templated policies
@@ -44,7 +51,6 @@ type ACLTemplatedPolicyBase struct {
 }
 
 var (
-	// This supports: node, service and dns templates
 	// Note: when adding a new builtin template, ensure you update `command/acl/templatedpolicy/formatter.go`
 	// to handle the new templates required variables and schema.
 	aclTemplatedPoliciesList = map[string]*ACLTemplatedPolicyBase{
@@ -63,8 +69,20 @@ var (
 		api.ACLTemplatedPolicyDNSName: {
 			TemplateID:   ACLTemplatedPolicyDNSID,
 			TemplateName: api.ACLTemplatedPolicyDNSName,
-			Schema:       ACLTemplatedPolicyDNSSchema,
+			Schema:       ACLTemplatedPolicyNoRequiredVariablesSchema,
 			Template:     ACLTemplatedPolicyDNS,
+		},
+		api.ACLTemplatedPolicyNomadServerName: {
+			TemplateID:   ACLTemplatedPolicyNomadServerID,
+			TemplateName: api.ACLTemplatedPolicyNomadServerName,
+			Schema:       ACLTemplatedPolicyNoRequiredVariablesSchema,
+			Template:     ACLTemplatedPolicyNomadServer,
+		},
+		api.ACLTemplatedPolicyWorkloadIdentityName: {
+			TemplateID:   ACLTemplatedPolicyWorkloadIdentityID,
+			TemplateName: api.ACLTemplatedPolicyWorkloadIdentityName,
+			Schema:       ACLTemplatedPolicyWorkloadIdentitySchema,
+			Template:     ACLTemplatedPolicyWorkloadIdentity,
 		},
 	}
 )

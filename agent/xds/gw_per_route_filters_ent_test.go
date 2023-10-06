@@ -448,7 +448,7 @@ func Test_perRouteFilterBuilder_buildTypedPerFilterConfig(t *testing.T) {
 							Matches: []structs.HTTPMatch{
 								{
 									Path: structs.HTTPPathMatch{
-										Match: "Prefix",
+										Match: structs.HTTPPathMatchPrefix,
 										Value: "/bender",
 									},
 								},
@@ -549,7 +549,7 @@ func Test_perRouteFilterBuilder_buildTypedPerFilterConfig(t *testing.T) {
 							Matches: []structs.HTTPMatch{
 								{
 									Path: structs.HTTPPathMatch{
-										Match: "Prefix",
+										Match: structs.HTTPPathMatchPrefix,
 										Value: "/bender",
 									},
 								},
@@ -649,7 +649,7 @@ func Test_perRouteFilterBuilder_buildTypedPerFilterConfig(t *testing.T) {
 							Matches: []structs.HTTPMatch{
 								{
 									Path: structs.HTTPPathMatch{
-										Match: "Prefix",
+										Match: structs.HTTPPathMatchPrefix,
 										Value: "/bender",
 									},
 								},
@@ -751,7 +751,7 @@ func Test_perRouteFilterBuilder_buildTypedPerFilterConfig(t *testing.T) {
 							Matches: []structs.HTTPMatch{
 								{
 									Path: structs.HTTPPathMatch{
-										Match: "Prefix",
+										Match: structs.HTTPPathMatchPrefix,
 										Value: "/bender",
 									},
 								},

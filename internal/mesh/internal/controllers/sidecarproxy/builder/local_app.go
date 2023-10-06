@@ -8,10 +8,9 @@ import (
 
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/envoyextensions/xdscommon"
-	pbauth "github.com/hashicorp/consul/proto-public/pbauth/v1alpha1"
-	pbcatalog "github.com/hashicorp/consul/proto-public/pbcatalog/v1alpha1"
-	"github.com/hashicorp/consul/proto-public/pbmesh/v1alpha1/pbproxystate"
-	"github.com/hashicorp/consul/proto-public/pbresource"
+	pbauth "github.com/hashicorp/consul/proto-public/pbauth/v2beta1"
+	pbcatalog "github.com/hashicorp/consul/proto-public/pbcatalog/v2beta1"
+	"github.com/hashicorp/consul/proto-public/pbmesh/v2beta1/pbproxystate"
 )
 
 func (b *Builder) BuildLocalApp(workload *pbcatalog.Workload, ctp *pbauth.ComputedTrafficPermissions) *Builder {
@@ -19,16 +18,18 @@ func (b *Builder) BuildLocalApp(workload *pbcatalog.Workload, ctp *pbauth.Comput
 	lb := b.addInboundListener(xdscommon.PublicListenerName, workload)
 	lb.buildListener()
 
-	trafficPermissions := buildTrafficPermissions(b.trustDomain, workload, ctp)
+	trafficPermissions := buildTrafficPermissions(b.defaultAllow, b.trustDomain, workload, ctp)
 
 	// Go through workload ports and add the routers, clusters, endpoints, and TLS.
 	// Note that the order of ports is non-deterministic here but the xds generation
 	// code should make sure to send it in the same order to Envoy to avoid unnecessary
 	// updates.
+	foundInboundNonMeshPorts := false
 	for portName, port := range workload.Ports {
 		clusterName := fmt.Sprintf("%s:%s", xdscommon.LocalAppClusterName, portName)
 
 		if port.Protocol != pbcatalog.Protocol_PROTOCOL_MESH {
+			foundInboundNonMeshPorts = true
 			lb.addInboundRouter(clusterName, port, portName, trafficPermissions[portName]).
 				addInboundTLS()
 
@@ -37,11 +38,24 @@ func (b *Builder) BuildLocalApp(workload *pbcatalog.Workload, ctp *pbauth.Comput
 		}
 	}
 
+	// If there are no inbound ports other than the mesh port, we black-hole all inbound traffic.
+	if !foundInboundNonMeshPorts {
+		lb.addBlackHoleRouter()
+		b.addBlackHoleCluster()
+	}
+
 	return b
 }
 
-func buildTrafficPermissions(trustDomain string, workload *pbcatalog.Workload, computed *pbauth.ComputedTrafficPermissions) map[string]*pbproxystate.TrafficPermissions {
+func buildTrafficPermissions(globalDefaultAllow bool, trustDomain string, workload *pbcatalog.Workload, computed *pbauth.ComputedTrafficPermissions) map[string]*pbproxystate.TrafficPermissions {
 	portsWithProtocol := workload.GetPortsByProtocol()
+	var defaultAllow bool
+	// If the computed traffic permissions don't exist yet, use default deny just to be safe.
+	// When it exists, use default deny unless no traffic permissions exist and default allow
+	// is configured globally.
+	if computed != nil && computed.IsDefault && globalDefaultAllow {
+		defaultAllow = true
+	}
 
 	out := make(map[string]*pbproxystate.TrafficPermissions)
 	portToProtocol := make(map[string]pbcatalog.Protocol)
@@ -54,7 +68,9 @@ func buildTrafficPermissions(trustDomain string, workload *pbcatalog.Workload, c
 		for _, p := range ports {
 			allPorts = append(allPorts, p)
 			portToProtocol[p] = protocol
-			out[p] = &pbproxystate.TrafficPermissions{}
+			out[p] = &pbproxystate.TrafficPermissions{
+				DefaultAllow: defaultAllow,
+			}
 		}
 	}
 
@@ -76,6 +92,10 @@ func buildTrafficPermissions(trustDomain string, workload *pbcatalog.Workload, c
 		drsByPort := destinationRulesByPort(allPorts, p.DestinationRules)
 		principals := makePrincipals(trustDomain, p)
 		for port := range drsByPort {
+			if _, ok := out[port]; !ok {
+				continue
+			}
+
 			out[port].AllowPermissions = append(out[port].AllowPermissions, &pbproxystate.Permission{
 				Principals: principals,
 			})
@@ -182,17 +202,17 @@ func sourceToSpiffe(trustDomain string, s pbauth.SourceToSpiffe) *pbproxystate.S
 		name = anyPath
 	}
 
-	spiffeMatcher := connect.SpiffeIDFromIdentityRef(trustDomain, &pbresource.Reference{
-		Name: name,
-		Tenancy: &pbresource.Tenancy{
-			Partition: ap,
-			Namespace: ns,
-			PeerName:  s.GetPeer(),
-		},
-	})
+	spiffeURI := connect.SpiffeIDWorkloadIdentity{
+		TrustDomain:      trustDomain,
+		Partition:        ap,
+		Namespace:        ns,
+		WorkloadIdentity: name,
+	}.URI()
+
+	matcher := fmt.Sprintf(`^%s://%s%s$`, spiffeURI.Scheme, spiffeURI.Host, spiffeURI.Path)
 
 	return &pbproxystate.Spiffe{
-		Regex: fmt.Sprintf(`^%s$`, spiffeMatcher),
+		Regex: matcher,
 	}
 }
 
@@ -235,6 +255,9 @@ func (b *Builder) addInboundListener(name string, workload *pbcatalog.Workload) 
 		},
 	}
 
+	// Add TLS inspection capability to be able to parse ALPN and/or SNI information from inbound connections.
+	listener.Capabilities = append(listener.Capabilities, pbproxystate.Capability_CAPABILITY_L4_TLS_INSPECTION)
+
 	return b.NewListenerBuilder(listener)
 }
 
@@ -265,6 +288,28 @@ func (l *ListenerBuilder) addInboundRouter(clusterName string, port *pbcatalog.W
 	return l
 }
 
+func (l *ListenerBuilder) addBlackHoleRouter() *ListenerBuilder {
+	if l.listener == nil {
+		return l
+	}
+
+	r := &pbproxystate.Router{
+		Destination: &pbproxystate.Router_L4{
+			L4: &pbproxystate.L4Destination{
+				Destination: &pbproxystate.L4Destination_Cluster{
+					Cluster: &pbproxystate.DestinationCluster{
+						Name: xdscommon.BlackHoleClusterName,
+					},
+				},
+				StatPrefix: l.listener.Name,
+			},
+		},
+	}
+	l.listener.Routers = append(l.listener.Routers, r)
+
+	return l
+}
+
 func getAlpnProtocolFromPortName(portName string) string {
 	return fmt.Sprintf("consul~%s", portName)
 }
@@ -272,6 +317,19 @@ func getAlpnProtocolFromPortName(portName string) string {
 func (b *Builder) addLocalAppCluster(clusterName string) *Builder {
 	// Make cluster for this router destination.
 	b.proxyStateTemplate.ProxyState.Clusters[clusterName] = &pbproxystate.Cluster{
+		Group: &pbproxystate.Cluster_EndpointGroup{
+			EndpointGroup: &pbproxystate.EndpointGroup{
+				Group: &pbproxystate.EndpointGroup_Static{
+					Static: &pbproxystate.StaticEndpointGroup{},
+				},
+			},
+		},
+	}
+	return b
+}
+
+func (b *Builder) addBlackHoleCluster() *Builder {
+	b.proxyStateTemplate.ProxyState.Clusters[xdscommon.BlackHoleClusterName] = &pbproxystate.Cluster{
 		Group: &pbproxystate.Cluster_EndpointGroup{
 			EndpointGroup: &pbproxystate.EndpointGroup{
 				Group: &pbproxystate.EndpointGroup_Static{
@@ -318,15 +376,6 @@ func (l *ListenerBuilder) addInboundTLS() *ListenerBuilder {
 				},
 			},
 		},
-	}
-	l.builder.proxyStateTemplate.RequiredLeafCertificates[workloadIdentity] = &pbproxystate.LeafCertificateRef{
-		Name:      workloadIdentity,
-		Namespace: l.builder.id.Tenancy.Namespace,
-		Partition: l.builder.id.Tenancy.Partition,
-	}
-
-	l.builder.proxyStateTemplate.RequiredTrustBundles[l.builder.id.Tenancy.PeerName] = &pbproxystate.TrustBundleRef{
-		Peer: l.builder.id.Tenancy.PeerName,
 	}
 
 	for i := range l.listener.Routers {

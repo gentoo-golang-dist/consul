@@ -80,3 +80,37 @@ When running tests you should ensure that a valid Consul Enterprise license is s
 signed license itself or store the license in a file and then set the `CONSUL_LICENSE_PATH` env var to point to the license file. With the license in 
 your environment all tests should run correctly. Additionally, the envoy integration tests will automatically pick up the license from the environment
 and map it through to the containers it creates to allow those tests to run correctly.
+
+Be sure to set the correct tags when running the tests for enterprise as well. 
+
+### Running tests from terminal
+
+```bash
+go test ./... -tags="consulent consulprem consuldev"
+```
+
+### Running tests in Goland
+
+Select `Run > Edit Configurations`. Then select `Edit Configuration Templates > go test`. 
+Then add `-tags="consulent consulprem consuldev"` to `go tool arguments`. Next add `CONSUL_LICENSE=<your license>` or 
+`CONSUL_LICENSE_PATH=<your license path>` to the `Environment` field. Hit `Ok` to save the template. 
+
+Now new runtime configurations should use these values by default. 
+
+### Running tests in VS Code
+
+With the go extension installed, go to `File > Settings > Workspace` and search for `go build`. Then update the settings
+to include the necessary tags:
+
+```
+{
+  "go.buildTags": "consulent consulprem consuldev",
+}
+```
+
+While the environment variables are also inherited from the terminal, you can set them in settings as well:
+```
+"go.testEnvVars": {
+  "CONSUL_LICENSE_PATH": "<path_to_your_license>",
+},
+```

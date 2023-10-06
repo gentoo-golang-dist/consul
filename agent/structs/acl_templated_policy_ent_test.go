@@ -6,8 +6,9 @@ package structs
 import (
 	"testing"
 
-	"github.com/hashicorp/consul/api"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/api"
 )
 
 func TestStructs_ACLTemplatedPolicy_SyntheticPolicy(t *testing.T) {
@@ -80,6 +81,14 @@ partition "default" {
 			expectedPolicy: &ACLPolicy{
 				Description: "synthetic policy generated from templated policy: builtin/dns",
 				Rules: `
+partition "default" {
+	namespace "default" {
+		query_prefix "" {
+			policy = "read"
+		}
+	}
+}
+
 partition_prefix "" {
 	namespace_prefix "" {
 		node_prefix "" {
@@ -88,8 +97,24 @@ partition_prefix "" {
 		service_prefix "" {
 			policy = "read"
 		}
-		query_prefix "" {
-			policy = "read"
+	}
+}`,
+			},
+		},
+		"workload-identity-template": {
+			templatedPolicy: &ACLTemplatedPolicy{
+				TemplateID:   ACLTemplatedPolicyWorkloadIdentityID,
+				TemplateName: api.ACLTemplatedPolicyWorkloadIdentityName,
+				TemplateVariables: &ACLTemplatedPolicyVariables{
+					Name: "api",
+				},
+			},
+			expectedPolicy: &ACLPolicy{
+				Description: "synthetic policy generated from templated policy: builtin/workload-identity",
+				Rules: `partition "default" {
+	namespace "default" {
+		identity "api" {
+			policy = "write"
 		}
 	}
 }`,
