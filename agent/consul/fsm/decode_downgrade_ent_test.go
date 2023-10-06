@@ -511,6 +511,9 @@ func Test_decodeTxn(t *testing.T) {
 							ServiceChecks: []structs.ServiceCheck{{
 								ID:        "124",
 								Namespace: "default",
+							}, {
+								ID:        "125",
+								Namespace: "dev",
 							}},
 							EnterpriseMeta: acl.EnterpriseMeta{
 								Namespace: namespace,
@@ -535,7 +538,6 @@ func Test_decodeTxn(t *testing.T) {
 				var req structs.TxnRequest
 				errx := decodeTxn(buf[1:], &req)
 				require.NoError(t, errx)
-				t.Log(decodedTxnOp, req.Ops)
 				require.Equal(t, decodedTxnOp, req.Ops)
 			})
 		}

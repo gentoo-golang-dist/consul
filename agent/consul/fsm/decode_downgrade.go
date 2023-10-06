@@ -18,6 +18,7 @@ func IsEnterpriseData(namespace, partition string) bool {
 	return false
 }
 
+var errIncompatibleTenantedData = errors.New("incompatible tenanted data")
 var ErrDroppingTenantedReq = errors.New("dropping tenanted request")
 
 func decodeRegistration(buf []byte, req *structs.RegisterRequest) error {
@@ -541,8 +542,8 @@ func decodeConfigEntryOperation(buf []byte, req *structs.ConfigEntryRequest) err
 		return err
 	}
 	shadowConfigEntry := newReq.ConfigEntryRequest.Entry.(ShadowConfigentry)
-	if shadowConfigEntry.CheckEnt() {
-		return ErrDroppingTenantedReq
+	if err := shadowConfigEntry.CheckEnt(); err != nil {
+		return err
 	}
 	req.Entry = shadowConfigEntry.GetRealConfigEntry()
 	return nil
@@ -627,13 +628,15 @@ type ShadowBase struct {
 	Partition string
 }
 
-func (s ShadowBase) CheckEnt() bool {
-
-	return IsEnterpriseData(s.Namespace, s.Partition)
+func (s ShadowBase) CheckEnt() error {
+	if IsEnterpriseData(s.Namespace, s.Partition) {
+		return ErrDroppingTenantedReq
+	}
+	return nil
 }
 
 type ShadowConfigentry interface {
-	CheckEnt() bool
+	CheckEnt() error
 	GetRealConfigEntry() structs.ConfigEntry
 }
 
@@ -649,6 +652,26 @@ func (s ShadowProxyConfigEntry) GetRealConfigEntry() structs.ConfigEntry {
 type ShadowServiceResolverConfigEntry struct {
 	ShadowBase
 	*structs.ServiceResolverConfigEntry
+}
+
+func (s ShadowServiceResolverConfigEntry) CheckEnt() error {
+	if err := s.ShadowBase.CheckEnt(); err != nil {
+		return err
+	}
+	if s.ServiceResolverConfigEntry.Redirect != nil && IsEnterpriseData(s.ServiceResolverConfigEntry.Redirect.Namespace, s.ServiceResolverConfigEntry.Redirect.Partition) {
+		return errIncompatibleTenantedData
+	}
+	for _, failover := range s.ServiceResolverConfigEntry.Failover {
+		if IsEnterpriseData(failover.Namespace, "") || failover.SamenessGroup != "" {
+			return errIncompatibleTenantedData
+		}
+		for _, target := range failover.Targets {
+			if IsEnterpriseData(target.Namespace, target.Partition) {
+				return errIncompatibleTenantedData
+			}
+		}
+	}
+	return nil
 }
 
 func (s ShadowServiceResolverConfigEntry) GetRealConfigEntry() structs.ConfigEntry {
@@ -682,18 +705,46 @@ func (e *ShadowProxyConfigEntry) UnmarshalBinary(data []byte) error {
 	return nil
 }
 
+type ShadowUpstreamConfig struct {
+	ShadowBase
+	*structs.UpstreamConfig
+}
+type ShadowUpstreamConfiguration struct {
+	Overrides []*ShadowUpstreamConfig
+	*structs.UpstreamConfiguration
+}
 type ShadowServiceConfigEntry struct {
 	ShadowBase
+	UpstreamConfig *ShadowUpstreamConfiguration
 	*structs.ServiceConfigEntry
 }
 
 func (s ShadowServiceConfigEntry) GetRealConfigEntry() structs.ConfigEntry {
+	if s.UpstreamConfig != nil {
+		for _, override := range s.UpstreamConfig.Overrides {
+			if !IsEnterpriseData(override.Namespace, override.Partition) {
+				s.ServiceConfigEntry.UpstreamConfig.Overrides = append(s.ServiceConfigEntry.UpstreamConfig.Overrides, override.UpstreamConfig)
+			}
+		}
+	}
 	return s.ServiceConfigEntry
 }
 
 type ShadowServiceRouterConfigEntry struct {
 	ShadowBase
 	*structs.ServiceRouterConfigEntry
+}
+
+func (s ShadowServiceRouterConfigEntry) CheckEnt() error {
+	if err := s.ShadowBase.CheckEnt(); err != nil {
+		return err
+	}
+	for _, route := range s.ServiceRouterConfigEntry.Routes {
+		if IsEnterpriseData(route.Destination.Namespace, route.Destination.Partition) {
+			return errIncompatibleTenantedData
+		}
+	}
+	return nil
 }
 
 func (s ShadowServiceRouterConfigEntry) GetRealConfigEntry() structs.ConfigEntry {
@@ -705,34 +756,86 @@ type ShadowServiceSplitterConfigEntry struct {
 	*structs.ServiceSplitterConfigEntry
 }
 
+func (s ShadowServiceSplitterConfigEntry) CheckEnt() error {
+	if err := s.ShadowBase.CheckEnt(); err != nil {
+		return err
+	}
+	for _, split := range s.ServiceSplitterConfigEntry.Splits {
+		if IsEnterpriseData(split.Namespace, split.Partition) {
+			return errIncompatibleTenantedData
+		}
+	}
+	return nil
+}
 func (s ShadowServiceSplitterConfigEntry) GetRealConfigEntry() structs.ConfigEntry {
 	return s.ServiceSplitterConfigEntry
 }
 
+type ShadowIngressService struct {
+	ShadowBase
+	*structs.IngressService
+}
+type ShadowIngressListener struct {
+	Services []ShadowIngressService
+	*structs.IngressListener
+}
 type ShadowIngressGatewayConfigEntry struct {
 	ShadowBase
+	Listeners []ShadowIngressListener
 	*structs.IngressGatewayConfigEntry
 }
 
 func (s ShadowIngressGatewayConfigEntry) GetRealConfigEntry() structs.ConfigEntry {
+	for _, listner := range s.Listeners {
+		for _, svc := range listner.Services {
+			if !IsEnterpriseData(svc.Namespace, svc.Partition) {
+				listner.IngressListener.Services = append(listner.IngressListener.Services, *svc.IngressService)
+			}
+		}
+		if len(listner.IngressListener.Services) == 0 {
+			continue
+		}
+		s.IngressGatewayConfigEntry.Listeners = append(s.IngressGatewayConfigEntry.Listeners, *listner.IngressListener)
+	}
 	return s.IngressGatewayConfigEntry
+}
+
+type ShadowLinkedService struct {
+	ShadowBase
+	*structs.LinkedService
 }
 
 type ShadowTerminatingGatewayConfigEntry struct {
 	ShadowBase
+	Services []ShadowLinkedService
 	*structs.TerminatingGatewayConfigEntry
 }
 
 func (s ShadowTerminatingGatewayConfigEntry) GetRealConfigEntry() structs.ConfigEntry {
+	for _, svc := range s.Services {
+		if !IsEnterpriseData(svc.Namespace, svc.Partition) {
+			s.TerminatingGatewayConfigEntry.Services = append(s.TerminatingGatewayConfigEntry.Services, *svc.LinkedService)
+		}
+	}
 	return s.TerminatingGatewayConfigEntry
 }
 
+type ShadowSourceIntention struct {
+	ShadowBase
+	*structs.SourceIntention
+}
 type ShadowServiceIntentionsConfigEntry struct {
 	ShadowBase
+	Sources []*ShadowSourceIntention
 	*structs.ServiceIntentionsConfigEntry
 }
 
 func (s ShadowServiceIntentionsConfigEntry) GetRealConfigEntry() structs.ConfigEntry {
+	for _, source := range s.Sources {
+		if !IsEnterpriseData(source.Namespace, source.Partition) && source.SamenessGroup == "" {
+			s.ServiceIntentionsConfigEntry.Sources = append(s.ServiceIntentionsConfigEntry.Sources, source.SourceIntention)
+		}
+	}
 	return s.ServiceIntentionsConfigEntry
 }
 
@@ -751,6 +854,22 @@ type ShadowExportedServicesConfigEntry struct {
 }
 
 func (s ShadowExportedServicesConfigEntry) GetRealConfigEntry() structs.ConfigEntry {
+	services := []structs.ExportedService{}
+	for _, svc := range s.ExportedServicesConfigEntry.Services {
+		if !IsEnterpriseData(svc.Namespace, "") {
+			consumers := []structs.ServiceConsumer{}
+			for _, consumer := range svc.Consumers {
+				if !IsEnterpriseData("", consumer.Partition) && consumer.SamenessGroup == "" {
+					consumers = append(consumers, consumer)
+				}
+			}
+			if len(consumers) == 0 {
+				continue
+			}
+			services = append(services, svc)
+		}
+	}
+	s.ExportedServicesConfigEntry.Services = services
 	return s.ExportedServicesConfigEntry
 }
 
@@ -772,12 +891,31 @@ func (s ShadowAPIGatewayConfigEntry) GetRealConfigEntry() structs.ConfigEntry {
 	return s.APIGatewayConfigEntry
 }
 
+type ShadowBoundAPIGatewayListener struct {
+	Routes       []ShadowResourceReference
+	Certificates []ShadowResourceReference
+	*structs.BoundAPIGatewayListener
+}
 type ShadowBoundAPIGatewayConfigEntry struct {
 	ShadowBase
+	Listeners []ShadowBoundAPIGatewayListener
 	*structs.BoundAPIGatewayConfigEntry
 }
 
 func (s ShadowBoundAPIGatewayConfigEntry) GetRealConfigEntry() structs.ConfigEntry {
+	for _, listner := range s.Listeners {
+		for _, route := range listner.Routes {
+			if !IsEnterpriseData(route.Namespace, route.Partition) {
+				listner.BoundAPIGatewayListener.Routes = append(listner.BoundAPIGatewayListener.Routes, *route.ResourceReference)
+			}
+		}
+		for _, cf := range listner.Certificates {
+			if !IsEnterpriseData(cf.Namespace, cf.Partition) {
+				listner.BoundAPIGatewayListener.Certificates = append(listner.BoundAPIGatewayListener.Certificates, *cf.ResourceReference)
+			}
+		}
+		s.BoundAPIGatewayConfigEntry.Listeners = append(s.BoundAPIGatewayConfigEntry.Listeners, *listner.BoundAPIGatewayListener)
+	}
 	return s.BoundAPIGatewayConfigEntry
 }
 
@@ -790,21 +928,64 @@ func (s ShadowInlineCertificateConfigEntry) GetRealConfigEntry() structs.ConfigE
 	return s.InlineCertificateConfigEntry
 }
 
+type ShadowHTTPService struct {
+	ShadowBase
+	*structs.HTTPService
+}
+type ShadowHTTPRouteRule struct {
+	Services []ShadowHTTPService
+	*structs.HTTPRouteRule
+}
+type ShadowResourceReference struct {
+	ShadowBase
+	*structs.ResourceReference
+}
 type ShadowHTTPRouteConfigEntry struct {
 	ShadowBase
+	Parents []ShadowResourceReference
+	Rules   []ShadowHTTPRouteRule
 	*structs.HTTPRouteConfigEntry
 }
 
 func (s ShadowHTTPRouteConfigEntry) GetRealConfigEntry() structs.ConfigEntry {
+	for _, parent := range s.Parents {
+		if !IsEnterpriseData(parent.Namespace, parent.Partition) {
+			s.HTTPRouteConfigEntry.Parents = append(s.HTTPRouteConfigEntry.Parents, *parent.ResourceReference)
+		}
+	}
+	for _, rule := range s.Rules {
+		for _, svc := range rule.Services {
+			if !IsEnterpriseData(svc.Namespace, svc.Partition) {
+				rule.HTTPRouteRule.Services = append(rule.HTTPRouteRule.Services, *svc.HTTPService)
+			}
+		}
+		s.HTTPRouteConfigEntry.Rules = append(s.HTTPRouteConfigEntry.Rules, *rule.HTTPRouteRule)
+	}
 	return s.HTTPRouteConfigEntry
 }
 
+type ShadowTCPService struct {
+	ShadowBase
+	*structs.TCPService
+}
 type ShadowTCPRouteConfigEntry struct {
 	ShadowBase
+	Parents  []ShadowResourceReference
+	Services []ShadowTCPService
 	*structs.TCPRouteConfigEntry
 }
 
 func (s ShadowTCPRouteConfigEntry) GetRealConfigEntry() structs.ConfigEntry {
+	for _, parent := range s.Parents {
+		if !IsEnterpriseData(parent.Namespace, parent.Partition) {
+			s.TCPRouteConfigEntry.Parents = append(s.TCPRouteConfigEntry.Parents, *parent.ResourceReference)
+		}
+	}
+	for _, svc := range s.Services {
+		if !IsEnterpriseData(svc.Namespace, svc.Partition) {
+			s.TCPRouteConfigEntry.Services = append(s.TCPRouteConfigEntry.Services, *svc.TCPService)
+		}
+	}
 	return s.TCPRouteConfigEntry
 }
 
