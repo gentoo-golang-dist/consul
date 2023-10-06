@@ -195,7 +195,7 @@ func (rl *ratelimit) PatchFilters(cfg *extensioncommon.RuntimeConfig, ff []*envo
 	switch cfg.Protocol {
 	case "http", "http2", "grpc":
 	default:
-		return ff, nil
+		return ff, fmt.Errorf("unsupported protocol %q; expected http, http2, or grpc", cfg.Protocol)
 	}
 
 	ff, err := rl.insertTopLevelFilter(ff)
