@@ -54,7 +54,7 @@ if ! errors=$(git merge -m "Merge Consul OSS branch '${BRANCH}' at commit ${late
     git checkout "${OSS_BRANCH}"
     git checkout -b "${OSS_LOCAL_BRANCH}"
     git push -f --set-upstream origin "${OSS_LOCAL_BRANCH}"
-    gh pull-request \
+    hub pull-request \
       --draft \
       --no-edit \
       --labels "oss-merge" \
@@ -82,7 +82,7 @@ if (git diff ${BRANCH} --exit-code > /dev/null); then
   exit 0
 fi
 git push origin "${git_merge_branch}"
-gh pull-request \
+hub pull-request \
   --no-edit \
   --labels "oss-merge" \
   -b "${BASE_BRANCH}" \
