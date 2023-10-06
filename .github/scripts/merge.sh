@@ -96,7 +96,6 @@ EOF
 )
 
 gh pr create \
-  --draft \
   --fill-first \
   --label "oss-merge" \
   --base "${BASE_BRANCH}" \
