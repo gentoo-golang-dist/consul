@@ -391,18 +391,6 @@ func Test_ratelimit_PatchFilters(t *testing.T) {
 	}
 	require.NoError(t, rl.validate())
 
-	t.Run("no-op if not http", func(t *testing.T) {
-		got, err := rl.PatchFilters(
-			&extensioncommon.RuntimeConfig{
-				Protocol: "tcp",
-			},
-			deepCopyProto(ff),
-			true,
-		)
-		require.NoError(t, err)
-		prototest.AssertDeepEqual(t, ff, got)
-	})
-
 	t.Run("no-op if not inbound", func(t *testing.T) {
 		got, err := rl.PatchFilters(
 			&extensioncommon.RuntimeConfig{
@@ -412,6 +400,18 @@ func Test_ratelimit_PatchFilters(t *testing.T) {
 			false,
 		)
 		require.NoError(t, err)
+		prototest.AssertDeepEqual(t, ff, got)
+	})
+
+	t.Run("error if invalid protocol", func(t *testing.T) {
+		got, err := rl.PatchFilters(
+			&extensioncommon.RuntimeConfig{
+				Protocol: "tcp",
+			},
+			deepCopyProto(ff),
+			true,
+		)
+		require.ErrorContains(t, err, "unsupported protocol")
 		prototest.AssertDeepEqual(t, ff, got)
 	})
 
