@@ -289,3 +289,101 @@ func TestServiceList_Sort_Enterprise(t *testing.T) {
 		})
 	}
 }
+
+func Test_NodeService_WithNormalizedUpstreams(t *testing.T) {
+	cases := map[string]struct {
+		input  *NodeService
+		expect *NodeService
+	}{
+		"nil": {
+			input:  nil,
+			expect: nil,
+		},
+		"non-sidecar": {
+			input: &NodeService{
+				// This should prevent it from normalizing.
+				Kind:    ServiceKindTypical,
+				ID:      "web-1",
+				Service: "web",
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Partition: "ap1",
+					Namespace: "ns1",
+				},
+				Proxy: ConnectProxyConfig{
+					DestinationServiceName: "web",
+					Upstreams: Upstreams{
+						{
+							DestinationName: "up",
+						},
+					},
+				},
+			},
+			expect: &NodeService{
+				Kind:    ServiceKindTypical,
+				ID:      "web-1",
+				Service: "web",
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Partition: "ap1",
+					Namespace: "ns1",
+				},
+				Proxy: ConnectProxyConfig{
+					DestinationServiceName: "web",
+					Upstreams: Upstreams{
+						{
+							DestinationName: "up",
+						},
+					},
+				},
+			},
+		},
+		"sidecar": {
+			input: &NodeService{
+				Kind:    ServiceKindConnectProxy,
+				ID:      "web-1",
+				Service: "web",
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Partition: "ap1",
+					Namespace: "ns1",
+				},
+				Proxy: ConnectProxyConfig{
+					DestinationServiceName: "web",
+					Upstreams: Upstreams{
+						{
+							DestinationName: "up",
+						},
+					},
+				},
+			},
+			expect: &NodeService{
+				Kind:    ServiceKindConnectProxy,
+				ID:      "web-1",
+				Service: "web",
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Partition: "ap1",
+					Namespace: "ns1",
+				},
+				Proxy: ConnectProxyConfig{
+					DestinationServiceName: "web",
+					Upstreams: Upstreams{
+						{
+							DestinationName:      "up",
+							DestinationPartition: "ap1",
+							DestinationNamespace: "ns1",
+						},
+					},
+				},
+			},
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			output := tc.input.WithNormalizedUpstreams()
+			require.Equal(t, tc.expect, output)
+			if tc.input == nil {
+				require.Nil(t, output)
+			} else {
+				require.False(t, tc.input == output)
+			}
+		})
+	}
+}
