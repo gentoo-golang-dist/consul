@@ -3,27 +3,27 @@
 package api
 
 import (
-	"testing"
-	"os"
-	"fmt"
-	"encoding/json"
-	"os/exec"
 	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
 	"strings"
+	"testing"
 
 	consulapi "github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/test/integration/consul-container/libs/cluster"
 	"github.com/hashicorp/consul/test/integration/consul-container/libs/topology"
 	"github.com/hashicorp/consul/test/integration/consul-container/libs/utils"
-	"github.com/stretchr/testify/require"
 	"github.com/hashicorp/go-version"
+	"github.com/stretchr/testify/require"
 )
 
 type agentConfig struct {
 	nodeName        string
 	nodeID          string
 	externalDataDir string
-	ACLEnabled 	    bool
+	ACLEnabled      bool
 	TokenBootstrap  string
 }
 
@@ -190,4 +190,3 @@ func parseVersionStrToSegments(versionStr string) ([]int, error) {
 	}
 	return segment, nil
 }
-
