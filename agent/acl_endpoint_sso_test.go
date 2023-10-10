@@ -1,5 +1,4 @@
 //go:build consulent && !consulpro
-// +build consulent,!consulpro
 
 package agent
 

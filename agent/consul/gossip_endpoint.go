@@ -1,5 +1,4 @@
 //go:build consulent
-// +build consulent
 
 // The gossip endpoint is a special non-RPC endpoint that supports virtual
 // "gossip networks" over Consul's stream handler. This is used to support

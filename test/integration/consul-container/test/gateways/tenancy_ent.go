@@ -1,13 +1,13 @@
 //go:build consulent
-// +build consulent
 
 package gateways
 
 import (
 	"testing"
 
-	"github.com/hashicorp/consul/api"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/api"
 )
 
 func getOrCreateNamespace(t *testing.T, client *api.Client) string {

@@ -1,5 +1,4 @@
 //go:build consulent
-// +build consulent
 
 // The gossip syncer is responsible for syncing the gossip network with the
 // areas defined in the state store.

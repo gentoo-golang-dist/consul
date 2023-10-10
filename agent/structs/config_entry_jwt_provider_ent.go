@@ -1,7 +1,6 @@
 // Copyright (c) HashiCorp, Inc.
 
 //go:build consulent
-// +build consulent
 
 package structs
 
