@@ -55,7 +55,7 @@ if ! errors=$(git merge -m "Merge Consul OSS branch '${BRANCH}' at commit ${late
     git checkout -b "${OSS_LOCAL_BRANCH}"
     git push -f --set-upstream origin "${OSS_LOCAL_BRANCH}"
     prbody=$(cat << EOF
-[${BASE_BRANCH/oss\/release\//}] OSS to ENT merge of (${SHA::7})
+[${BASE_BRANCH/oss\/release\//}] CE to ENT merge of (${SHA::7})
 
 ${BASE_BRANCH/oss\//} upstream merge of ${SHA::7}
 
@@ -72,11 +72,11 @@ EOF
 )
     gh pr create \
       --draft \
-      --fill-first \
       --label "oss-merge" \
       --base "${BASE_BRANCH}" \
       --head "${OSS_LOCAL_BRANCH}" \
       --assignee "${ACTOR}" \
+      --title "[${BASE_BRANCH/oss\/release\//}] CE to ENT merge of (${SHA::7})" \
       --body "${prbody}"
     exit 0
   fi
@@ -90,17 +90,17 @@ fi
 git push origin "${git_merge_branch}"
 
 prbody=$(cat << EOF
-[${BASE_BRANCH/oss\/release\//}] OSS to ENT merge of (${SHA::7})
+[${BASE_BRANCH/oss\/release\//}] CE to ENT merge of (${SHA::7})
 ${BASE_BRANCH/oss\//} upstream merge of ${SHA::7}
 EOF
 )
 
 gh pr create \
-  --fill-first \
   --label "oss-merge" \
   --base "${BASE_BRANCH}" \
   --head "${MERGE_BRANCH}" \
   --assignee ${ACTOR} \
+  --title "[${BASE_BRANCH/oss\/release\//}] CE to ENT merge of (${SHA::7})" \
   --body "${prbody}"
 gh pr merge --auto --merge
 # This PR will be automatically approved by the workflow shared w/ backport-assistant (.github/workflows/bot-auto-approve.yaml)
