@@ -1019,6 +1019,7 @@ func Test_decodePeeringTrustBundleDelete(t *testing.T) {
 	}
 }
 
+// Test_decodeConfigEntryOperation tests for the top level tenated fields
 func Test_decodeConfigEntryOperation(t *testing.T) {
 	cases := map[string]struct {
 		partition       string
@@ -1137,8 +1138,7 @@ func Test_decodeConfigEntryOperation(t *testing.T) {
 						Protocol: "tcp",
 						Services: []structs.IngressService{
 							{
-								Name:           "web",
-								EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
+								Name: "web",
 							},
 						},
 					},
@@ -1336,4 +1336,606 @@ func Test_decodeConfigEntryOperation(t *testing.T) {
 		}
 
 	}
+}
+
+// Test_decodeConfigEntryOperationFilter tests for cases where we have to filter out tananted fields
+func Test_decodeConfigEntryOperationFilter(t *testing.T) {
+	cases := map[string]struct {
+		partition string
+		namespace string
+	}{
+		"non-default-partition": {
+			partition: "dev",
+			namespace: "default",
+		},
+		"non-default-namespace": {
+			partition: "default",
+			namespace: "dev",
+		},
+	}
+
+	testTypes := map[string]func(string, string) (structs.ConfigEntry, structs.ConfigEntry){
+		"tmgtw-config": func(namespace string, partition string) (structs.ConfigEntry, structs.ConfigEntry) {
+			decodedReq := &structs.TerminatingGatewayConfigEntry{
+				Kind: "terminating-gateway",
+				Name: "terminating",
+				Services: []structs.LinkedService{
+					{
+						Name:     "api",
+						CAFile:   "api/ca.crt",
+						CertFile: "api/client.crt",
+						KeyFile:  "api/client.key",
+						SNI:      "my-domain",
+					},
+				},
+			}
+			if IsEnterpriseData(namespace, partition) {
+				decodedReq = &structs.TerminatingGatewayConfigEntry{
+					Kind: "terminating-gateway",
+					Name: "terminating",
+				}
+			}
+			return &structs.TerminatingGatewayConfigEntry{
+				Kind: "terminating-gateway",
+				Name: "terminating",
+				Services: []structs.LinkedService{
+					{
+						Name:     "api",
+						CAFile:   "api/ca.crt",
+						CertFile: "api/client.crt",
+						KeyFile:  "api/client.key",
+						SNI:      "my-domain",
+						EnterpriseMeta: acl.EnterpriseMeta{
+							Namespace: namespace,
+							Partition: partition,
+						},
+					},
+				},
+				EnterpriseMeta: *acl.DefaultEnterpriseMeta(),
+			}, decodedReq
+		},
+		"inggtw-config": func(namespace string, partition string) (structs.ConfigEntry, structs.ConfigEntry) {
+			decodedReq := &structs.IngressGatewayConfigEntry{
+				Name: "ingress",
+				Kind: structs.IngressGateway,
+				Listeners: []structs.IngressListener{
+					{
+						Port:     8080,
+						Protocol: "tcp",
+						Services: []structs.IngressService{
+							{
+								Name: "web",
+							},
+						},
+					},
+				},
+			}
+			if IsEnterpriseData(namespace, partition) {
+				decodedReq = &structs.IngressGatewayConfigEntry{
+					Name: "ingress",
+					Kind: structs.IngressGateway,
+				}
+			}
+			return &structs.IngressGatewayConfigEntry{
+				Name: "ingress",
+				Kind: structs.IngressGateway,
+				Listeners: []structs.IngressListener{
+					{
+						Port:     8080,
+						Protocol: "tcp",
+						Services: []structs.IngressService{
+							{
+								Name: "web",
+								EnterpriseMeta: acl.EnterpriseMeta{
+									Namespace: namespace,
+									Partition: partition,
+								},
+							},
+						},
+					},
+				},
+				EnterpriseMeta: *acl.DefaultEnterpriseMeta(),
+			}, decodedReq
+		},
+		"boundapigtw-config": func(namespace string, partition string) (structs.ConfigEntry, structs.ConfigEntry) {
+			decodedReq := &structs.BoundAPIGatewayConfigEntry{
+				Kind: structs.BoundAPIGateway,
+				Name: "gateway",
+				Listeners: []structs.BoundAPIGatewayListener{
+					{
+						Name: "l1",
+						Routes: []structs.ResourceReference{{
+							Kind: structs.TCPRoute,
+							Name: "tcp-route",
+						}},
+						Certificates: []structs.ResourceReference{
+							{
+								Kind: structs.InlineCertificate,
+								Name: "certificate",
+							},
+						},
+					},
+				},
+			}
+			if IsEnterpriseData(namespace, partition) {
+				decodedReq = &structs.BoundAPIGatewayConfigEntry{
+					Kind: structs.BoundAPIGateway,
+					Name: "gateway",
+					Listeners: []structs.BoundAPIGatewayListener{
+						{
+							Name: "l1",
+						},
+					},
+				}
+			}
+			return &structs.BoundAPIGatewayConfigEntry{
+				Kind: structs.BoundAPIGateway,
+				Name: "gateway",
+				Listeners: []structs.BoundAPIGatewayListener{
+					{
+						Name: "l1",
+						Routes: []structs.ResourceReference{{
+							Kind: structs.TCPRoute,
+							Name: "tcp-route",
+							EnterpriseMeta: acl.EnterpriseMeta{
+								Namespace: namespace,
+								Partition: partition,
+							},
+						}},
+						Certificates: []structs.ResourceReference{
+							{
+								Kind: structs.InlineCertificate,
+								Name: "certificate",
+								EnterpriseMeta: acl.EnterpriseMeta{
+									Namespace: namespace,
+									Partition: partition,
+								},
+							},
+						},
+					},
+				},
+				EnterpriseMeta: *acl.DefaultEnterpriseMeta(),
+			}, decodedReq
+		},
+		"httproute-config": func(namespace string, partition string) (structs.ConfigEntry, structs.ConfigEntry) {
+			decodedReq := &structs.HTTPRouteConfigEntry{
+				Name: "http-route",
+				Kind: structs.HTTPRoute,
+				Parents: []structs.ResourceReference{
+					{
+						Kind: structs.APIGateway,
+						Name: "api-gateway",
+					},
+				},
+				Rules: []structs.HTTPRouteRule{
+					{
+						Filters: structs.HTTPFilters{
+							JWT: &structs.JWTFilter{
+								Providers: []*structs.APIGatewayJWTProvider{
+									{
+										Name: "okta",
+										VerifyClaims: []*structs.APIGatewayJWTClaimVerification{
+											{
+												Path:  []string{"aud"},
+												Value: "something",
+											},
+										},
+									},
+								},
+							},
+						},
+						Services: []structs.HTTPService{
+							{Name: "http-service"},
+						},
+					},
+				},
+			}
+			if IsEnterpriseData(namespace, partition) {
+				decodedReq = &structs.HTTPRouteConfigEntry{
+					Name: "http-route",
+					Kind: structs.HTTPRoute,
+					Rules: []structs.HTTPRouteRule{
+						{
+							Filters: structs.HTTPFilters{
+								JWT: &structs.JWTFilter{
+									Providers: []*structs.APIGatewayJWTProvider{
+										{
+											Name: "okta",
+											VerifyClaims: []*structs.APIGatewayJWTClaimVerification{
+												{
+													Path:  []string{"aud"},
+													Value: "something",
+												},
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+				}
+			}
+			return &structs.HTTPRouteConfigEntry{
+				Name: "http-route",
+				Kind: structs.HTTPRoute,
+				Parents: []structs.ResourceReference{
+					{
+						Kind: structs.APIGateway,
+						Name: "api-gateway",
+						EnterpriseMeta: acl.EnterpriseMeta{
+							Namespace: namespace,
+							Partition: partition,
+						},
+					},
+				},
+				Rules: []structs.HTTPRouteRule{
+					{
+						Filters: structs.HTTPFilters{
+							JWT: &structs.JWTFilter{
+								Providers: []*structs.APIGatewayJWTProvider{
+									{
+										Name: "okta",
+										VerifyClaims: []*structs.APIGatewayJWTClaimVerification{
+											{
+												Path:  []string{"aud"},
+												Value: "something",
+											},
+										},
+									},
+								},
+							},
+						},
+						Services: []structs.HTTPService{
+							{
+								Name: "http-service",
+
+								EnterpriseMeta: acl.EnterpriseMeta{
+									Namespace: namespace,
+									Partition: partition,
+								},
+							},
+						},
+					},
+				},
+				EnterpriseMeta: *acl.DefaultEnterpriseMeta(),
+			}, decodedReq
+
+		},
+		"tcproute-config": func(namespace string, partition string) (structs.ConfigEntry, structs.ConfigEntry) {
+			decodedReq := &structs.TCPRouteConfigEntry{
+				Kind: structs.TCPRoute,
+				Name: "tcp-route-one",
+				Services: []structs.TCPService{{
+					Name: "tcp-upstream",
+				}},
+				Parents: []structs.ResourceReference{{
+					Kind: structs.APIGateway,
+					Name: "gateway",
+				}},
+			}
+			if IsEnterpriseData(namespace, partition) {
+				decodedReq = &structs.TCPRouteConfigEntry{
+					Kind: structs.TCPRoute,
+					Name: "tcp-route-one",
+				}
+			}
+			return &structs.TCPRouteConfigEntry{
+				Kind: structs.TCPRoute,
+				Name: "tcp-route-one",
+				Services: []structs.TCPService{{
+					Name: "tcp-upstream",
+					EnterpriseMeta: acl.EnterpriseMeta{
+						Namespace: namespace,
+						Partition: partition,
+					},
+				}},
+				Parents: []structs.ResourceReference{{
+					Kind: structs.APIGateway,
+					Name: "gateway",
+					EnterpriseMeta: acl.EnterpriseMeta{
+						Namespace: namespace,
+						Partition: partition,
+					},
+				}},
+				EnterpriseMeta: *acl.DefaultEnterpriseMeta(),
+			}, decodedReq
+		},
+		"svc-config": func(namespace string, partition string) (structs.ConfigEntry, structs.ConfigEntry) {
+			decodedReq := &structs.ServiceConfigEntry{
+				Name: "web",
+				UpstreamConfig: &structs.UpstreamConfiguration{
+					Overrides: []*structs.UpstreamConfig{
+						{
+							Name:     "random",
+							Protocol: "grpc",
+						},
+					},
+				},
+			}
+			if IsEnterpriseData(namespace, partition) {
+				decodedReq = &structs.ServiceConfigEntry{
+					Name:           "web",
+					UpstreamConfig: nil,
+				}
+			}
+			return &structs.ServiceConfigEntry{
+				Name: "web",
+				UpstreamConfig: &structs.UpstreamConfiguration{
+					Overrides: []*structs.UpstreamConfig{
+						{
+							Name: "random",
+							EnterpriseMeta: acl.EnterpriseMeta{
+								Partition: partition,
+								Namespace: namespace,
+							},
+							Protocol: "grpc",
+						},
+					},
+				},
+				EnterpriseMeta: *acl.DefaultEnterpriseMeta(),
+			}, decodedReq
+		},
+	}
+
+	for name, c := range cases {
+		for typName, f := range testTypes {
+			t.Run(fmt.Sprintf("%s-%s", typName, name), func(t *testing.T) {
+				entry, decodedEntry := f(c.namespace, c.partition)
+				cfgReq := structs.ConfigEntryRequest{
+					Op:    structs.ConfigEntryUpsert,
+					Entry: entry,
+				}
+				buf, err := structs.Encode(structs.ConfigEntryRequestType, &cfgReq)
+				require.NoError(t, err)
+				var req structs.ConfigEntryRequest
+				errx := decodeConfigEntryOperation(buf[1:], &req)
+				require.NoError(t, errx)
+				require.Equal(t, decodedEntry, req.Entry)
+			})
+		}
+
+	}
+
+}
+
+// Test_decodeConfigEntryOperationPanic tests for cases where we have to panic due to tenanted fields
+func Test_decodeConfigEntryOperationPanic(t *testing.T) {
+	cases := map[string]struct {
+		partition       string
+		namespace       string
+		tenantedDataErr error
+	}{
+		"non-default-partition": {
+			partition:       "dev",
+			namespace:       "default",
+			tenantedDataErr: errIncompatibleTenantedData,
+		},
+		"non-default-namespace": {
+			partition:       "default",
+			namespace:       "dev",
+			tenantedDataErr: errIncompatibleTenantedData,
+		},
+		"default-partition": {
+			partition:       "default",
+			namespace:       "default",
+			tenantedDataErr: nil,
+		},
+	}
+	testTypes := map[string]func(string, string) structs.ConfigEntry{
+		"svcrouter-config": func(namespace string, partition string) structs.ConfigEntry {
+			return &structs.ServiceRouterConfigEntry{
+				Kind: structs.ServiceRouter,
+				Name: "routing-config",
+				Routes: []structs.ServiceRoute{
+					{
+						Match: &structs.ServiceRouteMatch{
+							HTTP: &structs.ServiceRouteHTTPMatch{
+								PathPrefix: "/v2",
+							},
+						},
+						Destination: &structs.ServiceRouteDestination{
+							Service:   "counting-v2",
+							Namespace: namespace,
+							Partition: partition,
+						},
+					},
+				},
+				EnterpriseMeta: *acl.DefaultEnterpriseMeta(),
+			}
+		},
+		"svcsplitter-config": func(namespace string, partition string) structs.ConfigEntry {
+			return &structs.ServiceSplitterConfigEntry{
+				Kind: structs.ServiceSplitter,
+				Name: "web",
+				Splits: []structs.ServiceSplit{
+					{
+						Weight:    100,
+						Service:   "web",
+						Namespace: namespace,
+						Partition: partition,
+					},
+				},
+				EnterpriseMeta: *acl.DefaultEnterpriseMeta(),
+			}
+		},
+	}
+	for name, c := range cases {
+		for typName, f := range testTypes {
+			t.Run(fmt.Sprintf("%s-%s", typName, name), func(t *testing.T) {
+				entry := f(c.namespace, c.partition)
+				cfgReq := structs.ConfigEntryRequest{
+					Op:    structs.ConfigEntryUpsert,
+					Entry: entry,
+				}
+				buf, err := structs.Encode(structs.ConfigEntryRequestType, &cfgReq)
+				require.NoError(t, err)
+				var req structs.ConfigEntryRequest
+				errx := decodeConfigEntryOperation(buf[1:], &req)
+				require.Equal(t, c.tenantedDataErr, errx)
+			})
+		}
+
+	}
+}
+
+func Test_decodeConfigEntryOperationFilterServiceIntentions(t *testing.T) {
+	cases := map[string]struct {
+		partition     string
+		namespace     string
+		samenessGroup string
+	}{
+		"non-default-partition": {
+			partition: "dev",
+			namespace: "default",
+		},
+		"non-default-namespace": {
+			partition: "default",
+			namespace: "dev",
+		},
+		"non-default-sameness": {
+			partition:     "default",
+			namespace:     "default",
+			samenessGroup: "dev",
+		},
+	}
+	testTypes := map[string]func(string, string, string) (structs.ConfigEntry, structs.ConfigEntry){
+		"svcint-config": func(namespace string, partition string, sameness string) (structs.ConfigEntry, structs.ConfigEntry) {
+			decodedReq := &structs.ServiceIntentionsConfigEntry{
+				Kind: structs.ServiceIntentions,
+				Name: "foo",
+				Sources: []*structs.SourceIntention{
+					{
+						Name:          "bar",
+						Action:        structs.IntentionActionAllow,
+						SamenessGroup: sameness,
+					},
+				},
+			}
+			if IsEnterpriseData(namespace, partition) || sameness != "" {
+				decodedReq = &structs.ServiceIntentionsConfigEntry{
+					Kind: structs.ServiceIntentions,
+					Name: "foo",
+				}
+			}
+			return &structs.ServiceIntentionsConfigEntry{
+				Kind: structs.ServiceIntentions,
+				Name: "foo",
+				Sources: []*structs.SourceIntention{
+					{
+						Name:   "bar",
+						Action: structs.IntentionActionAllow,
+						EnterpriseMeta: acl.EnterpriseMeta{
+							Namespace: namespace,
+							Partition: partition,
+						},
+						SamenessGroup: sameness,
+					},
+				},
+				EnterpriseMeta: *acl.DefaultEnterpriseMeta(),
+			}, decodedReq
+		},
+	}
+	for name, c := range cases {
+		for typName, f := range testTypes {
+			t.Run(fmt.Sprintf("%s-%s", typName, name), func(t *testing.T) {
+				entry, decodedEntry := f(c.namespace, c.partition, c.samenessGroup)
+				cfgReq := structs.ConfigEntryRequest{
+					Op:    structs.ConfigEntryUpsert,
+					Entry: entry,
+				}
+				buf, err := structs.Encode(structs.ConfigEntryRequestType, &cfgReq)
+				require.NoError(t, err)
+				var req structs.ConfigEntryRequest
+				errx := decodeConfigEntryOperation(buf[1:], &req)
+				require.NoError(t, errx)
+				require.Equal(t, decodedEntry, req.Entry)
+			})
+		}
+
+	}
+
+}
+func Test_decodeConfigEntryOperationServiceResolverPanic(t *testing.T) {
+	cases := map[string]struct {
+		redirectPartition       string
+		redirectNamespace       string
+		redirectSamenessGroup   string
+		failoverNamespace       string
+		failoverSamenessGroup   string
+		failoverTargetNamespace string
+		failoverTargetPartition string
+	}{
+		"redirect-non-default-partion": {
+			redirectPartition:     "dev",
+			redirectNamespace:     "default",
+			redirectSamenessGroup: "",
+		},
+		"redirect-non-default-namespace": {
+			redirectPartition:     "default",
+			redirectNamespace:     "dev",
+			redirectSamenessGroup: "",
+		},
+		"redirect-non-default-samenessGroup": {
+			redirectPartition:     "default",
+			redirectNamespace:     "default",
+			redirectSamenessGroup: "dev",
+		},
+		"failover-non-default-namespace": {
+			failoverNamespace:     "dev",
+			failoverSamenessGroup: "",
+		},
+		"failover-non-default-sameness": {
+			failoverNamespace:     "default",
+			failoverSamenessGroup: "dev",
+		},
+		"failoverTarget-non-default-namespace": {
+			failoverTargetNamespace: "dev",
+			failoverTargetPartition: "default",
+		},
+		"failoverTarget-non-default-partition": {
+			failoverTargetNamespace: "default",
+			failoverTargetPartition: "dev",
+		},
+	}
+
+	for name, c := range cases {
+
+		t.Run(name, func(t *testing.T) {
+			entry := &structs.ServiceResolverConfigEntry{
+				Kind:           structs.ServiceResolver,
+				Name:           "web",
+				ConnectTimeout: 33 * time.Second,
+				Redirect: &structs.ServiceResolverRedirect{
+					Service:       "test",
+					Namespace:     c.redirectNamespace,
+					Partition:     c.redirectPartition,
+					SamenessGroup: c.redirectSamenessGroup,
+				},
+				Failover: map[string]structs.ServiceResolverFailover{
+					"*": {
+						Datacenters:   []string{"dc2"},
+						Namespace:     c.failoverNamespace,
+						SamenessGroup: c.failoverSamenessGroup,
+						Targets: []structs.ServiceResolverFailoverTarget{{
+							Service:   "test-1",
+							Partition: c.failoverTargetPartition,
+							Namespace: c.failoverTargetNamespace,
+						}},
+					},
+				},
+				EnterpriseMeta: *acl.DefaultEnterpriseMeta(),
+			}
+			cfgReq := structs.ConfigEntryRequest{
+				Op:    structs.ConfigEntryUpsert,
+				Entry: entry,
+			}
+			buf, err := structs.Encode(structs.ConfigEntryRequestType, &cfgReq)
+			require.NoError(t, err)
+			var req structs.ConfigEntryRequest
+			errx := decodeConfigEntryOperation(buf[1:], &req)
+			require.Equal(t, errIncompatibleTenantedData, errx)
+		})
+
+	}
+
 }

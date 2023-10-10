@@ -658,7 +658,7 @@ func (s ShadowServiceResolverConfigEntry) CheckEnt() error {
 	if err := s.ShadowBase.CheckEnt(); err != nil {
 		return err
 	}
-	if s.ServiceResolverConfigEntry.Redirect != nil && IsEnterpriseData(s.ServiceResolverConfigEntry.Redirect.Namespace, s.ServiceResolverConfigEntry.Redirect.Partition) {
+	if s.ServiceResolverConfigEntry.Redirect != nil && (IsEnterpriseData(s.ServiceResolverConfigEntry.Redirect.Namespace, s.ServiceResolverConfigEntry.Redirect.Partition) || s.ServiceResolverConfigEntry.Redirect.SamenessGroup != "") {
 		return errIncompatibleTenantedData
 	}
 	for _, failover := range s.ServiceResolverConfigEntry.Failover {
@@ -723,6 +723,9 @@ func (s ShadowServiceConfigEntry) GetRealConfigEntry() structs.ConfigEntry {
 	if s.UpstreamConfig != nil {
 		for _, override := range s.UpstreamConfig.Overrides {
 			if !IsEnterpriseData(override.Namespace, override.Partition) {
+				if s.ServiceConfigEntry.UpstreamConfig == nil {
+					s.ServiceConfigEntry.UpstreamConfig = &structs.UpstreamConfiguration{}
+				}
 				s.ServiceConfigEntry.UpstreamConfig.Overrides = append(s.ServiceConfigEntry.UpstreamConfig.Overrides, override.UpstreamConfig)
 			}
 		}
