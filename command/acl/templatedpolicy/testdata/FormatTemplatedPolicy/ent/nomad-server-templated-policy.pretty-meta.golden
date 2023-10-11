@@ -1,0 +1,20 @@
+Name:            builtin/nomad-server
+Input variables: None
+Example usage:
+	consul acl token create -templated-policy builtin/nomad-server
+Raw Template:
+
+partition "{{.Partition}}" {
+  agent_prefix "" {
+    policy = "read"
+  }
+  namespace "{{.Namespace}}" {
+    acl = "write"
+    node_prefix "" {
+    policy = "read"
+    }
+    service_prefix "" {
+    policy = "write"
+    }
+  }
+}
