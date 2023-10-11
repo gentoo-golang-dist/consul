@@ -737,7 +737,7 @@ func Test_keyForRoute(t *testing.T) {
 func TestGatewayAuthFilterBuilder_makeGatewayAuthFilters(t *testing.T) {
 	tests := map[string]struct {
 		listener       structs.APIGatewayListener
-		route          *structs.HTTPRouteConfigEntry
+		routes         []*structs.HTTPRouteConfigEntry
 		providers      map[string]*structs.JWTProviderConfigEntry
 		envoyProviders map[string]*envoy_http_jwt_authn_v3.JwtProvider
 	}{
@@ -768,7 +768,7 @@ func TestGatewayAuthFilterBuilder_makeGatewayAuthFilters(t *testing.T) {
 					},
 				},
 			},
-			route: &structs.HTTPRouteConfigEntry{},
+			routes: []*structs.HTTPRouteConfigEntry{{}},
 			providers: map[string]*structs.JWTProviderConfigEntry{
 				"okta": {
 					Kind: structs.JWTProvider,
@@ -822,36 +822,38 @@ func TestGatewayAuthFilterBuilder_makeGatewayAuthFilters(t *testing.T) {
 					},
 				},
 			},
-			route: &structs.HTTPRouteConfigEntry{
-				Name: "my-route",
-				Rules: []structs.HTTPRouteRule{
-					{
-						Matches: []structs.HTTPMatch{
-							{
-								Path: structs.HTTPPathMatch{
-									Match: "Prefix",
-									Value: "/bender",
+			routes: []*structs.HTTPRouteConfigEntry{
+				{
+					Name: "my-route",
+					Rules: []structs.HTTPRouteRule{
+						{
+							Matches: []structs.HTTPMatch{
+								{
+									Path: structs.HTTPPathMatch{
+										Match: "Prefix",
+										Value: "/bender",
+									},
 								},
 							},
-						},
-						Filters: structs.HTTPFilters{
-							JWT: &structs.JWTFilter{
-								Providers: []*structs.APIGatewayJWTProvider{
-									{
-										Name: "okta",
-										VerifyClaims: []*structs.APIGatewayJWTClaimVerification{
-											{
-												Path:  []string{"aud"},
-												Value: "something",
+							Filters: structs.HTTPFilters{
+								JWT: &structs.JWTFilter{
+									Providers: []*structs.APIGatewayJWTProvider{
+										{
+											Name: "okta",
+											VerifyClaims: []*structs.APIGatewayJWTClaimVerification{
+												{
+													Path:  []string{"aud"},
+													Value: "something",
+												},
 											},
 										},
 									},
 								},
 							},
-						},
-						Services: []structs.HTTPService{
-							{
-								Name: "bender",
+							Services: []structs.HTTPService{
+								{
+									Name: "bender",
+								},
 							},
 						},
 					},
@@ -910,39 +912,41 @@ func TestGatewayAuthFilterBuilder_makeGatewayAuthFilters(t *testing.T) {
 					},
 				},
 			},
-			route: &structs.HTTPRouteConfigEntry{
-				Name: "my-route",
-				Rules: []structs.HTTPRouteRule{
-					{
-						Matches: []structs.HTTPMatch{
-							{
-								Path: structs.HTTPPathMatch{
-									Match: "Prefix",
-									Value: "/bender",
+			routes: []*structs.HTTPRouteConfigEntry{
+				{
+					Name: "my-route",
+					Rules: []structs.HTTPRouteRule{
+						{
+							Matches: []structs.HTTPMatch{
+								{
+									Path: structs.HTTPPathMatch{
+										Match: "Prefix",
+										Value: "/bender",
+									},
 								},
 							},
-						},
-						Filters: structs.HTTPFilters{
-							JWT: &structs.JWTFilter{
-								Providers: []*structs.APIGatewayJWTProvider{
-									{
-										Name: "okta",
-										VerifyClaims: []*structs.APIGatewayJWTClaimVerification{
-											{
-												Path:  []string{"aud"},
-												Value: "something",
+							Filters: structs.HTTPFilters{
+								JWT: &structs.JWTFilter{
+									Providers: []*structs.APIGatewayJWTProvider{
+										{
+											Name: "okta",
+											VerifyClaims: []*structs.APIGatewayJWTClaimVerification{
+												{
+													Path:  []string{"aud"},
+													Value: "something",
+												},
 											},
 										},
 									},
 								},
 							},
-						},
-						Services: []structs.HTTPService{
-							{
-								Name: "bender",
-							},
-							{
-								Name: "zoidberg",
+							Services: []structs.HTTPService{
+								{
+									Name: "bender",
+								},
+								{
+									Name: "zoidberg",
+								},
 							},
 						},
 					},
@@ -1001,54 +1005,56 @@ func TestGatewayAuthFilterBuilder_makeGatewayAuthFilters(t *testing.T) {
 					},
 				},
 			},
-			route: &structs.HTTPRouteConfigEntry{
-				Name: "my-route",
-				Rules: []structs.HTTPRouteRule{
-					{
-						Matches: []structs.HTTPMatch{
-							{
-								Path: structs.HTTPPathMatch{
-									Match: "Prefix",
-									Value: "/bender",
-								},
-							},
-						},
-						Filters: structs.HTTPFilters{
-							JWT: &structs.JWTFilter{
-								Providers: []*structs.APIGatewayJWTProvider{
-									{
-										Name: "okta",
-										VerifyClaims: []*structs.APIGatewayJWTClaimVerification{
-											{
-												Path:  []string{"aud"},
-												Value: "something",
-											},
-										},
+			routes: []*structs.HTTPRouteConfigEntry{
+				{
+					Name: "my-route",
+					Rules: []structs.HTTPRouteRule{
+						{
+							Matches: []structs.HTTPMatch{
+								{
+									Path: structs.HTTPPathMatch{
+										Match: "Prefix",
+										Value: "/bender",
 									},
 								},
 							},
-						},
-						Services: []structs.HTTPService{
-							{
-								Name: "bender",
-								Filters: structs.HTTPFilters{
-									JWT: &structs.JWTFilter{
-										Providers: []*structs.APIGatewayJWTProvider{
-											{
-												Name: "okta",
-												VerifyClaims: []*structs.APIGatewayJWTClaimVerification{
-													{
-														Path:  []string{"role"},
-														Value: "admin",
-													},
+							Filters: structs.HTTPFilters{
+								JWT: &structs.JWTFilter{
+									Providers: []*structs.APIGatewayJWTProvider{
+										{
+											Name: "okta",
+											VerifyClaims: []*structs.APIGatewayJWTClaimVerification{
+												{
+													Path:  []string{"aud"},
+													Value: "something",
 												},
 											},
 										},
 									},
 								},
 							},
-							{
-								Name: "zoidberg",
+							Services: []structs.HTTPService{
+								{
+									Name: "bender",
+									Filters: structs.HTTPFilters{
+										JWT: &structs.JWTFilter{
+											Providers: []*structs.APIGatewayJWTProvider{
+												{
+													Name: "okta",
+													VerifyClaims: []*structs.APIGatewayJWTClaimVerification{
+														{
+															Path:  []string{"role"},
+															Value: "admin",
+														},
+													},
+												},
+											},
+										},
+									},
+								},
+								{
+									Name: "zoidberg",
+								},
 							},
 						},
 					},
@@ -1107,46 +1113,48 @@ func TestGatewayAuthFilterBuilder_makeGatewayAuthFilters(t *testing.T) {
 					},
 				},
 			},
-			route: &structs.HTTPRouteConfigEntry{
-				Name: "my-route",
-				Rules: []structs.HTTPRouteRule{
-					{
-						Filters: structs.HTTPFilters{
-							JWT: &structs.JWTFilter{
-								Providers: []*structs.APIGatewayJWTProvider{
-									{
-										Name: "okta",
-										VerifyClaims: []*structs.APIGatewayJWTClaimVerification{
-											{
-												Path:  []string{"aud"},
-												Value: "something",
-											},
-										},
-									},
-								},
-							},
-						},
-						Services: []structs.HTTPService{
-							{
-								Name: "bender",
-								Filters: structs.HTTPFilters{
-									JWT: &structs.JWTFilter{
-										Providers: []*structs.APIGatewayJWTProvider{
-											{
-												Name: "okta",
-												VerifyClaims: []*structs.APIGatewayJWTClaimVerification{
-													{
-														Path:  []string{"role"},
-														Value: "admin",
-													},
+			routes: []*structs.HTTPRouteConfigEntry{
+				{
+					Name: "my-route",
+					Rules: []structs.HTTPRouteRule{
+						{
+							Filters: structs.HTTPFilters{
+								JWT: &structs.JWTFilter{
+									Providers: []*structs.APIGatewayJWTProvider{
+										{
+											Name: "okta",
+											VerifyClaims: []*structs.APIGatewayJWTClaimVerification{
+												{
+													Path:  []string{"aud"},
+													Value: "something",
 												},
 											},
 										},
 									},
 								},
 							},
-							{
-								Name: "zoidberg",
+							Services: []structs.HTTPService{
+								{
+									Name: "bender",
+									Filters: structs.HTTPFilters{
+										JWT: &structs.JWTFilter{
+											Providers: []*structs.APIGatewayJWTProvider{
+												{
+													Name: "okta",
+													VerifyClaims: []*structs.APIGatewayJWTClaimVerification{
+														{
+															Path:  []string{"role"},
+															Value: "admin",
+														},
+													},
+												},
+											},
+										},
+									},
+								},
+								{
+									Name: "zoidberg",
+								},
 							},
 						},
 					},
@@ -1205,69 +1213,71 @@ func TestGatewayAuthFilterBuilder_makeGatewayAuthFilters(t *testing.T) {
 					},
 				},
 			},
-			route: &structs.HTTPRouteConfigEntry{
-				Name: "my-route",
-				Rules: []structs.HTTPRouteRule{
-					{
-						Matches: []structs.HTTPMatch{
-							{
-								Path: structs.HTTPPathMatch{
-									Match: "Prefix",
-									Value: "/bender",
-								},
-							},
-						},
-						Filters: structs.HTTPFilters{
-							JWT: &structs.JWTFilter{
-								Providers: []*structs.APIGatewayJWTProvider{
-									{
-										Name: "okta",
-										VerifyClaims: []*structs.APIGatewayJWTClaimVerification{
-											{
-												Path:  []string{"aud"},
-												Value: "something",
-											},
-										},
+			routes: []*structs.HTTPRouteConfigEntry{
+				{
+					Name: "my-route",
+					Rules: []structs.HTTPRouteRule{
+						{
+							Matches: []structs.HTTPMatch{
+								{
+									Path: structs.HTTPPathMatch{
+										Match: "Prefix",
+										Value: "/bender",
 									},
 								},
 							},
-						},
-						Services: []structs.HTTPService{
-							{
-								Name: "bender",
-								Filters: structs.HTTPFilters{
-									JWT: &structs.JWTFilter{
-										Providers: []*structs.APIGatewayJWTProvider{
-											{
-												Name: "okta",
-												VerifyClaims: []*structs.APIGatewayJWTClaimVerification{
-													{
-														Path:  []string{"role"},
-														Value: "admin",
-													},
+							Filters: structs.HTTPFilters{
+								JWT: &structs.JWTFilter{
+									Providers: []*structs.APIGatewayJWTProvider{
+										{
+											Name: "okta",
+											VerifyClaims: []*structs.APIGatewayJWTClaimVerification{
+												{
+													Path:  []string{"aud"},
+													Value: "something",
 												},
 											},
 										},
 									},
 								},
 							},
-							{
-								Name: "zoidberg",
-							},
-						},
-					},
-					{
-						Matches: []structs.HTTPMatch{
-							{
-								Path: structs.HTTPPathMatch{
-									Match: "Prefix",
-									Value: "/nibbler",
+							Services: []structs.HTTPService{
+								{
+									Name: "bender",
+									Filters: structs.HTTPFilters{
+										JWT: &structs.JWTFilter{
+											Providers: []*structs.APIGatewayJWTProvider{
+												{
+													Name: "okta",
+													VerifyClaims: []*structs.APIGatewayJWTClaimVerification{
+														{
+															Path:  []string{"role"},
+															Value: "admin",
+														},
+													},
+												},
+											},
+										},
+									},
+								},
+								{
+									Name: "zoidberg",
 								},
 							},
 						},
-						Services: []structs.HTTPService{
-							{
-								Name: "nibbler",
+						{
+							Matches: []structs.HTTPMatch{
+								{
+									Path: structs.HTTPPathMatch{
+										Match: "Prefix",
+										Value: "/nibbler",
+									},
+								},
+							},
+							Services: []structs.HTTPService{
+								{
+									Name: "nibbler",
+								},
 							},
 						},
 					},
@@ -1307,7 +1317,7 @@ func TestGatewayAuthFilterBuilder_makeGatewayAuthFilters(t *testing.T) {
 			t.Parallel()
 			g := &GatewayAuthFilterBuilder{
 				listener:       tt.listener,
-				route:          tt.route,
+				routes:         tt.routes,
 				providers:      tt.providers,
 				envoyProviders: tt.envoyProviders,
 			}
@@ -1315,10 +1325,18 @@ func TestGatewayAuthFilterBuilder_makeGatewayAuthFilters(t *testing.T) {
 			require.NoError(t, err)
 			jwtFilter, rbacFilter := got[0], got[1]
 			jwtJSON := protoToJSON(t, jwtFilter)
-			require.JSONEq(t, goldenSimple(t, filepath.Join("gw_jwt_authn", fmt.Sprintf("%s-jwt_json", name)), jwtJSON), jwtJSON)
+			require.JSONEq(
+				t,
+				goldenSimple(t, filepath.Join("gw_jwt_authn", fmt.Sprintf("%s-jwt_json", name)), jwtJSON),
+				jwtJSON,
+			)
 
 			rbacJSON := protoToJSON(t, rbacFilter)
-			require.JSONEq(t, goldenSimple(t, filepath.Join("gw_jwt_authn", fmt.Sprintf("%s-rbac_json", name)), rbacJSON), rbacJSON)
+			require.JSONEq(
+				t,
+				goldenSimple(t, filepath.Join("gw_jwt_authn", fmt.Sprintf("%s-rbac_json", name)), rbacJSON),
+				rbacJSON,
+			)
 		})
 	}
 }
