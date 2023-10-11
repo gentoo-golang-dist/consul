@@ -3,7 +3,7 @@ module github.com/hashicorp/consul/test/integration/consul-container
 go 1.20
 
 require (
-	fortio.org/fortio v1.52.0
+	fortio.org/fortio v1.54.0
 	github.com/avast/retry-go v3.0.0+incompatible
 	github.com/docker/docker v24.0.5+incompatible
 	github.com/docker/go-connections v0.4.0
