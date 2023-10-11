@@ -3815,13 +3815,13 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 
 	t.Run("Services", func(t *testing.T) {
 		t.Run("wildcard-error", func(t *testing.T) {
-			_, _, err := s.Services(nil, structs.WildcardEnterpriseMetaInDefaultPartition(), "")
+			_, _, err := s.Services(nil, structs.WildcardEnterpriseMetaInDefaultPartition(), "", false)
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "Cannot list all services with the wildcard namespace")
 		})
 
 		t.Run("good", func(t *testing.T) {
-			_, services, err := s.Services(nil, &fooMeta, "")
+			_, services, err := s.Services(nil, &fooMeta, "", false)
 			require.NoError(t, err)
 			require.Len(t, services, 4)
 			var got []string
