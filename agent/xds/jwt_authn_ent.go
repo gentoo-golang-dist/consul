@@ -21,7 +21,7 @@ var defaultRouteMatch = &envoy_route_v3.RouteMatch{
 
 type GatewayAuthFilterBuilder struct {
 	listener       structs.APIGatewayListener
-	route          *structs.HTTPRouteConfigEntry
+	routes         []*structs.HTTPRouteConfigEntry
 	providers      map[string]*structs.JWTProviderConfigEntry
 	envoyProviders map[string]*envoy_http_jwt_authn_v3.JwtProvider
 }
@@ -95,35 +95,38 @@ func (g *GatewayAuthFilterBuilder) makeGatewayJWTAuthFilter(flatProviders []*str
 
 func (g *GatewayAuthFilterBuilder) buildRequirementMap(providers [][]*structs.APIGatewayJWTProvider) (map[string]*envoy_http_jwt_authn_v3.JwtRequirement, error) {
 	ruleMap := make(map[string]*envoy_http_jwt_authn_v3.JwtRequirement)
-	for _, rule := range g.route.Rules {
-		if rule.Filters.JWT == nil || rule.Filters.JWT.Providers == nil || len(rule.Filters.JWT.Providers) == 0 {
-			continue
-		}
-		providers[1] = rule.Filters.JWT.Providers
-
-		flatProviders := flattenProviders(providers...)
-		if len(rule.Matches) == 0 {
-			match := structs.HTTPMatch{}
-
-			err := g.buildRequirementForMatch(providers, flatProviders, rule, ruleMap, match)
-			if err != nil {
-				return nil, err
+	for _, route := range g.routes {
+		for _, rule := range route.Rules {
+			if rule.Filters.JWT == nil || rule.Filters.JWT.Providers == nil || len(rule.Filters.JWT.Providers) == 0 {
+				continue
 			}
-		}
+			providers[1] = rule.Filters.JWT.Providers
 
-		for _, match := range rule.Matches {
-			err := g.buildRequirementForMatch(providers, flatProviders, rule, ruleMap, match)
-			if err != nil {
-				return nil, err
+			flatProviders := flattenProviders(providers...)
+			if len(rule.Matches) == 0 {
+				match := structs.HTTPMatch{}
+
+				err := g.buildRequirementForMatch(providers, route, flatProviders, rule, ruleMap, match)
+				if err != nil {
+					return nil, err
+				}
 			}
-		}
 
+			for _, match := range rule.Matches {
+				err := g.buildRequirementForMatch(providers, route, flatProviders, rule, ruleMap, match)
+				if err != nil {
+					return nil, err
+				}
+			}
+
+		}
 	}
 	return ruleMap, nil
 }
 
 func (g *GatewayAuthFilterBuilder) buildRequirementForMatch(
 	providers [][]*structs.APIGatewayJWTProvider,
+	route *structs.HTTPRouteConfigEntry,
 	flatProviders []*structs.APIGatewayJWTProvider,
 	rule structs.HTTPRouteRule,
 	ruleMap map[string]*envoy_http_jwt_authn_v3.JwtRequirement,
@@ -138,7 +141,7 @@ func (g *GatewayAuthFilterBuilder) buildRequirementForMatch(
 		return nil
 	}
 
-	ruleMap[keyForRoute(g.listener, g.route, match, "")] = andJWTRequirements(routeFilter)
+	ruleMap[keyForRoute(g.listener, route, match, "")] = andJWTRequirements(routeFilter)
 
 	for _, service := range rule.Services {
 		if service.Filters.JWT == nil {
@@ -157,7 +160,7 @@ func (g *GatewayAuthFilterBuilder) buildRequirementForMatch(
 			continue
 		}
 
-		ruleMap[keyForRoute(g.listener, g.route, match, service.Name)] = andJWTRequirements(routeFilter)
+		ruleMap[keyForRoute(g.listener, route, match, service.Name)] = andJWTRequirements(routeFilter)
 	}
 	providers[1] = rule.Filters.JWT.Providers
 	return nil
