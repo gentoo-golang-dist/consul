@@ -19,7 +19,7 @@ import (
 	"github.com/hashicorp/consul/proto/private/prototest"
 )
 
-func TestRead_Success(t *testing.T) {
+func TestRead_Partition_Success(t *testing.T) {
 	config := resource.Config{TenancyBridge: bridge.NewV2TenancyBridge()}
 	client := svctest.RunResourceServiceWithConfig(t, config, Register)
 	client = rtest.NewClient(client)
@@ -33,7 +33,7 @@ func TestRead_Success(t *testing.T) {
 	prototest.AssertDeepEqual(t, res, readRsp.Resource)
 }
 
-func TestRead_NotFound(t *testing.T) {
+func TestRead_Partition_NotFound(t *testing.T) {
 	config := resource.Config{TenancyBridge: bridge.NewV2TenancyBridge()}
 	client := svctest.RunResourceServiceWithConfig(t, config, Register)
 
