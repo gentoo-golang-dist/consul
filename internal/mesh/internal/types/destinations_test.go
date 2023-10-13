@@ -61,19 +61,19 @@ func TestMutateUpstreams(t *testing.T) {
 			},
 		},
 		"dest ref tenancy defaulting": {
-			tenancy: newTestTenancy("foo.bar"),
+			tenancy: resourcetest.Tenancy("foo.bar"),
 			data: &pbmesh.Destinations{
 				Destinations: []*pbmesh.Destination{
-					{DestinationRef: newRefWithTenancy(pbcatalog.ServiceType, newTestTenancy(""), "api")},
-					{DestinationRef: newRefWithTenancy(pbcatalog.ServiceType, newTestTenancy(".zim"), "api")},
-					{DestinationRef: newRefWithTenancy(pbcatalog.ServiceType, newTestTenancy("gir.zim"), "api")},
+					{DestinationRef: newRefWithTenancy(pbcatalog.ServiceType, "", "api")},
+					{DestinationRef: newRefWithTenancy(pbcatalog.ServiceType, ".zim", "api")},
+					{DestinationRef: newRefWithTenancy(pbcatalog.ServiceType, "gir.zim", "api")},
 				},
 			},
 			expect: &pbmesh.Destinations{
 				Destinations: []*pbmesh.Destination{
-					{DestinationRef: newRefWithTenancy(pbcatalog.ServiceType, newTestTenancy("foo.bar"), "api")},
-					{DestinationRef: newRefWithTenancy(pbcatalog.ServiceType, newTestTenancy("foo.zim"), "api")},
-					{DestinationRef: newRefWithTenancy(pbcatalog.ServiceType, newTestTenancy("gir.zim"), "api")},
+					{DestinationRef: newRefWithTenancy(pbcatalog.ServiceType, "foo.bar", "api")},
+					{DestinationRef: newRefWithTenancy(pbcatalog.ServiceType, "foo.zim", "api")},
+					{DestinationRef: newRefWithTenancy(pbcatalog.ServiceType, "gir.zim", "api")},
 				},
 			},
 		},
@@ -123,11 +123,30 @@ func TestValidateUpstreams(t *testing.T) {
 	cases := map[string]testcase{
 		// emptiness
 		"empty": {
-			data: &pbmesh.Destinations{},
+			data:      &pbmesh.Destinations{},
+			expectErr: `invalid "workloads" field: cannot be empty`,
+		},
+		"empty selector": {
+			data: &pbmesh.Destinations{
+				Workloads: &pbcatalog.WorkloadSelector{},
+			},
+			expectErr: `invalid "workloads" field: cannot be empty`,
+		},
+		"bad selector": {
+			data: &pbmesh.Destinations{
+				Workloads: &pbcatalog.WorkloadSelector{
+					Names:  []string{"blah"},
+					Filter: "garbage.foo == bar",
+				},
+			},
+			expectErr: `invalid "filter" field: filter "garbage.foo == bar" is invalid: Selector "garbage" is not valid`,
 		},
 		"dest/nil ref": {
 			skipMutate: true,
 			data: &pbmesh.Destinations{
+				Workloads: &pbcatalog.WorkloadSelector{
+					Names: []string{"blah"},
+				},
 				Destinations: []*pbmesh.Destination{
 					{DestinationRef: nil},
 				},
@@ -137,8 +156,11 @@ func TestValidateUpstreams(t *testing.T) {
 		"dest/bad type": {
 			skipMutate: true,
 			data: &pbmesh.Destinations{
+				Workloads: &pbcatalog.WorkloadSelector{
+					Names: []string{"blah"},
+				},
 				Destinations: []*pbmesh.Destination{
-					{DestinationRef: newRefWithTenancy(pbcatalog.WorkloadType, nil, "api")},
+					{DestinationRef: newRefWithTenancy(pbcatalog.WorkloadType, "default.default", "api")},
 				},
 			},
 			expectErr: `invalid element at index 0 of list "upstreams": invalid "destination_ref" field: invalid "type" field: reference must have type catalog.v2beta1.Service`,
@@ -146,6 +168,9 @@ func TestValidateUpstreams(t *testing.T) {
 		"dest/nil tenancy": {
 			skipMutate: true,
 			data: &pbmesh.Destinations{
+				Workloads: &pbcatalog.WorkloadSelector{
+					Names: []string{"blah"},
+				},
 				Destinations: []*pbmesh.Destination{
 					{DestinationRef: &pbresource.Reference{Type: pbcatalog.ServiceType, Name: "api"}},
 				},
@@ -155,8 +180,11 @@ func TestValidateUpstreams(t *testing.T) {
 		"dest/bad dest tenancy/partition": {
 			skipMutate: true,
 			data: &pbmesh.Destinations{
+				Workloads: &pbcatalog.WorkloadSelector{
+					Names: []string{"blah"},
+				},
 				Destinations: []*pbmesh.Destination{
-					{DestinationRef: newRefWithTenancy(pbcatalog.ServiceType, newTestTenancy(".bar"), "api")},
+					{DestinationRef: newRefWithTenancy(pbcatalog.ServiceType, ".bar", "api")},
 				},
 			},
 			expectErr: `invalid element at index 0 of list "upstreams": invalid "destination_ref" field: invalid "tenancy" field: invalid "partition" field: cannot be empty`,
@@ -164,8 +192,11 @@ func TestValidateUpstreams(t *testing.T) {
 		"dest/bad dest tenancy/namespace": {
 			skipMutate: true,
 			data: &pbmesh.Destinations{
+				Workloads: &pbcatalog.WorkloadSelector{
+					Names: []string{"blah"},
+				},
 				Destinations: []*pbmesh.Destination{
-					{DestinationRef: newRefWithTenancy(pbcatalog.ServiceType, newTestTenancy("foo"), "api")},
+					{DestinationRef: newRefWithTenancy(pbcatalog.ServiceType, "foo", "api")},
 				},
 			},
 			expectErr: `invalid element at index 0 of list "upstreams": invalid "destination_ref" field: invalid "tenancy" field: invalid "namespace" field: cannot be empty`,
@@ -173,18 +204,39 @@ func TestValidateUpstreams(t *testing.T) {
 		"dest/bad dest tenancy/peer_name": {
 			skipMutate: true,
 			data: &pbmesh.Destinations{
+				Workloads: &pbcatalog.WorkloadSelector{
+					Names: []string{"blah"},
+				},
 				Destinations: []*pbmesh.Destination{
-					{DestinationRef: newRefWithTenancy(pbcatalog.ServiceType, &pbresource.Tenancy{Partition: "foo", Namespace: "bar"}, "api")},
+					{DestinationRef: resourcetest.Resource(pbcatalog.ServiceType, "api").
+						WithTenancy(&pbresource.Tenancy{Partition: "foo", Namespace: "bar"}).
+						Reference("")},
 				},
 			},
 			expectErr: `invalid element at index 0 of list "upstreams": invalid "destination_ref" field: invalid "tenancy" field: invalid "peer_name" field: must be set to "local"`,
 		},
 		"normal": {
 			data: &pbmesh.Destinations{
+				Workloads: &pbcatalog.WorkloadSelector{
+					Names: []string{"blah"},
+				},
 				Destinations: []*pbmesh.Destination{
-					{DestinationRef: newRefWithTenancy(pbcatalog.ServiceType, newTestTenancy("foo.bar"), "api")},
-					{DestinationRef: newRefWithTenancy(pbcatalog.ServiceType, newTestTenancy("foo.zim"), "api")},
-					{DestinationRef: newRefWithTenancy(pbcatalog.ServiceType, newTestTenancy("gir.zim"), "api")},
+					{DestinationRef: newRefWithTenancy(pbcatalog.ServiceType, "foo.bar", "api")},
+					{DestinationRef: newRefWithTenancy(pbcatalog.ServiceType, "foo.zim", "api")},
+					{DestinationRef: newRefWithTenancy(pbcatalog.ServiceType, "gir.zim", "api")},
+				},
+			},
+		},
+		"normal with selector": {
+			data: &pbmesh.Destinations{
+				Workloads: &pbcatalog.WorkloadSelector{
+					Names:  []string{"blah"},
+					Filter: "metadata.foo == bar",
+				},
+				Destinations: []*pbmesh.Destination{
+					{DestinationRef: newRefWithTenancy(pbcatalog.ServiceType, "foo.bar", "api")},
+					{DestinationRef: newRefWithTenancy(pbcatalog.ServiceType, "foo.zim", "api")},
+					{DestinationRef: newRefWithTenancy(pbcatalog.ServiceType, "gir.zim", "api")},
 				},
 			},
 		},
