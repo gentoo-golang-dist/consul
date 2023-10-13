@@ -37,21 +37,10 @@ jobs:
       - id: runners
         run: .github/scripts/get_runner_classes.sh
 
-  dev-build:
-    needs: [setup]
-    uses: ./.github/workflows/reusable-dev-build.yml
-    with:
-      runs-on: ${{ needs.setup.outputs.compute-large }}
-      repository-name: ${{ github.repository }}
-      uploaded-binary-name: 'consul-bin'
-    secrets:
-      elevated-github-token: ${{ secrets.ELEVATED_GITHUB_TOKEN }}
-
   tests:
     runs-on: ${{ fromJSON(needs.setup.outputs.compute-xl ) }}
     needs:
       - setup
-      - dev-build
     permissions:
       id-token: write # NOTE: this permission is explicitly required for Vault auth.
       contents: read
@@ -79,25 +68,23 @@ jobs:
         with:
           go-version-file: 'go.mod'
       - run: go env
-
-      # Get go binary from workspace
-      - name: fetch binary
-        uses: actions/download-artifact@9bc31d5ccc31df68ecc42ccf4149144866c47d8a # v3.0.2
-        with:
-          name: '${{ env.CONSUL_BINARY_UPLOAD_NAME }}'
-          path: .
+      - name: Build
+        run: |
+          make dev
+          mv bin/consul consul
       - name: restore mode+x
         run: chmod +x consul
       - name: Build consul:local image
         run: docker build -t ${{ env.CONSUL_LATEST_IMAGE_NAME }}:local -f ./build-support/docker/Consul-Dev.dockerfile .
       - name: Peering commonTopo Integration Tests
         run: |
+          export NOLOGBUFFER=1
           mkdir -p "${{ env.TEST_RESULTS_DIR }}"
           cd ./test-integ/peering_commontopo
           docker run --rm ${{ env.CONSUL_LATEST_IMAGE_NAME }}:local consul version
           go run gotest.tools/gotestsum@v${{env.GOTESTSUM_VERSION}} \
             --raw-command \
-            --format=short-verbose \
+            --format=standard-verbose \
             --debug \
             --packages="./..." \
             -- \
@@ -105,6 +92,7 @@ jobs:
             -tags "${{ env.GOTAGS }}" \
             -run '^${{ matrix.test-case }}$' \
             -timeout=30m \
+            -parallel=1 \
             -json . \
             --target-image ${{ env.CONSUL_LATEST_IMAGE_NAME }} \
             --target-version local \
@@ -149,7 +137,6 @@ jobs:
   success:
     needs: 
     - setup
-    - dev-build
     - tests
     runs-on: ${{ fromJSON(needs.setup.outputs.compute-small) }}
     if: ${{ always() }}
