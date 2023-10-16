@@ -14,21 +14,28 @@ import (
 	"github.com/hashicorp/consul/test/integration/consul-container/libs/utils"
 )
 
-// note: unlike other *Suite structs that are per-peering direction,
-// this one is special and does all directions itself, because the
-// setup is not exactly symmetrical
 type ac6FailoversSuite struct {
 	// inputs
-	// when true, put the client in the dialer peer; otherwise, put client in accepter cluster
-	ClientInDial bool
-	// when true, put the client in the nondefault partition; otherwise in the default
-	ClientInNondefault bool
-	// when true, failover to nondefault partition (ENT-only); otherwise, failover to default
-	FailoverToPartNondefault bool
+	// with all false, this gives us a scenario with:
+	// - a "near" server in the accepter cluster (DC1), partitition default, namespace default
+	// - a "far" server in the dialer cluster (DC2), partition default, namespace default
+	// - a client in the accepter cluster (DC1), partition default, namespace default, with:
+	//   - upstream near server (DC1)
+	//   - failover to far server (DC2)
+	//
+	// TODO: technically if NearInDial && !FarInAcc (i.e., near == far), then we're not doing peering at all,
+	// and could do this test in a single DC
 
-	// deduced from inputs
-	clientPart   string
-	failoverPart string
+	// when true, put the client (and its default upstream server) in the dialer peer; otherwise, put client in accepter
+	NearInDial bool
+	// when true, put the client (and its default upstream server) in the nondefault partition/namespace; otherwise in the default
+	NearInPartAlt bool
+	NearInNSAlt   bool
+	// when true, put far server to the accepter peer; otherwise the dialer
+	FarInAcc bool
+	// when true, put far server to nondefault partition/namespace (ENT-only); otherwise, failover to default
+	FarInPartAlt bool
+	FarInNSAlt   bool
 
 	// launch outputs, for querying during test
 	clientSID topology.ServiceID
@@ -42,152 +49,285 @@ type ac6FailoversSuite struct {
 
 // Note: this test cannot share topo
 func TestAC6Failovers(t *testing.T) {
-	testOne := func(t *testing.T, clientInDial bool, clientInNonDefault bool, toNondefault bool) {
-		t.Helper()
-		ct := NewCommonTopo(t)
-		s := &ac6FailoversSuite{
-			ClientInDial:             clientInDial,
-			ClientInNondefault:       clientInNonDefault,
-			FailoverToPartNondefault: toNondefault,
+	// bit banging to get all permutations of all params
+	const nParams = 3
+	// i.e 2**nParams
+	const n = int(1) << nParams
+	for i := 0; i < n; i++ {
+		s := ac6FailoversSuite{
+			// xth bit == 1
+			NearInDial:    (i>>0)&1 == 1,
+			NearInPartAlt: (i>>1)&1 == 1,
+			FarInPartAlt:  (i>>2)&1 == 1,
 		}
-		s.setup(t, ct)
-		ct.Launch(t)
-		s.test(t, ct)
+		// ensure the servers are always in separate DCs
+		s.FarInAcc = s.NearInDial
+		t.Run(fmt.Sprintf("%02d_%s", i, s.testName()), func(t *testing.T) {
+			t.Parallel()
+			ct := NewCommonTopo(t)
+			s.setup(t, ct)
+			ct.Launch(t)
+			s.test(t, ct)
+		})
 	}
-	t.Run("clientIn=accepter part=default->default", func(t *testing.T) {
-		t.Parallel()
-		testOne(t, false, false, false)
-	})
-	t.Run("clientIn=accepter part=default->nondefault", func(t *testing.T) {
-		t.Parallel()
-		testOne(t, false, false, true)
-	})
-	t.Run("clientIn=accepter part=nondefault->default", func(t *testing.T) {
-		t.Parallel()
-		testOne(t, false, true, false)
-	})
-	t.Run("clientIn=accepter part=nondefault->nondefault", func(t *testing.T) {
-		t.Parallel()
-		testOne(t, false, true, true)
-	})
+}
 
-	t.Run("clientIn=dialer part=default->default", func(t *testing.T) {
-		t.Parallel()
-		testOne(t, true, false, false)
-	})
-	t.Run("clientIn=dialer part=default->nondefault", func(t *testing.T) {
-		t.Parallel()
-		testOne(t, true, false, true)
-	})
-	t.Run("clientIn=dialer part=nondefault->default", func(t *testing.T) {
-		t.Parallel()
-		testOne(t, true, true, false)
-	})
-	t.Run("clientIn=dialer part=nondefault->nondefault", func(t *testing.T) {
-		t.Parallel()
-		testOne(t, true, true, true)
-	})
+func TestNET5029Failovers(t *testing.T) {
+	// TODO: *.{a,b} are not actually peering tests, and should technically be moved elsewhere
+	suites := map[string]ac6FailoversSuite{
+		"1.a": {
+			FarInAcc:     true,
+			FarInPartAlt: true,
+		},
+		"1.b": {
+			FarInAcc:   true,
+			FarInNSAlt: true,
+		},
+		"1.c": {
+			FarInNSAlt: true,
+		},
+		"1.d": {
+			FarInPartAlt: true,
+		},
+		"2.a": {
+			FarInAcc:      true,
+			NearInPartAlt: true,
+		},
+		"2.b": {
+			FarInAcc:    true,
+			NearInNSAlt: true,
+		},
+		"2.c": {
+			NearInDial:  true,
+			NearInNSAlt: true,
+			FarInAcc:    true,
+		},
+		"2.d": {
+			NearInDial:    true,
+			NearInPartAlt: true,
+			FarInAcc:      true,
+		},
+	}
+	for name, s := range suites {
+		s := s
+		t.Run(fmt.Sprintf("%s_%s", name, s.testName()), func(t *testing.T) {
+			if name == "1.b" {
+				t.Skip("TODO: fails with 503/504")
+			}
+			t.Parallel()
+			ct := NewCommonTopo(t)
+			s.setup(t, ct)
+			ct.Launch(t)
+			s.test(t, ct)
+		})
+	}
+}
+
+func TestAC6Failovers_AllPermutations(t *testing.T) {
+	//
+	t.Skip("Too many permutations")
+	// bit banging to get all permutations of all params
+	const nParams = 6
+	// i.e 2**nParams
+	const n = int(1) << nParams
+	for i := 0; i < n; i++ {
+		s := ac6FailoversSuite{
+			// xth bit == 1
+			NearInDial:    (i>>0)&1 == 1,
+			FarInAcc:      (i>>1)&1 == 1,
+			NearInPartAlt: (i>>2)&1 == 1,
+			FarInPartAlt:  (i>>3)&1 == 1,
+			NearInNSAlt:   (i>>4)&1 == 1,
+			FarInNSAlt:    (i>>5)&1 == 1,
+		}
+		t.Run(fmt.Sprintf("%02d_%s", i, s.testName()), func(t *testing.T) {
+			t.Parallel()
+			ct := NewCommonTopo(t)
+			s.setup(t, ct)
+			ct.Launch(t)
+			s.test(t, ct)
+		})
+	}
+}
+
+func (s *ac6FailoversSuite) testName() (ret string) {
+	switch s.NearInDial {
+	case true:
+		ret += "dial"
+	default:
+		ret += "acc"
+	}
+	ret += "."
+	switch s.NearInPartAlt {
+	case true:
+		ret += "alt"
+	default:
+		ret += "default"
+	}
+	ret += "."
+	switch s.NearInNSAlt {
+	case true:
+		ret += "alt"
+	default:
+		ret += "default"
+	}
+
+	ret += "->"
+
+	switch s.FarInAcc {
+	case true:
+		ret += "acc"
+	default:
+		ret += "dial"
+	}
+	ret += "."
+	switch s.FarInPartAlt {
+	case true:
+		ret += "alt"
+	default:
+		ret += "default"
+	}
+	ret += "."
+	switch s.FarInNSAlt {
+	case true:
+		ret += "alt"
+	default:
+		ret += "default"
+	}
+
+	return
 }
 
 func (s *ac6FailoversSuite) setup(t *testing.T, ct *commonTopo) {
-	// TODO: check for enterprise
-	if !utils.IsEnterprise() && (s.ClientInNondefault || s.FailoverToPartNondefault) {
+	if !utils.IsEnterprise() && (s.NearInPartAlt || s.FarInPartAlt) {
 		t.Skip("ENT required for nondefault partitions")
 	}
 
-	s.clientPart = "default"
-	if s.ClientInNondefault {
-		s.clientPart = "part1"
+	nearClu := ct.DC1
+	farClu := ct.DC2
+	if s.NearInDial {
+		nearClu = ct.DC2
 	}
-
-	clientClu := ct.DC1
-	failoverClu := ct.DC2
-	if s.ClientInDial {
-		clientClu = ct.DC2
-		failoverClu = ct.DC1
-	}
-
-	s.failoverPart = "default"
-	if s.FailoverToPartNondefault {
-		s.failoverPart = "part1"
+	if s.FarInAcc {
+		farClu = ct.DC1
 	}
 
 	// - server in clientPartition/DC (main target)
 	nearServerSID := topology.ServiceID{
 		Name:      "ac6-server",
-		Partition: s.clientPart,
+		Partition: ConfigEntryPartition("default"),
+		Namespace: "default",
+	}
+	if s.NearInPartAlt {
+		nearServerSID.Partition = "part1"
+	}
+	if s.NearInNSAlt {
+		nearServerSID.Namespace = "ns1"
 	}
 	nearServer := NewFortioServiceWithDefaults(
-		clientClu.Datacenter,
+		nearClu.Datacenter,
 		nearServerSID,
 		nil,
 	)
-	// TODO: do we need to export main server to peers?
-	nearServerNode := ct.AddServiceNode(clientClu, serviceExt{Service: nearServer})
+	nearServerNode := ct.AddServiceNode(nearClu, serviceExt{Service: nearServer})
 
-	clientClu.InitialConfigEntries = append(clientClu.InitialConfigEntries,
-		// TODO: pretty sure serviceExt does this config entry for us
+	nearClu.InitialConfigEntries = append(nearClu.InitialConfigEntries,
 		&api.ServiceConfigEntry{
 			Kind:      api.ServiceDefaults,
-			Name:      nearServer.ID.Name,
-			Partition: ConfigEntryPartition(s.clientPart),
+			Name:      nearServerSID.Name,
+			Partition: ConfigEntryPartition(nearServerSID.Partition),
+			Namespace: nearServerSID.Namespace,
 			Protocol:  "http",
-		},
-		&api.ServiceResolverConfigEntry{
-			Kind:      api.ServiceResolver,
-			Name:      nearServer.ID.Name,
-			Partition: ConfigEntryPartition(s.clientPart),
-			Failover: map[string]api.ServiceResolverFailover{
-				"*": {
-					Targets: []api.ServiceResolverFailoverTarget{
-						{
-							Peer: LocalPeerName(failoverClu, s.failoverPart),
-						},
-					},
-				},
-			},
 		},
 	)
 	// - server in otherPartition/otherDC
 	farServerSID := topology.ServiceID{
-		Name:      "ac6-server",
-		Partition: s.failoverPart,
+		Name:      nearServerSID.Name,
+		Partition: "default",
+		Namespace: "default",
+	}
+	if s.FarInPartAlt {
+		farServerSID.Partition = "part1"
+	}
+	if s.FarInNSAlt {
+		farServerSID.Namespace = "ns1"
 	}
 	farServer := NewFortioServiceWithDefaults(
-		failoverClu.Datacenter,
+		farClu.Datacenter,
 		farServerSID,
 		nil,
 	)
-	ct.ExportService(failoverClu, s.failoverPart,
-		api.ExportedService{
-			Name: nearServer.ID.Name,
-			Consumers: []api.ServiceConsumer{
-				{
-					Peer: LocalPeerName(clientClu, s.clientPart),
+	farServerNode := ct.AddServiceNode(farClu, serviceExt{Service: farServer})
+	if nearClu != farClu {
+		ct.ExportService(farClu, farServerSID.Partition,
+			api.ExportedService{
+				Name:      farServerSID.Name,
+				Namespace: farServerSID.Namespace,
+				Consumers: []api.ServiceConsumer{
+					{
+						Peer: LocalPeerName(nearClu, nearServerSID.Partition),
+					},
 				},
 			},
-		},
-	)
-	farServerNode := ct.AddServiceNode(failoverClu, serviceExt{Service: farServer})
+		)
+	} else if nearClu == farClu && farServerSID.Partition != nearServerSID.Partition {
+		ct.ExportService(farClu, farServerSID.Partition,
+			api.ExportedService{
+				Name:      farServerSID.Name,
+				Namespace: farServerSID.Namespace,
+				Consumers: []api.ServiceConsumer{
+					{
+						// this must not be "", or else it is basically ignored altogether
+						// TODO: bug? if this whole struct is empty, that should be an error
+						Partition: topology.PartitionOrDefault(nearServerSID.Partition),
+					},
+				},
+			},
+		)
+	}
 
-	clientClu.InitialConfigEntries = append(clientClu.InitialConfigEntries,
+	var targets []api.ServiceResolverFailoverTarget
+	if nearClu != farClu {
+		targets = []api.ServiceResolverFailoverTarget{
+			{
+				Service:   farServerSID.Name,
+				Peer:      LocalPeerName(farClu, farServerSID.Partition),
+				Namespace: farServerSID.Namespace,
+			},
+		}
+	} else {
+		part := ConfigEntryPartition(farServerSID.Partition)
+		// weird exception here where target partition set to "" means "inherit from parent"
+		// TODO: bug? docs say "" -> default:
+		// https://developer.hashicorp.com/consul/docs/connect/config-entries/service-resolver#failover-targets-partition
+		if farServerSID.Partition == "default" && nearServerSID.Partition != "default" {
+			part = "default"
+		}
+		targets = []api.ServiceResolverFailoverTarget{
+			{
+				Service:   farServerSID.Name,
+				Partition: part,
+				Namespace: farServerSID.Namespace,
+			},
+		}
+	}
+
+	nearClu.InitialConfigEntries = append(nearClu.InitialConfigEntries,
 		&api.ServiceConfigEntry{
 			Kind:      api.ServiceDefaults,
-			Name:      farServer.ID.Name,
-			Partition: ConfigEntryPartition(farServer.ID.Partition),
+			Name:      farServerSID.Name,
+			Partition: ConfigEntryPartition(farServerSID.Partition),
+			Namespace: farServerSID.Namespace,
 			Protocol:  "http",
 		},
 		&api.ServiceResolverConfigEntry{
 			Kind:      api.ServiceResolver,
-			Name:      nearServer.ID.Name,
-			Partition: ConfigEntryPartition(s.clientPart),
+			Name:      nearServerSID.Name,
+			Partition: ConfigEntryPartition(nearServerSID.Partition),
+			Namespace: nearServerSID.Namespace,
 			Failover: map[string]api.ServiceResolverFailover{
 				"*": {
-					Targets: []api.ServiceResolverFailoverTarget{
-						{
-							Peer: LocalPeerName(failoverClu, s.failoverPart),
-						},
-					},
+					Targets: targets,
 				},
 			},
 		},
@@ -195,18 +335,20 @@ func (s *ac6FailoversSuite) setup(t *testing.T, ct *commonTopo) {
 
 	clientSID := topology.ServiceID{
 		Name:      "ac6-client",
-		Partition: s.clientPart,
+		Partition: nearServerSID.Partition,
+		Namespace: nearServerSID.Namespace,
 	}
 	client := NewFortioServiceWithDefaults(
-		clientClu.Datacenter,
+		nearClu.Datacenter,
 		clientSID,
 		func(s *topology.Service) {
 			// Upstream per partition
 			s.Upstreams = []*topology.Upstream{
 				{
 					ID: topology.ServiceID{
-						Name:      nearServer.ID.Name,
-						Partition: nearServer.ID.Partition,
+						Name:      nearServerSID.Name,
+						Partition: nearServerSID.Partition,
+						Namespace: nearServerSID.Namespace,
 					},
 					LocalPort: 5000,
 					// exposed so we can hit it directly
@@ -216,44 +358,53 @@ func (s *ac6FailoversSuite) setup(t *testing.T, ct *commonTopo) {
 			}
 		},
 	)
-	ct.AddServiceNode(clientClu, serviceExt{Service: client})
-	clientClu.InitialConfigEntries = append(clientClu.InitialConfigEntries,
+	ct.AddServiceNode(nearClu, serviceExt{Service: client})
+	nearClu.InitialConfigEntries = append(nearClu.InitialConfigEntries,
 		&api.ServiceConfigEntry{
 			Kind:      api.ServiceDefaults,
-			Name:      client.ID.Name,
-			Partition: ConfigEntryPartition(client.ID.Partition),
+			Name:      clientSID.Name,
+			Partition: ConfigEntryPartition(clientSID.Partition),
+			Namespace: clientSID.Namespace,
 			Protocol:  "http",
 		},
 	)
 
 	// intentions
-	clientClu.InitialConfigEntries = append(clientClu.InitialConfigEntries,
+	nearClu.InitialConfigEntries = append(nearClu.InitialConfigEntries,
 		&api.ServiceIntentionsConfigEntry{
 			Kind:      api.ServiceIntentions,
-			Name:      nearServer.ID.Name,
-			Partition: ConfigEntryPartition(nearServer.ID.Partition),
-			Sources: []*api.SourceIntention{
-				{
-					Name:      client.ID.Name,
-					Partition: ConfigEntryPartition(client.ID.Partition),
-					Action:    api.IntentionActionAllow,
-				},
-			},
+			Name:      nearServerSID.Name,
+			Partition: ConfigEntryPartition(nearServerSID.Partition),
+			Namespace: nearServerSID.Namespace,
+			Sources: []*api.SourceIntention{{
+				Name:      clientSID.Name,
+				Namespace: clientSID.Namespace,
+				// in this field, "" -> destination partition, so no ConfigEntryPartition :eyeroll:
+				// https://developer.hashicorp.com/consul/docs/connect/config-entries/service-intentions#sources-partition
+				Partition: topology.PartitionOrDefault(clientSID.Partition),
+				Action:    api.IntentionActionAllow,
+			}},
 		},
 	)
-
-	failoverClu.InitialConfigEntries = append(failoverClu.InitialConfigEntries,
+	farSource := api.SourceIntention{
+		Name:      clientSID.Name,
+		Namespace: clientSID.Namespace,
+		Peer:      LocalPeerName(nearClu, clientSID.Partition),
+		Action:    api.IntentionActionAllow,
+	}
+	if nearClu == farClu {
+		farSource.Peer = ""
+		// in this field, "" -> destination partition, so no ConfigEntryPartition :eyeroll:
+		// https://developer.hashicorp.com/consul/docs/connect/config-entries/service-intentions#sources-partition
+		farSource.Partition = topology.PartitionOrDefault(clientSID.Partition)
+	}
+	farClu.InitialConfigEntries = append(farClu.InitialConfigEntries,
 		&api.ServiceIntentionsConfigEntry{
 			Kind:      api.ServiceIntentions,
-			Name:      farServer.ID.Name,
-			Partition: ConfigEntryPartition(farServer.ID.Partition),
-			Sources: []*api.SourceIntention{
-				{
-					Name:   client.ID.Name,
-					Peer:   LocalPeerName(clientClu, s.clientPart),
-					Action: api.IntentionActionAllow,
-				},
-			},
+			Name:      farServerSID.Name,
+			Partition: ConfigEntryPartition(farServerSID.Partition),
+			Namespace: farServerSID.Namespace,
+			Sources:   []*api.SourceIntention{&farSource},
 		},
 	)
 
@@ -268,14 +419,16 @@ func (s *ac6FailoversSuite) test(t *testing.T, ct *commonTopo) {
 	// NOTE: *not parallel* because we mutate resources that are shared
 	// between test cases (disable/enable nodes)
 
-	clientClu := ct.Sprawl.Topology().Clusters["dc1"]
-	failoverClu := ct.Sprawl.Topology().Clusters["dc2"]
-	if s.ClientInDial {
-		clientClu = ct.Sprawl.Topology().Clusters["dc2"]
-		failoverClu = ct.Sprawl.Topology().Clusters["dc1"]
+	nearClu := ct.Sprawl.Topology().Clusters["dc1"]
+	farClu := ct.Sprawl.Topology().Clusters["dc2"]
+	if s.NearInDial {
+		nearClu = ct.Sprawl.Topology().Clusters["dc2"]
+	}
+	if s.FarInAcc {
+		farClu = ct.Sprawl.Topology().Clusters["dc1"]
 	}
 
-	svcs := clientClu.ServicesByID(s.clientSID)
+	svcs := nearClu.ServicesByID(s.clientSID)
 	require.Len(t, svcs, 1, "expected exactly one client in datacenter")
 
 	client := svcs[0]
@@ -287,10 +440,11 @@ func (s *ac6FailoversSuite) test(t *testing.T, ct *commonTopo) {
 	// this is the server in the same DC and partitions as client
 	serverSID := s.nearServerSID
 	serverSID.Normalize()
-	ct.Assert.FortioFetch2FortioName(t, client, upstream, clientClu.Name, serverSID)
+	ct.Assert.FortioFetch2FortioName(t, client, upstream, nearClu.Name, serverSID)
 
-	ct.Assert.CatalogServiceExists(t, clientClu.Name, upstream.ID.Name, utils.CompatQueryOpts(&api.QueryOptions{
+	ct.Assert.CatalogServiceExists(t, nearClu.Name, upstream.ID.Name, utils.CompatQueryOpts(&api.QueryOptions{
 		Partition: upstream.ID.Partition,
+		Namespace: upstream.ID.Namespace,
 	}))
 
 	if t.Failed() {
@@ -300,24 +454,13 @@ func (s *ac6FailoversSuite) test(t *testing.T, ct *commonTopo) {
 	fmt.Println("### failover")
 
 	cfg := ct.Sprawl.Config()
-	DisableNode(t, cfg, clientClu.Name, s.nearServerNode)
-	var expectUID topology.ServiceID
-	if !s.FailoverToPartNondefault {
-		expectUID = topology.ServiceID{
-			Name:      upstream.ID.Name,
-			Partition: "default",
-		}
-	} else {
-		expectUID = topology.ServiceID{
-			Name:      upstream.ID.Name,
-			Partition: "part1",
-		}
-	}
-	expectUID.Normalize()
+	DisableNode(t, cfg, nearClu.Name, s.nearServerNode)
 	require.NoError(t, ct.Sprawl.RelaunchWithPhase(cfg, "failover"))
 	// Clusters for imported services rely on outlier detection for
 	// failovers, NOT eds_health_status. This means that killing the
 	// node above does not actually make the envoy cluster UNHEALTHY
 	// so we do not assert for it.
-	ct.Assert.FortioFetch2FortioName(t, client, upstream, failoverClu.Name, expectUID)
+	expectSID := s.farServerSID
+	expectSID.Normalize()
+	ct.Assert.FortioFetch2FortioName(t, client, upstream, farClu.Name, expectSID)
 }

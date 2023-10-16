@@ -52,6 +52,7 @@ jobs:
           # these are not part of sharedTopoSuites
           - TestAC5PreparedQueryFailover
           - TestAC6Failovers
+          - TestNET5029Failovers
           - TestRotateGW
           - TestAC7_2RotateLeader
     name: '${{matrix.test-case}}'
@@ -91,7 +92,7 @@ jobs:
             go test \
             -tags "${{ env.GOTAGS }}" \
             -run '^${{ matrix.test-case }}$' \
-            -timeout=30m \
+            -timeout=60m \
             -parallel=1 \
             -json . \
             --target-image ${{ env.CONSUL_LATEST_IMAGE_NAME }} \

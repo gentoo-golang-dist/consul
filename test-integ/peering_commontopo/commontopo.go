@@ -180,10 +180,12 @@ func (ct *commonTopo) postLaunchChecks(t *testing.T) {
 		for _, e := range clu.InitialConfigEntries {
 			if e.GetKind() == api.ExportedServices {
 				asExport := e.(*api.ExportedServicesConfigEntry)
-				// do we care about the partition?
 				for _, svc := range asExport.Services {
 					for _, con := range svc.Consumers {
-						// do we care about con.Partition?
+						// if Peer is unset, this is an export to another partition in the same DC, so we don't need to check it
+						if con.Peer == "" {
+							continue
+						}
 						// TODO: surely there is code to normalize this
 						partition := asExport.Partition
 						if partition == "" {
@@ -221,6 +223,9 @@ func (ct *commonTopo) postLaunchChecks(t *testing.T) {
 // PeerName is how you'd address a remote dc+partition locally
 // as your peer name.
 func LocalPeerName(clu *topology.Cluster, partition string) string {
+	if partition == "" {
+		partition = "default"
+	}
 	return fmt.Sprintf("peer-%s-%s", clu.Datacenter, partition)
 }
 
@@ -426,14 +431,32 @@ func (ct *commonTopo) addMeshGateways(c *topology.Cluster) {
 		nodeKind = topology.NodeKindDataplane
 	}
 	for _, p := range c.Partitions {
-		c.Nodes = topology.MergeSlices(c.Nodes, newTopologyMeshGatewaySet(
+		sid, nodes := newTopologyMeshGatewaySet(
 			nodeKind,
 			p.Name,
 			fmt.Sprintf("%s-%s-mgw", c.Name, p.Name),
 			1,
 			[]string{c.Datacenter, "wan"},
 			nil,
-		))
+		)
+		c.Nodes = topology.MergeSlices(c.Nodes, nodes)
+		// for services exported in the same cluster between partitions, we need
+		// to export the mesh gateway (but not for peering)
+		// https://github.com/hashicorp/consul/pull/19052
+		consumers := []api.ServiceConsumer{}
+		for _, cp := range c.Partitions {
+			if cp.Name == p.Name {
+				continue
+			}
+			consumers = append(consumers, api.ServiceConsumer{
+				Partition: cp.Name,
+			})
+		}
+		ct.ExportService(c, p.Name, api.ExportedService{
+			Name:      sid.Name,
+			Namespace: sid.Namespace,
+			Consumers: consumers,
+		})
 	}
 }
 
@@ -536,8 +559,12 @@ func newTopologyMeshGatewaySet(
 	num int,
 	networks []string,
 	mutateFn func(i int, node *topology.Node),
-) []*topology.Node {
+) (topology.ServiceID, []*topology.Node) {
 	var out []*topology.Node
+	sid := topology.ServiceID{
+		Name:      "mesh-gateway",
+		Partition: ConfigEntryPartition(partition),
+	}
 	for i := 1; i <= num; i++ {
 		name := namePrefix + strconv.Itoa(i)
 
@@ -546,10 +573,7 @@ func newTopologyMeshGatewaySet(
 			Partition: partition,
 			Name:      name,
 			Services: []*topology.Service{{
-				ID: topology.ServiceID{
-					Name:      "mesh-gateway",
-					Partition: ConfigEntryPartition(partition),
-				},
+				ID:             sid,
 				Port:           8443,
 				EnvoyAdminPort: 19000,
 				IsMeshGateway:  true,
@@ -565,7 +589,7 @@ func newTopologyMeshGatewaySet(
 
 		out = append(out, node)
 	}
-	return out
+	return sid, out
 }
 
 const HashicorpDockerProxy = "docker.mirror.hashicorp.services"

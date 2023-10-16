@@ -145,7 +145,7 @@ func (s *suiteRotateGW) setup(t *testing.T, ct *commonTopo) {
 	if clu.Datacenter == ct.agentlessDC {
 		nodeKind = topology.NodeKindDataplane
 	}
-	clu.Nodes = append(clu.Nodes, newTopologyMeshGatewaySet(
+	_, mgwNodes := newTopologyMeshGatewaySet(
 		nodeKind,
 		"default",
 		s.newMGWNodeName,
@@ -154,7 +154,8 @@ func (s *suiteRotateGW) setup(t *testing.T, ct *commonTopo) {
 		func(i int, node *topology.Node) {
 			node.Disabled = true
 		},
-	)...)
+	)
+	clu.Nodes = append(clu.Nodes, mgwNodes...)
 }
 
 func (s *suiteRotateGW) test(t *testing.T, ct *commonTopo) {
