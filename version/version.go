@@ -52,12 +52,12 @@ func GetHumanVersion() string {
 		version += fmt.Sprintf("-%s", release)
 	}
 
-	if IsFIPS() {
-		version += ".fips1402"
-	}
-
 	if metadata != "" {
 		version += fmt.Sprintf("+%s", metadata)
+	}
+
+	if IsFIPS() {
+		version += ".fips1402"
 	}
 
 	// Strip off any single quotes added by the git information.
