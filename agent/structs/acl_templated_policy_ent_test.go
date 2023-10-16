@@ -1,5 +1,4 @@
 //go:build consulent
-// +build consulent
 
 package structs
 
@@ -96,6 +95,25 @@ partition_prefix "" {
 		}
 		service_prefix "" {
 			policy = "read"
+		}
+	}
+}`,
+			},
+		},
+		"workload-identity-template": {
+			templatedPolicy: &ACLTemplatedPolicy{
+				TemplateID:   ACLTemplatedPolicyWorkloadIdentityID,
+				TemplateName: api.ACLTemplatedPolicyWorkloadIdentityName,
+				TemplateVariables: &ACLTemplatedPolicyVariables{
+					Name: "api",
+				},
+			},
+			expectedPolicy: &ACLPolicy{
+				Description: "synthetic policy generated from templated policy: builtin/workload-identity",
+				Rules: `partition "default" {
+	namespace "default" {
+		identity "api" {
+			policy = "write"
 		}
 	}
 }`,

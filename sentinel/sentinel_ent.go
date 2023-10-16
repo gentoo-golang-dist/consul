@@ -1,5 +1,4 @@
 //go:build consulent
-// +build consulent
 
 package sentinel
 
@@ -7,10 +6,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
-	"github.com/hashicorp/consul/logging"
+	"time"
+
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/sentinel/sentinel"
-	"time"
+
+	"github.com/hashicorp/consul/logging"
 )
 
 type SentinelEvaluator struct {

@@ -1,5 +1,4 @@
 //go:build consulent
-// +build consulent
 
 package structs
 
@@ -397,4 +396,35 @@ type EnterpriseServiceUsage struct {
 
 	// A map of partition+namespace to number of billable instances registered in that namespace
 	PartitionNamespaceBillableServiceInstances map[string]map[string]int
+}
+
+// WithNormalizedUpstreams returns a deep copy of the NodeService with normalized
+// upstream tenancy information. Whenever the provided upstreams have no
+// partition or namespace set, they will inherit it from the node service.
+func (ns *NodeService) WithNormalizedUpstreams() *NodeService {
+	if ns == nil {
+		return nil
+	}
+	var out *NodeService = ns.DeepCopy()
+	if !ns.IsSidecarProxy() {
+		return out
+	}
+	for i := range out.Proxy.Upstreams {
+		us := &out.Proxy.Upstreams[i]
+		if us.DestinationType == "" || us.DestinationType == UpstreamDestTypeService {
+			if us.DestinationPeer != "" {
+				// Peer services should not have their namespace overwritten.
+				// Accessing a peer in another partition is not allowed, so we should default to the local partition.
+				us.DestinationPartition = out.EnterpriseMeta.PartitionOrDefault()
+			} else {
+				if us.DestinationPartition == "" {
+					us.DestinationPartition = out.EnterpriseMeta.PartitionOrDefault()
+				}
+				if us.DestinationNamespace == "" {
+					us.DestinationNamespace = out.EnterpriseMeta.NamespaceOrDefault()
+				}
+			}
+		}
+	}
+	return out
 }

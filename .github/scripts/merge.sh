@@ -54,24 +54,30 @@ if ! errors=$(git merge -m "Merge Consul OSS branch '${BRANCH}' at commit ${late
     git checkout "${OSS_BRANCH}"
     git checkout -b "${OSS_LOCAL_BRANCH}"
     git push -f --set-upstream origin "${OSS_LOCAL_BRANCH}"
-    hub pull-request \
+    prbody=$(cat << EOF
+[${BASE_BRANCH/oss\/release\//}] CE to ENT merge of (${SHA::7})
+
+${BASE_BRANCH/oss\//} upstream merge of ${SHA::7}
+
+Merge failed, Please fix the conflicts using github UI or using the following commands:
+\`\`\`bash
+git checkout ${BASE_BRANCH}
+git pull
+git checkout ${OSS_LOCAL_BRANCH}
+git merge ${BASE_BRANCH}
+# fix conflicts and commit
+git push origin ${OSS_LOCAL_BRANCH}
+\`\`\`
+EOF
+)
+    gh pr create \
       --draft \
-      --no-edit \
-      --labels "oss-merge" \
-      -b "${BASE_BRANCH}" \
-      -h "${OSS_LOCAL_BRANCH}" \
-      -a "${ACTOR}" \
-      -m "[${BASE_BRANCH/oss\/release\//}] OSS to ENT merge of (${SHA::7})" \
-      -m "${BASE_BRANCH/oss\//} upstream merge of (${SHA::7})" \
-      -m "Merge failed, Please fix the conflicts using github UI or using the following commands:" \
-      -m "\`\`\`bash" \
-      -m "git checkout ${BASE_BRANCH}" \
-      -m "git pull" \
-      -m "git checkout ${OSS_LOCAL_BRANCH}" \
-      -m "git merge ${BASE_BRANCH}" \
-      -m "# fix conflicts and commit" \
-      -m "git push origin ${OSS_LOCAL_BRANCH}" \
-      -m "\`\`\`"
+      --label "oss-merge" \
+      --base "${BASE_BRANCH}" \
+      --head "${OSS_LOCAL_BRANCH}" \
+      --assignee "${ACTOR}" \
+      --title "[${BASE_BRANCH/oss\/release\//}] CE to ENT merge of (${SHA::7})" \
+      --body "${prbody}"
     exit 0
   fi
 fi
@@ -82,13 +88,19 @@ if (git diff ${BRANCH} --exit-code > /dev/null); then
   exit 0
 fi
 git push origin "${git_merge_branch}"
-hub pull-request \
-  --no-edit \
-  --labels "oss-merge" \
-  -b "${BASE_BRANCH}" \
-  -h "${MERGE_BRANCH}" \
-  -a ${ACTOR} \
-  -m "[${BASE_BRANCH/oss\/release\//}] OSS to ENT merge of (${SHA::7})" \
-  -m "${BASE_BRANCH/oss\//} upstream merge of (${SHA::7})"
+
+prbody=$(cat << EOF
+[${BASE_BRANCH/oss\/release\//}] CE to ENT merge of (${SHA::7})
+${BASE_BRANCH/oss\//} upstream merge of ${SHA::7}
+EOF
+)
+
+gh pr create \
+  --label "oss-merge" \
+  --base "${BASE_BRANCH}" \
+  --head "${MERGE_BRANCH}" \
+  --assignee ${ACTOR} \
+  --title "[${BASE_BRANCH/oss\/release\//}] CE to ENT merge of (${SHA::7})" \
+  --body "${prbody}"
 gh pr merge --auto --merge
 # This PR will be automatically approved by the workflow shared w/ backport-assistant (.github/workflows/bot-auto-approve.yaml)

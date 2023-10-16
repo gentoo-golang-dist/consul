@@ -1,9 +1,9 @@
 //go:build consulent
-// +build consulent
 
 package structs
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -1434,6 +1434,83 @@ func TestRateLimitConfig_ToEnvoyExtension(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			assert.Equal(t, tt.want, tt.config.ToEnvoyExtension())
+		})
+	}
+}
+
+func Test_GetLocalUpstreamIDs(t *testing.T) {
+	sn := func(n, p, ns string) ServiceName {
+		return ServiceName{
+			Name:           n,
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: p, Namespace: ns},
+		}
+	}
+	si := func(i, p, ns string) ServiceID {
+		return ServiceID{
+			ID:             i,
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: p, Namespace: ns},
+		}
+	}
+
+	cases := map[string]struct {
+		input  *ServiceConfigRequest
+		expect []ServiceID
+	}{
+		"no_upstreams": {
+			input: &ServiceConfigRequest{
+				Name: "svc",
+			},
+			expect: nil,
+		},
+		"mixed_upstreams_with_normalization": {
+			input: &ServiceConfigRequest{
+				Name:           "svc",
+				EnterpriseMeta: acl.EnterpriseMeta{Partition: "inherited-p", Namespace: "inherited-ns"},
+				UpstreamServiceNames: []PeeredServiceName{
+					{ServiceName: sn("a", "p1", "ns1")},
+					{ServiceName: sn("b", "p1", "")},
+					{ServiceName: sn("c", "", "ns1")},
+					{ServiceName: sn("d", "", "")},
+					{Peer: "p", ServiceName: sn("e", "", "")},
+				},
+			},
+			expect: []ServiceID{
+				si("a", "p1", "ns1"),
+				si("b", "p1", "inherited-ns"),
+				si("c", "inherited-p", "ns1"),
+				si("d", "inherited-p", "inherited-ns"),
+			},
+		},
+		"empty_entmeta_normalization": {
+			input: &ServiceConfigRequest{
+				Name:           "svc",
+				EnterpriseMeta: acl.EnterpriseMeta{},
+				UpstreamServiceNames: []PeeredServiceName{
+					{ServiceName: sn("a", "p1", "ns1")},
+					{ServiceName: sn("b", "p1", "")},
+					{ServiceName: sn("c", "", "ns1")},
+					{ServiceName: sn("d", "", "")},
+					{Peer: "p", ServiceName: sn("e", "", "")},
+				},
+			},
+			expect: []ServiceID{
+				si("a", "p1", "ns1"),
+				si("b", "p1", "default"),
+				si("c", "default", "ns1"),
+				si("d", "default", "default"),
+			},
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			before, err := json.Marshal(tc.input)
+			require.NoError(t, err)
+			// Ensure the correct output
+			require.Equal(t, tc.expect, tc.input.GetLocalUpstreamIDs())
+			after, err := json.Marshal(tc.input)
+			require.NoError(t, err)
+			// Ensure the input data is not modified.
+			require.Equal(t, before, after)
 		})
 	}
 }

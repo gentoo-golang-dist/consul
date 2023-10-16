@@ -1,5 +1,4 @@
 //go:build consulent && !consulpro
-// +build consulent,!consulpro
 
 // These tests do not run with consulpro tag because the builtin license for that build does not include namespaces.
 

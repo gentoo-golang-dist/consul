@@ -1,5 +1,4 @@
 //go:build consulent
-// +build consulent
 
 package area
 
@@ -11,11 +10,12 @@ import (
 	"time"
 
 	"github.com/hashicorp/consul-net-rpc/go-msgpack/codec"
+	"github.com/hashicorp/go-hclog"
+	"github.com/hashicorp/memberlist"
+
 	"github.com/hashicorp/consul/agent/pool"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/logging"
-	"github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/memberlist"
 )
 
 // Transport provides the memberlist Transport interface for connectivity

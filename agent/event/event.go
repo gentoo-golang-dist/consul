@@ -1,5 +1,4 @@
 //go:build consulent
-// +build consulent
 
 // todo(kit): should we rename this so it doesn't clash with the serf event system?
 // Package event provides an eventer that can be used for eventlogging. One of the event types it handles is

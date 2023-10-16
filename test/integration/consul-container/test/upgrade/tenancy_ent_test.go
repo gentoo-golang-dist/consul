@@ -1,5 +1,4 @@
 //go:build consulent
-// +build consulent
 
 package upgrade
 
@@ -8,10 +7,11 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
-	"github.com/stretchr/testify/require"
 
 	libassert "github.com/hashicorp/consul/test/integration/consul-container/libs/assert"
 	libcluster "github.com/hashicorp/consul/test/integration/consul-container/libs/cluster"
@@ -56,7 +56,7 @@ func TestLatestGAServersWithCurrentClients_PartitionCRUD(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 
-			//Read partition again
+			// Read partition again
 			retry.RunWith(libcluster.LongFailer(), t, func(r *retry.R) {
 				partition, _, err := client.Partitions().Read(ctx, "default", nil)
 				require.NoError(r, err)
@@ -163,7 +163,7 @@ func testLatestGAServersWithCurrentClients_TenancyCRUD(
 		err := cluster.StandardUpgrade(t, context.Background(), utils.GetTargetImageName(), utils.TargetVersion)
 		require.NoError(t, err)
 
-		//get the client again as it changed after upgrade.
+		// get the client again as it changed after upgrade.
 		client := cluster.APIClient(0)
 		libcluster.WaitForLeader(t, cluster, client)
 

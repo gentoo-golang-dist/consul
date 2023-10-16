@@ -1,5 +1,4 @@
 //go:build consulent && solaris
-// +build consulent,solaris
 
 package snapshot
 

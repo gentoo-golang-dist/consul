@@ -1,5 +1,4 @@
 //go:build consulent
-// +build consulent
 
 package local_test
 

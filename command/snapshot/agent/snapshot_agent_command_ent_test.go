@@ -1,5 +1,4 @@
 //go:build consulent
-// +build consulent
 
 package agent
 
@@ -9,9 +8,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mitchellh/cli"
+
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/sdk/testutil"
-	"github.com/mitchellh/cli"
 )
 
 func TestSnapshotAgentCommand_noTabs(t *testing.T) {

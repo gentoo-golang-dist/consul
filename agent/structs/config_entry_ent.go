@@ -106,3 +106,24 @@ func (rl RateLimits) ToEnvoyExtension() *EnvoyExtension {
 		Arguments: args,
 	}
 }
+
+// GetLocalUpstreamIDs returns the list of non-peer service ids for upstreams defined on this request.
+// This is often used for fetching service-defaults config entries.
+// The enterprise version will normalize upstream data.
+func (s *ServiceConfigRequest) GetLocalUpstreamIDs() []ServiceID {
+	var upstreams []ServiceID
+	for _, u := range s.UpstreamServiceNames {
+		if u.Peer != "" {
+			continue
+		}
+		// Normalize upstreams to inherit the service's tenancy.
+		if u.ServiceName.Partition == "" {
+			u.ServiceName.Partition = s.EnterpriseMeta.PartitionOrDefault()
+		}
+		if u.ServiceName.Namespace == "" {
+			u.ServiceName.Namespace = s.EnterpriseMeta.NamespaceOrDefault()
+		}
+		upstreams = append(upstreams, NewServiceID(u.ServiceName.Name, &u.ServiceName.EnterpriseMeta))
+	}
+	return upstreams
+}

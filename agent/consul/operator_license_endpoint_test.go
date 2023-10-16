@@ -1,5 +1,4 @@
 //go:build consulent
-// +build consulent
 
 // In general testing these license RPCs is quite difficult because we
 // don't generally know what license the tests will be executing with.

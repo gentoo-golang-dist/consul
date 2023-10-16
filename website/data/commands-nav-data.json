@@ -419,10 +419,6 @@
         "path": "operator/area"
       },
       {
-        "title": "audit-hash",
-        "path": "operator/audit"
-      },
-      {
         "title": "autopilot",
         "path": "operator/autopilot"
       },

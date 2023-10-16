@@ -1,5 +1,4 @@
 //go:build fips && consulent
-// +build fips,consulent
 
 package version
 

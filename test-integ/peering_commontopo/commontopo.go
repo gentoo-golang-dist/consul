@@ -42,6 +42,7 @@ type commonTopo struct {
 	// shortcuts to corresponding entry in Cfg
 	DC1 *topology.Cluster
 	DC2 *topology.Cluster
+	// nil if includeDC3 is false
 	DC3 *topology.Cluster
 
 	// set after Launch. Should be considered read-only
@@ -50,66 +51,101 @@ type commonTopo struct {
 
 	// track per-DC services to prevent duplicates
 	services map[string]map[topology.ServiceID]struct{}
+
+	// if zero, no DCs are agentless
+	agentlessDC string
+
+	// if true, create DC3 and associated links (currently only used by ac5.2)
+	includeDC3 bool
+
+	peerThroughMGW bool
 }
 
-const agentlessDC = "dc2"
+func NewCommonTopoWithoutAgentless(t *testing.T) *commonTopo {
+	t.Helper()
+	return newCommonTopo(t, "", false, true)
+}
 
 func NewCommonTopo(t *testing.T) *commonTopo {
 	t.Helper()
+	return newCommonTopo(t, "dc2", false, true)
+}
 
-	ct := commonTopo{}
+func newCommonTopo(t *testing.T, agentlessDC string, includeDC3 bool, peerThroughMGW bool) *commonTopo {
+	t.Helper()
+
+	ct := commonTopo{
+		agentlessDC:    agentlessDC,
+		includeDC3:     includeDC3,
+		peerThroughMGW: peerThroughMGW,
+	}
 
 	const nServers = 3
 
 	// Make 3-server clusters in dc1 and dc2
 	// For simplicity, the Name and Datacenter of the clusters are the same.
 	// dc1 and dc2 should be symmetric.
-	dc1 := clusterWithJustServers("dc1", nServers)
+	dc1 := ct.clusterWithJustServers("dc1", nServers)
 	ct.DC1 = dc1
-	dc2 := clusterWithJustServers("dc2", nServers)
+	dc2 := ct.clusterWithJustServers("dc2", nServers)
 	ct.DC2 = dc2
-	// dc3 is a failover cluster for both dc1 and dc2
-	dc3 := clusterWithJustServers("dc3", 1)
-	// dc3 is only used for certain failover scenarios and does not need tenancies
-	dc3.Partitions = []*topology.Partition{{Name: "default"}}
-	ct.DC3 = dc3
+	clusters := []*topology.Cluster{dc1, dc2}
+
+	var dc3 *topology.Cluster
+
+	if ct.includeDC3 {
+		// dc3 is a failover cluster for both dc1 and dc2
+		dc3 = ct.clusterWithJustServers("dc3", 1)
+		// dc3 is only used for certain failover scenarios and does not need tenancies
+		dc3.Partitions = []*topology.Partition{{Name: "default"}}
+		ct.DC3 = dc3
+		// dc3 is only used for certain failover scenarios and does not need tenancies
+		dc3.Partitions = []*topology.Partition{{Name: "default"}}
+
+		clusters = append(clusters, dc3)
+	}
 
 	injectTenancies(dc1)
 	injectTenancies(dc2)
-	// dc3 is only used for certain failover scenarios and does not need tenancies
-	dc3.Partitions = []*topology.Partition{{Name: "default"}}
+	// dc3 doesn't get tenancies
 
 	ct.services = map[string]map[topology.ServiceID]struct{}{}
-	for _, dc := range []*topology.Cluster{dc1, dc2, dc3} {
+	for _, dc := range clusters {
 		ct.services[dc.Datacenter] = map[topology.ServiceID]struct{}{}
 	}
 
 	peerings := addPeerings(dc1, dc2)
-	peerings = append(peerings, addPeerings(dc1, dc3)...)
-	peerings = append(peerings, addPeerings(dc2, dc3)...)
+	if ct.includeDC3 {
+		peerings = append(peerings, addPeerings(dc1, dc3)...)
+		peerings = append(peerings, addPeerings(dc2, dc3)...)
+	}
 
-	addMeshGateways(dc1)
-	addMeshGateways(dc2)
-	addMeshGateways(dc3)
+	ct.addMeshGateways(dc1)
+	ct.addMeshGateways(dc2)
+	if ct.includeDC3 {
+		ct.addMeshGateways(dc3)
+	}
 
-	setupGlobals(dc1)
-	setupGlobals(dc2)
-	setupGlobals(dc3)
+	ct.setupGlobals(dc1)
+	ct.setupGlobals(dc2)
+	if ct.includeDC3 {
+		ct.setupGlobals(dc3)
+	}
+
+	networks := []*topology.Network{
+		{Name: "wan", Type: "wan"},
+		{Name: dc1.Datacenter}, // "dc1" LAN
+		{Name: dc2.Datacenter}, // "dc2" LAN
+	}
+	if ct.includeDC3 {
+		networks = append(networks, &topology.Network{Name: dc3.Datacenter})
+	}
 
 	// Build final configuration
 	ct.Cfg = &topology.Config{
-		Images: utils.TargetImages(),
-		Networks: []*topology.Network{
-			{Name: dc1.Datacenter}, // "dc1" LAN
-			{Name: dc2.Datacenter}, // "dc2" LAN
-			{Name: dc3.Datacenter}, // "dc3" LAN
-			{Name: "wan", Type: "wan"},
-		},
-		Clusters: []*topology.Cluster{
-			dc1,
-			dc2,
-			dc3,
-		},
+		Images:   utils.TargetImages(),
+		Networks: networks,
+		Clusters: clusters,
 		Peerings: peerings,
 	}
 	return &ct
@@ -229,7 +265,7 @@ func (ct *commonTopo) AddServiceNode(clu *topology.Cluster, svc serviceExt) *top
 	nodeKind := topology.NodeKindClient
 	// TODO: bug in deployer somewhere; it should guard against a KindDataplane node with
 	// DisableServiceMesh services on it; dataplane is only for service-mesh
-	if !svc.DisableServiceMesh && clu.Datacenter == agentlessDC {
+	if !svc.DisableServiceMesh && clu.Datacenter == ct.agentlessDC {
 		nodeKind = topology.NodeKindDataplane
 	}
 
@@ -355,7 +391,7 @@ func EnableNode(t *testing.T, cfg *topology.Config, clusterName string, nid topo
 	return cfg
 }
 
-func setupGlobals(clu *topology.Cluster) {
+func (ct *commonTopo) setupGlobals(clu *topology.Cluster) {
 	for _, part := range clu.Partitions {
 		clu.InitialConfigEntries = append(clu.InitialConfigEntries,
 			&api.ProxyConfigEntry{
@@ -369,20 +405,24 @@ func setupGlobals(clu *topology.Cluster) {
 					Mode: api.MeshGatewayModeLocal,
 				},
 			},
-			&api.MeshConfigEntry{
-				Peering: &api.PeeringMeshConfig{
-					PeerThroughMeshGateways: true,
-				},
-			},
 		)
+		if ct.peerThroughMGW {
+			clu.InitialConfigEntries = append(clu.InitialConfigEntries,
+				&api.MeshConfigEntry{
+					Peering: &api.PeeringMeshConfig{
+						PeerThroughMeshGateways: true,
+					},
+				},
+			)
+		}
 	}
 }
 
 // addMeshGateways adds a mesh gateway for every partition in the cluster.
 // Assumes that the LAN network name is equal to datacenter name.
-func addMeshGateways(c *topology.Cluster) {
+func (ct *commonTopo) addMeshGateways(c *topology.Cluster) {
 	nodeKind := topology.NodeKindClient
-	if c.Datacenter == agentlessDC {
+	if c.Datacenter == ct.agentlessDC {
 		nodeKind = topology.NodeKindDataplane
 	}
 	for _, p := range c.Partitions {
@@ -397,7 +437,11 @@ func addMeshGateways(c *topology.Cluster) {
 	}
 }
 
-func clusterWithJustServers(name string, numServers int) *topology.Cluster {
+func (ct *commonTopo) clusterWithJustServers(name string, numServers int) *topology.Cluster {
+	nets := []string{name}
+	if !ct.peerThroughMGW {
+		nets = append(nets, "wan")
+	}
 	return &topology.Cluster{
 		Enterprise: utils.IsEnterprise(),
 		Name:       name,
@@ -405,7 +449,7 @@ func clusterWithJustServers(name string, numServers int) *topology.Cluster {
 		Nodes: newTopologyServerSet(
 			name+"-server",
 			numServers,
-			[]string{name},
+			nets,
 			nil,
 		),
 	}
