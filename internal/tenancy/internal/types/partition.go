@@ -5,7 +5,7 @@ package types
 import (
 	"github.com/hashicorp/consul/internal/resource"
 	"github.com/hashicorp/consul/proto-public/pbresource"
-	pbtenancy "github.com/hashicorp/consul/proto-public/pbtenancy/v1alpha1"
+	pbtenancy "github.com/hashicorp/consul/proto-public/pbtenancy/v2beta1"
 )
 
 const (
@@ -13,18 +13,18 @@ const (
 )
 
 var (
-	PartitionV1Alpha1Type = &pbresource.Type{
+	PartitionV2Beta1Type = &pbresource.Type{
 		Group:        GroupName,
-		GroupVersion: VersionV1Alpha1,
+		GroupVersion: VersionV2Beta1,
 		Kind:         PartitionKind,
 	}
 
-	PartitionType = PartitionV1Alpha1Type
+	PartitionType = PartitionV2Beta1Type
 )
 
 func RegisterPartition(r resource.Registry) {
 	r.Register(resource.Registration{
-		Type:  PartitionV1Alpha1Type,
+		Type:  PartitionType,
 		Proto: &pbtenancy.Partition{},
 		Scope: resource.ScopeCluster,
 		// Mutate:   TODO

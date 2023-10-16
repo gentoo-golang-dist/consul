@@ -1,6 +1,6 @@
 syntax = "proto3";
 
-package hashicorp.consul.tenancy.v1alpha1;
+package hashicorp.consul.tenancy.v2beta1;
 
 // The name of the partition is in the outer Resource.ID.Name.
 // It must be unique within a cluster and must be a DNS hostname.
