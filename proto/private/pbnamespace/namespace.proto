@@ -1,0 +1,260 @@
+//go:build consulent
+
+syntax = "proto3";
+
+package hashicorp.consul.internal.namespace;
+
+import "google/protobuf/timestamp.proto";
+import "private/pbacl/acl.proto";
+import "private/pbcommon/common.proto";
+
+// TODO (grpc) grpc isn't ready yet for our general usage. Once it is we can enable this service
+// service Namespaces {
+//    rpc Write(NamespaceWriteRequest) returns (Namespace);
+//    rpc Delete(NamespaceDeleteRequest) returns (google.protobuf.Empty);
+//    rpc Read(NamespaceReadRequest) returns (NamespaceResponse);
+//    rpc List(NamespaceListRequest) returns (NamespacesResponse);
+//    rpc UpdateDeletionProgress(NamespaceDeletionStatusUpdate) returns (google.protobuf.Empty);
+// }
+
+// NamespaceWriteRequest is the RPC request structure to be passed to the
+// Write method. It is used to both create or update a Namespace.
+//
+// @consul-rpc-glue: WriteRequest,TargetDatacenter
+message NamespaceWriteRequest {
+  // Namespace definition
+  Namespace Namespace = 1;
+
+  // TargetDatacenter represents the datacenter where the RPC should
+  // be performed. It should always be set to the Primary Datacenter.
+  common.TargetDatacenter TargetDatacenter = 2;
+
+  // WriteRequest is basically a container for the Token which
+  // we implemented some interfaces on to enable RPC routing.
+  common.WriteRequest WriteRequest = 3;
+}
+
+// NamespaceReadRequest is the RPC request struct to be passed to the
+// Read method.
+//
+// @consul-rpc-glue: QueryOptions,TargetDatacenter
+message NamespaceReadRequest {
+  // Name of the Namespace to read
+  string Name = 1;
+
+  // TargetDatacenter represents the datacenter where the RPC should
+  // be performed. Read requests unlike write requests can be
+  // serviced by any datacenter.
+  common.TargetDatacenter TargetDatacenter = 2;
+
+  // QueryOptions is a container for common options to "read" RPC
+  // requests.
+  common.QueryOptions QueryOptions = 3;
+
+  // Partition which contains the Namespace.
+  string Partition = 4;
+}
+
+// NamespaceDeleteRequest is the RPC request struct to be passed to the
+// Delete method.
+//
+// @consul-rpc-glue: WriteRequest,TargetDatacenter
+message NamespaceDeleteRequest {
+  // Name of the Namespace to delete
+  string Name = 1;
+
+  // TargetDatacenter represents the datacenter where the RPC should
+  // be performed. It should always be set to the Primary Datacenter.
+  common.TargetDatacenter TargetDatacenter = 2;
+
+  // WriteRequest is basically a container for the Token which
+  // we implemented some interfaces on to enable RPC routing.
+  common.WriteRequest WriteRequest = 3;
+
+  // Partition which contains the Namespace.
+  string Partition = 4;
+}
+
+// NamespaceListRequest is the RPC request struct to be passed to the
+// List method.
+//
+// @consul-rpc-glue: QueryOptions,TargetDatacenter
+message NamespaceListRequest {
+  common.TargetDatacenter TargetDatacenter = 1;
+  common.QueryOptions QueryOptions = 2;
+
+  // Partition which contains the Namespace.
+  string Partition = 3;
+}
+
+// NamespaceResponse is the type to return from the Read RPC. It
+// carries the Namespace definition as well as metadata about
+// how the query was serviced.
+//
+// @consul-rpc-glue: QueryMeta
+message NamespaceResponse {
+  // Namespace is the defintion of the Namespace.
+  Namespace Namespace = 1;
+
+  // QueryMeta is a container for information about how the query
+  // was serviced including the a Raft index, staleness etc.
+  common.QueryMeta QueryMeta = 2;
+}
+
+// NamespacesResponse is the multi-namespace form of NamespaceResponse.
+// It is meant to be used as the return for the List method.
+//
+// @consul-rpc-glue: QueryMeta
+message NamespacesResponse {
+  // Namespaces is a list of Namespace definitions.
+  repeated Namespace Namespaces = 1;
+
+  // QueryMeta is a container for information about how the query
+  // was serviced including the a Raft index, staleness etc.
+  common.QueryMeta QueryMeta = 2;
+}
+
+// @consul-rpc-glue: WriteRequest,TargetDatacenter
+message NamespaceDeletionStatusUpdate {
+  // Name is the namespace name this update is for
+  string Name = 1;
+
+  // UpdatedDatacenter is the datacenter name that this update is for.
+  string UpdatedDatacenter = 2;
+
+  // Status is the deletion status for this datacenter
+  NamespaceDatacenterDeletionStatus Status = 3;
+
+  // TargetDatacenter represents the datacenter where the RPC should
+  // be performed. It should always be set to the Primary Datacenter.
+  common.TargetDatacenter TargetDatacenter = 4;
+
+  // WriteRequest is basically a container for the Token which
+  // we implemented some interfaces on to enable RPC routing.
+  common.WriteRequest WriteRequest = 5;
+
+  // Partition which contains the Namespace.
+  string Partition = 6;
+}
+
+// NamespaceRaftWriteRequest is intended for internal use for sending
+// multiple write requests through Raft.
+message NamespaceRaftWriteRequest {
+  // Namespaces is the list of Namespace definitions to write.
+  repeated Namespace Namespaces = 1;
+
+  // AllowMissingACLIDs controls whether the ACL policy and role
+  // ids must be valid when inserting into the FSM. This should be
+  // set to false only when a secondary datacenter is replicating
+  // the namespaces as we cannot guarantee that the ACL
+  // policies and roles have already been replicated before
+  // the Namespace was.
+  bool AllowMissingACLIDs = 2;
+}
+
+// NamespaceRaftDeleteRequest is intended for internal use for sending
+// multiple deletion requests through Raft.
+//
+// Care must be taken to ensure that these requests are made only after
+// all associated data has been removed. The normal RPC Delete method
+// will not perform an actual deletion but instead mark for deletion
+// and defer actual deletion until the leader has cleaned up the remaining
+// data.
+message NamespaceRaftDeleteRequest {
+  // Names is a list of Namespace names that should be deleted.
+  repeated string Names = 1;
+  // Partition which contains the Namespaces.
+  string Partition = 2;
+}
+
+message NamespaceRaftDeletionStatusUpdate {
+  // Name is the namespace name this update is for
+  string Name = 1;
+
+  // Partition which contains the Namespace.
+  string Partition = 4;
+
+  // UpdatedDatacenter is the datacenter name that this update is for.
+  string UpdatedDatacenter = 2;
+
+  // Status is the deletion status for this datacenter
+  NamespaceDatacenterDeletionStatus Status = 3;
+}
+
+// Namespace is the definition of a Namespace
+message Namespace {
+  // Name is the name of the Namespace. It must be unique and
+  // must be a DNS hostname. There are also other reserved names
+  // that may not be used.
+  string Name = 1;
+
+  // Description is where the user puts any information they want
+  // about the namespace. It is not used internally.
+  string Description = 2;
+
+  // ACLs is the configuration of ACLs for this namespace. It has its
+  // own struct so that we can add more to it in the future.
+  // This is nullable so that we can omit if empty when encoding in JSON
+  NamespaceACLConfig ACLs = 3;
+
+  // Meta is a mapping of some string value to any other string value
+  map<string, string> Meta = 4;
+
+  // DeletedAt is the time when the Namespace was marked for deletion
+  // This is nullable so that we can omit if empty when encoding in JSON
+  google.protobuf.Timestamp DeletedAt = 5;
+
+  // Partition which contains the Namespace.
+  string Partition = 8;
+
+  // CreateIndex is the Raft index at which the Namespace was created
+  // @gotags: bexpr:"-"
+  uint64 CreateIndex = 6;
+
+  // ModifyIndex is the latest Raft index at which the Namespace was modified.
+  // @gotags: bexpr:"-"
+  uint64 ModifyIndex = 7;
+}
+
+message NamespaceDeletionStatus {
+  // Name is the name of the Namespace being deleted.
+  string Name = 1;
+
+  // DeletedAt is the time when the Namespace was marked for deletion
+  // This is nullable so that we can omit if empty when encoding in JSON
+  google.protobuf.Timestamp DeletedAt = 2;
+
+  // Statuses is a map of datacenter name to deletion status for that
+  // datacenter.
+  map<string, NamespaceDatacenterDeletionStatus> Statuses = 3;
+
+  // Partition which contains the Namespace.
+  string Partition = 6;
+
+  // CreateIndex is the Raft index at which the Namespace was created
+  // @gotags: bexpr:"-"
+  uint64 CreateIndex = 4;
+
+  // ModifyIndex is the latest Raft index at which the Namespace was modified.
+  // @gotags: bexpr:"-"
+  uint64 ModifyIndex = 5;
+}
+
+message NamespaceDatacenterDeletionStatus {
+  // Complete indicates where the deletion is finished
+  bool Complete = 1;
+
+  // NOTE: This is its own message to leave the possibility open of
+  // reporting deletion progress not just total completion.
+}
+
+// NamespaceACLConfig is the Namespace specific ACL configuration container
+message NamespaceACLConfig {
+  // PolicyDefaults is the list of policies that should be used for the parent authorizer
+  // of all tokens in the associated namespace.
+  repeated acl.ACLLink PolicyDefaults = 1;
+
+  // RoleDefaults is the list of roles that should be used for the parent authorizer
+  // of all tokens in the associated namespace.
+  repeated acl.ACLLink RoleDefaults = 2;
+}

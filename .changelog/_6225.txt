@@ -1,0 +1,3 @@
+```release-note:bug
+connect: **(Enterprise only)** Fix bug where intentions referencing sameness groups would not always apply to members properly.
+```
