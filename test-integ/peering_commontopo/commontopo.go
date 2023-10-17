@@ -452,11 +452,13 @@ func (ct *commonTopo) addMeshGateways(c *topology.Cluster) {
 				Partition: cp.Name,
 			})
 		}
-		ct.ExportService(c, p.Name, api.ExportedService{
-			Name:      sid.Name,
-			Namespace: sid.Namespace,
-			Consumers: consumers,
-		})
+		if len(consumers) > 0 {
+			ct.ExportService(c, p.Name, api.ExportedService{
+				Name:      sid.Name,
+				Namespace: sid.Namespace,
+				Consumers: consumers,
+			})
+		}
 	}
 }
 
