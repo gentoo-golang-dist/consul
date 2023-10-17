@@ -34,10 +34,11 @@ func matchIsDefaultMatch(match structs.HTTPMatch) bool {
 	}
 	return match.DeepEqual(defaultMatch)
 }
+
 func (p perRouteFilterBuilder) matchBelongsToRoute(match structs.HTTPMatch) bool {
 	for _, rule := range p.route.Rules {
 		if len(rule.Matches) == 0 {
-			//if there are no matches on this rule, check default match
+			// if there are no matches on this rule, check default match
 			if matchIsDefaultMatch(match) {
 				return true
 			}
@@ -60,13 +61,14 @@ func (p perRouteFilterBuilder) buildTypedPerFilterConfig(match *envoy_route_v3.R
 
 	ruleMatch := makeRouteMatchFromEnvoyMatch(match)
 
-	//theres a chance that the discovery chain can pass a match that doesn't belong to the route on the perRouteFilterBuilder
+	// theres a chance that the discovery chain can pass a match that doesn't belong to the route on the perRouteFilterBuilder
 	if !p.matchBelongsToRoute(ruleMatch) {
 		return nil, nil
 	}
 
 	for _, rule := range p.route.Rules {
 		rule := rule
+
 		switch routeAction.Route.GetClusterSpecifier().(type) {
 		case *envoy_route_v3.RouteAction_Cluster:
 			var svc structs.HTTPService
@@ -83,23 +85,18 @@ func (p perRouteFilterBuilder) buildTypedPerFilterConfig(match *envoy_route_v3.R
 				continue
 			}
 
-			consulMatch := structs.HTTPMatch{}
 			for _, m := range rule.Matches {
 				if m.DeepEqual(ruleMatch) {
-					consulMatch = m
-					break
+					return p.buildSingleBackendConfig(m, routeAction, rule, svc)
 				}
 			}
-			return p.buildSingleBackendConfig(consulMatch, routeAction, rule, svc)
+
 		case *envoy_route_v3.RouteAction_WeightedClusters:
-			consulMatch := structs.HTTPMatch{}
 			for _, m := range rule.Matches {
 				if m.DeepEqual(ruleMatch) {
-					consulMatch = m
-					break
+					return p.buildMultipleBackendConfig(m, routeAction, rule)
 				}
 			}
-			return p.buildMultipleBackendConfig(consulMatch, routeAction, rule)
 
 		}
 	}
@@ -110,7 +107,6 @@ func (p perRouteFilterBuilder) buildMultipleBackendConfig(m structs.HTTPMatch, r
 	clusterMap := make(map[string]*envoy_route_v3.WeightedCluster_ClusterWeight)
 	for _, cluster := range routeAction.Route.GetWeightedClusters().Clusters {
 		// this takes a cluster name in the form of SERVICENAME.NAMESPACE.DATACENTER.MORE.CONSUL.SPECIFIC.STUFF and takes the first two
-		// parts (service name and namespace) and uses that as the key for the cluster map
 		name := nameAndNamespaceFromClusterName(cluster.Name)
 		clusterMap[name] = cluster
 	}
@@ -139,7 +135,7 @@ func (p perRouteFilterBuilder) buildSingleBackendConfig(m structs.HTTPMatch, rou
 	filter := make(map[string]*anypb.Any)
 	ruleJWTFilter := rule.Filters.JWT
 
-	if ruleJWTFilter == nil {
+	if ruleJWTFilter == nil && service.Filters.JWT == nil {
 		return nil, nil
 	}
 
@@ -149,7 +145,6 @@ func (p perRouteFilterBuilder) buildSingleBackendConfig(m structs.HTTPMatch, rou
 	}
 
 	jwtFilter, err := p.makeJWTPerRouteConfigs(m, serviceName)
-
 	if err != nil {
 		return nil, err
 	}
@@ -158,9 +153,13 @@ func (p perRouteFilterBuilder) buildSingleBackendConfig(m structs.HTTPMatch, rou
 		filter[jwtEnvoyFilter] = jwtFilter
 	}
 
-	routeProviders := rule.Filters.JWT.Providers
+	var routeProviders []*structs.APIGatewayJWTProvider
+	if rule.Filters.JWT != nil {
+		routeProviders = rule.Filters.JWT.Providers
+	}
+
 	if service.Filters.JWT != nil {
-		routeProviders = flattenProviders(service.Filters.JWT.Providers, rule.Filters.JWT.Providers)
+		routeProviders = flattenProviders(service.Filters.JWT.Providers, routeProviders)
 	}
 
 	rbacFilter, err := p.makeRBACPerRouteHTTPFilter(m, routeProviders, keyForRoute(*p.listener, p.route, m, service.Name))
