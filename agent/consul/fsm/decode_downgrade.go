@@ -134,6 +134,7 @@ func decodeKVS(buf []byte, req *structs.KVSRequest) error {
 		return ErrDroppingTenantedReq
 	}
 
+	newReq.KVSRequest.DirEnt = *newReq.DirEnt.DirEntry    
 	*req = *newReq.KVSRequest
 	return nil
 }
