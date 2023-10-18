@@ -1309,11 +1309,11 @@ func TestDecodeConfigEntry_Enterprise(t *testing.T) {
 					"foo" = "bar"
 					"gir" = "zim"
 				}
-				readrate = 500.0
-				writerate = 500.0
+				read_rate = 500.0
+				write_rate = 500.0
 				ACL {
-					readrate = 50.0
-					writerate = 10.0
+					read_rate = 50.0
+					write_rate = 10.0
 				}
 			`,
 			camel: `
