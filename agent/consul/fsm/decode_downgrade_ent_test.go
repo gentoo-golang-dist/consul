@@ -1807,7 +1807,6 @@ func Test_decodeConfigEntryOperationFilterServiceIntentions(t *testing.T) {
 					{
 						Name:          "bar",
 						Action:        structs.IntentionActionAllow,
-						SamenessGroup: sameness,
 					},
 				},
 			}
