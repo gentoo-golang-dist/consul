@@ -67,7 +67,10 @@
           ],
           "priority": 2
         }
-      ]
+      ],
+      "policy": {
+        "overprovisioningFactor": 100000
+      }
     },
     {
       "@type": "type.googleapis.com/envoy.config.endpoint.v3.ClusterLoadAssignment",
