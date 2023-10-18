@@ -166,6 +166,7 @@ func decodeSession(buf []byte, req *structs.SessionRequest) error {
 		}
 	}
 
+	newReq.SessionRequest.Session = *newReq.Session.Session
 	*req = *newReq.SessionRequest
 	return nil
 }
