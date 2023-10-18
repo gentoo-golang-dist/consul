@@ -193,6 +193,8 @@ func decodePreparedQuery(buf []byte, req *structs.PreparedQueryRequest) error {
 		return ErrDroppingTenantedReq
 	}
 
+	newReq.Query.PreparedQuery.Service = newReq.Query.Service.ServiceQuery
+	newReq.PreparedQueryRequest.Query = newReq.Query.PreparedQuery
 	*req = *newReq.PreparedQueryRequest
 	return nil
 }
