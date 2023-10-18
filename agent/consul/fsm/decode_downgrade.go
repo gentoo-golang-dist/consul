@@ -160,9 +160,11 @@ func decodeSession(buf []byte, req *structs.SessionRequest) error {
 		return ErrDroppingTenantedReq
 
 	}
-	for _, sessionServiceCheck := range newReq.Session.ServiceChecks {
+	serviceChecks := newReq.Session.ServiceChecks
+	newReq.Session.ServiceChecks = nil
+	for _, sessionServiceCheck := range serviceChecks {
 		if !IsEnterpriseData(sessionServiceCheck.Namespace, "") {
-			newReq.SessionRequest.Session.ServiceChecks = append(newReq.SessionRequest.Session.ServiceChecks, sessionServiceCheck)
+			newReq.Session.ServiceChecks = append(newReq.Session.ServiceChecks, sessionServiceCheck)
 		}
 	}
 
