@@ -195,7 +195,7 @@ func (c *FSM) Apply(log *raft.Log) interface{} {
 		c.logger.Warn("ignoring unknown message type, upgrade to newer version", "type", msgType)
 		return nil
 	}
-	if structs.OSSDowngrade && msgType >= 64 {
+	if structs.CEDowngrade && msgType >= 64 {
 		c.logger.Warn("ignoring enterprise message, for downgrading to oss", "type", msgType)
 		return nil
 	}
@@ -267,7 +267,7 @@ func (c *FSM) Restore(old io.ReadCloser) error {
 				return err
 			}
 		default:
-			if structs.OSSDowngrade && msg >= 64 {
+			if structs.CEDowngrade && msg >= 64 {
 				c.logger.Warn("ignoring enterprise message , for downgrading to oss", "type", msg)
 				return nil
 			} else if msg >= 64 {

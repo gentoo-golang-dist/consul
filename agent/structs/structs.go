@@ -228,8 +228,8 @@ const (
 
 var allowedConsulMetaKeysForMeshGateway = map[string]struct{}{MetaWANFederationKey: {}}
 
-// OSSDowngrade indicates if we are in downgrading from ent to oss
-var OSSDowngrade = os.Getenv("CONSUL_ENTERPRISE_DOWNGRADE_TO_OSS") == "true"
+// CEDowngrade indicates if we are in downgrading from ent to ce
+var CEDowngrade = os.Getenv("CONSUL_ENTERPRISE_DOWNGRADE_TO_CE") == "true"
 
 var (
 	NodeMaintCheckID = NewCheckID(NodeMaint, nil)

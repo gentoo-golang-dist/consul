@@ -134,7 +134,7 @@ func decodeKVS(buf []byte, req *structs.KVSRequest) error {
 		return ErrDroppingTenantedReq
 	}
 
-	newReq.KVSRequest.DirEnt = *newReq.DirEnt.DirEntry    
+	newReq.KVSRequest.DirEnt = *newReq.DirEnt.DirEntry
 	*req = *newReq.KVSRequest
 	return nil
 }
@@ -194,7 +194,7 @@ func decodePreparedQuery(buf []byte, req *structs.PreparedQueryRequest) error {
 		return ErrDroppingTenantedReq
 	}
 
-	newReq.Query.PreparedQuery.Service = newReq.Query.Service.ServiceQuery
+	newReq.Query.PreparedQuery.Service = *newReq.Query.Service.ServiceQuery
 	newReq.PreparedQueryRequest.Query = newReq.Query.PreparedQuery
 	*req = *newReq.PreparedQueryRequest
 	return nil
