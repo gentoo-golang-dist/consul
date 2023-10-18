@@ -14,6 +14,10 @@ on:
         required: false
         type: string
         default: ""
+      go-experiment:
+        required: false
+        type: string
+        default: ""
       uploaded-binary-name:
         required: false
         type: string
@@ -53,6 +57,7 @@ env:
   GOTAGS: ${{ inputs.go-tags}}
   GOPRIVATE: github.com/hashicorp # Required for enterprise deps
   DATADOG_API_KEY: ${{secrets.datadog-api-key}}
+  GOEXPERIMENT: ${{ inputs.go-experiment }}
   
 jobs:
   set-test-package-matrix:
