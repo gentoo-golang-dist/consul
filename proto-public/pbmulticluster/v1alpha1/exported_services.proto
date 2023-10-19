@@ -1,0 +1,16 @@
+// Copyright (c) HashiCorp, Inc.
+// SPDX-License-Identifier: BUSL-1.1
+
+syntax = "proto3";
+
+package hashicorp.consul.multicluster.v1alpha1;
+
+import "pbmulticluster/v1alpha1/exported_services_consumer.proto";
+import "pbresource/annotations.proto";
+
+message ExportedServices {
+  option (hashicorp.consul.resource.spec) = {scope: SCOPE_NAMESPACE};
+
+  repeated string services = 1;
+  repeated ExportedServicesConsumer consumers = 2;
+}
