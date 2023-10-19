@@ -10,17 +10,17 @@ import (
 	"github.com/hashicorp/consul/proto-public/pbresource"
 )
 
-func ValidateExportedServicesEnterprise(res *pbresource.Resource, exportedService *multiclusterv1alpha1.ExportedServices) error {
+func ValidateExportedServicesEnterprise(exportedService *multiclusterv1alpha1.ExportedServices) error {
 	// no op for ENT
 	return nil
 }
 
-func ValidateNamespaceExportedServicesEnterprise(res *pbresource.Resource, exportedService *multiclusterv1alpha1.NamespaceExportedServices) error {
+func ValidateNamespaceExportedServicesEnterprise(exportedService *multiclusterv1alpha1.NamespaceExportedServices) error {
 	// no op for ENT
 	return nil
 }
 
-func ValidateComputedExportedServicesEnterprise(res *pbresource.Resource, exportedService *multiclusterv1alpha1.ComputedExportedService) error {
+func ValidateComputedExportedServicesEnterprise(exportedService *multiclusterv1alpha1.ComputedExportedService) error {
 	// no op for ENT
 	return nil
 }
