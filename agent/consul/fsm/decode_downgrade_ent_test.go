@@ -808,14 +808,14 @@ func Test_decodeACLRoleBatchSet(t *testing.T) {
 				},
 			},
 			{
-				ID:   "70980",
-				Name: "role2",
+				ID:   "80980",
+				Name: "role3",
 				Policies: []structs.ACLRolePolicyLink{
 					{
-						ID: "979870",
+						ID: "479870",
 					},
 					{
-						ID: "u798080",
+						ID: "v798080",
 					},
 				},
 				EnterpriseMeta: acl.EnterpriseMeta{
