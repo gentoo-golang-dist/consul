@@ -3480,6 +3480,89 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "ServiceWriteAnyAllowed", check: checkAllowServiceWriteAny, entCtx: &AuthorizerContext{Namespace: "*", Partition: "*"}},
 			},
 		},
+		"Service Read Prefix": {
+			policy: &Policy{
+				EnterprisePolicyRules: EnterprisePolicyRules{
+					PartitionPrefixes: []*PartitionRule{
+						{
+							Partition: "foo",
+							NamespacePrefixes: []*NamespaceRule{
+								{
+									Namespace: "bar",
+									PolicyRules: PolicyRules{
+										ServicePrefixes: []*ServiceRule{
+											{
+												Name:   "api1",
+												Policy: PolicyRead,
+											},
+										},
+									},
+								},
+							},
+							Namespaces: []*NamespaceRule{
+								{
+									Namespace: "other-bar",
+									PolicyRules: PolicyRules{
+										ServicePrefixes: []*ServiceRule{
+											{
+												Name:   "api3",
+												Policy: PolicyRead,
+											},
+										},
+									},
+								},
+							},
+						},
+						{
+							Partition: "",
+							NamespacePrefixes: []*NamespaceRule{
+								{
+									Namespace: "",
+									PolicyRules: PolicyRules{
+										ServicePrefixes: []*ServiceRule{
+											{
+												Name:   "api2",
+												Policy: PolicyRead,
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+					Partitions: []*PartitionRule{
+						{
+							Partition: "other-foo",
+							NamespacePrefixes: []*NamespaceRule{
+								{
+									Namespace: "",
+									PolicyRules: PolicyRules{
+										ServicePrefixes: []*ServiceRule{
+											{
+												Name:   "api4",
+												Policy: PolicyRead,
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			checks: []aclCheck{
+				{name: "ServiceReadPrefixAllowed", prefix: "api1-", check: checkAllowServiceReadPrefix, entCtx: &AuthorizerContext{Namespace: "bar1", Partition: "foo1"}},
+				{name: "ServiceReadPrefixAllowed", prefix: "api3-", check: checkAllowServiceReadPrefix, entCtx: &AuthorizerContext{Namespace: "other-bar", Partition: "foo1"}},
+				{name: "ServiceReadPrefixAllowed", prefix: "api4-", check: checkAllowServiceReadPrefix, entCtx: &AuthorizerContext{Namespace: "*", Partition: "other-foo"}},
+				{name: "ServiceReadPrefixDefault", prefix: "api1-", check: checkDefaultServiceReadPrefix, entCtx: &AuthorizerContext{Namespace: "other-bar", Partition: "foo1"}},
+				{name: "ServiceReadPrefixDefault", prefix: "api", check: checkDefaultServiceReadPrefix, entCtx: &AuthorizerContext{Namespace: "bar1", Partition: "foo1"}},
+				{name: "ServiceReadPrefixDefault", prefix: "api1", check: checkDefaultServiceReadPrefix, entCtx: &AuthorizerContext{Namespace: "foo", Partition: "foo1"}},
+				{name: "ServiceReadPrefixDefault", prefix: "api1", check: checkDefaultServiceReadPrefix, entCtx: &AuthorizerContext{Namespace: "bar1", Partition: "bar"}},
+				{name: "ServiceReadPrefixDefault", prefix: "api1", check: checkDefaultServiceReadPrefix, entCtx: &AuthorizerContext{Namespace: "*", Partition: "other-foo"}},
+				{name: "ServiceReadPrefixDefault", prefix: "api3", check: checkDefaultServiceReadPrefix, entCtx: &AuthorizerContext{Namespace: "*", Partition: "other-foo"}},
+				{name: "ServiceReadPrefixAny", prefix: "api2-", check: checkAllowServiceReadPrefix, entCtx: &AuthorizerContext{Namespace: "*", Partition: "*"}},
+			},
+		},
 		"exported services": {
 			policy: &Policy{
 				PolicyRules: PolicyRules{},
