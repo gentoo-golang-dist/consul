@@ -10,23 +10,6 @@ import (
 	multiclusterv1alpha1 "github.com/hashicorp/consul/proto-public/pbmulticluster/v1alpha1"
 )
 
-func validComputedExportedServicesWithPeer() *multiclusterv1alpha1.ComputedExportedServices {
-	consumers := []*multiclusterv1alpha1.ComputedExportedService{
-		{
-			Consumers: []*multiclusterv1alpha1.ComputedExportedServicesConsumer{
-				{
-					ConsumerTenancy: &multiclusterv1alpha1.ComputedExportedServicesConsumer_Peer{
-						Peer: "peer",
-					},
-				},
-			},
-		},
-	}
-	return &multiclusterv1alpha1.ComputedExportedServices{
-		Consumers: consumers,
-	}
-}
-
 func validComputedExportedServicesWithPartition() *multiclusterv1alpha1.ComputedExportedServices {
 	consumers := []*multiclusterv1alpha1.ComputedExportedService{
 		{
