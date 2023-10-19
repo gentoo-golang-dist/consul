@@ -1,4 +1,1 @@
-{
-  "@type": "type.googleapis.com/envoy.extensions.filters.http.jwt_authn.v3.PerRouteConfig",
-  "requirementName": "l1.route.bender"
-}
+{}

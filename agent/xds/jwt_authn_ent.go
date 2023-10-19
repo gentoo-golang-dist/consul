@@ -27,7 +27,13 @@ type GatewayAuthFilterBuilder struct {
 }
 
 func (g *GatewayAuthFilterBuilder) makeGatewayAuthFilters() ([]*envoy_http_v3.HttpFilter, error) {
-	providersToFlatten := make([][]*structs.APIGatewayJWTProvider, 3) // 3 is the number of sections
+	// 3 is the number of sections in the JWT config hierarchy:
+	// - Override on the listener
+	// - Route config
+	// - Default on the listener
+	// we use a slice rather than a fixed length array so we can utilize the `flattenJWTProviders` function to flatten
+	// provider information from the service level jwt config on a route rule with the rule level jwt config
+	providersToFlatten := make([][]*structs.APIGatewayJWTProvider, 3)
 
 	if g.listener.Override != nil && g.listener.Override.JWT != nil && g.listener.Override.JWT.Providers != nil {
 		providersToFlatten[0] = g.listener.Override.JWT.Providers
@@ -97,10 +103,11 @@ func (g *GatewayAuthFilterBuilder) buildRequirementMap(providers [][]*structs.AP
 	ruleMap := make(map[string]*envoy_http_jwt_authn_v3.JwtRequirement)
 	for _, route := range g.routes {
 		for _, rule := range route.Rules {
-			if rule.Filters.JWT == nil || rule.Filters.JWT.Providers == nil || len(rule.Filters.JWT.Providers) == 0 {
-				continue
+			if rule.Filters.JWT != nil && rule.Filters.JWT.Providers != nil {
+				// we can use `[1]` here without fear of panic because the `providers` slice is always initialized with a length of 3
+				// in the `makeGatewayJWTAuthFilters` function
+				providers[1] = rule.Filters.JWT.Providers
 			}
-			providers[1] = rule.Filters.JWT.Providers
 
 			flatProviders := flattenProviders(providers...)
 			if len(rule.Matches) == 0 {
@@ -137,21 +144,32 @@ func (g *GatewayAuthFilterBuilder) buildRequirementForMatch(
 		return err
 	}
 
-	if routeFilter == nil {
-		return nil
+	if routeFilter != nil {
+		ruleMap[keyForRoute(g.listener, route, match, "")] = andJWTRequirements(routeFilter)
 	}
 
-	ruleMap[keyForRoute(g.listener, route, match, "")] = andJWTRequirements(routeFilter)
-
+	// we can use `[1]` here without fear of panic because the `providers` slice is always initialized with a length of 3
+	// in the `makeGatewayJWTAuthFilters` function
+	routeProviders := providers[1]
 	for _, service := range rule.Services {
 		if service.Filters.JWT == nil {
 			continue
 		}
-		routeProviders := flattenProviders(service.Filters.JWT.Providers, rule.Filters.JWT.Providers)
-		providers[1] = routeProviders
-		routeFlattenedProviders := flattenProviders(providers...)
+		serviceProviders := service.Filters.JWT.Providers
+		if rule.Filters.JWT != nil {
+			serviceProviders = flattenProviders(serviceProviders, routeProviders)
+		}
 
+		// we can use `[1]` here without fear of panic because the `providers` slice is always initialized with a length of 3
+		// in the `makeGatewayJWTAuthFilters` function
+		providers[1] = serviceProviders
+		routeFlattenedProviders := flattenProviders(providers...)
 		routeFilter, err = g.buildFilter(routeFlattenedProviders)
+
+		// we can use `[1]` here without fear of panic because the `providers` slice is always initialized with a length of 3
+		// in the `makeGatewayJWTAuthFilters` function
+		// put route providers back for next iteration
+		providers[1] = routeProviders
 		if err != nil {
 			return err
 		}
@@ -162,7 +180,10 @@ func (g *GatewayAuthFilterBuilder) buildRequirementForMatch(
 
 		ruleMap[keyForRoute(g.listener, route, match, service.Name)] = andJWTRequirements(routeFilter)
 	}
-	providers[1] = rule.Filters.JWT.Providers
+
+	// we can use `[1]` here without fear of panic because the `providers` slice is always initialized with a length of 3
+	// in the `makeGatewayJWTAuthFilters` function
+	providers[1] = routeProviders
 	return nil
 }
 
@@ -319,6 +340,9 @@ func flattenProviders(providers ...[]*structs.APIGatewayJWTProvider) []*structs.
 	providerMap := make(map[string]map[string]string)
 
 	for i := len(providers) - 1; i >= 0; i-- {
+		if providers[i] == nil {
+			continue
+		}
 		providerList := providers[i]
 		for _, provider := range providerList {
 			if _, ok := providerMap[provider.Name]; ok {

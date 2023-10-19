@@ -11,9 +11,9 @@ var (
 
 	Partition = types.PartitionKind
 
-	// Enterprise resource Types for the v1alpha1 version.
+	// Enterprise resource Types for the v2beta1 version.
 
-	PartitionV1Alpha1Type = types.PartitionV1Alpha1Type
+	PartitionV2Beta1Type = types.PartitionV2Beta1Type
 
 	// Enterprise resource Types for the latest version.
 

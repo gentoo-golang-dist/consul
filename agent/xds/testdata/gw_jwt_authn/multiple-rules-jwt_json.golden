@@ -40,6 +40,18 @@
             }
           ]
         }
+      },
+      "my-route./nibbler": {
+        "requiresAny": {
+          "requirements": [
+            {
+              "providerName": "okta"
+            },
+            {
+              "allowMissingOrFailed": {}
+            }
+          ]
+        }
       }
     },
     "rules": [
