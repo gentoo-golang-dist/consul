@@ -486,7 +486,7 @@ func decodeServiceVirtualIP(buf []byte, req *state.ServiceVirtualIP) error {
 	if newReq.Service != nil && newReq.Service.ServiceName != nil && IsEnterpriseData(newReq.Service.ServiceName.Namespace, newReq.Service.ServiceName.Partition) {
 		return ErrDroppingTenantedReq
 	}
-
+	newReq.ServiceVirtualIP.Service.ServiceName = *newReq.Service.ServiceName.ServiceName
 	*req = *newReq.ServiceVirtualIP
 	return nil
 }
