@@ -20,7 +20,12 @@ func ValidateNamespaceExportedServicesEnterprise(exportedService *multiclusterv1
 	return nil
 }
 
-func ValidateComputedExportedServicesEnterprise(exportedService *multiclusterv1alpha1.ComputedExportedService) error {
+func ValidatePartitionExportedServicesEnterprise(exportedService *multiclusterv1alpha1.NamespaceExportedServices) error {
+	// no op for ENT
+	return nil
+}
+
+func ValidateComputedExportedServicesEnterprise(exportedService *multiclusterv1alpha1.ComputedExportedServices) error {
 	// no op for ENT
 	return nil
 }
