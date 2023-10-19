@@ -13,6 +13,7 @@ import (
 	"github.com/mitchellh/copystructure"
 	testinf "github.com/mitchellh/go-testing-interface"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/types/known/wrapperspb"
 
 	"github.com/hashicorp/consul/agent/proxycfg"
 	"github.com/hashicorp/consul/agent/structs"
@@ -446,6 +447,10 @@ func Test_makeLoadAssignment_Enterprise(t *testing.T) {
 						},
 					},
 				},
+				Policy: &envoy_endpoint_v3.ClusterLoadAssignment_Policy{
+					OverprovisioningFactor: &wrapperspb.UInt32Value{
+						Value: 100000,
+					}},
 			},
 		},
 		{
@@ -544,6 +549,10 @@ func Test_makeLoadAssignment_Enterprise(t *testing.T) {
 						},
 					},
 				},
+				Policy: &envoy_endpoint_v3.ClusterLoadAssignment_Policy{
+					OverprovisioningFactor: &wrapperspb.UInt32Value{
+						Value: 100000,
+					}},
 			},
 		},
 		{
@@ -642,6 +651,10 @@ func Test_makeLoadAssignment_Enterprise(t *testing.T) {
 						},
 					},
 				},
+				Policy: &envoy_endpoint_v3.ClusterLoadAssignment_Policy{
+					OverprovisioningFactor: &wrapperspb.UInt32Value{
+						Value: 100000,
+					}},
 			},
 		},
 		{
