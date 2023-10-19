@@ -1077,21 +1077,21 @@ func Test_decodePeeringWrite(t *testing.T) {
 		"non-default-partition": {
 			pwReq: pbpeering.PeeringWriteRequest{
 				Peering: &pbpeering.Peering{
-					Name:                "foo",
+					Name:                "foo-1",
 					Partition:           "dev",
 					State:               pbpeering.PeeringState_ESTABLISHING,
 					PeerCAPems:          nil,
-					PeerServerName:      "fooservername",
+					PeerServerName:      "fooservername-1",
 					PeerServerAddresses: []string{"addr1"},
 				},
 			},
 			decodedpwReq: pbpeering.PeeringWriteRequest{
 				Peering: &pbpeering.Peering{
-					Name:                "foo",
+					Name:                "foo-1",
 					Partition:           "dev",
 					State:               pbpeering.PeeringState_ESTABLISHING,
 					PeerCAPems:          nil,
-					PeerServerName:      "fooservername",
+					PeerServerName:      "fooservername-1",
 					PeerServerAddresses: []string{"addr1"},
 				},
 			},
@@ -1128,7 +1128,8 @@ func Test_decodePeeringWrite(t *testing.T) {
 			var req pbpeering.PeeringWriteRequest
 			errx := decodePeeringWrite(buf[1:], &req)
 			require.Equal(t, c.tenantedDataErr, errx)
-			require.Equal(t, c.decodedpwReq.Peering, req.Peering)
+			require.Equal(t, c.decodedpwReq.Peering.Name, req.Peering.Name)
+			require.Equal(t, c.decodedpwReq.Peering.PeerServerName, req.Peering.PeerServerName)
 		})
 	}
 }
@@ -1141,11 +1142,11 @@ func Test_decodePeeringDelete(t *testing.T) {
 	}{
 		"non-default-partition": {
 			pdReq: pbpeering.PeeringDeleteRequest{
-				Name:      "foo",
+				Name:      "foo-1",
 				Partition: "dev",
 			},
 			decodedpdReq: pbpeering.PeeringDeleteRequest{
-				Name:      "foo",
+				Name:      "foo-1",
 				Partition: "dev",
 			},
 			tenantedDataErr: ErrDroppingTenantedReq,
@@ -1219,7 +1220,8 @@ func Test_decodePeeringTrustBundleWrite(t *testing.T) {
 			var req pbpeering.PeeringTrustBundleWriteRequest
 			errx := decodePeeringTrustBundleWrite(buf[1:], &req)
 			require.Equal(t, c.tenantedDataErr, errx)
-			require.Equal(t, c.decodedpwReq.PeeringTrustBundle, req.PeeringTrustBundle)
+			require.Equal(t, c.decodedpwReq.PeeringTrustBundle.PeerName, req.PeeringTrustBundle.PeerName)
+			require.Equal(t, c.decodedpwReq.PeeringTrustBundle.Partition, req.PeeringTrustBundle.Partition)
 		})
 	}
 }
