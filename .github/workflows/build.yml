@@ -10,16 +10,16 @@ on:
       # Push events on the main branch
       - main
       - release/**
+  workflow_dispatch:
 
 env:
   PKG_NAME: consul
-  # TODO(spatel): CE refactor
-  METADATA: oss
+  METADATA: "ent"
   GOPRIVATE: github.com/hashicorp # Required for enterprise deps
 
 jobs:
   set-product-version:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
     outputs:
       product-version: ${{ steps.set-product-version.outputs.product-version }}
       base-product-version: ${{ steps.set-product-version.outputs.base-product-version }}
@@ -59,10 +59,9 @@ jobs:
           echo "Product Date: ${{ needs.set-product-version.outputs.product-date }}"
           echo "Prerelease Version: ${{ needs.set-product-version.outputs.pre-version }}"
           echo "Ldflags: ${{ needs.set-product-version.outputs.shared-ldflags }}"
-
   generate-metadata-file:
     needs: set-product-version
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
     outputs:
       filepath: ${{ steps.generate-metadata-file.outputs.filepath }}
     steps:
@@ -72,7 +71,7 @@ jobs:
         id: generate-metadata-file
         uses: hashicorp/actions-generate-metadata@v1
         with:
-          version: ${{ needs.set-product-version.outputs.product-version }}
+          version: ${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}
           product: ${{ env.PKG_NAME }}
 
       - uses: actions/upload-artifact@0b7f8abb1508181956e8e162db84b466c27e18ce # v3.1.2
@@ -82,31 +81,40 @@ jobs:
 
   build:
     needs: set-product-version
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-20.04 # temporarily use GH runner until our runners support 20.04
     strategy:
       matrix:
         include:
-          - {go: "1.20.10", goos: "linux", goarch: "386"}
-          - {go: "1.20.10", goos: "linux", goarch: "amd64"}
-          - {go: "1.20.10", goos: "linux", goarch: "arm"}
-          - {go: "1.20.10", goos: "linux", goarch: "arm64"}
-          - {go: "1.20.10", goos: "freebsd", goarch: "386"}
-          - {go: "1.20.10", goos: "freebsd", goarch: "amd64"}
-          - {go: "1.20.10", goos: "windows", goarch: "386"}
-          - {go: "1.20.10", goos: "windows", goarch: "amd64"}
-          - {go: "1.20.10", goos: "solaris", goarch: "amd64"}
+          - {go: "1.20.10", goos: "linux", goarch: "386", gotags: "consulent"}
+          - {go: "1.20.10", goos: "linux", goarch: "amd64", gotags: "consulent"}
+          - {go: "1.20.10", goos: "linux", goarch: "arm", gotags: "consulent"}
+          - {go: "1.20.10", goos: "linux", goarch: "arm64", gotags: "consulent"}
+          - {go: "1.20.10", goos: "freebsd", goarch: "386", gotags: "consulent"}
+          - {go: "1.20.10", goos: "freebsd", goarch: "amd64", gotags: "consulent"}
+          - {go: "1.20.10", goos: "windows", goarch: "386", gotags: "consulent"}
+          - {go: "1.20.10", goos: "windows", goarch: "amd64", gotags: "consulent"}
+          - {go: "1.20.10", goos: "solaris", goarch: "amd64", gotags: "consulent"}
+          - {go: "1.20.10", goos: "linux", goarch: "amd64", gotags: "consulent,fips", env: "CGO_ENABLED=1 GOEXPERIMENT=boringcrypto", fips: ".fips1402", pkg_suffix: "-fips"}
+          - {go: "1.20.10", goos: "linux", goarch: "arm64", gotags: "consulent,fips", env: "CGO_ENABLED=1 GOEXPERIMENT=boringcrypto CC=aarch64-linux-gnu-gcc", fips: ".fips1402", pkg_suffix: "-fips"}
+          - {go: "1.20.10", goos: "windows", goarch: "amd64", gotags: "consulent,fips", fips: ".fips1402" }
       fail-fast: true
 
-    name: Go ${{ matrix.go }} ${{ matrix.goos }} ${{ matrix.goarch }} build
+    name: Go ${{ matrix.go }} ${{ matrix.goos }} ${{ matrix.goarch }} ${{ matrix.fips }} build
     steps:
       - uses: actions/checkout@c85c95e3d7251135ab7dc9ce3241c5835cc595a9 # v3.5.3
+      # TODO: Add this to OSS as a conditional
+      - name: Setup Git
+        run: git config --global url."https://${{ secrets.ELEVATED_GITHUB_TOKEN }}:@github.com".insteadOf "https://github.com"
 
       - name: Setup with node and yarn
         uses: actions/setup-node@e33196f7422957bea03ed53f6fbb155025ffc7b8 # v3.7.0
         with:
           node-version: '14'
-          cache: 'yarn'
           cache-dependency-path: 'ui/yarn.lock'
+
+      - name: Install Yarn
+        run: |
+          npm install -g yarn
 
       - name: Build UI
         run: |
@@ -121,7 +129,45 @@ jobs:
           cd ui && make && cd ..
           rm -rf agent/uiserver/dist
           mv ui/packages/consul-ui/dist agent/uiserver/
+
+      - name: CGO Dependencies
+        if: ${{ matrix.goarch == 'arm64' && matrix.fips == '.fips1402' }}
+        run: |
+          sudo apt-get update --allow-releaseinfo-change-suite --allow-releaseinfo-change-version && sudo apt-get install -y gcc-aarch64-linux-gnu
+
+      - name: Windows FIPS Go build
+        if: ${{ matrix.goos == 'windows' && matrix.fips == '.fips1402' }}
+        env:
+          PRODUCT_VERSION: ${{ needs.set-product-version.outputs.product-version }}
+          PRERELEASE_VERSION: ${{ needs.set-product-version.outputs.pre-version }}
+          CGO_ENABLED: "1"
+          GOLDFLAGS: "${{needs.set-product-version.outputs.shared-ldflags}}"
+        uses: hashicorp/actions-go-build@v0.1.7
+        with:
+          product_name: consul-enterprise
+          zip_name: consul_${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
+          product_version: ${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}
+          go_version: ${{ matrix.go }}
+          os: ${{ matrix.goos }}
+          arch: ${{ matrix.goarch }}
+          reproducible: nope
+          instructions: |-
+            # Uninstall standard Go and use microsoft/go instead
+            rm -rf /home/runner/actions-runner/_work/_tool/go
+            curl https://aka.ms/golang/release/latest/go${{ matrix.go }}-1.linux-amd64.tar.gz -Lo go${{ matrix.go }}-1.linux-amd64.tar.gz
+            tar -C $HOME -xf go${{ matrix.go }}-1.linux-amd64.tar.gz
+            chmod +x $HOME/go/bin
+            export PATH=$HOME/go/bin:$PATH
+            curl -o $TARGET_DIR/EULA.txt https://eula.hashicorp.com/EULA.txt
+            curl -o $TARGET_DIR//TermsOfEvaluation.txt https://eula.hashicorp.com/TermsOfEvaluation.txt
+            mkdir -p .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}
+            cp $TARGET_DIR/EULA.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/EULA.txt
+            cp $TARGET_DIR/TermsOfEvaluation.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/TermsOfEvaluation.txt
+            go version
+            GOEXPERIMENT=cngcrypto go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o "$BIN_PATH" -trimpath -buildvcs=false
+
       - name: Go Build
+        if: ${{ matrix.goos != 'windows' || matrix.fips != '.fips1402' }}
         env:
           PRODUCT_VERSION: ${{ needs.set-product-version.outputs.product-version }}
           PRERELEASE_VERSION: ${{ needs.set-product-version.outputs.pre-version }}
@@ -129,23 +175,29 @@ jobs:
           GOLDFLAGS: "${{needs.set-product-version.outputs.shared-ldflags}}"
         uses: hashicorp/actions-go-build@v0.1.7
         with:
-          product_name: ${{ env.PKG_NAME }}
-          product_version: ${{ needs.set-product-version.outputs.product-version }}
+          product_name: consul-enterprise
+          zip_name: consul_${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
+          product_version: ${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}
           go_version: ${{ matrix.go }}
           os: ${{ matrix.goos }}
           arch: ${{ matrix.goarch }}
-          reproducible: report
+          reproducible: nope
           instructions: |-
-            go build -ldflags="$GOLDFLAGS" -o "$BIN_PATH" -trimpath -buildvcs=false
+            curl -o $TARGET_DIR/EULA.txt https://eula.hashicorp.com/EULA.txt
+            curl -o $TARGET_DIR//TermsOfEvaluation.txt https://eula.hashicorp.com/TermsOfEvaluation.txt
+            mkdir -p .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}
+            cp $TARGET_DIR/EULA.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/EULA.txt
+            cp $TARGET_DIR/TermsOfEvaluation.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/TermsOfEvaluation.txt
+            ${{ matrix.env }} go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o "$BIN_PATH" -trimpath -buildvcs=false
 
       - name: Package
         if: ${{ matrix.goos == 'linux' }}
         uses: hashicorp/actions-packaging-linux@v1
         with:
-          name: ${{ github.event.repository.name }}
+          name: ${{ github.event.repository.name }}${{ matrix.pkg_suffix }}
           description: "Consul is a distributed, highly available, and data center aware solution to connect and configure applications across dynamic, distributed infrastructure. "
           arch: ${{ matrix.goarch }}
-          version: ${{ needs.set-product-version.outputs.product-version }}
+          version: ${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}
           maintainer: "HashiCorp"
           homepage: "https://github.com/hashicorp/consul"
           license: "MPL-2.0"
@@ -155,7 +207,6 @@ jobs:
           config_dir: ".release/linux/package"
           preinstall: ".release/linux/preinstall"
           postinstall: ".release/linux/postinstall"
-          preremove: ".release/linux/preremove"
           postremove: ".release/linux/postremove"
 
       - name: Set Package Names
@@ -183,12 +234,17 @@ jobs:
     strategy:
       matrix:
         include:
-          - {go: "1.20.10", goos: "linux", goarch: "s390x"}
+          - {go: "1.20.10", goos: "linux", goarch: "s390x", gotags: "consulent"}
       fail-fast: true
 
     name: Go ${{ matrix.go }} ${{ matrix.goos }} ${{ matrix.goarch }} build
     steps:
       - uses: actions/checkout@c85c95e3d7251135ab7dc9ce3241c5835cc595a9 # v3.5.3
+
+      # NOTE: This step is specifically needed for ENT. It allows us to access the required private HashiCorp repos.
+      # TODO: move this to OSS with a conditional
+      - name: Setup Git
+        run: git config --global url."https://${{ secrets.ELEVATED_GITHUB_TOKEN }}:@github.com".insteadOf "https://github.com"
 
       - name: Setup with node and yarn
         uses: actions/setup-node@e33196f7422957bea03ed53f6fbb155025ffc7b8 # v3.7.0
@@ -196,6 +252,10 @@ jobs:
           node-version: '14'
           cache: 'yarn'
           cache-dependency-path: 'ui/yarn.lock'
+
+      - name: Install Yarn
+        run: |
+          npm install -g yarn
 
       - name: Build UI
         run: |
@@ -210,6 +270,7 @@ jobs:
           cd ui && make && cd ..
           rm -rf agent/uiserver/dist
           mv ui/packages/consul-ui/dist agent/uiserver/
+
       - name: Go Build
         env:
           PRODUCT_VERSION: ${{ needs.set-product-version.outputs.product-version }}
@@ -218,35 +279,50 @@ jobs:
           GOLDFLAGS: "${{needs.set-product-version.outputs.shared-ldflags}}"
         uses: hashicorp/actions-go-build@v0.1.7
         with:
-          product_name: ${{ env.PKG_NAME }}
-          product_version: ${{ needs.set-product-version.outputs.product-version }}
+          product_name: consul-enterprise
+          zip_name: consul_${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
+          product_version: ${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}
           go_version: ${{ matrix.go }}
           os: ${{ matrix.goos }}
           arch: ${{ matrix.goarch }}
-          reproducible: report
+          reproducible: nope
           instructions: |-
-            go build -ldflags="$GOLDFLAGS" -o "$BIN_PATH" -trimpath -buildvcs=false
+            curl -o $TARGET_DIR/EULA.txt https://eula.hashicorp.com/EULA.txt
+            curl -o $TARGET_DIR//TermsOfEvaluation.txt https://eula.hashicorp.com/TermsOfEvaluation.txt
+            mkdir -p .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}
+            cp $TARGET_DIR/EULA.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/EULA.txt
+            cp $TARGET_DIR/TermsOfEvaluation.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/TermsOfEvaluation.txt
+            go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o "$BIN_PATH" -trimpath -buildvcs=false
 
   build-darwin:
     needs: set-product-version
-    runs-on: macos-latest
+    runs-on: [self-hosted, macos]
     strategy:
       matrix:
         goos: [ darwin ]
         goarch: [ "amd64", "arm64" ]
         go: [ "1.20.10" ]
+        gotags: [ "consulent,netcgo" ]
       fail-fast: true
 
     name: Go ${{ matrix.go }} ${{ matrix.goos }} ${{ matrix.goarch }} build
     steps:
       - uses: actions/checkout@c85c95e3d7251135ab7dc9ce3241c5835cc595a9 # v3.5.3
 
+      # NOTE: This step is specifically needed for ENT. It allows us to access the required private HashiCorp repos.
+      # TODO: move this to OSS with a conditional
+      - name: Setup Git
+        run: git config --global url."https://${{ secrets.ELEVATED_GITHUB_TOKEN }}:@github.com".insteadOf "https://github.com"
+
       - name: Setup with node and yarn
         uses: actions/setup-node@e33196f7422957bea03ed53f6fbb155025ffc7b8 # v3.7.0
         with:
           node-version: '14'
-          cache: 'yarn'
           cache-dependency-path: 'ui/yarn.lock'
+
+      - name: Install Yarn
+        run: |
+          npm install -g yarn
 
       - name: Build UI
         run: |
@@ -259,6 +335,7 @@ jobs:
           cd ui && make && cd ..
           rm -rf agent/uiserver/dist
           mv ui/packages/consul-ui/dist agent/uiserver/
+
       - name: Go Build
         env:
           PRODUCT_VERSION: ${{ needs.set-product-version.outputs.product-version }}
@@ -267,21 +344,27 @@ jobs:
           GOLDFLAGS: "${{needs.set-product-version.outputs.shared-ldflags}}"
         uses: hashicorp/actions-go-build@v0.1.7
         with:
-          product_name: ${{ env.PKG_NAME }}
-          product_version: ${{ needs.set-product-version.outputs.product-version }}
+          product_name: consul-enterprise
+          zip_name: consul_${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
+          product_version: ${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}
           go_version: ${{ matrix.go }}
           os: ${{ matrix.goos }}
           arch: ${{ matrix.goarch }}
-          reproducible: report
+          reproducible: nope
           instructions: |-
-            go build -ldflags="$GOLDFLAGS" -tags netcgo -o "$BIN_PATH" -trimpath -buildvcs=false
+            curl -o $TARGET_DIR/EULA.txt https://eula.hashicorp.com/EULA.txt
+            curl -o $TARGET_DIR//TermsOfEvaluation.txt https://eula.hashicorp.com/TermsOfEvaluation.txt
+            mkdir -p .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}
+            cp $TARGET_DIR/EULA.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/EULA.txt
+            cp $TARGET_DIR/TermsOfEvaluation.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/TermsOfEvaluation.txt
+            go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o "$BIN_PATH" -trimpath -buildvcs=false
 
   build-docker:
-    name: Docker ${{ matrix.arch }} build
+    name: Docker ${{ matrix.arch }} ${{ matrix.fips }} build
     needs:
       - set-product-version
       - build
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
     strategy:
       matrix:
         include:
@@ -289,28 +372,42 @@ jobs:
           - { arch: "arm" }
           - { arch: "amd64" }
           - { arch: "arm64" }
+          - { arch: "amd64", fips: ".fips1402" }
+          - { arch: "arm64", fips: ".fips1402" }
     env:
-      repo: ${{github.event.repository.name}}
-      version: ${{needs.set-product-version.outputs.product-version}}
-
+      repo: ${{ github.event.repository.name }}
+      version: "${{ needs.set-product-version.outputs.product-version }}+ent${{ matrix.fips }}"
+      simple-version: "${{ needs.set-product-version.outputs.product-version }}"
     steps:
       - uses: actions/checkout@c85c95e3d7251135ab7dc9ce3241c5835cc595a9 # v3.5.3
 
-      # Strip everything but MAJOR.MINOR from the version string and add a `-dev` suffix
       # This naming convention will be used ONLY for per-commit dev images
       - name: Set docker dev tag
         run: |
-          echo "full_dev_tag=${{ env.version }}"
-          echo "full_dev_tag=${{ env.version }}" >> $GITHUB_ENV
-          echo "minor_dev_tag=$(echo ${{ env.version }}| sed -E 's/([0-9]+\.[0-9]+)\.[0-9]+(-[0-9a-zA-Z\+\.]+)?$/\1\2/')" 
-          echo "minor_dev_tag=$(echo ${{ env.version }}| sed -E 's/([0-9]+\.[0-9]+)\.[0-9]+(-[0-9a-zA-Z\+\.]+)?$/\1\2/')" >> $GITHUB_ENV
+          echo "full_dev_tag=${{ env.simple-version }}"
+          echo "full_dev_tag=${{ env.simple-version }}" >> $GITHUB_ENV
+          echo "minor_dev_tag=$(echo ${{ env.simple-version }}| sed -E 's/([0-9]+\.[0-9]+)\.[0-9]+(-[0-9a-zA-Z\+\.]+)?$/\1\2/')" 
+          echo "minor_dev_tag=$(echo ${{ env.simple-version }}| sed -E 's/([0-9]+\.[0-9]+)\.[0-9]+(-[0-9a-zA-Z\+\.]+)?$/\1\2/')" >> $GITHUB_ENV
+
+      - name: Download artifact for arm verification
+        uses: actions/download-artifact@9bc31d5ccc31df68ecc42ccf4149144866c47d8a # v3.0.2
+        if: ${{ matrix.arch == 'arm64' || matrix.arch == 'arm' }}
+        with:
+          name: ${{ env.PKG_NAME }}_${{env.version}}_linux_${{ matrix.arch }}.zip
+
+      - name: Unzip for ${{ matrix.arch }} linux zip
+        if: ${{ matrix.arch == 'arm64' || matrix.arch == 'arm' }}
+        run: |
+          unzip ${{ env.PKG_NAME }}_${{ env.version }}_linux_${{ matrix.arch }}.zip
 
       - name: Docker Build (Action)
+        if: ${{ !matrix.fips }}
         uses: hashicorp/actions-docker-build@v1
         with:
           version: ${{env.version}}
           target: default
           arch: ${{matrix.arch}}
+          zip_artifact_name: ${{ env.PKG_NAME }}_${{ env.version }}_linux_${{ matrix.arch }}.zip
           tags: |
             docker.io/hashicorp/${{env.repo}}:${{env.version}}
             public.ecr.aws/hashicorp/${{env.repo}}:${{env.version}}
@@ -321,24 +418,66 @@ jobs:
             docker.io/hashicorppreview/${{ env.repo }}:${{ env.minor_dev_tag }}-${{ github.sha }}
           smoke_test: .github/scripts/verify_docker.sh v${{ env.version }}
 
+      - name: Docker Build FIPS (Action)
+        if: ${{ matrix.fips }}
+        uses: hashicorp/actions-docker-build@v1
+        with:
+          version: ${{env.version}}
+          target: default-fips # duplicate target to distinguish FIPS builds in CRT machinery
+          arch: ${{matrix.arch}}
+          zip_artifact_name: ${{ env.PKG_NAME }}_${{ env.version }}_linux_${{ matrix.arch }}.zip
+          tags: |
+            docker.io/hashicorp/${{env.repo}}-fips:${{env.version}}
+            public.ecr.aws/hashicorp/${{env.repo}}-fips:${{env.version}}
+          dev_tags: |
+            docker.io/hashicorppreview/${{ env.repo }}-fips:${{ env.full_dev_tag }}
+            docker.io/hashicorppreview/${{ env.repo }}-fips:${{ env.full_dev_tag }}-${{ github.sha }}
+            docker.io/hashicorppreview/${{ env.repo }}-fips:${{ env.minor_dev_tag }}
+            docker.io/hashicorppreview/${{ env.repo }}-fips:${{ env.minor_dev_tag }}-${{ github.sha }}
+          smoke_test: .github/scripts/verify_docker.sh v${{ env.version }}
+
   build-docker-ubi-redhat:
     name: Docker Build UBI Image for RedHat Registry
     needs:
       - set-product-version
       - build
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
+    strategy:
+      matrix:
+        arch: ["amd64"]
     env:
       repo: ${{github.event.repository.name}}
-      version: ${{needs.set-product-version.outputs.product-version}}
-
+      version: "${{ needs.set-product-version.outputs.product-version }}+ent"
     steps:
       - uses: actions/checkout@c85c95e3d7251135ab7dc9ce3241c5835cc595a9 # v3.5.3
       - uses: hashicorp/actions-docker-build@v1
         with:
           version: ${{env.version}}
           target: ubi
-          arch: amd64
-          redhat_tag: quay.io/redhat-isv-containers/60f9fdbec3a80eac643abedf:${{env.version}}-ubi
+          arch: ${{ matrix.arch }}
+          redhat_tag: quay.io/redhat-isv-containers/60f9f939c3a80eac643abede:${{env.version}}-ubi
+          smoke_test: .github/scripts/verify_docker.sh v${{ env.version }}
+
+  build-docker-ubi-redhat-fips:
+    name: Docker Build FIPS UBI Image for RedHat Registry
+    needs:
+      - set-product-version
+      - build
+    runs-on: [self-hosted, linux]
+    strategy:
+      matrix:
+        arch: ["amd64"]
+    env:
+      repo: ${{github.event.repository.name}}
+      version: "${{ needs.set-product-version.outputs.product-version }}+ent.fips1402"
+    steps:
+      - uses: actions/checkout@c85c95e3d7251135ab7dc9ce3241c5835cc595a9 # v3.5.3
+      - uses: hashicorp/actions-docker-build@v1
+        with:
+          version: ${{env.version}}
+          target: ubi-fips # duplicate target to distinguish FIPS builds in CRT machinery
+          arch: ${{ matrix.arch }}
+          redhat_tag: quay.io/redhat-isv-containers/6486ac3a536d31a0e8e666e0:${{env.version}}-ubi # note this project ID is different for consul-enterprise-fips
           smoke_test: .github/scripts/verify_docker.sh v${{ env.version }}
 
   build-docker-ubi-dockerhub:
@@ -347,27 +486,29 @@ jobs:
       - set-product-version
       - build
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        arch: ["amd64"]
     env:
       repo: ${{github.event.repository.name}}
-      version: ${{needs.set-product-version.outputs.product-version}}
-
+      version: "${{ needs.set-product-version.outputs.product-version }}+ent"
+      simple-version: "${{ needs.set-product-version.outputs.product-version }}"
     steps:
       - uses: actions/checkout@c85c95e3d7251135ab7dc9ce3241c5835cc595a9 # v3.5.3
 
-      # Strip everything but MAJOR.MINOR from the version string and add a `-dev` suffix
       # This naming convention will be used ONLY for per-commit dev images
       - name: Set docker dev tag
         run: |
-          echo "full_dev_tag=${{ env.version }}"
-          echo "full_dev_tag=${{ env.version }}" >> $GITHUB_ENV
-          echo "minor_dev_tag=$(echo ${{ env.version }}| sed -E 's/([0-9]+\.[0-9]+)\.[0-9]+(-[0-9a-zA-Z\+\.]+)?$/\1\2/')" 
-          echo "minor_dev_tag=$(echo ${{ env.version }}| sed -E 's/([0-9]+\.[0-9]+)\.[0-9]+(-[0-9a-zA-Z\+\.]+)?$/\1\2/')" >> $GITHUB_ENV
+          echo "full_dev_tag=${{ env.simple-version }}"
+          echo "full_dev_tag=${{ env.simple-version }}" >> $GITHUB_ENV
+          echo "minor_dev_tag=$(echo ${{ env.simple-version }}| sed -E 's/([0-9]+\.[0-9]+)\.[0-9]+(-[0-9a-zA-Z\+\.]+)?$/\1\2/')" 
+          echo "minor_dev_tag=$(echo ${{ env.simple-version }}| sed -E 's/([0-9]+\.[0-9]+)\.[0-9]+(-[0-9a-zA-Z\+\.]+)?$/\1\2/')" >> $GITHUB_ENV
 
       - uses: hashicorp/actions-docker-build@v1
         with:
           version: ${{env.version}}
           target: ubi
-          arch: amd64
+          arch: ${{ matrix.arch }}
           tags: |
             docker.io/hashicorp/${{env.repo}}:${{env.version}}-ubi
             public.ecr.aws/hashicorp/${{env.repo}}:${{env.version}}-ubi
@@ -378,11 +519,49 @@ jobs:
             docker.io/hashicorppreview/${{ env.repo }}:${{ env.minor_dev_tag }}-ubi-${{ github.sha }}
           smoke_test: .github/scripts/verify_docker.sh v${{ env.version }}
 
-  verify-linux:
+  build-docker-ubi-dockerhub-fips:
+    name: Docker Build FIPS UBI Image for DockerHub
     needs:
       - set-product-version
       - build
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        arch: ["amd64"]
+    env:
+      repo: ${{github.event.repository.name}}
+      version: "${{ needs.set-product-version.outputs.product-version }}+ent.fips1402"
+      simple-version: "${{ needs.set-product-version.outputs.product-version }}"
+    steps:
+      - uses: actions/checkout@c85c95e3d7251135ab7dc9ce3241c5835cc595a9 # v3.5.3
+
+      # This naming convention will be used ONLY for per-commit dev images
+      - name: Set docker dev tag
+        run: |
+          echo "full_dev_tag=${{ env.simple-version }}"
+          echo "full_dev_tag=${{ env.simple-version }}" >> $GITHUB_ENV
+          echo "minor_dev_tag=$(echo ${{ env.simple-version }}| sed -E 's/([0-9]+\.[0-9]+)\.[0-9]+(-[0-9a-zA-Z\+\.]+)?$/\1\2/')" 
+          echo "minor_dev_tag=$(echo ${{ env.simple-version }}| sed -E 's/([0-9]+\.[0-9]+)\.[0-9]+(-[0-9a-zA-Z\+\.]+)?$/\1\2/')" >> $GITHUB_ENV
+      - uses: hashicorp/actions-docker-build@v1
+        with:
+          version: ${{env.version}}
+          target: ubi-fips
+          arch: ${{ matrix.arch }}
+          tags: |
+            docker.io/hashicorp/${{env.repo}}-fips:${{env.version}}-ubi
+            public.ecr.aws/hashicorp/${{env.repo}}-fips:${{env.version}}-ubi
+          dev_tags: |
+            docker.io/hashicorppreview/${{ env.repo }}-fips:${{ env.full_dev_tag }}-ubi
+            docker.io/hashicorppreview/${{ env.repo }}-fips:${{ env.full_dev_tag }}-ubi-${{ github.sha }}
+            docker.io/hashicorppreview/${{ env.repo }}-fips:${{ env.minor_dev_tag }}-ubi
+            docker.io/hashicorppreview/${{ env.repo }}-fips:${{ env.minor_dev_tag }}-ubi-${{ github.sha }}
+          smoke_test: .github/scripts/verify_docker.sh v${{ env.version }}
+
+  verify-linux:
+    needs:
+      - set-product-version
+      - build
+    runs-on: [self-hosted, linux]
     strategy:
       matrix:
         include:
@@ -390,12 +569,14 @@ jobs:
           - { arch: "arm" }
           - { arch: "amd64" }
           - { arch: "arm64" }
+          - { arch: "amd64", fips: ".fips1402" }
+          - { arch: "arm64", fips: ".fips1402" }
       fail-fast: true
     env:
-      version: ${{ needs.set-product-version.outputs.product-version }}
-      zip_name: consul_${{ needs.set-product-version.outputs.product-version }}_linux_${{ matrix.arch }}.zip
+      version: "${{ needs.set-product-version.outputs.product-version }}+ent${{ matrix.fips }}"
+      zip_name: consul_${{ needs.set-product-version.outputs.product-version }}+ent${{ matrix.fips }}_linux_${{ matrix.arch }}.zip
 
-    name: Verify ${{ matrix.arch }} linux binary
+    name: Verify ${{ matrix.arch }} ${{ matrix.fips}} linux binary
     steps:
       - uses: actions/checkout@c85c95e3d7251135ab7dc9ce3241c5835cc595a9 # v3.5.3
         if: ${{ endsWith(github.repository, '-enterprise') || matrix.arch != 's390x' }}
@@ -413,7 +594,7 @@ jobs:
           # this should be a comma-separated string as opposed to an array
           platforms: arm,arm64
 
-      - name: Run verification for ${{ matrix.arch }} binary
+      - name: Run verification for ${{ matrix.arch }} ${{ matrix.fips}} binary
         if: ${{ endsWith(github.repository, '-enterprise') || matrix.arch != 's390x' }}
         run: .github/scripts/verify_artifact.sh ${{ env.zip_name }} v${{ env.version }}
 
@@ -421,12 +602,12 @@ jobs:
     needs:
       - set-product-version
       - build-darwin
-    runs-on: macos-latest
+    runs-on: [self-hosted, macos]
     strategy:
       fail-fast: true
     env:
-      version: ${{needs.set-product-version.outputs.product-version}}
-      zip_name: consul_${{ needs.set-product-version.outputs.product-version }}_darwin_amd64.zip
+      version: "${{ needs.set-product-version.outputs.product-version }}+ent"
+      zip_name: consul_${{ needs.set-product-version.outputs.product-version }}+ent_darwin_amd64.zip
 
     name: Verify amd64 darwin binary
     steps:
@@ -447,7 +628,7 @@ jobs:
     needs:
       - build
       - set-product-version
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
     strategy:
       matrix:
         include:
@@ -455,21 +636,23 @@ jobs:
           - { arch: "armhf" }
           - { arch: "amd64" }
           - { arch: "arm64" }
-      # fail-fast: true
+          - { arch: "amd64", fips: ".fips1402", pkg_suffix: "-fips" }
+          - { arch: "arm64", fips: ".fips1402", pkg_suffix: "-fips" }
+      fail-fast: true
     env:
-      version: ${{ needs.set-product-version.outputs.product-version }}
+      version: "${{ needs.set-product-version.outputs.product-version }}+ent${{ matrix.fips }}"
 
-    name: Verify ${{ matrix.arch }} debian package
+    name: Verify ${{ matrix.arch }} ${{ matrix.fips }} debian package
     steps:
       - uses: actions/checkout@c85c95e3d7251135ab7dc9ce3241c5835cc595a9 # v3.5.3
 
       - name: Set package version
         run: |
-          echo "pkg_version=$(echo ${{ needs.set-product-version.outputs.product-version }} | sed 's/\-/~/g')" >> $GITHUB_ENV
+          echo "pkg_version=$(echo ${{ needs.set-product-version.outputs.product-version }}+ent${{ matrix.fips }} | sed 's/\-/~/g')" >> $GITHUB_ENV
 
       - name: Set package name
         run: |
-          echo "pkg_name=consul_${{ env.pkg_version }}-1_${{ matrix.arch }}.deb" >> $GITHUB_ENV
+          echo "pkg_name=consul-enterprise${{ matrix.pkg_suffix }}_${{ env.pkg_version }}-1_${{ matrix.arch }}.deb" >> $GITHUB_ENV
 
       - name: Download workflow artifacts
         uses: actions/download-artifact@9bc31d5ccc31df68ecc42ccf4149144866c47d8a # v3.0.2
@@ -481,36 +664,37 @@ jobs:
         with:
           platforms: all
 
-      - name: Verify ${{ matrix.arch }} debian package
+      - name: Verify ${{ matrix.arch }} ${{ matrix.fips }} debian package
         run: ./.github/scripts/verify_artifact.sh ${{ env.pkg_name }} v${{ env.version }}
 
   verify-linux-packages-rpm:
     needs:
       - build
       - set-product-version
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
     strategy:
       matrix:
         include:
           - { arch: "i386" }
           - { arch: "x86_64" }
+          - { arch: "x86_64", fips: ".fips1402", pkg_suffix: "-fips"}
         # TODO(eculver): re-enable when there is a smaller verification container available
           # - { arch: "armv7hl" }
           # - { arch: "aarch64" }
     env:
-      version: ${{ needs.set-product-version.outputs.product-version }}
+      version: "${{ needs.set-product-version.outputs.product-version }}+ent${{ matrix.fips }}"
 
-    name: Verify ${{ matrix.arch }} rpm
+    name: Verify ${{ matrix.arch }} ${{ matrix.fips }} rpm
     steps:
       - uses: actions/checkout@c85c95e3d7251135ab7dc9ce3241c5835cc595a9 # v3.5.3
 
       - name: Set package version
         run: |
-          echo "pkg_version=$(echo ${{ needs.set-product-version.outputs.product-version }} | sed 's/\-/~/g')" >> $GITHUB_ENV
+          echo "pkg_version=$(echo ${{ needs.set-product-version.outputs.product-version }}+ent${{ matrix.fips }} | sed 's/\-/~/g')" >> $GITHUB_ENV
 
       - name: Set package name
         run: |
-          echo "pkg_name=consul-${{ env.pkg_version }}-1.${{ matrix.arch }}.rpm" >> $GITHUB_ENV
+          echo "pkg_name=consul-enterprise${{ matrix.pkg_suffix }}-${{ env.pkg_version }}-1.${{ matrix.arch }}.rpm" >> $GITHUB_ENV
 
       - name: Download workflow artifacts
         uses: actions/download-artifact@9bc31d5ccc31df68ecc42ccf4149144866c47d8a # v3.0.2
@@ -522,5 +706,5 @@ jobs:
         with:
           platforms: all
 
-      - name: Verify ${{ matrix.arch }} rpm
+      - name: Verify ${{ matrix.arch }} ${{ matrix.fips }} rpm
         run: ./.github/scripts/verify_artifact.sh ${{ env.pkg_name }} v${{ env.version }}
