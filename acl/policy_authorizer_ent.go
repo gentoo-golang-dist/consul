@@ -771,6 +771,22 @@ func (n *namespaceAuthorizer) ServiceRead(name string, ctx *AuthorizerContext) E
 	return Default
 }
 
+// ServiceReadPrefix checks for permission to read a service within the given prefix.
+func (n *namespaceAuthorizer) ServiceReadPrefix(prefix string, ctx *AuthorizerContext) EnforcementDecision {
+	exactAuthz, prefixAuthz := n.getAuthorizersForNamespace(n.targetNamespace(ctx))
+	if exactAuthz != nil {
+		if decision := exactAuthz.ServiceReadPrefix(prefix, ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.ServiceReadPrefix(prefix, ctx); decision != Default {
+			return decision
+		}
+	}
+	return Default
+}
+
 // ServiceReadAllInAnyNamespace will check whether all services can be read in any namespace of
 // this partition or partition_prefix authorizer.
 //
@@ -1800,6 +1816,22 @@ func (p *partitionAuthorizer) ServiceRead(name string, ctx *AuthorizerContext) E
 
 	if p.canWriteToConsumer(consumers) == Allow || p.canReadAllServicesInNamespaceOfConsumer(consumers) == Allow {
 		return Allow
+	}
+	return Default
+}
+
+// ServiceReadPrefix checks for permission to read a service within the given prefix.
+func (p *partitionAuthorizer) ServiceReadPrefix(prefix string, ctx *AuthorizerContext) EnforcementDecision {
+	exactAuthz, prefixAuthz := p.getAuthorizersForPartition(p.targetPartition(ctx))
+	if exactAuthz != nil {
+		if decision := exactAuthz.ServiceReadPrefix(prefix, ctx); decision != Default {
+			return decision
+		}
+	}
+	if prefixAuthz != nil {
+		if decision := prefixAuthz.ServiceReadPrefix(prefix, ctx); decision != Default {
+			return decision
+		}
 	}
 	return Default
 }
