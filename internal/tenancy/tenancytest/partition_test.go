@@ -1,18 +1,18 @@
 //go:build consulent
 
-package types
+package tenancytest
 
 import (
 	"context"
+	"github.com/hashicorp/consul/agent/grpc-external/services/resource"
+	"github.com/hashicorp/consul/internal/tenancy"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/hashicorp/consul/agent/grpc-external/services/resource"
 	svctest "github.com/hashicorp/consul/agent/grpc-external/services/resource/testing"
-	bridge "github.com/hashicorp/consul/internal/resource"
 	rtest "github.com/hashicorp/consul/internal/resource/resourcetest"
 	"github.com/hashicorp/consul/proto-public/pbresource"
 	pbtenancy "github.com/hashicorp/consul/proto-public/pbtenancy/v2beta1"
@@ -20,11 +20,11 @@ import (
 )
 
 func TestRead_Partition_Success(t *testing.T) {
-	config := resource.Config{TenancyBridge: bridge.NewV2TenancyBridge()}
-	client := svctest.RunResourceServiceWithConfig(t, config, Register)
+	config := resource.Config{TenancyBridge: tenancy.NewV2TenancyBridge()}
+	client := svctest.RunResourceServiceWithConfig(t, config, tenancy.RegisterTypes)
 	client = rtest.NewClient(client)
 
-	res := rtest.Resource(PartitionType, "ap1").
+	res := rtest.Resource(tenancy.PartitionType, "ap1").
 		WithData(t, validPartition()).
 		Write(t, client)
 
@@ -34,11 +34,11 @@ func TestRead_Partition_Success(t *testing.T) {
 }
 
 func TestRead_Partition_NotFound(t *testing.T) {
-	config := resource.Config{TenancyBridge: bridge.NewV2TenancyBridge()}
-	client := svctest.RunResourceServiceWithConfig(t, config, Register)
+	config := resource.Config{TenancyBridge: tenancy.NewV2TenancyBridge()}
+	client := svctest.RunResourceServiceWithConfig(t, config, tenancy.RegisterTypes)
 
 	client = rtest.NewClient(client)
-	res := rtest.Resource(PartitionType, "ap1").WithData(t, validPartition()).Build()
+	res := rtest.Resource(tenancy.PartitionType, "ap1").WithData(t, validPartition()).Build()
 
 	_, err := client.Read(context.Background(), &pbresource.ReadRequest{Id: res.Id})
 	require.Error(t, err)
