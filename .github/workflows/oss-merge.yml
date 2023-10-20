@@ -1,0 +1,24 @@
+name: OSS → ENT Merge
+on:
+  repository_dispatch:
+    types: [oss-merge]
+jobs:
+  oss-ent-merge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@c85c95e3d7251135ab7dc9ce3241c5835cc595a9 # v3.5.3
+        with:
+          token: ${{ secrets.ELEVATED_GITHUB_TOKEN_WORKFLOW }}
+      - run: |
+          git fetch --prune --unshallow
+          ./.github/scripts/merge.sh "${BASE_BRANCH}" "${MERGE_BRANCH}"
+        env:
+          BASE_BRANCH: ${{ github.event.client_payload.git-ref }}
+          OSS_BRANCH:  oss-remote/${{ github.event.client_payload.git-ref }}
+          OSS_LOCAL_BRANCH:  oss/${{ github.event.client_payload.git-ref }}-${{ github.event.client_payload.git-sha }}
+          MERGE_BRANCH: oss/merge-${{ github.event.client_payload.git-ref }}-${{github.event.client_payload.git-sha}}
+          GITHUB_TOKEN: ${{secrets.ELEVATED_GITHUB_TOKEN_WORKFLOW }}
+          MERGE_APPROVE_TOKEN: ${{secrets.MERGE_APPROVE_TOKEN }}
+          ACTOR: ${{ github.event.client_payload.git-actor }}
+          SHA: ${{github.event.client_payload.git-sha}}

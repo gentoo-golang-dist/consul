@@ -531,6 +531,10 @@ function run_tests {
     echo "Verifying the alpha peer"
     verify alpha
   fi
+    if is_set $REQUIRE_PARTITIONS; then
+      echo "Verifying the ap1 partition"
+      verify ap1
+    fi
 }
 
 function test_teardown {
@@ -581,7 +585,7 @@ function suite_setup {
 }
 
 function suite_teardown {
-    docker_kill_rm verify-primary verify-secondary verify-alpha
+    docker_kill_rm verify-primary verify-secondary verify-alpha verify-ap1
 
     # this is some hilarious magic
     docker_kill_rm $(grep "^function run_container_" $self_name | \
@@ -630,7 +634,7 @@ function run_container_s1 {
 }
 
 function run_container_s1-ap1 {
-  common_run_container_service s1 ap1 8080 8079
+  common_run_container_service s1-ap1 ap1 8080 8079
 }
 
 function run_container_s2 {
@@ -669,11 +673,11 @@ function run_container_s2-secondary {
 }
 
 function run_container_s2-ap1 {
-  common_run_container_service s2 ap1 8480 8479
+  common_run_container_service s2-ap1 ap1 8480 8479
 }
 
 function run_container_s3-ap1 {
-  common_run_container_service s3 ap1 8580 8579
+  common_run_container_service s3-ap1 ap1 8580 8579
 }
 
 function run_container_s1-alpha {
@@ -724,6 +728,13 @@ function run_container_s1-sidecar-proxy-consul-exec {
     -envoy-version ${ENVOY_VERSION} \
     -- \
     -l trace >/dev/null
+}
+
+function run_container_s4-sidecar-proxy {
+  common_run_container_sidecar_proxy s4 primary
+}
+function run_container_s4-ap1-sidecar-proxy {
+  common_run_container_sidecar_proxy s4 ap1
 }
 
 function run_container_s2-sidecar-proxy {
@@ -818,6 +829,10 @@ function run_container_api-gateway-primary {
 
 function run_container_terminating-gateway-primary {
   common_run_container_gateway terminating-gateway primary
+}
+
+function run_container_terminating-gateway-ap1 {
+  common_run_container_gateway terminating-gateway ap1
 }
 
 function run_container_fake-statsd {
