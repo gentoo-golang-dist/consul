@@ -3,9 +3,14 @@
 package aclglue
 
 import (
+	"encoding/json"
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/command/resource"
+	"github.com/hashicorp/consul/command/resource/client"
+	multiclusterv1alpha1 "github.com/hashicorp/consul/proto-public/pbmulticluster/v1alpha1"
 )
 
 // ServerExportFetcher implements the acl.ExportFetcher interface using the
@@ -14,8 +19,57 @@ func ServerExportFetcher(storeFn func() *state.Store) acl.ExportFetcher {
 	return &exportFetcher{storeFn}
 }
 
+func V2ServerExportFetcher(storeFn func() *state.Store) acl.ExportFetcher {
+	return &v2ExportFetcher{storeFn}
+}
+
 type exportFetcher struct {
 	storeFn func() *state.Store
+}
+
+type v2ExportFetcher struct {
+	storeFn func() *state.Store
+}
+
+func (f *v2ExportFetcher) ExportsForPartition(partition string) acl.ExportedServices {
+	config := api.DefaultConfig()
+	resourceClient, err := client.NewClient(config)
+	if err != nil {
+		return acl.ExportedServices{}
+	}
+	gvk := &resource.GVK{
+		Group:   multiclusterv1alpha1.GroupName,
+		Version: multiclusterv1alpha1.Version,
+		Kind:    multiclusterv1alpha1.ComputedExportedServicesKind,
+	}
+	res := resource.Resource{C: resourceClient}
+	resourceName := "global"
+	entry, err := res.Read(gvk, resourceName, nil)
+	if err != nil {
+		return acl.ExportedServices{}
+	}
+	st, err := json.Marshal(entry)
+	if err != nil {
+		return acl.ExportedServices{}
+	}
+	var computedExportedServices multiclusterv1alpha1.ComputedExportedServices
+	err = json.Unmarshal(st, &computedExportedServices)
+	if err != nil {
+		return acl.ExportedServices{}
+	}
+	data := make(map[string]map[string][]string)
+	for _, consumer := range computedExportedServices.Consumers {
+		serviceName := consumer.TargetRef.Name
+		namespace := consumer.TargetRef.Tenancy.Namespace
+		consumers := make([]string, 0)
+		for _, computedExportedServiceConsumer := range consumer.GetConsumers() {
+			consumers = append(consumers, computedExportedServiceConsumer.GetPartition())
+		}
+		data[namespace][serviceName] = consumers
+	}
+	return acl.ExportedServices{
+		Data: data,
+	}
 }
 
 // ExportsForPartition looks up the config entry for the target partition and returns the list of

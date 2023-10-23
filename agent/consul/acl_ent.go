@@ -63,6 +63,11 @@ type EnterpriseACLResolverDelegate interface {
 }
 
 func serverPartitionInfo(s *Server) acl.ExportFetcher {
+	if s.useV2Resources {
+		return aclglue.V2ServerExportFetcher(func() *state.Store {
+			return s.FSM().State()
+		})
+	}
 	return aclglue.ServerExportFetcher(func() *state.Store {
 		return s.FSM().State()
 	})
