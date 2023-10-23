@@ -5,10 +5,11 @@ package structs
 import (
 	"errors"
 	"fmt"
+	"reflect"
+
 	"github.com/hashicorp/consul/acl"
 	rateh "github.com/hashicorp/consul/agent/consul/rate"
 	"golang.org/x/time/rate"
-	"reflect"
 )
 
 const (
@@ -43,8 +44,8 @@ var OperationCategoryList = []rateh.OperationCategory{
 }
 
 type ReadWriteRatesConfig struct {
-	ReadRate  rate.Limit
-	WriteRate rate.Limit
+	ReadRate  rate.Limit `alias:"read_rate"`
+	WriteRate rate.Limit `alias:"write_rate"`
 }
 
 type RateLimitIPConfigEntry struct {
@@ -58,8 +59,8 @@ type RateLimitIPConfigEntry struct {
 	RaftIndex
 
 	// overall limits
-	ReadRate  rate.Limit
-	WriteRate rate.Limit
+	ReadRate  rate.Limit `alias:"read_rate"`
+	WriteRate rate.Limit `alias:"write_rate"`
 
 	//limits specific to a type of call
 	ACL             *ReadWriteRatesConfig `json:",omitempty"` //	OperationCategoryACL             OperationCategory = "ACL"
