@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"github.com/hashicorp/consul/internal/resource"
 	multiclusterv1alpha1 "github.com/hashicorp/consul/proto-public/pbmulticluster/v1alpha1"
-	"github.com/hashicorp/consul/proto-public/pbresource"
 	"github.com/hashicorp/go-multierror"
 )
 
@@ -75,24 +74,4 @@ func ValidateComputedExportedServicesEnterprise(computedExportedServices *multic
 	}
 
 	return merr
-}
-
-func MutateComputedExportedServices(res *pbresource.Resource) error {
-	// no op for ENT
-	return nil
-}
-
-func MutateExportedServices(res *pbresource.Resource) error {
-	// no op for ENT
-	return nil
-}
-
-func MutateNamespaceExportedServices(res *pbresource.Resource) error {
-	// no op for ENT
-	return nil
-}
-
-func MutatePartitionExportedServices(res *pbresource.Resource) error {
-	// no op for ENT
-	return nil
 }
