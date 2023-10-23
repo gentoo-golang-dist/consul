@@ -7,14 +7,18 @@
 package types
 
 import (
+	"github.com/hashicorp/consul/internal/resource/resourcetest"
 	multiclusterv1alpha1 "github.com/hashicorp/consul/proto-public/pbmulticluster/v1alpha1"
+	"github.com/hashicorp/consul/proto-public/pbresource"
+	"github.com/stretchr/testify/require"
+	"testing"
 )
 
-func validNamespaceExportedServicesWithPartition() *multiclusterv1alpha1.NamespaceExportedServices {
+func validNamespaceExportedServicesWithPeer() *multiclusterv1alpha1.NamespaceExportedServices {
 	consumers := []*multiclusterv1alpha1.ExportedServicesConsumer{
 		{
-			ConsumerTenancy: &multiclusterv1alpha1.ExportedServicesConsumer_Partition{
-				Partition: "",
+			ConsumerTenancy: &multiclusterv1alpha1.ExportedServicesConsumer_Peer{
+				Peer: "peer",
 			},
 		},
 	}
@@ -23,15 +27,29 @@ func validNamespaceExportedServicesWithPartition() *multiclusterv1alpha1.Namespa
 	}
 }
 
-func validNamespaceExportedServicesWithSamenessGroup() *multiclusterv1alpha1.NamespaceExportedServices {
-	consumers := []*multiclusterv1alpha1.ExportedServicesConsumer{
-		{
-			ConsumerTenancy: &multiclusterv1alpha1.ExportedServicesConsumer_SamenessGroup{
-				SamenessGroup: "",
-			},
+func TestNamespaceExportedServicesValidations(t *testing.T) {
+	type testcase struct {
+		Resource *pbresource.Resource
+	}
+	run := func(t *testing.T, tc testcase) {
+		err := MutateNamespaceExportedServices(tc.Resource)
+		require.NoError(t, err)
+
+		err = ValidateNamespaceExportedServices(tc.Resource)
+		require.NoError(t, err)
+	}
+
+	cases := map[string]testcase{
+		"namespace exported services with peer": {
+			Resource: resourcetest.Resource(multiclusterv1alpha1.NamespaceExportedServicesType, "namespace-exported-services").
+				WithData(t, validNamespaceExportedServicesWithPeer()).
+				Build(),
 		},
 	}
-	return &multiclusterv1alpha1.NamespaceExportedServices{
-		Consumers: consumers,
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			run(t, tc)
+		})
 	}
 }

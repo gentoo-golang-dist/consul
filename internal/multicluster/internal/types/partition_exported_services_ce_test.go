@@ -7,14 +7,18 @@
 package types
 
 import (
+	"github.com/hashicorp/consul/internal/resource/resourcetest"
 	multiclusterv1alpha1 "github.com/hashicorp/consul/proto-public/pbmulticluster/v1alpha1"
+	"github.com/hashicorp/consul/proto-public/pbresource"
+	"github.com/stretchr/testify/require"
+	"testing"
 )
 
-func validPartitionExportedServicesWithPartition() *multiclusterv1alpha1.PartitionExportedServices {
+func validPartitionExportedServicesWithPeer() *multiclusterv1alpha1.PartitionExportedServices {
 	consumers := []*multiclusterv1alpha1.ExportedServicesConsumer{
 		{
-			ConsumerTenancy: &multiclusterv1alpha1.ExportedServicesConsumer_Partition{
-				Partition: "",
+			ConsumerTenancy: &multiclusterv1alpha1.ExportedServicesConsumer_Peer{
+				Peer: "peer",
 			},
 		},
 	}
@@ -23,15 +27,29 @@ func validPartitionExportedServicesWithPartition() *multiclusterv1alpha1.Partiti
 	}
 }
 
-func validPartitionExportedServicesWithSamenessGroup() *multiclusterv1alpha1.PartitionExportedServices {
-	consumers := []*multiclusterv1alpha1.ExportedServicesConsumer{
-		{
-			ConsumerTenancy: &multiclusterv1alpha1.ExportedServicesConsumer_SamenessGroup{
-				SamenessGroup: "",
-			},
+func TestPartitionExportedServicesValidations(t *testing.T) {
+	type testcase struct {
+		Resource *pbresource.Resource
+	}
+	run := func(t *testing.T, tc testcase) {
+		err := MutatePartitionExportedServices(tc.Resource)
+		require.NoError(t, err)
+
+		err = ValidatePartitionExportedServices(tc.Resource)
+		require.NoError(t, err)
+	}
+
+	cases := map[string]testcase{
+		"partition exported services with peer": {
+			Resource: resourcetest.Resource(multiclusterv1alpha1.PartitionExportedServicesType, "partition-exported-services").
+				WithData(t, validPartitionExportedServicesWithPeer()).
+				Build(),
 		},
 	}
-	return &multiclusterv1alpha1.PartitionExportedServices{
-		Consumers: consumers,
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			run(t, tc)
+		})
 	}
 }

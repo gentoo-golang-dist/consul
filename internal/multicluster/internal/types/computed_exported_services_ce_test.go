@@ -7,22 +7,35 @@
 package types
 
 import (
+	"github.com/hashicorp/consul/internal/resource/resourcetest"
 	multiclusterv1alpha1 "github.com/hashicorp/consul/proto-public/pbmulticluster/v1alpha1"
+	"github.com/hashicorp/consul/proto-public/pbresource"
+	"github.com/stretchr/testify/require"
+	"testing"
 )
 
-func validComputedExportedServicesWithPartition() *multiclusterv1alpha1.ComputedExportedServices {
-	consumers := []*multiclusterv1alpha1.ComputedExportedService{
-		{
-			Consumers: []*multiclusterv1alpha1.ComputedExportedServicesConsumer{
-				{
-					ConsumerTenancy: &multiclusterv1alpha1.ComputedExportedServicesConsumer_Partition{
-						Partition: "",
-					},
-				},
-			},
+func TestComputedExportedServicesValidations(t *testing.T) {
+	type testcase struct {
+		Resource *pbresource.Resource
+	}
+	run := func(t *testing.T, tc testcase) {
+		err := MutateComputedExportedServices(tc.Resource)
+		require.NoError(t, err)
+		err = ValidateComputedExportedServices(tc.Resource)
+		require.NoError(t, err)
+	}
+
+	cases := map[string]testcase{
+		"computed exported services with peer": {
+			Resource: resourcetest.Resource(multiclusterv1alpha1.ComputedExportedServicesType, ComputedExportedServicesName).
+				WithData(t, validComputedExportedServicesWithPeer()).
+				Build(),
 		},
 	}
-	return &multiclusterv1alpha1.ComputedExportedServices{
-		Consumers: consumers,
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			run(t, tc)
+		})
 	}
 }
