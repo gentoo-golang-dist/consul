@@ -60,7 +60,7 @@ func TestPartitionExportedServicesValidations_Error(t *testing.T) {
 		require.NoError(t, err)
 
 		err = ValidatePartitionExportedServices(tc.Resource)
-		require.NoError(t, err)
+		require.Error(t, err)
 	}
 
 	cases := map[string]testcase{
