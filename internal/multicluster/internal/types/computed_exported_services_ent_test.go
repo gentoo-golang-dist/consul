@@ -28,12 +28,12 @@ func TestComputedExportedServicesValidations(t *testing.T) {
 	cases := map[string]testcase{
 		"computed exported services with peer": {
 			Resource: resourcetest.Resource(multiclusterv1alpha1.ComputedExportedServicesType, ComputedExportedServicesName).
-				WithData(t, validComputedExportedServicesWithPeer()).
+				WithData(t, validComputedExportedServicesWithPeer("peer")).
 				Build(),
 		},
 		"computed exported services with partition": {
 			Resource: resourcetest.Resource(multiclusterv1alpha1.ComputedExportedServicesType, ComputedExportedServicesName).
-				WithData(t, validComputedExportedServicesWithPartition()).
+				WithData(t, validComputedExportedServicesWithPartition("partition")).
 				Build(),
 		},
 	}
@@ -45,19 +45,33 @@ func TestComputedExportedServicesValidations(t *testing.T) {
 	}
 }
 
-func validComputedExportedServicesWithPartition() *multiclusterv1alpha1.ComputedExportedServices {
-	consumers := []*multiclusterv1alpha1.ComputedExportedService{
-		{
-			Consumers: []*multiclusterv1alpha1.ComputedExportedServicesConsumer{
-				{
-					ConsumerTenancy: &multiclusterv1alpha1.ComputedExportedServicesConsumer_Partition{
-						Partition: "partition",
-					},
-				},
-			},
+func TestComputedExportedServicesValidations_Error(t *testing.T) {
+	type testcase struct {
+		Resource *pbresource.Resource
+	}
+	run := func(t *testing.T, tc testcase) {
+		err := MutateComputedExportedServices(tc.Resource)
+		require.NoError(t, err)
+		err = ValidateComputedExportedServices(tc.Resource)
+		require.Error(t, err)
+	}
+
+	cases := map[string]testcase{
+		"computed exported services with peer": {
+			Resource: resourcetest.Resource(multiclusterv1alpha1.ComputedExportedServicesType, ComputedExportedServicesName).
+				WithData(t, validComputedExportedServicesWithPeer("")).
+				Build(),
+		},
+		"computed exported services with partition": {
+			Resource: resourcetest.Resource(multiclusterv1alpha1.ComputedExportedServicesType, ComputedExportedServicesName).
+				WithData(t, validComputedExportedServicesWithPartition("")).
+				Build(),
 		},
 	}
-	return &multiclusterv1alpha1.ComputedExportedServices{
-		Consumers: consumers,
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			run(t, tc)
+		})
 	}
 }

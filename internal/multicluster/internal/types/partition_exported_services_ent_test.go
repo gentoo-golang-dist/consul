@@ -14,32 +14,6 @@ import (
 	"testing"
 )
 
-func validPartitionExportedServicesWithPartition() *multiclusterv1alpha1.PartitionExportedServices {
-	consumers := []*multiclusterv1alpha1.ExportedServicesConsumer{
-		{
-			ConsumerTenancy: &multiclusterv1alpha1.ExportedServicesConsumer_Partition{
-				Partition: "partition",
-			},
-		},
-	}
-	return &multiclusterv1alpha1.PartitionExportedServices{
-		Consumers: consumers,
-	}
-}
-
-func validPartitionExportedServicesWithSamenessGroup() *multiclusterv1alpha1.PartitionExportedServices {
-	consumers := []*multiclusterv1alpha1.ExportedServicesConsumer{
-		{
-			ConsumerTenancy: &multiclusterv1alpha1.ExportedServicesConsumer_SamenessGroup{
-				SamenessGroup: "sameness_group",
-			},
-		},
-	}
-	return &multiclusterv1alpha1.PartitionExportedServices{
-		Consumers: consumers,
-	}
-}
-
 func TestPartitionExportedServicesValidations(t *testing.T) {
 	type testcase struct {
 		Resource *pbresource.Resource
@@ -55,17 +29,54 @@ func TestPartitionExportedServicesValidations(t *testing.T) {
 	cases := map[string]testcase{
 		"partition exported services with peer": {
 			Resource: resourcetest.Resource(multiclusterv1alpha1.PartitionExportedServicesType, "partition-exported-services").
-				WithData(t, validPartitionExportedServicesWithPeer()).
+				WithData(t, validPartitionExportedServicesWithPeer("peer")).
 				Build(),
 		},
 		"partition exported services with partition": {
 			Resource: resourcetest.Resource(multiclusterv1alpha1.PartitionExportedServicesType, "partition-exported-services").
-				WithData(t, validPartitionExportedServicesWithPartition()).
+				WithData(t, validPartitionExportedServicesWithPartition("partition")).
 				Build(),
 		},
 		"partition exported services with sameness_group": {
 			Resource: resourcetest.Resource(multiclusterv1alpha1.PartitionExportedServicesType, "partition-exported-services").
-				WithData(t, validPartitionExportedServicesWithSamenessGroup()).
+				WithData(t, validPartitionExportedServicesWithSamenessGroup("sameness_group")).
+				Build(),
+		},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			run(t, tc)
+		})
+	}
+}
+
+func TestPartitionExportedServicesValidations_Error(t *testing.T) {
+	type testcase struct {
+		Resource *pbresource.Resource
+	}
+	run := func(t *testing.T, tc testcase) {
+		err := MutatePartitionExportedServices(tc.Resource)
+		require.NoError(t, err)
+
+		err = ValidatePartitionExportedServices(tc.Resource)
+		require.NoError(t, err)
+	}
+
+	cases := map[string]testcase{
+		"partition exported services with peer": {
+			Resource: resourcetest.Resource(multiclusterv1alpha1.PartitionExportedServicesType, "partition-exported-services").
+				WithData(t, validPartitionExportedServicesWithPeer("")).
+				Build(),
+		},
+		"partition exported services with partition": {
+			Resource: resourcetest.Resource(multiclusterv1alpha1.PartitionExportedServicesType, "partition-exported-services").
+				WithData(t, validPartitionExportedServicesWithPartition("")).
+				Build(),
+		},
+		"partition exported services with sameness_group": {
+			Resource: resourcetest.Resource(multiclusterv1alpha1.PartitionExportedServicesType, "partition-exported-services").
+				WithData(t, validPartitionExportedServicesWithSamenessGroup("")).
 				Build(),
 		},
 	}

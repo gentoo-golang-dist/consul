@@ -14,32 +14,6 @@ import (
 	"testing"
 )
 
-func validNamespaceExportedServicesWithPartition() *multiclusterv1alpha1.NamespaceExportedServices {
-	consumers := []*multiclusterv1alpha1.ExportedServicesConsumer{
-		{
-			ConsumerTenancy: &multiclusterv1alpha1.ExportedServicesConsumer_Partition{
-				Partition: "partition",
-			},
-		},
-	}
-	return &multiclusterv1alpha1.NamespaceExportedServices{
-		Consumers: consumers,
-	}
-}
-
-func validNamespaceExportedServicesWithSamenessGroup() *multiclusterv1alpha1.NamespaceExportedServices {
-	consumers := []*multiclusterv1alpha1.ExportedServicesConsumer{
-		{
-			ConsumerTenancy: &multiclusterv1alpha1.ExportedServicesConsumer_SamenessGroup{
-				SamenessGroup: "sameness_group",
-			},
-		},
-	}
-	return &multiclusterv1alpha1.NamespaceExportedServices{
-		Consumers: consumers,
-	}
-}
-
 func TestNamespaceExportedServicesValidations(t *testing.T) {
 	type testcase struct {
 		Resource *pbresource.Resource
@@ -55,17 +29,54 @@ func TestNamespaceExportedServicesValidations(t *testing.T) {
 	cases := map[string]testcase{
 		"namespace exported services with peer": {
 			Resource: resourcetest.Resource(multiclusterv1alpha1.NamespaceExportedServicesType, "namespace-exported-services").
-				WithData(t, validNamespaceExportedServicesWithPeer()).
+				WithData(t, validNamespaceExportedServicesWithPeer("peer")).
 				Build(),
 		},
 		"namespace exported services with partition": {
 			Resource: resourcetest.Resource(multiclusterv1alpha1.NamespaceExportedServicesType, "namespace-exported-services").
-				WithData(t, validNamespaceExportedServicesWithPartition()).
+				WithData(t, validNamespaceExportedServicesWithPartition("partition")).
 				Build(),
 		},
 		"namespace exported services with sameness_group": {
 			Resource: resourcetest.Resource(multiclusterv1alpha1.NamespaceExportedServicesType, "namespace-exported-services").
-				WithData(t, validNamespaceExportedServicesWithSamenessGroup()).
+				WithData(t, validNamespaceExportedServicesWithSamenessGroup("sameness_group")).
+				Build(),
+		},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			run(t, tc)
+		})
+	}
+}
+
+func TestNamespaceExportedServicesValidations_Error(t *testing.T) {
+	type testcase struct {
+		Resource *pbresource.Resource
+	}
+	run := func(t *testing.T, tc testcase) {
+		err := MutateNamespaceExportedServices(tc.Resource)
+		require.NoError(t, err)
+
+		err = ValidateNamespaceExportedServices(tc.Resource)
+		require.Error(t, err)
+	}
+
+	cases := map[string]testcase{
+		"namespace exported services with peer": {
+			Resource: resourcetest.Resource(multiclusterv1alpha1.NamespaceExportedServicesType, "namespace-exported-services").
+				WithData(t, validNamespaceExportedServicesWithPeer("")).
+				Build(),
+		},
+		"namespace exported services with partition": {
+			Resource: resourcetest.Resource(multiclusterv1alpha1.NamespaceExportedServicesType, "namespace-exported-services").
+				WithData(t, validNamespaceExportedServicesWithPartition("")).
+				Build(),
+		},
+		"namespace exported services with sameness_group": {
+			Resource: resourcetest.Resource(multiclusterv1alpha1.NamespaceExportedServicesType, "namespace-exported-services").
+				WithData(t, validNamespaceExportedServicesWithSamenessGroup("")).
 				Build(),
 		},
 	}
