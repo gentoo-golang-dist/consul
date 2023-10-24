@@ -65,19 +65,19 @@ func TestNamespaceExportedServicesValidations_Error(t *testing.T) {
 			Resource: resourcetest.Resource(multiclusterv1alpha1.NamespaceExportedServicesType, "namespace-exported-services").
 				WithData(t, validNamespaceExportedServicesWithPeer("")).
 				Build(),
-			expectError: `invalid element at index 0 of list "partition": can not be empty`,
+			expectError: `invalid element at index 0 of list "peer": can not be empty or local`,
 		},
 		"namespace exported services with partition": {
 			Resource: resourcetest.Resource(multiclusterv1alpha1.NamespaceExportedServicesType, "namespace-exported-services").
 				WithData(t, validNamespaceExportedServicesWithPartition("")).
 				Build(),
-			expectError: `invalid element at index 0 of list "sameness_group": can not be empty`,
+			expectError: `invalid element at index 0 of list "partition": can not be empty`,
 		},
 		"namespace exported services with sameness_group": {
 			Resource: resourcetest.Resource(multiclusterv1alpha1.NamespaceExportedServicesType, "namespace-exported-services").
 				WithData(t, validNamespaceExportedServicesWithSamenessGroup("")).
 				Build(),
-			expectError: `invalid element at index 0 of list "peer": can not be empty or local`,
+			expectError: `invalid element at index 0 of list "sameness_group": can not be empty`,
 		},
 	}
 
