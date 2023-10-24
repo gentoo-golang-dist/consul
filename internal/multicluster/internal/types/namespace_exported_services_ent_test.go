@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/consul/internal/resource/resourcetest"
 	multiclusterv1alpha1 "github.com/hashicorp/consul/proto-public/pbmulticluster/v2beta1"
 	"github.com/hashicorp/consul/proto-public/pbresource"
+	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/stretchr/testify/require"
 	"testing"
 )
@@ -50,11 +51,13 @@ func TestNamespaceExportedServicesValidations(t *testing.T) {
 
 func TestNamespaceExportedServicesValidations_Error(t *testing.T) {
 	type testcase struct {
-		Resource *pbresource.Resource
+		Resource    *pbresource.Resource
+		expectError string
 	}
 	run := func(t *testing.T, tc testcase) {
 		err := ValidateNamespaceExportedServices(tc.Resource)
 		require.Error(t, err)
+		testutil.RequireErrorContains(t, err, tc.expectError)
 	}
 
 	cases := map[string]testcase{
@@ -62,16 +65,19 @@ func TestNamespaceExportedServicesValidations_Error(t *testing.T) {
 			Resource: resourcetest.Resource(multiclusterv1alpha1.NamespaceExportedServicesType, "namespace-exported-services").
 				WithData(t, validNamespaceExportedServicesWithPeer("")).
 				Build(),
+			expectError: `invalid element at index 0 of list "partition": can not be empty`,
 		},
 		"namespace exported services with partition": {
 			Resource: resourcetest.Resource(multiclusterv1alpha1.NamespaceExportedServicesType, "namespace-exported-services").
 				WithData(t, validNamespaceExportedServicesWithPartition("")).
 				Build(),
+			expectError: `invalid element at index 0 of list "sameness_group": can not be empty`,
 		},
 		"namespace exported services with sameness_group": {
 			Resource: resourcetest.Resource(multiclusterv1alpha1.NamespaceExportedServicesType, "namespace-exported-services").
 				WithData(t, validNamespaceExportedServicesWithSamenessGroup("")).
 				Build(),
+			expectError: `invalid element at index 0 of list "peer": can not be empty or local`,
 		},
 	}
 
