@@ -4,8 +4,6 @@ package structs
 
 import (
 	_ "embed"
-
-	"github.com/hashicorp/consul/acl"
 )
 
 //go:embed acltemplatedpolicy/policies/ent/service.hcl
@@ -24,7 +22,7 @@ var ACLTemplatedPolicyNomadServer string
 var ACLTemplatedPolicyWorkloadIdentity string
 
 func (t *ACLToken) TemplatedPolicyList() []*ACLTemplatedPolicy {
-	if len(t.TemplatedPolicies) == 0 || t.NamespaceOrDefault() != acl.DefaultNamespaceName {
+	if len(t.TemplatedPolicies) == 0 {
 		return nil
 	}
 
@@ -36,7 +34,7 @@ func (t *ACLToken) TemplatedPolicyList() []*ACLTemplatedPolicy {
 }
 
 func (t *ACLRole) TemplatedPolicyList() []*ACLTemplatedPolicy {
-	if len(t.TemplatedPolicies) == 0 || t.NamespaceOrDefault() != acl.DefaultNamespaceName {
+	if len(t.TemplatedPolicies) == 0 {
 		return nil
 	}
 
