@@ -1,0 +1,5 @@
+{
+    "TemplateName": "builtin/nomad-server",
+    "Schema": "",
+    "Template": "\npartition \"{{.Partition}}\" {\n  agent_prefix \"\" {\n    policy = \"read\"\n  }\n  namespace \"{{.Namespace}}\" {\n    acl = \"write\"\n    node_prefix \"\" {\n    policy = \"read\"\n    }\n    service_prefix \"\" {\n    policy = \"write\"\n    }\n  }\n}"
+}
