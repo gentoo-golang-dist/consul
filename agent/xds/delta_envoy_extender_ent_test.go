@@ -21,6 +21,7 @@ import (
 	"github.com/hashicorp/consul/agent/configentry"
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/consul/discoverychain"
+	faultinjection "github.com/hashicorp/consul/agent/envoyextensions/enterprise/fault-injection"
 	"github.com/hashicorp/consul/agent/envoyextensions/enterprise/localratelimiter"
 	"github.com/hashicorp/consul/agent/proxycfg"
 	"github.com/hashicorp/consul/agent/structs"
@@ -314,6 +315,130 @@ func TestEnvoyExtenderWithSnapshot(t *testing.T) {
 											"RequestsPercentEnabled":  100,
 											"RequestsPercentEnforced": 100,
 										},
+									},
+								},
+							},
+							Required: true,
+						},
+					}
+				}, nil)
+			},
+		},
+		{
+			// Insert a fault injection filter with Abort HTTP behavior set
+			name: "fault-injection-abort-http",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot_Partitions(t, false, func(ns *structs.NodeService) {
+					ns.Proxy.Config = map[string]any{"protocol": "http"}
+					ns.Proxy.EnvoyExtensions = []structs.EnvoyExtension{
+						{
+							Name: faultinjection.Name,
+							Arguments: map[string]any{
+								"Config": map[string]any{
+									"Abort": map[string]any{
+										"HTTPStatus": 500,
+										"Percentage": 10,
+									},
+								},
+							},
+							Required: true,
+						},
+					}
+				}, nil)
+			},
+		},
+		{
+			// Insert a fault injection filter with Abort gRPC behavior set
+			name: "fault-injection-abort-grpc",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot_Partitions(t, false, func(ns *structs.NodeService) {
+					ns.Proxy.Config = map[string]any{"protocol": "grpc"}
+					ns.Proxy.EnvoyExtensions = []structs.EnvoyExtension{
+						{
+							Name: faultinjection.Name,
+							Arguments: map[string]any{
+								"Config": map[string]any{
+									"Abort": map[string]any{
+										// status INTERNAL
+										"GRPCStatus": 13,
+										"Percentage": 10,
+									},
+								},
+							},
+							Required: true,
+						},
+					}
+				}, nil)
+			},
+		},
+		{
+			// Insert a fault injection filter with Delay behavior set
+			name: "fault-injection-delay",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot_Partitions(t, false, func(ns *structs.NodeService) {
+					ns.Proxy.Config = map[string]any{"protocol": "http"}
+					ns.Proxy.EnvoyExtensions = []structs.EnvoyExtension{
+						{
+							Name: faultinjection.Name,
+							Arguments: map[string]any{
+								"Config": map[string]any{
+									"Delay": map[string]any{
+										"Duration":   500,
+										"Percentage": 10,
+									},
+								},
+							},
+							Required: true,
+						},
+					}
+				}, nil)
+			},
+		},
+		{
+			// Insert a fault injection filter with Bandwidth behavior set
+			name: "fault-injection-bandwidth",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot_Partitions(t, false, func(ns *structs.NodeService) {
+					ns.Proxy.Config = map[string]any{"protocol": "http"}
+					ns.Proxy.EnvoyExtensions = []structs.EnvoyExtension{
+						{
+							Name: faultinjection.Name,
+							Arguments: map[string]any{
+								"Config": map[string]any{
+									"Bandwidth": map[string]any{
+										"Limit":      500,
+										"Percentage": 10,
+									},
+								},
+							},
+							Required: true,
+						},
+					}
+				}, nil)
+			},
+		},
+		{
+			// Insert a fault injection filter with Abort, Delay, and Bandwidth behavior set
+			name: "fault-injection-all",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				return proxycfg.TestConfigSnapshot_Partitions(t, false, func(ns *structs.NodeService) {
+					ns.Proxy.Config = map[string]any{"protocol": "http"}
+					ns.Proxy.EnvoyExtensions = []structs.EnvoyExtension{
+						{
+							Name: faultinjection.Name,
+							Arguments: map[string]any{
+								"Config": map[string]any{
+									"Abort": map[string]any{
+										"HTTPStatus": 500,
+										"Percentage": 10,
+									},
+									"Delay": map[string]any{
+										"Duration":   500,
+										"Percentage": 10,
+									},
+									"Bandwidth": map[string]any{
+										"Limit":      500,
+										"Percentage": 10,
 									},
 								},
 							},
