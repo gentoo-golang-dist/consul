@@ -1,0 +1,77 @@
+{
+  "name": "envoy.filters.http.jwt_authn",
+  "typedConfig": {
+    "@type": "type.googleapis.com/envoy.extensions.filters.http.jwt_authn.v3.JwtAuthentication",
+    "providers": {
+      "okta": {
+        "issuer": "okta",
+        "payloadInMetadata": "jwt_payload_okta",
+        "remoteJwks": {
+          "asyncFetch": {},
+          "httpUri": {
+            "cluster": "jwks_cluster_okta",
+            "timeout": "0s",
+            "uri": "okta.com"
+          }
+        }
+      }
+    },
+    "requirementMap": {
+      "my-route./bender": {
+        "requiresAny": {
+          "requirements": [
+            {
+              "providerName": "okta"
+            },
+            {
+              "allowMissingOrFailed": {}
+            }
+          ]
+        }
+      },
+      "my-route./bender.bender": {
+        "requiresAny": {
+          "requirements": [
+            {
+              "providerName": "okta"
+            },
+            {
+              "allowMissingOrFailed": {}
+            }
+          ]
+        }
+      },
+      "my-route./nibbler": {
+        "requiresAny": {
+          "requirements": [
+            {
+              "providerName": "okta"
+            },
+            {
+              "allowMissingOrFailed": {}
+            }
+          ]
+        }
+      }
+    },
+    "rules": [
+      {
+        "match": {
+          "prefix": "/"
+        },
+        "requires": {
+          "requiresAny": {
+            "requirements": [
+              {
+                "providerName": "okta"
+              },
+              {
+                "allowMissingOrFailed": {}
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}
