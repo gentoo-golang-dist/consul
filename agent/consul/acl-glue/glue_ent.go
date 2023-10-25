@@ -10,7 +10,7 @@ import (
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/command/resource"
 	"github.com/hashicorp/consul/command/resource/client"
-	multiclusterv1alpha1 "github.com/hashicorp/consul/proto-public/pbmulticluster/v1alpha1"
+	multicluster "github.com/hashicorp/consul/proto-public/pbmulticluster/v2beta1"
 )
 
 // ServerExportFetcher implements the acl.ExportFetcher interface using the
@@ -38,9 +38,9 @@ func (f *v2ExportFetcher) ExportsForPartition(partition string) acl.ExportedServ
 		return acl.ExportedServices{}
 	}
 	gvk := &resource.GVK{
-		Group:   multiclusterv1alpha1.GroupName,
-		Version: multiclusterv1alpha1.Version,
-		Kind:    multiclusterv1alpha1.ComputedExportedServicesKind,
+		Group:   multicluster.GroupName,
+		Version: multicluster.Version,
+		Kind:    multicluster.ComputedExportedServicesKind,
 	}
 	res := resource.Resource{C: resourceClient}
 	resourceName := "global"
@@ -52,7 +52,7 @@ func (f *v2ExportFetcher) ExportsForPartition(partition string) acl.ExportedServ
 	if err != nil {
 		return acl.ExportedServices{}
 	}
-	var computedExportedServices multiclusterv1alpha1.ComputedExportedServices
+	var computedExportedServices multicluster.ComputedExportedServices
 	err = json.Unmarshal(st, &computedExportedServices)
 	if err != nil {
 		return acl.ExportedServices{}
