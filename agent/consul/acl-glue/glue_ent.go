@@ -3,14 +3,13 @@
 package aclglue
 
 import (
-	"encoding/json"
+	"context"
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/command/resource"
-	"github.com/hashicorp/consul/command/resource/client"
+	pbcatalog "github.com/hashicorp/consul/proto-public/pbcatalog/v2beta1"
 	multicluster "github.com/hashicorp/consul/proto-public/pbmulticluster/v2beta1"
+	"github.com/hashicorp/consul/proto-public/pbresource"
 )
 
 // ServerExportFetcher implements the acl.ExportFetcher interface using the
@@ -19,8 +18,8 @@ func ServerExportFetcher(storeFn func() *state.Store) acl.ExportFetcher {
 	return &exportFetcher{storeFn}
 }
 
-func V2ServerExportFetcher(storeFn func() *state.Store) acl.ExportFetcher {
-	return &v2ExportFetcher{storeFn}
+func V2ServerExportFetcher(client pbresource.ResourceServiceClient) acl.ExportFetcher {
+	return &v2ExportFetcher{client: client}
 }
 
 type exportFetcher struct {
@@ -28,32 +27,22 @@ type exportFetcher struct {
 }
 
 type v2ExportFetcher struct {
-	storeFn func() *state.Store
+	client pbresource.ResourceServiceClient
 }
 
 func (f *v2ExportFetcher) ExportsForPartition(partition string) acl.ExportedServices {
-	config := api.DefaultConfig()
-	resourceClient, err := client.NewClient(config)
-	if err != nil {
-		return acl.ExportedServices{}
-	}
-	gvk := &resource.GVK{
-		Group:   multicluster.GroupName,
-		Version: multicluster.Version,
-		Kind:    multicluster.ComputedExportedServicesKind,
-	}
-	res := resource.Resource{C: resourceClient}
-	resourceName := "global"
-	entry, err := res.Read(gvk, resourceName, nil)
-	if err != nil {
-		return acl.ExportedServices{}
-	}
-	st, err := json.Marshal(entry)
-	if err != nil {
-		return acl.ExportedServices{}
-	}
 	var computedExportedServices multicluster.ComputedExportedServices
-	err = json.Unmarshal(st, &computedExportedServices)
+	computedExportedServicesId := &pbresource.ID{
+		Name: "global",
+		Tenancy: &pbresource.Tenancy{
+			Partition: partition,
+		},
+		Type: pbcatalog.WorkloadType,
+	}
+	computedExportedServicesReadResponse, err := f.client.Read(context.Background(), &pbresource.ReadRequest{
+		Id: computedExportedServicesId,
+	})
+	err = computedExportedServicesReadResponse.Resource.Data.UnmarshalTo(&computedExportedServices)
 	if err != nil {
 		return acl.ExportedServices{}
 	}
