@@ -10,9 +10,7 @@ import (
 	"github.com/hashicorp/consul/proto-public/pbresource"
 )
 
-const (
-	ComputedExportedServicesName = "global"
-)
+const ComputedExportedServicesName = "global"
 
 func RegisterComputedExportedServices(r resource.Registry) {
 	r.Register(resource.Registration{

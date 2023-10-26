@@ -7,10 +7,11 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
-	pbcatalog "github.com/hashicorp/consul/proto-public/pbcatalog/v2beta1"
 	multicluster "github.com/hashicorp/consul/proto-public/pbmulticluster/v2beta1"
 	"github.com/hashicorp/consul/proto-public/pbresource"
 )
+
+const ComputedExportedServicesName = "global"
 
 // ServerExportFetcher implements the acl.ExportFetcher interface using the
 // server's state store.
@@ -33,11 +34,11 @@ type v2ExportFetcher struct {
 func (f *v2ExportFetcher) ExportsForPartition(partition string) acl.ExportedServices {
 	var computedExportedServices multicluster.ComputedExportedServices
 	computedExportedServicesId := &pbresource.ID{
-		Name: "global",
+		Name: ComputedExportedServicesName,
 		Tenancy: &pbresource.Tenancy{
 			Partition: partition,
 		},
-		Type: pbcatalog.WorkloadType,
+		Type: multicluster.ComputedExportedServicesType,
 	}
 	computedExportedServicesReadResponse, err := f.client.Read(context.Background(), &pbresource.ReadRequest{
 		Id: computedExportedServicesId,
