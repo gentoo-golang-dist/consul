@@ -7,6 +7,7 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/internal/resource"
 	multicluster "github.com/hashicorp/consul/proto-public/pbmulticluster/v2beta1"
 	"github.com/hashicorp/consul/proto-public/pbresource"
 )
@@ -32,7 +33,6 @@ type v2ExportFetcher struct {
 }
 
 func (f *v2ExportFetcher) ExportsForPartition(partition string) acl.ExportedServices {
-	var computedExportedServices multicluster.ComputedExportedServices
 	computedExportedServicesId := &pbresource.ID{
 		Name: ComputedExportedServicesName,
 		Tenancy: &pbresource.Tenancy{
@@ -41,21 +41,13 @@ func (f *v2ExportFetcher) ExportsForPartition(partition string) acl.ExportedServ
 		Type: multicluster.ComputedExportedServicesType,
 	}
 
-	computedExportedServicesReadResponse, err := f.client.Read(context.Background(), &pbresource.ReadRequest{
-		Id: computedExportedServicesId,
-	})
-	if err != nil {
+	res, err := resource.GetDecodedResource[*multicluster.ComputedExportedServices](context.Background(), f.client, computedExportedServicesId)
+	if err != nil || res == nil {
 		return acl.ExportedServices{}
 	}
 
-	if computedExportedServicesReadResponse != nil {
-		err = computedExportedServicesReadResponse.Resource.Data.UnmarshalTo(&computedExportedServices)
-		if err != nil {
-			return acl.ExportedServices{}
-		}
-	}
 	data := make(map[string]map[string][]string)
-	for _, consumer := range computedExportedServices.Consumers {
+	for _, consumer := range res.GetData().Consumers {
 		serviceName := consumer.TargetRef.Name
 		namespace := consumer.TargetRef.Tenancy.Namespace
 		partitions := make([]string, 0)

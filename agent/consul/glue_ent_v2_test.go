@@ -15,7 +15,6 @@ import (
 	"testing"
 
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/private/pbnamespace"
 	"github.com/hashicorp/consul/proto/private/pbpartition"
 )
@@ -29,11 +28,7 @@ func saveComputedExportedServices(ces *multicluster.ComputedExportedServices, cl
 		Resource: &pbresource.Resource{
 			Id: &pbresource.ID{
 				Name: aclglue.ComputedExportedServicesName,
-				Type: &pbresource.Type{
-					Group:        multicluster.GroupName,
-					GroupVersion: multicluster.Version,
-					Kind:         multicluster.ComputedExportedServicesKind,
-				},
+				Type: multicluster.ComputedExportedServicesType,
 				Tenancy: &pbresource.Tenancy{
 					Partition: partition,
 				},
@@ -50,7 +45,6 @@ func TestExportsForPartitionV2(t *testing.T) {
 		partition                string
 		computedExportedServices *multicluster.ComputedExportedServices
 		expected                 acl.ExportedServices
-		registerRequests         []*structs.RegisterRequest
 	}
 
 	run := func(t *testing.T, c testCase) {
@@ -78,11 +72,6 @@ func TestExportsForPartitionV2(t *testing.T) {
 		ns1 := &pbnamespace.Namespace{Name: "ns1", Partition: "foo"}
 		require.NoError(t, store.NamespaceWrite(i, ns1, false))
 		i++
-
-		for _, r := range c.registerRequests {
-			require.NoError(t, store.EnsureRegistration(i, r))
-			i++
-		}
 
 		if c.computedExportedServices != nil {
 			require.NoError(t, saveComputedExportedServices(c.computedExportedServices, srv.insecureResourceServiceClient, c.partition))
@@ -112,11 +101,7 @@ func TestExportsForPartitionV2(t *testing.T) {
 							},
 						},
 						TargetRef: &pbresource.Reference{
-							Type: &pbresource.Type{
-								Group:        pbcatalog.GroupName,
-								GroupVersion: pbcatalog.Version,
-								Kind:         pbcatalog.ServiceKind,
-							},
+							Type: pbcatalog.ServiceType,
 							Name: "service-1",
 							Tenancy: &pbresource.Tenancy{
 								Partition: `foo`,
@@ -148,11 +133,7 @@ func TestExportsForPartitionV2(t *testing.T) {
 							},
 						},
 						TargetRef: &pbresource.Reference{
-							Type: &pbresource.Type{
-								Group:        pbcatalog.GroupName,
-								GroupVersion: pbcatalog.Version,
-								Kind:         pbcatalog.ServiceKind,
-							},
+							Type: pbcatalog.ServiceType,
 							Name: "service-1",
 							Tenancy: &pbresource.Tenancy{
 								Partition: `foo`,
@@ -166,59 +147,6 @@ func TestExportsForPartitionV2(t *testing.T) {
 				Data: map[string]map[string][]string{
 					"ns1": {
 						"service-1": []string{"bar"},
-					},
-				},
-			},
-		},
-		{
-			name:      "exports in this partition with namespaces and non-default sidecar proxy names",
-			partition: "foo",
-			computedExportedServices: &multicluster.ComputedExportedServices{
-				Consumers: []*multicluster.ComputedExportedService{
-					{
-						Consumers: []*multicluster.ComputedExportedServicesConsumer{
-							{
-								ConsumerTenancy: &multicluster.ComputedExportedServicesConsumer_Partition{
-									Partition: "bar",
-								},
-							},
-						},
-						TargetRef: &pbresource.Reference{
-							Type: &pbresource.Type{
-								Group:        pbcatalog.GroupName,
-								GroupVersion: pbcatalog.Version,
-								Kind:         pbcatalog.ServiceKind,
-							},
-							Name: "service-1",
-							Tenancy: &pbresource.Tenancy{
-								Partition: `foo`,
-								Namespace: `ns1`,
-							},
-						},
-					},
-				},
-			},
-			expected: acl.ExportedServices{
-				Data: map[string]map[string][]string{
-					"ns1": {
-						"service-1": []string{"bar"},
-					},
-				},
-			},
-			registerRequests: []*structs.RegisterRequest{
-				{
-					Node:           "node1",
-					EnterpriseMeta: acl.EnterpriseMeta{Partition: "foo", Namespace: "ns1"},
-					Address:        "1.2.3.4",
-					Service: &structs.NodeService{
-						Kind:           structs.ServiceKindConnectProxy,
-						Service:        "service-1-other-sidecar",
-						Port:           8080,
-						EnterpriseMeta: acl.EnterpriseMeta{Partition: "foo", Namespace: "ns1"},
-						Proxy: structs.ConnectProxyConfig{
-							DestinationServiceID:   "service-1",
-							DestinationServiceName: "service-1",
-						},
 					},
 				},
 			},
@@ -247,11 +175,7 @@ func TestExportsForPartitionV2(t *testing.T) {
 							},
 						},
 						TargetRef: &pbresource.Reference{
-							Type: &pbresource.Type{
-								Group:        pbcatalog.GroupName,
-								GroupVersion: pbcatalog.Version,
-								Kind:         pbcatalog.ServiceKind,
-							},
+							Type: pbcatalog.ServiceType,
 							Name: "service-1",
 							Tenancy: &pbresource.Tenancy{
 								Partition: `foo`,
@@ -278,11 +202,7 @@ func TestExportsForPartitionV2(t *testing.T) {
 							},
 						},
 						TargetRef: &pbresource.Reference{
-							Type: &pbresource.Type{
-								Group:        pbcatalog.GroupName,
-								GroupVersion: pbcatalog.Version,
-								Kind:         pbcatalog.ServiceKind,
-							},
+							Type: pbcatalog.ServiceType,
 							Name: "service-2",
 							Tenancy: &pbresource.Tenancy{
 								Partition: `foo`,
@@ -304,11 +224,7 @@ func TestExportsForPartitionV2(t *testing.T) {
 							},
 						},
 						TargetRef: &pbresource.Reference{
-							Type: &pbresource.Type{
-								Group:        pbcatalog.GroupName,
-								GroupVersion: pbcatalog.Version,
-								Kind:         pbcatalog.ServiceKind,
-							},
+							Type: pbcatalog.ServiceType,
 							Name: "service-3",
 							Tenancy: &pbresource.Tenancy{
 								Partition: `foo`,
