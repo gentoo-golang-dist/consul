@@ -43,15 +43,21 @@ func (f *v2ExportFetcher) ExportsForPartition(partition string) acl.ExportedServ
 	computedExportedServicesReadResponse, err := f.client.Read(context.Background(), &pbresource.ReadRequest{
 		Id: computedExportedServicesId,
 	})
-	err = computedExportedServicesReadResponse.Resource.Data.UnmarshalTo(&computedExportedServices)
-	if err != nil {
-		return acl.ExportedServices{}
+	if computedExportedServicesReadResponse != nil {
+		err = computedExportedServicesReadResponse.Resource.Data.UnmarshalTo(&computedExportedServices)
+		if err != nil {
+			return acl.ExportedServices{}
+		}
 	}
 	data := make(map[string]map[string][]string)
 	for _, consumer := range computedExportedServices.Consumers {
 		serviceName := consumer.TargetRef.Name
 		namespace := consumer.TargetRef.Tenancy.Namespace
 		consumers := make([]string, 0)
+		_, ok := data[namespace]
+		if !ok {
+			data[namespace] = make(map[string][]string)
+		}
 		for _, computedExportedServiceConsumer := range consumer.GetConsumers() {
 			consumers = append(consumers, computedExportedServiceConsumer.GetPartition())
 		}
