@@ -1,25 +1,22 @@
 //go:build consulent
 
-package consul
+package aclglue
 
 import (
 	"context"
-	aclglue "github.com/hashicorp/consul/agent/consul/acl-glue"
-	"github.com/hashicorp/consul/internal/resource"
+	svctest "github.com/hashicorp/consul/agent/grpc-external/services/resource/testing"
+	"github.com/hashicorp/consul/internal/multicluster"
 	pbcatalog "github.com/hashicorp/consul/proto-public/pbcatalog/v2beta1"
-	multicluster "github.com/hashicorp/consul/proto-public/pbmulticluster/v2beta1"
+	pbmulticluster "github.com/hashicorp/consul/proto-public/pbmulticluster/v2beta1"
 	"github.com/hashicorp/consul/proto-public/pbresource"
-	"github.com/hashicorp/consul/testrpc"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/types/known/anypb"
 	"testing"
 
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/proto/private/pbnamespace"
-	"github.com/hashicorp/consul/proto/private/pbpartition"
 )
 
-func saveComputedExportedServices(ces *multicluster.ComputedExportedServices, client pbresource.ResourceServiceClient, partition string) error {
+func saveComputedExportedServices(ces *pbmulticluster.ComputedExportedServices, client pbresource.ResourceServiceClient, partition string) error {
 	data, err := anypb.New(ces)
 	if err != nil {
 		return err
@@ -27,8 +24,8 @@ func saveComputedExportedServices(ces *multicluster.ComputedExportedServices, cl
 	_, err = client.Write(context.Background(), &pbresource.WriteRequest{
 		Resource: &pbresource.Resource{
 			Id: &pbresource.ID{
-				Name: aclglue.ComputedExportedServicesName,
-				Type: multicluster.ComputedExportedServicesType,
+				Name: ComputedExportedServicesName,
+				Type: pbmulticluster.ComputedExportedServicesType,
 				Tenancy: &pbresource.Tenancy{
 					Partition: partition,
 				},
@@ -43,41 +40,19 @@ func TestExportsForPartitionV2(t *testing.T) {
 	type testCase struct {
 		name                     string
 		partition                string
-		computedExportedServices *multicluster.ComputedExportedServices
+		computedExportedServices *pbmulticluster.ComputedExportedServices
 		expected                 acl.ExportedServices
 	}
 
 	run := func(t *testing.T, c testCase) {
-		_, srv := testServerWithConfig(t, func(c *Config) {
-			c.ACLsEnabled = true
-			c.Datacenter = "dc1"
-		})
 
-		srv.registry.Register(resource.Registration{
-			Type:  multicluster.ComputedExportedServicesType,
-			Proto: &multicluster.ComputedExportedServices{},
-			Scope: resource.ScopePartition,
-		})
-
-		testrpc.WaitForLeader(t, srv.RPC, "dc1")
-
-		store := srv.fsm.State()
-
-		var i uint64
-		for _, p := range []string{"foo", "bar"} {
-			require.NoError(t, store.PartitionWrite(i, &pbpartition.Partition{Name: p}))
-			i++
-		}
-
-		ns1 := &pbnamespace.Namespace{Name: "ns1", Partition: "foo"}
-		require.NoError(t, store.NamespaceWrite(i, ns1, false))
-		i++
+		client := svctest.RunResourceService(t, multicluster.RegisterTypes)
 
 		if c.computedExportedServices != nil {
-			require.NoError(t, saveComputedExportedServices(c.computedExportedServices, srv.insecureResourceServiceClient, c.partition))
+			require.NoError(t, saveComputedExportedServices(c.computedExportedServices, client, c.partition))
 		}
 
-		fetcher := aclglue.V2ServerExportFetcher(srv.insecureResourceServiceClient)
+		fetcher := V2ServerExportFetcher(client)
 		exportedServices := fetcher.ExportsForPartition(c.partition)
 		require.Equal(t, c.expected, exportedServices)
 	}
@@ -90,12 +65,12 @@ func TestExportsForPartitionV2(t *testing.T) {
 		{
 			name:      "exports in this partition",
 			partition: "foo",
-			computedExportedServices: &multicluster.ComputedExportedServices{
-				Consumers: []*multicluster.ComputedExportedService{
+			computedExportedServices: &pbmulticluster.ComputedExportedServices{
+				Consumers: []*pbmulticluster.ComputedExportedService{
 					{
-						Consumers: []*multicluster.ComputedExportedServicesConsumer{
+						Consumers: []*pbmulticluster.ComputedExportedServicesConsumer{
 							{
-								ConsumerTenancy: &multicluster.ComputedExportedServicesConsumer_Partition{
+								ConsumerTenancy: &pbmulticluster.ComputedExportedServicesConsumer_Partition{
 									Partition: "bar",
 								},
 							},
@@ -122,12 +97,12 @@ func TestExportsForPartitionV2(t *testing.T) {
 		{
 			name:      "exports in this partition with namespaces",
 			partition: "foo",
-			computedExportedServices: &multicluster.ComputedExportedServices{
-				Consumers: []*multicluster.ComputedExportedService{
+			computedExportedServices: &pbmulticluster.ComputedExportedServices{
+				Consumers: []*pbmulticluster.ComputedExportedService{
 					{
-						Consumers: []*multicluster.ComputedExportedServicesConsumer{
+						Consumers: []*pbmulticluster.ComputedExportedServicesConsumer{
 							{
-								ConsumerTenancy: &multicluster.ComputedExportedServicesConsumer_Partition{
+								ConsumerTenancy: &pbmulticluster.ComputedExportedServicesConsumer_Partition{
 									Partition: "bar",
 								},
 							},
@@ -154,22 +129,22 @@ func TestExportsForPartitionV2(t *testing.T) {
 		{
 			name:      "exports in this partition with multiple namespaces",
 			partition: "foo",
-			computedExportedServices: &multicluster.ComputedExportedServices{
-				Consumers: []*multicluster.ComputedExportedService{
+			computedExportedServices: &pbmulticluster.ComputedExportedServices{
+				Consumers: []*pbmulticluster.ComputedExportedService{
 					{
-						Consumers: []*multicluster.ComputedExportedServicesConsumer{
+						Consumers: []*pbmulticluster.ComputedExportedServicesConsumer{
 							{
-								ConsumerTenancy: &multicluster.ComputedExportedServicesConsumer_Partition{
+								ConsumerTenancy: &pbmulticluster.ComputedExportedServicesConsumer_Partition{
 									Partition: "bar",
 								},
 							},
 							{
-								ConsumerTenancy: &multicluster.ComputedExportedServicesConsumer_Partition{
+								ConsumerTenancy: &pbmulticluster.ComputedExportedServicesConsumer_Partition{
 									Partition: "baz",
 								},
 							},
 							{
-								ConsumerTenancy: &multicluster.ComputedExportedServicesConsumer_Partition{
+								ConsumerTenancy: &pbmulticluster.ComputedExportedServicesConsumer_Partition{
 									Partition: "jar",
 								},
 							},
@@ -184,19 +159,19 @@ func TestExportsForPartitionV2(t *testing.T) {
 						},
 					},
 					{
-						Consumers: []*multicluster.ComputedExportedServicesConsumer{
+						Consumers: []*pbmulticluster.ComputedExportedServicesConsumer{
 							{
-								ConsumerTenancy: &multicluster.ComputedExportedServicesConsumer_Partition{
+								ConsumerTenancy: &pbmulticluster.ComputedExportedServicesConsumer_Partition{
 									Partition: "bar",
 								},
 							},
 							{
-								ConsumerTenancy: &multicluster.ComputedExportedServicesConsumer_Partition{
+								ConsumerTenancy: &pbmulticluster.ComputedExportedServicesConsumer_Partition{
 									Partition: "baz",
 								},
 							},
 							{
-								ConsumerTenancy: &multicluster.ComputedExportedServicesConsumer_Partition{
+								ConsumerTenancy: &pbmulticluster.ComputedExportedServicesConsumer_Partition{
 									Partition: "jar",
 								},
 							},
@@ -211,14 +186,14 @@ func TestExportsForPartitionV2(t *testing.T) {
 						},
 					},
 					{
-						Consumers: []*multicluster.ComputedExportedServicesConsumer{
+						Consumers: []*pbmulticluster.ComputedExportedServicesConsumer{
 							{
-								ConsumerTenancy: &multicluster.ComputedExportedServicesConsumer_Partition{
+								ConsumerTenancy: &pbmulticluster.ComputedExportedServicesConsumer_Partition{
 									Partition: "bar",
 								},
 							},
 							{
-								ConsumerTenancy: &multicluster.ComputedExportedServicesConsumer_Partition{
+								ConsumerTenancy: &pbmulticluster.ComputedExportedServicesConsumer_Partition{
 									Partition: "baz",
 								},
 							},
