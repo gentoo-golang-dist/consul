@@ -151,7 +151,7 @@ require (
 	github.com/hashicorp/raft-autopilot v0.1.6 // indirect
 	github.com/hashicorp/raft-autopilot-enterprise v0.1.2 // indirect
 	github.com/hashicorp/raft-boltdb/v2 v2.2.2 // indirect
-	github.com/hashicorp/raft-wal v0.3.0 // indirect
+	github.com/hashicorp/raft-wal v0.4.1 // indirect
 	github.com/hashicorp/sentinel v0.16.0 // indirect
 	github.com/hashicorp/sentinel-sdk v0.3.10 // indirect
 	github.com/hashicorp/serf v0.10.1 // indirect
