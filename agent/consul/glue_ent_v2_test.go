@@ -28,7 +28,7 @@ func saveComputedExportedServices(ces *multicluster.ComputedExportedServices, cl
 	_, err = client.Write(context.Background(), &pbresource.WriteRequest{
 		Resource: &pbresource.Resource{
 			Id: &pbresource.ID{
-				Name: "global",
+				Name: aclglue.ComputedExportedServicesName,
 				Type: &pbresource.Type{
 					Group:        multicluster.GroupName,
 					GroupVersion: multicluster.Version,
