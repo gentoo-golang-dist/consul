@@ -97,9 +97,6 @@ func TestExportsForPartitionV2(t *testing.T) {
 		{
 			name:      "nothing exported",
 			partition: "foo",
-			expected: acl.ExportedServices{
-				Data: map[string]map[string][]string{},
-			},
 		},
 		{
 			name:      "exports in this partition",

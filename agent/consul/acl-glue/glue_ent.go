@@ -40,9 +40,14 @@ func (f *v2ExportFetcher) ExportsForPartition(partition string) acl.ExportedServ
 		},
 		Type: multicluster.ComputedExportedServicesType,
 	}
+
 	computedExportedServicesReadResponse, err := f.client.Read(context.Background(), &pbresource.ReadRequest{
 		Id: computedExportedServicesId,
 	})
+	if err != nil {
+		return acl.ExportedServices{}
+	}
+
 	if computedExportedServicesReadResponse != nil {
 		err = computedExportedServicesReadResponse.Resource.Data.UnmarshalTo(&computedExportedServices)
 		if err != nil {
