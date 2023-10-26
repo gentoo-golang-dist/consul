@@ -1,0 +1,92 @@
+diff --git a/internal/multicluster/internal/types/computed_exported_services.go b/internal/multicluster/internal/types/computed_exported_services.go
+index 63186bde01..164339e86d 100644
+--- a/internal/multicluster/internal/types/computed_exported_services.go
++++ b/internal/multicluster/internal/types/computed_exported_services.go
+@@ -23,7 +23,7 @@ func RegisterComputedExportedServices(r resource.Registry) {
+ 		ACLs: &resource.ACLHooks{
+ 			Read:  aclReadHookComputedExportedServices,
+ 			Write: aclWriteHookComputedExportedServices,
+-			List:  aclListHookComputedExportedServices,
++			List:  resource.NoOpACLListHook,
+ 		},
+ 	})
+ }
+@@ -38,9 +38,3 @@ func aclReadHookComputedExportedServices(authorizer acl.Authorizer, authzContext
+ func aclWriteHookComputedExportedServices(authorizer acl.Authorizer, authzContext *acl.AuthorizerContext, _ *pbresource.Resource) error {
+ 	return authorizer.ToAllowAuthorizer().MeshWriteAllowed(authzContext)
+ }
+-
+-func aclListHookComputedExportedServices(authorizer acl.Authorizer, authzContext *acl.AuthorizerContext) error {
+-	// No-op List permission as we want to default to filtering resources
+-	// from the list using the Read enforcement.
+-	return resource.NoOpACLListHook(authorizer, authzContext)
+-}
+diff --git a/internal/multicluster/internal/types/exported_services.go b/internal/multicluster/internal/types/exported_services.go
+index 88636a32a6..87cebb244a 100644
+--- a/internal/multicluster/internal/types/exported_services.go
++++ b/internal/multicluster/internal/types/exported_services.go
+@@ -19,7 +19,7 @@ func RegisterExportedServices(r resource.Registry) {
+ 		ACLs: &resource.ACLHooks{
+ 			Read:  aclReadHookExportedServices,
+ 			Write: aclWriteHookExportedServices,
+-			List:  aclListHookExportedServices,
++			List:  resource.NoOpACLListHook,
+ 		},
+ 	})
+ }
+@@ -57,9 +57,3 @@ func aclWriteHookExportedServices(authorizer acl.Authorizer, authzContext *acl.A
+ 	}
+ 	return nil
+ }
+-
+-func aclListHookExportedServices(authorizer acl.Authorizer, authzContext *acl.AuthorizerContext) error {
+-	// No-op List permission as we want to default to filtering resources
+-	// from the list using the Read enforcement.
+-	return resource.NoOpACLListHook(authorizer, authzContext)
+-}
+diff --git a/internal/multicluster/internal/types/namespace_exported_services.go b/internal/multicluster/internal/types/namespace_exported_services.go
+index 16132437e0..054e29891f 100644
+--- a/internal/multicluster/internal/types/namespace_exported_services.go
++++ b/internal/multicluster/internal/types/namespace_exported_services.go
+@@ -19,7 +19,7 @@ func RegisterNamespaceExportedServices(r resource.Registry) {
+ 		ACLs: &resource.ACLHooks{
+ 			Read:  aclReadHookNamespaceExportedServices,
+ 			Write: aclWriteHookNamespaceExportedServices,
+-			List:  aclListHookNamespaceExportedServices,
++			List:  resource.NoOpACLListHook,
+ 		},
+ 	})
+ }
+@@ -34,9 +34,3 @@ func aclReadHookNamespaceExportedServices(authorizer acl.Authorizer, authzContex
+ func aclWriteHookNamespaceExportedServices(authorizer acl.Authorizer, authzContext *acl.AuthorizerContext, res *pbresource.Resource) error {
+ 	return authorizer.ToAllowAuthorizer().MeshWriteAllowed(authzContext)
+ }
+-
+-func aclListHookNamespaceExportedServices(authorizer acl.Authorizer, authzContext *acl.AuthorizerContext) error {
+-	// No-op List permission as we want to default to filtering resources
+-	// from the list using the Read enforcement.
+-	return resource.NoOpACLListHook(authorizer, authzContext)
+-}
+diff --git a/internal/multicluster/internal/types/partition_exported_services.go b/internal/multicluster/internal/types/partition_exported_services.go
+index cffe7f4c35..1c9fc0500b 100644
+--- a/internal/multicluster/internal/types/partition_exported_services.go
++++ b/internal/multicluster/internal/types/partition_exported_services.go
+@@ -19,7 +19,7 @@ func RegisterPartitionExportedServices(r resource.Registry) {
+ 		ACLs: &resource.ACLHooks{
+ 			Read:  aclReadHookPartitionExportedServices,
+ 			Write: aclWriteHookPartitionExportedServices,
+-			List:  aclListHookPartitionExportedServices,
++			List:  resource.NoOpACLListHook,
+ 		},
+ 	})
+ }
+@@ -34,9 +34,3 @@ func aclReadHookPartitionExportedServices(authorizer acl.Authorizer, authzContex
+ func aclWriteHookPartitionExportedServices(authorizer acl.Authorizer, authzContext *acl.AuthorizerContext, res *pbresource.Resource) error {
+ 	return authorizer.ToAllowAuthorizer().MeshWriteAllowed(authzContext)
+ }
+-
+-func aclListHookPartitionExportedServices(authorizer acl.Authorizer, authzContext *acl.AuthorizerContext) error {
+-	// No-op List permission as we want to default to filtering resources
+-	// from the list using the Read enforcement.
+-	return resource.NoOpACLListHook(authorizer, authzContext)
+-}
