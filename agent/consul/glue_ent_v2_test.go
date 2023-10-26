@@ -102,26 +102,29 @@ func TestExportsForPartitionV2(t *testing.T) {
 			name:      "exports in this partition",
 			partition: "foo",
 			computedExportedServices: &multicluster.ComputedExportedServices{
-				Consumers: []*multicluster.ComputedExportedService{{
-					Consumers: []*multicluster.ComputedExportedServicesConsumer{{
-						ConsumerTenancy: &multicluster.ComputedExportedServicesConsumer_Partition{
-							Partition: "bar",
+				Consumers: []*multicluster.ComputedExportedService{
+					{
+						Consumers: []*multicluster.ComputedExportedServicesConsumer{
+							{
+								ConsumerTenancy: &multicluster.ComputedExportedServicesConsumer_Partition{
+									Partition: "bar",
+								},
+							},
+						},
+						TargetRef: &pbresource.Reference{
+							Type: &pbresource.Type{
+								Group:        pbcatalog.GroupName,
+								GroupVersion: pbcatalog.Version,
+								Kind:         pbcatalog.ServiceKind,
+							},
+							Name: "service-1",
+							Tenancy: &pbresource.Tenancy{
+								Partition: `foo`,
+								Namespace: `default`,
+							},
 						},
 					},
-					},
-					TargetRef: &pbresource.Reference{
-						Type: &pbresource.Type{
-							Group:        pbcatalog.GroupName,
-							GroupVersion: pbcatalog.Version,
-							Kind:         pbcatalog.ServiceKind,
-						},
-						Name: "service-1",
-						Tenancy: &pbresource.Tenancy{
-							Partition: `foo`,
-							Namespace: `default`,
-						},
-					},
-				}},
+				},
 			},
 			expected: acl.ExportedServices{
 				Data: map[string]map[string][]string{
@@ -135,26 +138,29 @@ func TestExportsForPartitionV2(t *testing.T) {
 			name:      "exports in this partition with namespaces",
 			partition: "foo",
 			computedExportedServices: &multicluster.ComputedExportedServices{
-				Consumers: []*multicluster.ComputedExportedService{{
-					Consumers: []*multicluster.ComputedExportedServicesConsumer{{
-						ConsumerTenancy: &multicluster.ComputedExportedServicesConsumer_Partition{
-							Partition: "bar",
+				Consumers: []*multicluster.ComputedExportedService{
+					{
+						Consumers: []*multicluster.ComputedExportedServicesConsumer{
+							{
+								ConsumerTenancy: &multicluster.ComputedExportedServicesConsumer_Partition{
+									Partition: "bar",
+								},
+							},
+						},
+						TargetRef: &pbresource.Reference{
+							Type: &pbresource.Type{
+								Group:        pbcatalog.GroupName,
+								GroupVersion: pbcatalog.Version,
+								Kind:         pbcatalog.ServiceKind,
+							},
+							Name: "service-1",
+							Tenancy: &pbresource.Tenancy{
+								Partition: `foo`,
+								Namespace: `ns1`,
+							},
 						},
 					},
-					},
-					TargetRef: &pbresource.Reference{
-						Type: &pbresource.Type{
-							Group:        pbcatalog.GroupName,
-							GroupVersion: pbcatalog.Version,
-							Kind:         pbcatalog.ServiceKind,
-						},
-						Name: "service-1",
-						Tenancy: &pbresource.Tenancy{
-							Partition: `foo`,
-							Namespace: `ns1`,
-						},
-					},
-				}},
+				},
 			},
 			expected: acl.ExportedServices{
 				Data: map[string]map[string][]string{
@@ -167,34 +173,37 @@ func TestExportsForPartitionV2(t *testing.T) {
 		{
 			name:      "exports in this partition with namespaces and non-default sidecar proxy names",
 			partition: "foo",
+			computedExportedServices: &multicluster.ComputedExportedServices{
+				Consumers: []*multicluster.ComputedExportedService{
+					{
+						Consumers: []*multicluster.ComputedExportedServicesConsumer{
+							{
+								ConsumerTenancy: &multicluster.ComputedExportedServicesConsumer_Partition{
+									Partition: "bar",
+								},
+							},
+						},
+						TargetRef: &pbresource.Reference{
+							Type: &pbresource.Type{
+								Group:        pbcatalog.GroupName,
+								GroupVersion: pbcatalog.Version,
+								Kind:         pbcatalog.ServiceKind,
+							},
+							Name: "service-1",
+							Tenancy: &pbresource.Tenancy{
+								Partition: `foo`,
+								Namespace: `ns1`,
+							},
+						},
+					},
+				},
+			},
 			expected: acl.ExportedServices{
 				Data: map[string]map[string][]string{
 					"ns1": {
 						"service-1": []string{"bar"},
 					},
 				},
-			},
-			computedExportedServices: &multicluster.ComputedExportedServices{
-				Consumers: []*multicluster.ComputedExportedService{{
-					Consumers: []*multicluster.ComputedExportedServicesConsumer{{
-						ConsumerTenancy: &multicluster.ComputedExportedServicesConsumer_Partition{
-							Partition: "bar",
-						},
-					},
-					},
-					TargetRef: &pbresource.Reference{
-						Type: &pbresource.Type{
-							Group:        pbcatalog.GroupName,
-							GroupVersion: pbcatalog.Version,
-							Kind:         pbcatalog.ServiceKind,
-						},
-						Name: "service-1",
-						Tenancy: &pbresource.Tenancy{
-							Partition: `foo`,
-							Namespace: `ns1`,
-						},
-					},
-				}},
 			},
 			registerRequests: []*structs.RegisterRequest{
 				{
