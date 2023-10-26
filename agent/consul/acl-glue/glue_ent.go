@@ -58,15 +58,17 @@ func (f *v2ExportFetcher) ExportsForPartition(partition string) acl.ExportedServ
 	for _, consumer := range computedExportedServices.Consumers {
 		serviceName := consumer.TargetRef.Name
 		namespace := consumer.TargetRef.Tenancy.Namespace
-		consumers := make([]string, 0)
+		partitions := make([]string, 0)
 		_, ok := data[namespace]
 		if !ok {
 			data[namespace] = make(map[string][]string)
 		}
 		for _, computedExportedServiceConsumer := range consumer.GetConsumers() {
-			consumers = append(consumers, computedExportedServiceConsumer.GetPartition())
+			if computedExportedServiceConsumer.GetPartition() != "" {
+				partitions = append(partitions, computedExportedServiceConsumer.GetPartition())
+			}
 		}
-		data[namespace][serviceName] = consumers
+		data[namespace][serviceName] = partitions
 	}
 	return acl.ExportedServices{
 		Data: data,
