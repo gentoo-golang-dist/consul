@@ -19,7 +19,6 @@ import (
 	"github.com/hashicorp/consul/internal/resource"
 	"github.com/hashicorp/consul/internal/storage"
 	"github.com/hashicorp/consul/proto-public/pbresource"
-	pbtenancy "github.com/hashicorp/consul/proto-public/pbtenancy/v2beta1"
 )
 
 type Server struct {
@@ -263,15 +262,6 @@ func tenancyMarkedForDeletion(reg *resource.Registration, tenancyBridge TenancyB
 		case marked:
 			return status.Errorf(codes.InvalidArgument, "namespace marked for deletion: %v", tenancy.Namespace)
 		}
-	}
-	return nil
-}
-
-// checkV2Tenancy returns FailedPrecondition error for the partition and namespace resource types
-// when the "v2tenancy" feature flag is not enabled.
-func checkV2Tenancy(useV2Tenancy bool, rtype *pbresource.Type) error {
-	if (resource.EqualType(rtype, pbtenancy.PartitionType) || resource.EqualType(rtype, pbtenancy.NamespaceType)) && !useV2Tenancy {
-		return status.Errorf(codes.FailedPrecondition, "use of v2 partition or namespace resources requires the \"v2tenancy\" feature flag")
 	}
 	return nil
 }
