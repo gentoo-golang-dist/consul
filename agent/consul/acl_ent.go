@@ -1,0 +1,401 @@
+//go:build consulent
+
+package consul
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/armon/go-metrics"
+	"github.com/hashicorp/go-hclog"
+
+	"github.com/hashicorp/consul/acl"
+	aclglue "github.com/hashicorp/consul/agent/consul/acl-glue"
+	"github.com/hashicorp/consul/agent/consul/state"
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/private/pbcommon"
+	"github.com/hashicorp/consul/proto/private/pbnamespace"
+	"github.com/hashicorp/consul/proto/private/pbpartition"
+	"github.com/hashicorp/consul/sentinel"
+)
+
+func (s *Server) replicationEnterpriseMeta() *acl.EnterpriseMeta {
+	if s.DatacenterSupportsNamespaces() {
+		return structs.ReplicationEnterpriseMeta()
+	} else {
+		return structs.DefaultEnterpriseMetaInDefaultPartition()
+	}
+}
+
+type NamespaceNotFoundError struct {
+	Name      string
+	Partition string
+}
+
+func (e NamespaceNotFoundError) Error() string {
+	return fmt.Sprintf("Namespace %q does not exist in partition %q", e.Name, e.Partition)
+}
+
+func IsNamespaceNotFoundError(err error) bool {
+	_, ok := err.(NamespaceNotFoundError)
+	return ok
+}
+
+type NamespaceRPCMissingError struct {
+	Err error
+}
+
+func (e NamespaceRPCMissingError) Error() string {
+	return fmt.Sprintf("Namespaces are not supported by the upstream server: %v", e.Err)
+}
+
+func IsNamespaceRPCMissingError(err error) bool {
+	_, ok := err.(NamespaceRPCMissingError)
+	return ok
+}
+
+// EnterpriseACLResolverDelegate stub
+type EnterpriseACLResolverDelegate interface {
+	ResolveEnterpriseNamespace(*acl.EnterpriseMeta) (bool, *pbnamespace.Namespace, error)
+	DatacenterSupportsNamespaces() bool
+}
+
+func serverPartitionInfo(s *Server) acl.ExportFetcher {
+	return aclglue.ServerExportFetcher(func() *state.Store {
+		return s.FSM().State()
+	})
+}
+
+func newACLConfig(p acl.ExportFetcher, logger hclog.Logger) *acl.Config {
+	return &acl.Config{
+		WildcardName: structs.WildcardSpecifier,
+		EnterpriseConfig: acl.EnterpriseConfig{
+			DefaultNamespaceName:  pbnamespace.DefaultName,
+			WildcardNamespaceName: pbnamespace.WildcardName,
+			DefaultPartitionName:  pbpartition.DefaultName,
+			Sentinel:              sentinel.New(logger),
+			ExportFetcher:         p,
+		},
+	}
+}
+
+func namespaceIdentityID(namespace, partition string) string {
+	return fmt.Sprintf("namespace:%s/%s", partition, namespace)
+}
+
+type namespaceACLIdentity struct {
+	Namespace *pbnamespace.Namespace
+	Token     string
+}
+
+func (n *namespaceACLIdentity) ID() string {
+	return namespaceIdentityID(n.Namespace.Name, n.Namespace.Partition)
+}
+
+func (n *namespaceACLIdentity) SecretToken() string {
+	return n.Token
+}
+
+func (n *namespaceACLIdentity) PolicyIDs() []string {
+	if n.Namespace.ACLs == nil || len(n.Namespace.ACLs.PolicyDefaults) == 0 {
+		return nil
+	}
+
+	ids := make([]string, 0, len(n.Namespace.ACLs.PolicyDefaults))
+	for _, link := range n.Namespace.ACLs.PolicyDefaults {
+		ids = append(ids, link.ID)
+	}
+	return ids
+}
+
+func (n *namespaceACLIdentity) RoleIDs() []string {
+	if n.Namespace.ACLs == nil || len(n.Namespace.ACLs.RoleDefaults) == 0 {
+		return nil
+	}
+
+	ids := make([]string, 0, len(n.Namespace.ACLs.RoleDefaults))
+	for _, link := range n.Namespace.ACLs.RoleDefaults {
+		ids = append(ids, link.ID)
+	}
+	return ids
+}
+
+func (n *namespaceACLIdentity) ServiceIdentityList() []*structs.ACLServiceIdentity {
+	return nil
+}
+
+func (n *namespaceACLIdentity) NodeIdentityList() []*structs.ACLNodeIdentity {
+	return nil
+}
+
+func (n *namespaceACLIdentity) TemplatedPolicyList() []*structs.ACLTemplatedPolicy {
+	return nil
+}
+
+func (n *namespaceACLIdentity) IsExpired(asOf time.Time) bool {
+	return false
+}
+
+func (n *namespaceACLIdentity) IsLocal() bool {
+	return false
+}
+
+func (n *namespaceACLIdentity) EnterpriseMetadata() *acl.EnterpriseMeta {
+	return &acl.EnterpriseMeta{Partition: n.Namespace.Partition, Namespace: n.Namespace.Name}
+}
+
+func (r *ACLResolver) resolveEnterpriseIdentityAndRoles(identity structs.ACLIdentity) (structs.ACLIdentity, structs.ACLRoles, error) {
+	var lastErr error
+
+	if !r.backend.DatacenterSupportsNamespaces() {
+		return nil, nil, nil
+	}
+
+	// Exempt the anonymous token from using the namespace defaults.
+	if identity.ID() == acl.AnonymousTokenID {
+		return nil, nil, nil
+	}
+
+	meta := identity.EnterpriseMetadata()
+
+	for i := 0; i < tokenPolicyResolutionMaxRetries; i++ {
+		// Resolve the token to an ACLIdentity
+		identity, err := r.resolveNamespaceIdentityWithToken(meta, identity.SecretToken())
+		if err != nil {
+			if IsNamespaceRPCMissingError(err) {
+				// if the upstream doesn't support namespaces then not having a namespace is a not a problem
+				return nil, nil, nil
+			} else if IsNamespaceNotFoundError(err) && meta.NamespaceOrDefault() == pbnamespace.DefaultName {
+				// the default namespace always implicitly exists
+				return nil, nil, nil
+			}
+			return nil, nil, err
+		} else if identity == nil {
+			// this shouldn't be possible as we should get a NamespaceNotFound or another ACL error
+			// in the cases where the Namespace would have been nil, regardless - fail closed
+			return nil, nil, acl.ErrNotFound
+		}
+
+		roles, err := r.resolveRolesForIdentity(identity)
+		if err == nil {
+			return identity, roles, nil
+		}
+
+		lastErr = err
+
+		if tokenErr, ok := err.(*policyOrRoleTokenError); ok {
+			if acl.IsErrNotFound(err) && tokenErr.token == identity.SecretToken() {
+				// token was deleted while resolving policies
+				return nil, nil, acl.ErrNotFound
+			}
+			// other types of policyOrRoleTokenErrors should cause retrying the namespace resolution process
+		} else {
+			return nil, nil, err
+		}
+	}
+
+	return nil, nil, lastErr
+}
+
+func (r *ACLResolver) resolveEnterpriseIdentityAndPolicies(identity structs.ACLIdentity) (structs.ACLIdentity, structs.ACLPolicies, error) {
+	var lastErr error
+
+	if !r.backend.DatacenterSupportsNamespaces() {
+		return nil, nil, nil
+	}
+
+	// Exempt the anonymous token from using the namespace defaults.
+	if identity.ID() == acl.AnonymousTokenID {
+		return nil, nil, nil
+	}
+
+	meta := identity.EnterpriseMetadata()
+
+	for i := 0; i < tokenPolicyResolutionMaxRetries; i++ {
+		// Resolve the token to an ACLIdentity
+		identity, err := r.resolveNamespaceIdentityWithToken(meta, identity.SecretToken())
+		if err != nil {
+			if IsNamespaceRPCMissingError(err) {
+				// if the upstream doesn't support namespaces then not having a namespace is a not a problem
+				return nil, nil, nil
+			} else if IsNamespaceNotFoundError(err) && meta.NamespaceOrDefault() == pbnamespace.DefaultName {
+				// the default namespace always implicitly exists
+				return nil, nil, nil
+			}
+			return nil, nil, err
+		} else if identity == nil {
+			// this shouldn't be possible as we should get a NamespaceNotFound or another ACL error
+			// in the cases where the Namespace would have been nil, regardless - fail closed
+			return nil, nil, acl.ErrNotFound
+		}
+
+		policies, err := r.resolvePoliciesForIdentity(identity)
+		if err == nil {
+			return identity, policies, nil
+		}
+
+		lastErr = err
+
+		if tokenErr, ok := err.(*policyOrRoleTokenError); ok {
+			if acl.IsErrNotFound(err) && tokenErr.token == identity.SecretToken() {
+				// token was deleted while resolving policies
+				return nil, nil, acl.ErrNotFound
+			}
+			// other types of policyOrRoleTokenErrors should cause retrying the namespace resolution process
+		} else {
+			return nil, nil, err
+		}
+	}
+
+	return nil, nil, lastErr
+}
+
+func (r *ACLResolver) resolveEnterpriseDefaultsForIdentity(identity structs.ACLIdentity) (acl.Authorizer, error) {
+	_, policies, err := r.resolveEnterpriseIdentityAndPolicies(identity)
+	if err != nil {
+		return nil, err
+	}
+
+	if len(policies) > 0 {
+		return policies.Compile(r.cache, r.aclConf)
+	}
+	return nil, nil
+}
+
+func cachedNamespaceOrNotFound(nsName string, partition string, cached *structs.IdentityCacheEntry) (structs.ACLIdentity, error) {
+	if cached.Identity != nil {
+		return cached.Identity, nil
+	}
+
+	return nil, NamespaceNotFoundError{Name: nsName, Partition: partition}
+}
+
+func (r *ACLResolver) resolveNamespaceIdentityWithToken(entMeta *acl.EnterpriseMeta, token string) (structs.ACLIdentity, error) {
+	namespace := entMeta.NamespaceOrDefault()
+	partition := entMeta.PartitionOrDefault()
+
+	if done, ns, err := r.backend.ResolveEnterpriseNamespace(entMeta); done {
+		if err != nil {
+			return nil, err
+		}
+
+		return &namespaceACLIdentity{
+			Namespace: ns,
+			Token:     token,
+		}, nil
+	}
+
+	// Check the cache before making any RPC requests
+	id := namespaceIdentityID(namespace, entMeta.PartitionOrDefault())
+	cacheEntry := r.cache.GetIdentity(id)
+
+	// The namespace is treated like an Identity so we are reusing the token ttl - also enterprise
+	// only configurations would be very not fun to implement. Maybe at some point we should rename
+	// this configuration to ACLIdentityTTL
+	if r.config.ACLTokenTTL > 0 && cacheEntry != nil && cacheEntry.Age() <= r.config.ACLTokenTTL {
+		metrics.IncrCounter([]string{"acl", "namespace", "cache_hit"}, 1)
+		return cachedNamespaceOrNotFound(namespace, partition, cacheEntry)
+	}
+
+	metrics.IncrCounter([]string{"acl", "namespace", "cache_miss"}, 1)
+
+	// Background a RPC request and wait on it if we must
+	waitChan := r.identityGroup.DoChan(id, func() (interface{}, error) {
+		identity, err := r.fetchAndCacheNamespaceIdentity(entMeta, token, cacheEntry)
+		return identity, err
+	})
+
+	waitForResult := cacheEntry == nil || r.config.ACLDownPolicy != "async-cache"
+	if !waitForResult {
+		// waitForResult being false requires the cacheEntry to not be nil
+		return cachedNamespaceOrNotFound(namespace, partition, cacheEntry)
+	}
+
+	// block on the read here, this is why we don't need chan buffering
+	res := <-waitChan
+
+	var identity structs.ACLIdentity
+	if res.Val != nil { // avoid a nil-not-nil bug
+		identity = res.Val.(structs.ACLIdentity)
+	}
+
+	if res.Err != nil && !acl.IsErrNotFound(res.Err) && !IsNamespaceNotFoundError(res.Err) {
+		return identity, ACLRemoteError{Err: res.Err}
+	}
+	return identity, res.Err
+}
+
+func (r *ACLResolver) fetchAndCacheNamespaceIdentity(entMeta *acl.EnterpriseMeta, token string, cached *structs.IdentityCacheEntry) (structs.ACLIdentity, error) {
+	var (
+		namespace = entMeta.NamespaceOrDefault()
+		partition = entMeta.PartitionOrDefault()
+		id        = namespaceIdentityID(namespace, partition)
+	)
+
+	req := pbnamespace.NamespaceReadRequest{
+		Name:             namespace,
+		Partition:        partition,
+		TargetDatacenter: &pbcommon.TargetDatacenter{Datacenter: r.backend.ACLDatacenter()},
+		QueryOptions:     &pbcommon.QueryOptions{Token: token},
+	}
+
+	var resp pbnamespace.NamespaceResponse
+	err := r.backend.RPC(context.Background(), "Namespace.Read", &req, &resp)
+	if err == nil {
+		if resp.Namespace == nil || !resp.Namespace.IsActive() {
+			r.cache.PutIdentity(id, nil)
+			return nil, NamespaceNotFoundError{Name: namespace, Partition: partition}
+		} else {
+			identity := &namespaceACLIdentity{
+				Namespace: resp.Namespace,
+				Token:     token,
+			}
+
+			r.cache.PutIdentity(id, identity)
+			return identity, nil
+		}
+	}
+
+	if acl.IsErrNotFound(err) {
+		// the token just got deleted but maybe not the namespace - invalidate any cache for the whole token
+		r.cache.PutIdentity(token, nil)
+		return nil, acl.ErrNotFound
+	}
+
+	if errMsg := err.Error(); strings.Contains(errMsg, "rpc: can't find service") || strings.Contains(errMsg, "rpc: can't find method") {
+		// the server we are asking doesn't support namespaces for whatever reason, we return no error but no identity.
+		r.cache.PutIdentity(id, nil)
+		return nil, &NamespaceRPCMissingError{Err: err}
+	}
+
+	// some other RPC error
+	if cached != nil && (r.config.ACLDownPolicy == "extend-cache" || r.config.ACLDownPolicy == "async-cache") {
+		// extend the cache
+		r.cache.PutIdentity(id, cached.Identity)
+		return cachedNamespaceOrNotFound(namespace, partition, cached)
+	}
+
+	r.cache.PutIdentity(id, nil)
+	return nil, err
+}
+
+// resolveLocallyManagedEnterpriseToken will resolve a managed service provider token to an identity and authorizer
+func (r *ACLResolver) resolveLocallyManagedEnterpriseToken(token string) (structs.ACLIdentity, acl.Authorizer, bool) {
+	// Managed service provider token is only stored in each server's token store
+	if len(r.tokens.ServiceProviderTokens()) >= 1 {
+		if spToken := r.tokens.GetServiceProviderToken(token); spToken != nil {
+			identity := structs.NewMSPTokenIdentity(spToken.AccessorID, spToken.SecretID)
+
+			// MSP token requires an authorizer that allows everything
+			return identity, acl.ManageAll(), true
+		}
+	}
+	return nil, nil, false
+}
+
+func setEnterpriseConf(entMeta *acl.EnterpriseMeta, conf *acl.Config) {
+	conf.ACLIdentityPartition = entMeta.PartitionOrDefault()
+	conf.ACLIdentityNamespace = entMeta.NamespaceOrDefault()
+}
