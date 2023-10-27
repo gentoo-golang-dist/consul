@@ -4,6 +4,7 @@ package aclglue
 
 import (
 	"context"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
@@ -20,8 +21,8 @@ func ServerExportFetcher(storeFn func() *state.Store) acl.ExportFetcher {
 	return &exportFetcher{storeFn}
 }
 
-func V2ServerExportFetcher(client pbresource.ResourceServiceClient) acl.ExportFetcher {
-	return &v2ExportFetcher{client: client}
+func V2ServerExportFetcher(clientFn func() pbresource.ResourceServiceClient) acl.ExportFetcher {
+	return &v2ExportFetcher{clientFn: clientFn}
 }
 
 type exportFetcher struct {
@@ -29,7 +30,7 @@ type exportFetcher struct {
 }
 
 type v2ExportFetcher struct {
-	client pbresource.ResourceServiceClient
+	clientFn func () pbresource.ResourceServiceClient
 }
 
 func (f *v2ExportFetcher) ExportsForPartition(partition string) acl.ExportedServices {
@@ -41,7 +42,11 @@ func (f *v2ExportFetcher) ExportsForPartition(partition string) acl.ExportedServ
 		Type: multicluster.ComputedExportedServicesType,
 	}
 
-	res, err := resource.GetDecodedResource[*multicluster.ComputedExportedServices](context.Background(), f.client, computedExportedServicesId)
+	if f.clientFn == nil {
+		return acl.ExportedServices{}
+	}
+
+	res, err := resource.GetDecodedResource[*multicluster.ComputedExportedServices](context.Background(), f.clientFn(), computedExportedServicesId)
 	if err != nil || res == nil {
 		return acl.ExportedServices{}
 	}

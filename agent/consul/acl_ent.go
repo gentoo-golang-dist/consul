@@ -15,6 +15,7 @@ import (
 	aclglue "github.com/hashicorp/consul/agent/consul/acl-glue"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto-public/pbresource"
 	"github.com/hashicorp/consul/proto/private/pbcommon"
 	"github.com/hashicorp/consul/proto/private/pbnamespace"
 	"github.com/hashicorp/consul/proto/private/pbpartition"
@@ -64,7 +65,9 @@ type EnterpriseACLResolverDelegate interface {
 
 func serverPartitionInfo(s *Server) acl.ExportFetcher {
 	if s.useV2Resources {
-		return aclglue.V2ServerExportFetcher(s.insecureResourceServiceClient)
+		return aclglue.V2ServerExportFetcher(func() pbresource.ResourceServiceClient {
+			return s.insecureResourceServiceClient
+		})
 	}
 	return aclglue.ServerExportFetcher(func() *state.Store {
 		return s.FSM().State()
