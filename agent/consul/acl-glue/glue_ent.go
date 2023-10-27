@@ -30,7 +30,7 @@ type exportFetcher struct {
 }
 
 type v2ExportFetcher struct {
-	clientFn func () pbresource.ResourceServiceClient
+	clientFn func() pbresource.ResourceServiceClient
 }
 
 func (f *v2ExportFetcher) ExportsForPartition(partition string) acl.ExportedServices {
