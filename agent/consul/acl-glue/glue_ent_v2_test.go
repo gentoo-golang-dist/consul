@@ -52,7 +52,9 @@ func TestExportsForPartitionV2(t *testing.T) {
 			require.NoError(t, saveComputedExportedServices(c.computedExportedServices, client, c.partition))
 		}
 
-		fetcher := V2ServerExportFetcher(client)
+		fetcher := V2ServerExportFetcher(func() pbresource.ResourceServiceClient {
+			return client
+		})
 		exportedServices := fetcher.ExportsForPartition(c.partition)
 		require.Equal(t, c.expected, exportedServices)
 	}
