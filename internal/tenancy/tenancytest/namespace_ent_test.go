@@ -24,7 +24,7 @@ import (
 
 func TestReadNamespace_NotFound(t *testing.T) {
 	v2TenancyBridge := tenancy.NewV2TenancyBridge()
-	config := resource.Config{TenancyBridge: v2TenancyBridge}
+	config := resource.Config{TenancyBridge: v2TenancyBridge, UseV2Tenancy: true}
 	client := svctest.RunResourceServiceWithConfig(t, config, tenancy.RegisterTypes)
 	cl := rtest.NewClient(client)
 
