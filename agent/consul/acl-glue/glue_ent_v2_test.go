@@ -3,38 +3,18 @@
 package aclglue
 
 import (
-	"context"
+	"testing"
+
 	svctest "github.com/hashicorp/consul/agent/grpc-external/services/resource/testing"
 	"github.com/hashicorp/consul/internal/multicluster"
+	"github.com/hashicorp/consul/internal/resource/resourcetest"
 	pbcatalog "github.com/hashicorp/consul/proto-public/pbcatalog/v2beta1"
 	pbmulticluster "github.com/hashicorp/consul/proto-public/pbmulticluster/v2beta1"
 	"github.com/hashicorp/consul/proto-public/pbresource"
 	"github.com/stretchr/testify/require"
-	"google.golang.org/protobuf/types/known/anypb"
-	"testing"
 
 	"github.com/hashicorp/consul/acl"
 )
-
-func saveComputedExportedServices(ces *pbmulticluster.ComputedExportedServices, client pbresource.ResourceServiceClient, partition string) error {
-	data, err := anypb.New(ces)
-	if err != nil {
-		return err
-	}
-	_, err = client.Write(context.Background(), &pbresource.WriteRequest{
-		Resource: &pbresource.Resource{
-			Id: &pbresource.ID{
-				Name: ComputedExportedServicesName,
-				Type: pbmulticluster.ComputedExportedServicesType,
-				Tenancy: &pbresource.Tenancy{
-					Partition: partition,
-				},
-			},
-			Data: data,
-		},
-	})
-	return err
-}
 
 func TestExportsForPartitionV2(t *testing.T) {
 	type testCase struct {
@@ -49,7 +29,10 @@ func TestExportsForPartitionV2(t *testing.T) {
 		client := svctest.RunResourceService(t, multicluster.RegisterTypes)
 
 		if c.computedExportedServices != nil {
-			require.NoError(t, saveComputedExportedServices(c.computedExportedServices, client, c.partition))
+			resourcetest.Resource(pbmulticluster.ComputedExportedServicesType, ComputedExportedServicesName).
+				WithTenancy(&pbresource.Tenancy{Partition: c.partition}).
+				WithData(t, c.computedExportedServices).
+				Write(t, client)
 		}
 
 		fetcher := V2ServerExportFetcher(func() pbresource.ResourceServiceClient {
