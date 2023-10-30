@@ -31,6 +31,8 @@ import (
 // At the end, we check envoy stats to ensure that the number of
 // requests that were allowed and denied match what we tracked.
 func Test_Ratelimit(t *testing.T) {
+	t.Parallel()
+
 	staticServerSID := topology.NewServiceID("static-server", "default", "default")
 	staticClientSID := topology.NewServiceID("static-client", "default", "default")
 
