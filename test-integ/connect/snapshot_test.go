@@ -1,3 +1,6 @@
+// Copyright (c) HashiCorp, Inc.
+// SPDX-License-Identifier: BUSL-1.1
+
 package connect
 
 import (
@@ -12,6 +15,7 @@ import (
 
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
+	"github.com/hashicorp/consul/test/integration/consul-container/libs/utils"
 	"github.com/hashicorp/consul/testing/deployer/sprawl/sprawltest"
 	"github.com/hashicorp/consul/testing/deployer/topology"
 )
@@ -37,9 +41,7 @@ func Test_Snapshot_Restore_Agentless(t *testing.T) {
 	staticClientSID := topology.NewServiceID("static-client", "default", "default")
 
 	clu := &topology.Config{
-		Images: topology.Images{
-			ConsulEnterprise: "hashicorp/consul-enterprise:local",
-		},
+		Images: utils.TargetImages(),
 		Networks: []*topology.Network{
 			{Name: "dc1"},
 		},
@@ -121,27 +123,22 @@ func Test_Snapshot_Restore_Agentless(t *testing.T) {
 						},
 					},
 				},
-				Enterprise: true,
+				Enterprise: utils.IsEnterprise(),
 				InitialConfigEntries: []api.ConfigEntry{
 					&api.ProxyConfigEntry{
-						Kind:      api.ProxyDefaults,
-						Name:      "global",
-						Partition: "default",
+						Kind: api.ProxyDefaults,
+						Name: "global",
 						Config: map[string]any{
 							"protocol": "http",
 						},
 					},
 					&api.ServiceConfigEntry{
-						Kind:      api.ServiceDefaults,
-						Name:      "static-server",
-						Partition: "default",
-						Namespace: "default",
+						Kind: api.ServiceDefaults,
+						Name: "static-server",
 					},
 					&api.ServiceIntentionsConfigEntry{
-						Kind:      api.ServiceIntentions,
-						Name:      "static-server",
-						Partition: "default",
-						Namespace: "default",
+						Kind: api.ServiceIntentions,
+						Name: "static-server",
 						Sources: []*api.SourceIntention{
 							{
 								Name:   "static-client",
