@@ -17,26 +17,30 @@ func TestAPI_HealthNode(t *testing.T) {
 	c, s := makeClient(t)
 	defer s.Stop()
 
-	agent := c.Agent()
-	health := c.Health()
+	// +upgrade-test-generator:post-upgrade-assertion
+	doAssertion := func(t *testing.T, c *Client) {
+		agent := c.Agent()
+		health := c.Health()
 
-	info, err := agent.Self()
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
-	name := info["Config"]["NodeName"].(string)
-	retry.Run(t, func(r *retry.R) {
-		checks, meta, err := health.Node(name, nil)
+		info, err := agent.Self()
 		if err != nil {
-			r.Fatal(err)
+			t.Fatalf("err: %v", err)
 		}
-		if meta.LastIndex == 0 {
-			r.Fatalf("bad: %v", meta)
-		}
-		if len(checks) == 0 {
-			r.Fatalf("bad: %v", checks)
-		}
-	})
+		name := info["Config"]["NodeName"].(string)
+		retry.Run(t, func(r *retry.R) {
+			checks, meta, err := health.Node(name, nil)
+			if err != nil {
+				r.Fatal(err)
+			}
+			if meta.LastIndex == 0 {
+				r.Fatalf("bad: %v", meta)
+			}
+			if len(checks) == 0 {
+				r.Fatalf("bad: %v", checks)
+			}
+		})
+	}
+	doAssertion(t, c)
 }
 
 func TestAPI_HealthNode_Filter(t *testing.T) {
@@ -47,17 +51,21 @@ func TestAPI_HealthNode_Filter(t *testing.T) {
 	// this sets up the catalog entries with things we can filter on
 	testNodeServiceCheckRegistrations(t, c, "dc1")
 
-	health := c.Health()
+	// TODO(eculver): add annotation once NET-4152 is done
+	doAssertion := func(t *testing.T, c *Client) {
+		health := c.Health()
 
-	// filter for just the redis service checks
-	checks, _, err := health.Node("foo", &QueryOptions{Filter: "ServiceName == redis"})
-	require.NoError(t, err)
-	require.Len(t, checks, 2)
+		// filter for just the redis service checks
+		checks, _, err := health.Node("foo", &QueryOptions{Filter: "ServiceName == redis"})
+		require.NoError(t, err)
+		require.Len(t, checks, 2)
 
-	// filter out service checks
-	checks, _, err = health.Node("foo", &QueryOptions{Filter: "ServiceID == ``"})
-	require.NoError(t, err)
-	require.Len(t, checks, 2)
+		// filter out service checks
+		checks, _, err = health.Node("foo", &QueryOptions{Filter: "ServiceID == ``"})
+		require.NoError(t, err)
+		require.Len(t, checks, 2)
+	}
+	doAssertion(t, c)
 }
 
 func TestAPI_HealthChecks_AggregatedStatus(t *testing.T) {
@@ -202,7 +210,6 @@ func TestAPI_HealthChecks(t *testing.T) {
 	defer s.Stop()
 
 	agent := c.Agent()
-	health := c.Health()
 
 	// Make a service with a check
 	reg := &AgentServiceRegistration{
@@ -216,33 +223,39 @@ func TestAPI_HealthChecks(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 
-	retry.Run(t, func(r *retry.R) {
-		checks := HealthChecks{
-			&HealthCheck{
-				Node:        nodename,
-				CheckID:     "service:foo",
-				Name:        "Service 'foo' check",
-				Status:      "critical",
-				ServiceID:   "foo",
-				ServiceName: "foo",
-				ServiceTags: []string{"bar"},
-				Type:        "ttl",
-				Partition:   defaultPartition,
-				Namespace:   defaultNamespace,
-			},
-		}
+	// TODO(eculver): add annotation once NET-4152 is done
+	doAssertion := func(t *testing.T, c *Client) {
+		health := c.Health()
 
-		out, meta, err := health.Checks("foo", nil)
-		if err != nil {
-			r.Fatal(err)
-		}
-		if meta.LastIndex == 0 {
-			r.Fatalf("bad: %v", meta)
-		}
-		checks[0].CreateIndex = out[0].CreateIndex
-		checks[0].ModifyIndex = out[0].ModifyIndex
-		require.Equal(r, checks, out)
-	})
+		retry.Run(t, func(r *retry.R) {
+			checks := HealthChecks{
+				&HealthCheck{
+					Node:        nodename,
+					CheckID:     "service:foo",
+					Name:        "Service 'foo' check",
+					Status:      "critical",
+					ServiceID:   "foo",
+					ServiceName: "foo",
+					ServiceTags: []string{"bar"},
+					Type:        "ttl",
+					Partition:   defaultPartition,
+					Namespace:   defaultNamespace,
+				},
+			}
+
+			out, meta, err := health.Checks("foo", nil)
+			if err != nil {
+				r.Fatal(err)
+			}
+			if meta.LastIndex == 0 {
+				r.Fatalf("bad: %v", meta)
+			}
+			checks[0].CreateIndex = out[0].CreateIndex
+			checks[0].ModifyIndex = out[0].ModifyIndex
+			require.Equal(r, checks, out)
+		})
+	}
+	doAssertion(t, c)
 }
 
 func TestAPI_HealthChecks_NodeMetaFilter(t *testing.T) {
@@ -253,10 +266,9 @@ func TestAPI_HealthChecks_NodeMetaFilter(t *testing.T) {
 	})
 	defer s.Stop()
 
-	agent := c.Agent()
-	health := c.Health()
-
 	s.WaitForSerfCheck(t)
+
+	agent := c.Agent()
 
 	// Make a service with a check
 	reg := &AgentServiceRegistration{
@@ -269,21 +281,27 @@ func TestAPI_HealthChecks_NodeMetaFilter(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 
-	retry.Run(t, func(r *retry.R) {
-		checks, meta, err := health.Checks("foo", &QueryOptions{NodeMeta: meta})
-		if err != nil {
-			r.Fatal(err)
-		}
-		if meta.LastIndex == 0 {
-			r.Fatalf("bad: %v", meta)
-		}
-		if len(checks) != 1 {
-			r.Fatalf("expected 1 check, got %d", len(checks))
-		}
-		if checks[0].Type != "ttl" {
-			r.Fatalf("expected type ttl, got %s", checks[0].Type)
-		}
-	})
+	// TODO(eculver): add annotation once NET-4152 is done
+	doAssertion := func(t *testing.T, c *Client) {
+		health := c.Health()
+
+		retry.Run(t, func(r *retry.R) {
+			checks, meta, err := health.Checks("foo", &QueryOptions{NodeMeta: meta})
+			if err != nil {
+				r.Fatal(err)
+			}
+			if meta.LastIndex == 0 {
+				r.Fatalf("bad: %v", meta)
+			}
+			if len(checks) != 1 {
+				r.Fatalf("expected 1 check, got %d", len(checks))
+			}
+			if checks[0].Type != "ttl" {
+				r.Fatalf("expected type ttl, got %s", checks[0].Type)
+			}
+		})
+	}
+	doAssertion(t, c)
 }
 
 func TestAPI_HealthChecks_Filter(t *testing.T) {
@@ -294,22 +312,26 @@ func TestAPI_HealthChecks_Filter(t *testing.T) {
 	// this sets up the catalog entries with things we can filter on
 	testNodeServiceCheckRegistrations(t, c, "dc1")
 
-	health := c.Health()
+	// TODO(eculver): add annotation once NET-4152 is done
+	doAssertion := func(t *testing.T, c *Client) {
+		health := c.Health()
 
-	checks, _, err := health.Checks("redis", &QueryOptions{Filter: "Node == foo"})
-	require.NoError(t, err)
-	// 1 service check for each instance
-	require.Len(t, checks, 2)
+		checks, _, err := health.Checks("redis", &QueryOptions{Filter: "Node == foo"})
+		require.NoError(t, err)
+		// 1 service check for each instance
+		require.Len(t, checks, 2)
 
-	checks, _, err = health.Checks("redis", &QueryOptions{Filter: "Node == bar"})
-	require.NoError(t, err)
-	// 1 service check for each instance
-	require.Len(t, checks, 1)
+		checks, _, err = health.Checks("redis", &QueryOptions{Filter: "Node == bar"})
+		require.NoError(t, err)
+		// 1 service check for each instance
+		require.Len(t, checks, 1)
 
-	checks, _, err = health.Checks("redis", &QueryOptions{Filter: "Node == foo and v1 in ServiceTags"})
-	require.NoError(t, err)
-	// 1 service check for the matching instance
-	require.Len(t, checks, 1)
+		checks, _, err = health.Checks("redis", &QueryOptions{Filter: "Node == foo and v1 in ServiceTags"})
+		require.NoError(t, err)
+		// 1 service check for the matching instance
+		require.Len(t, checks, 1)
+	}
+	doAssertion(t, c)
 }
 
 func TestAPI_HealthService(t *testing.T) {
@@ -317,26 +339,30 @@ func TestAPI_HealthService(t *testing.T) {
 	c, s := makeClient(t)
 	defer s.Stop()
 
-	health := c.Health()
-	retry.Run(t, func(r *retry.R) {
-		// consul service should always exist...
-		checks, meta, err := health.Service("consul", "", true, nil)
-		if err != nil {
-			r.Fatal(err)
-		}
-		if meta.LastIndex == 0 {
-			r.Fatalf("bad: %v", meta)
-		}
-		if len(checks) == 0 {
-			r.Fatalf("Bad: %v", checks)
-		}
-		if _, ok := checks[0].Node.TaggedAddresses["wan"]; !ok {
-			r.Fatalf("Bad: %v", checks[0].Node)
-		}
-		if checks[0].Node.Datacenter != "dc1" {
-			r.Fatalf("Bad datacenter: %v", checks[0].Node)
-		}
-	})
+	// +upgrade-test-generator:post-upgrade-assertion
+	doAssertion := func(t *testing.T, c *Client) {
+		health := c.Health()
+		retry.Run(t, func(r *retry.R) {
+			// consul service should always exist...
+			checks, meta, err := health.Service("consul", "", true, nil)
+			if err != nil {
+				r.Fatal(err)
+			}
+			if meta.LastIndex == 0 {
+				r.Fatalf("bad: %v", meta)
+			}
+			if len(checks) == 0 {
+				r.Fatalf("Bad: %v", checks)
+			}
+			if _, ok := checks[0].Node.TaggedAddresses["wan"]; !ok {
+				r.Fatalf("Bad: %v", checks[0].Node)
+			}
+			if checks[0].Node.Datacenter != "dc1" {
+				r.Fatalf("Bad datacenter: %v", checks[0].Node)
+			}
+		})
+	}
+	doAssertion(t, c)
 }
 
 func TestAPI_HealthService_SingleTag(t *testing.T) {
@@ -346,7 +372,6 @@ func TestAPI_HealthService_SingleTag(t *testing.T) {
 	})
 	defer s.Stop()
 	agent := c.Agent()
-	health := c.Health()
 	reg := &AgentServiceRegistration{
 		Name: "foo",
 		ID:   "foo1",
@@ -357,19 +382,25 @@ func TestAPI_HealthService_SingleTag(t *testing.T) {
 		},
 	}
 	require.NoError(t, agent.ServiceRegister(reg))
-	retry.Run(t, func(r *retry.R) {
-		services, meta, err := health.Service("foo", "bar", true, nil)
-		require.NoError(r, err)
-		require.NotEqual(r, meta.LastIndex, 0)
-		require.Len(r, services, 1)
-		require.Equal(r, services[0].Service.ID, "foo1")
 
-		for _, check := range services[0].Checks {
-			if check.CheckID == "service:foo1" && check.Type != "ttl" {
-				r.Fatalf("expected type ttl, got %s", check.Type)
+	// +upgrade-test-generator:post-upgrade-assertion
+	doAssertion := func(t *testing.T, c *Client) {
+		health := c.Health()
+		retry.Run(t, func(r *retry.R) {
+			services, meta, err := health.Service("foo", "bar", true, nil)
+			require.NoError(r, err)
+			require.NotEqual(r, meta.LastIndex, 0)
+			require.Len(r, services, 1)
+			require.Equal(r, services[0].Service.ID, "foo1")
+
+			for _, check := range services[0].Checks {
+				if check.CheckID == "service:foo1" && check.Type != "ttl" {
+					r.Fatalf("expected type ttl, got %s", check.Type)
+				}
 			}
-		}
-	})
+		})
+	}
+	doAssertion(t, c)
 }
 func TestAPI_HealthService_MultipleTags(t *testing.T) {
 	t.Parallel()
@@ -379,7 +410,6 @@ func TestAPI_HealthService_MultipleTags(t *testing.T) {
 	defer s.Stop()
 
 	agent := c.Agent()
-	health := c.Health()
 
 	// Make two services with a check
 	reg := &AgentServiceRegistration{
@@ -404,24 +434,30 @@ func TestAPI_HealthService_MultipleTags(t *testing.T) {
 	}
 	require.NoError(t, agent.ServiceRegister(reg2))
 
-	// Test searching with one tag (two results)
-	retry.Run(t, func(r *retry.R) {
-		services, meta, err := health.ServiceMultipleTags("foo", []string{"bar"}, true, nil)
+	// +upgrade-test-generator:post-upgrade-assertion
+	doAssertion := func(t *testing.T, c *Client) {
+		health := c.Health()
 
-		require.NoError(r, err)
-		require.NotEqual(r, meta.LastIndex, 0)
-		require.Len(r, services, 2)
-	})
+		// Test searching with one tag (two results)
+		retry.Run(t, func(r *retry.R) {
+			services, meta, err := health.ServiceMultipleTags("foo", []string{"bar"}, true, nil)
 
-	// Test searching with two tags (one result)
-	retry.Run(t, func(r *retry.R) {
-		services, meta, err := health.ServiceMultipleTags("foo", []string{"bar", "v2"}, true, nil)
+			require.NoError(r, err)
+			require.NotEqual(r, meta.LastIndex, 0)
+			require.Len(r, services, 2)
+		})
 
-		require.NoError(r, err)
-		require.NotEqual(r, meta.LastIndex, 0)
-		require.Len(r, services, 1)
-		require.Equal(r, services[0].Service.ID, "foo2")
-	})
+		// Test searching with two tags (one result)
+		retry.Run(t, func(r *retry.R) {
+			services, meta, err := health.ServiceMultipleTags("foo", []string{"bar", "v2"}, true, nil)
+
+			require.NoError(r, err)
+			require.NotEqual(r, meta.LastIndex, 0)
+			require.Len(r, services, 1)
+			require.Equal(r, services[0].Service.ID, "foo2")
+		})
+	}
+	doAssertion(t, c)
 }
 
 func TestAPI_HealthService_NodeMetaFilter(t *testing.T) {
@@ -434,16 +470,20 @@ func TestAPI_HealthService_NodeMetaFilter(t *testing.T) {
 
 	s.WaitForSerfCheck(t)
 
-	health := c.Health()
-	retry.Run(t, func(r *retry.R) {
-		// consul service should always exist...
-		checks, meta, err := health.Service("consul", "", true, &QueryOptions{NodeMeta: meta})
-		require.NoError(r, err)
-		require.NotEqual(r, meta.LastIndex, 0)
-		require.NotEqual(r, len(checks), 0)
-		require.Equal(r, checks[0].Node.Datacenter, "dc1")
-		require.Contains(r, checks[0].Node.TaggedAddresses, "wan")
-	})
+	// TODO(eculver): add annotation once NET-4152 is done
+	doAssertion := func(t *testing.T, c *Client) {
+		health := c.Health()
+		retry.Run(t, func(r *retry.R) {
+			// consul service should always exist...
+			checks, meta, err := health.Service("consul", "", true, &QueryOptions{NodeMeta: meta})
+			require.NoError(r, err)
+			require.NotEqual(r, meta.LastIndex, 0)
+			require.NotEqual(r, len(checks), 0)
+			require.Equal(r, checks[0].Node.Datacenter, "dc1")
+			require.Contains(r, checks[0].Node.TaggedAddresses, "wan")
+		})
+	}
+	doAssertion(t, c)
 }
 
 func TestAPI_HealthService_Filter(t *testing.T) {
@@ -454,21 +494,25 @@ func TestAPI_HealthService_Filter(t *testing.T) {
 	// this sets up the catalog entries with things we can filter on
 	testNodeServiceCheckRegistrations(t, c, "dc1")
 
-	health := c.Health()
+	// TODO(eculver): add annotation once NET-4152 is done
+	doAssertion := func(t *testing.T, c *Client) {
+		health := c.Health()
 
-	services, _, err := health.Service("redis", "", false, &QueryOptions{Filter: "Service.Meta.version == 2"})
-	require.NoError(t, err)
-	require.Len(t, services, 1)
+		services, _, err := health.Service("redis", "", false, &QueryOptions{Filter: "Service.Meta.version == 2"})
+		require.NoError(t, err)
+		require.Len(t, services, 1)
 
-	services, _, err = health.Service("web", "", false, &QueryOptions{Filter: "Node.Meta.os == linux"})
-	require.NoError(t, err)
-	require.Len(t, services, 2)
-	require.Equal(t, "baz", services[0].Node.Node)
-	require.Equal(t, "baz", services[1].Node.Node)
+		services, _, err = health.Service("web", "", false, &QueryOptions{Filter: "Node.Meta.os == linux"})
+		require.NoError(t, err)
+		require.Len(t, services, 2)
+		require.Equal(t, "baz", services[0].Node.Node)
+		require.Equal(t, "baz", services[1].Node.Node)
 
-	services, _, err = health.Service("web", "", false, &QueryOptions{Filter: "Node.Meta.os == linux and Service.Meta.version == 1"})
-	require.NoError(t, err)
-	require.Len(t, services, 1)
+		services, _, err = health.Service("web", "", false, &QueryOptions{Filter: "Node.Meta.os == linux and Service.Meta.version == 1"})
+		require.NoError(t, err)
+		require.Len(t, services, 1)
+	}
+	doAssertion(t, c)
 }
 
 func TestAPI_HealthConnect(t *testing.T) {
@@ -477,7 +521,6 @@ func TestAPI_HealthConnect(t *testing.T) {
 	defer s.Stop()
 
 	agent := c.Agent()
-	health := c.Health()
 
 	s.WaitForSerfCheck(t)
 
@@ -501,26 +544,32 @@ func TestAPI_HealthConnect(t *testing.T) {
 	err = agent.ServiceRegister(proxyReg)
 	require.NoError(t, err)
 
-	retry.Run(t, func(r *retry.R) {
-		services, meta, err := health.Connect("foo", "", true, nil)
-		if err != nil {
-			r.Fatal(err)
-		}
-		if meta.LastIndex == 0 {
-			r.Fatalf("bad: %v", meta)
-		}
-		// Should be exactly 1 service - the original shouldn't show up as a connect
-		// endpoint, only it's proxy.
-		if len(services) != 1 {
-			r.Fatalf("Bad: %v", services)
-		}
-		if services[0].Node.Datacenter != "dc1" {
-			r.Fatalf("Bad datacenter: %v", services[0].Node)
-		}
-		if services[0].Service.Port != proxyReg.Port {
-			r.Fatalf("Bad port: %v", services[0])
-		}
-	})
+	// +upgrade-test-generator:post-upgrade-assertion
+	doAssertion := func(t *testing.T, c *Client) {
+		health := c.Health()
+
+		retry.Run(t, func(r *retry.R) {
+			services, meta, err := health.Connect("foo", "", true, nil)
+			if err != nil {
+				r.Fatal(err)
+			}
+			if meta.LastIndex == 0 {
+				r.Fatalf("bad: %v", meta)
+			}
+			// Should be exactly 1 service - the original shouldn't show up as a connect
+			// endpoint, only it's proxy.
+			if len(services) != 1 {
+				r.Fatalf("Bad: %v", services)
+			}
+			if services[0].Node.Datacenter != "dc1" {
+				r.Fatalf("Bad datacenter: %v", services[0].Node)
+			}
+			if services[0].Service.Port != 8001 /* from proxyReg.Port */ {
+				r.Fatalf("Bad port: %v", services[0])
+			}
+		})
+	}
+	doAssertion(t, c)
 }
 
 func TestAPI_HealthConnect_Filter(t *testing.T) {
@@ -531,17 +580,21 @@ func TestAPI_HealthConnect_Filter(t *testing.T) {
 	// this sets up the catalog entries with things we can filter on
 	testNodeServiceCheckRegistrations(t, c, "dc1")
 
-	health := c.Health()
+	// TODO(eculver): add annotation once NET-4152 is done
+	doAssertion := func(t *testing.T, c *Client) {
+		health := c.Health()
 
-	services, _, err := health.Connect("web", "", false, &QueryOptions{Filter: "Node.Meta.os == linux"})
-	require.NoError(t, err)
-	require.Len(t, services, 2)
-	require.Equal(t, "baz", services[0].Node.Node)
-	require.Equal(t, "baz", services[1].Node.Node)
+		services, _, err := health.Connect("web", "", false, &QueryOptions{Filter: "Node.Meta.os == linux"})
+		require.NoError(t, err)
+		require.Len(t, services, 2)
+		require.Equal(t, "baz", services[0].Node.Node)
+		require.Equal(t, "baz", services[1].Node.Node)
 
-	services, _, err = health.Service("web", "", false, &QueryOptions{Filter: "Node.Meta.os == linux and Service.Meta.version == 1"})
-	require.NoError(t, err)
-	require.Len(t, services, 1)
+		services, _, err = health.Service("web", "", false, &QueryOptions{Filter: "Node.Meta.os == linux and Service.Meta.version == 1"})
+		require.NoError(t, err)
+		require.Len(t, services, 1)
+	}
+	doAssertion(t, c)
 }
 
 func TestAPI_HealthIngress(t *testing.T) {
@@ -550,7 +603,6 @@ func TestAPI_HealthIngress(t *testing.T) {
 	defer s.Stop()
 
 	agent := c.Agent()
-	health := c.Health()
 
 	s.WaitForSerfCheck(t)
 
@@ -591,18 +643,24 @@ func TestAPI_HealthIngress(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, wm)
 
-	retry.Run(t, func(r *retry.R) {
-		services, meta, err := health.Ingress("foo", true, nil)
-		require.NoError(r, err)
+	// +upgrade-test-generator:post-upgrade-assertion
+	doAssertion := func(t *testing.T, c *Client) {
+		health := c.Health()
 
-		require.NotZero(r, meta.LastIndex)
+		retry.Run(t, func(r *retry.R) {
+			services, meta, err := health.Ingress("foo", true, nil)
+			require.NoError(r, err)
 
-		// Should be exactly 1 service - the original shouldn't show up as a connect
-		// endpoint, only it's proxy.
-		require.Len(r, services, 1)
-		require.Equal(r, services[0].Node.Datacenter, "dc1")
-		require.Equal(r, services[0].Service.Service, gatewayReg.Name)
-	})
+			require.NotZero(r, meta.LastIndex)
+
+			// Should be exactly 1 service - the original shouldn't show up as a connect
+			// endpoint, only it's proxy.
+			require.Len(r, services, 1)
+			require.Equal(r, services[0].Node.Datacenter, "dc1")
+			require.Equal(r, services[0].Service.Service, "foo-gateway" /* from gatewayReg.Name */)
+		})
+	}
+	doAssertion(t, c)
 }
 
 func TestAPI_HealthState(t *testing.T) {
@@ -610,19 +668,23 @@ func TestAPI_HealthState(t *testing.T) {
 	c, s := makeClient(t)
 	defer s.Stop()
 
-	health := c.Health()
-	retry.Run(t, func(r *retry.R) {
-		checks, meta, err := health.State("any", nil)
-		if err != nil {
-			r.Fatal(err)
-		}
-		if meta.LastIndex == 0 {
-			r.Fatalf("bad: %v", meta)
-		}
-		if len(checks) == 0 {
-			r.Fatalf("Bad: %v", checks)
-		}
-	})
+	// +upgrade-test-generator:post-upgrade-assertion
+	doAssertion := func(t *testing.T, c *Client) {
+		health := c.Health()
+		retry.Run(t, func(r *retry.R) {
+			checks, meta, err := health.State("any", nil)
+			if err != nil {
+				r.Fatal(err)
+			}
+			if meta.LastIndex == 0 {
+				r.Fatalf("bad: %v", meta)
+			}
+			if len(checks) == 0 {
+				r.Fatalf("Bad: %v", checks)
+			}
+		})
+	}
+	doAssertion(t, c)
 }
 
 func TestAPI_HealthState_NodeMetaFilter(t *testing.T) {
@@ -633,19 +695,23 @@ func TestAPI_HealthState_NodeMetaFilter(t *testing.T) {
 	})
 	defer s.Stop()
 
-	health := c.Health()
-	retry.Run(t, func(r *retry.R) {
-		checks, meta, err := health.State("any", &QueryOptions{NodeMeta: meta})
-		if err != nil {
-			r.Fatal(err)
-		}
-		if meta.LastIndex == 0 {
-			r.Fatalf("bad: %v", meta)
-		}
-		if len(checks) == 0 {
-			r.Fatalf("Bad: %v", checks)
-		}
-	})
+	// TODO(eculver): add annotation once NET-4152 is done
+	doAssertion := func(t *testing.T, c *Client) {
+		health := c.Health()
+		retry.Run(t, func(r *retry.R) {
+			checks, meta, err := health.State("any", &QueryOptions{NodeMeta: meta})
+			if err != nil {
+				r.Fatal(err)
+			}
+			if meta.LastIndex == 0 {
+				r.Fatalf("bad: %v", meta)
+			}
+			if len(checks) == 0 {
+				r.Fatalf("Bad: %v", checks)
+			}
+		})
+	}
+	doAssertion(t, c)
 }
 
 func TestAPI_HealthState_Filter(t *testing.T) {
@@ -656,21 +722,25 @@ func TestAPI_HealthState_Filter(t *testing.T) {
 	// this sets up the catalog entries with things we can filter on
 	testNodeServiceCheckRegistrations(t, c, "dc1")
 
-	health := c.Health()
+	// TODO(eculver): add annotation once NET-4152 is done
+	doAssertion := func(t *testing.T, c *Client) {
+		health := c.Health()
 
-	checks, _, err := health.State(HealthAny, &QueryOptions{Filter: "Node == baz"})
-	require.NoError(t, err)
-	require.Len(t, checks, 6)
+		checks, _, err := health.State(HealthAny, &QueryOptions{Filter: "Node == baz"})
+		require.NoError(t, err)
+		require.Len(t, checks, 6)
 
-	checks, _, err = health.State(HealthAny, &QueryOptions{Filter: "Status == warning or Status == critical"})
-	require.NoError(t, err)
-	require.Len(t, checks, 2)
+		checks, _, err = health.State(HealthAny, &QueryOptions{Filter: "Status == warning or Status == critical"})
+		require.NoError(t, err)
+		require.Len(t, checks, 2)
 
-	checks, _, err = health.State(HealthCritical, &QueryOptions{Filter: "Node == baz"})
-	require.NoError(t, err)
-	require.Len(t, checks, 1)
+		checks, _, err = health.State(HealthCritical, &QueryOptions{Filter: "Node == baz"})
+		require.NoError(t, err)
+		require.Len(t, checks, 1)
 
-	checks, _, err = health.State(HealthWarning, &QueryOptions{Filter: "Node == baz"})
-	require.NoError(t, err)
-	require.Len(t, checks, 1)
+		checks, _, err = health.State(HealthWarning, &QueryOptions{Filter: "Node == baz"})
+		require.NoError(t, err)
+		require.Len(t, checks, 1)
+	}
+	doAssertion(t, c)
 }
