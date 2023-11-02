@@ -8,5 +8,5 @@ import (
 )
 
 func Register(mgr *controller.Manager) {
-	mgr.Register(partition.PartitionController())
+	mgr.Register(partition.Controller())
 }

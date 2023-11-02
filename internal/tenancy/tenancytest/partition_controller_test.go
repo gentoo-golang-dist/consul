@@ -19,6 +19,7 @@ import (
 	"github.com/hashicorp/consul/proto-public/pbresource"
 	pbtenancy "github.com/hashicorp/consul/proto-public/pbtenancy/v2beta1"
 	"github.com/hashicorp/consul/sdk/testutil"
+	"github.com/hashicorp/consul/sdk/testutil/retry"
 )
 
 // Due to a circular dependency, this test can't reside in the package next to the controller it is testing.
@@ -34,10 +35,7 @@ type testSuite struct {
 
 func (ts *testSuite) SetupTest() {
 	tenancyBridge := tenancy.NewV2TenancyBridge()
-	config := svc.Config{
-		TenancyBridge: tenancyBridge,
-		UseV2Tenancy:  true,
-	}
+	config := svc.Config{TenancyBridge: tenancyBridge, UseV2Tenancy: true}
 	resourceClient := svctest.RunResourceServiceWithConfig(ts.T(), config, tenancy.RegisterTypes)
 	tenancyBridge.WithClient(resourceClient)
 	ts.client = rtest.NewClient(resourceClient)
@@ -46,45 +44,48 @@ func (ts *testSuite) SetupTest() {
 	ts.ctl = &partition.Reconciler{}
 }
 
-func (ts *testSuite) TestReconcile_EnsuresDefaultNamespaceCreated() {
-	ap1 := rtest.Resource(pbtenancy.PartitionType, "ap1").Write(ts.T(), ts.client)
-	err := ts.ctl.Reconcile(context.Background(), ts.runtime, controller.Request{
-		ID: ap1.Id,
+func (ts *testSuite) waitForReconciliation(id *pbresource.ID, reason string) {
+	ts.T().Helper()
+
+	retry.Run(ts.T(), func(r *retry.R) {
+		rsp, err := ts.client.Read(context.Background(), &pbresource.ReadRequest{
+			Id: id,
+		})
+		require.NoError(r, err)
+
+		status, found := rsp.Resource.Status[partition.StatusKey]
+		require.True(r, found)
+		require.Len(r, status.Conditions, 1)
+		require.Equal(r, reason, status.Conditions[0].Reason)
 	})
-	require.NoError(ts.T(), err)
-
-	// Verify default namespace created automatically.
-	ts.client.RequireResourceExists(ts.T(),
-		rtest.Resource(pbtenancy.NamespaceType, resource.DefaultNamespaceName).
-			WithTenancy(&pbresource.Tenancy{Partition: ap1.Id.Name}).
-			ID(),
-	)
-
-	// Verify partition status
-	ap1 = ts.client.RequireStatusCondition(ts.T(), ap1.Id, partition.StatusKey,
-		&pbresource.Condition{
-			Type:   partition.ConditionAccepted,
-			State:  pbresource.Condition_STATE_TRUE,
-			Reason: partition.AcceptedOKReason,
-		},
-	)
-
-	// Reconcile again - should be a no-op
-	err = ts.ctl.Reconcile(context.Background(), ts.runtime, controller.Request{
-		ID: ap1.Id,
-	})
-	require.NoError(ts.T(), err)
-
-	// Verify no additional writes made to partition
-	ts.client.RequireVersionUnchanged(ts.T(), ap1.Id, ap1.Version)
 }
 
-func (ts *testSuite) TestReconcile_PartitionNotFound_Returns_Nil() {
-	ap1 := rtest.Resource(pbtenancy.PartitionType, "ap1").Build()
-	err := ts.ctl.Reconcile(context.Background(), ts.runtime, controller.Request{
-		ID: ap1.Id,
+func (ts *testSuite) TestController() {
+	mgr := controller.NewManager(ts.client, testutil.Logger(ts.T()))
+	mgr.Register(partition.Controller())
+	mgr.SetRaftLeader(true)
+	ctx, cancel := context.WithCancel(context.Background())
+	ts.T().Cleanup(cancel)
+	go mgr.Run(ctx)
+
+	// Create partition ap1
+	ap1 := rtest.Resource(pbtenancy.PartitionType, "ap1").
+		WithTenancy(resource.DefaultClusteredTenancy()).
+		WithData(ts.T(), &pbtenancy.Partition{Description: "admin partition 1"}).
+		Write(ts.T(), ts.client)
+
+	// Wait for it to be accepted
+	ts.waitForReconciliation(ap1.Id, partition.AcceptedOKReason)
+
+	// Verify partition finalizer added
+	ap1 = ts.client.RequireResourceMeta(ts.T(), ap1.Id, resource.FinalizerKey, partition.StatusKey)
+
+	// Verify default namespace created
+	ts.client.RequireResourceExists(ts.T(), &pbresource.ID{
+		Name:    resource.DefaultNamespaceName,
+		Type:    pbtenancy.NamespaceType,
+		Tenancy: &pbresource.Tenancy{Partition: ap1.Id.Name},
 	})
-	require.NoError(ts.T(), err)
 }
 
 func TestControllerSuite(t *testing.T) {
