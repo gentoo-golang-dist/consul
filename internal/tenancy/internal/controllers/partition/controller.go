@@ -17,17 +17,22 @@ import (
 )
 
 const (
-	StatusKey         = "consul.io/partition-controller"
+	StatusKey = "consul.io/partition-controller"
+
+	// Conditions
 	ConditionAccepted = "accepted"
 
-	// Namespace releated reasons
-	AcceptedOKReason = "Ok"
+	// Reasons
 
-	// Failed to ensure default namespace exists/created
+	// Partition OK
+	AcceptedOKReason = "Ok"
+	// Failed to ensure default namespace exists/created.
 	EnsureDefaultNamespaceFailed = "EnsureDefaultNamespaceFailed"
+	// Failed to ensure finalizer key exists/created.
+	EnsureHasFinalizerFailed = "EnsureHasFinalizerFailed"
 )
 
-func PartitionController() controller.Controller {
+func Controller() controller.Controller {
 	return controller.ForType(pbtenancy.PartitionType).
 		WithReconciler(&Reconciler{})
 }
@@ -35,12 +40,21 @@ func PartitionController() controller.Controller {
 type Reconciler struct {
 }
 
-// Reconcile is responsible for reconciling partitions.
-// - When a partition is creating, ensures that the default namespace in the partition is also created.
-// - TODO: other deletion responsibilities
+// Reconcile is responsible for reconciling a partition resource.
+//   - When a partition is created, ensure that is has a finalizer key for cleanup
+//     and a default namespace for tenants to reside.
+//   - When a parition is marked for deletion, ensure that all its tenants are deleted.
 func (r *Reconciler) Reconcile(ctx context.Context, rt controller.Runtime, req controller.Request) error {
 	rt.Logger = rt.Logger.With("resource", req.ID.Name, "controller", "partition")
 	rt.Logger.Debug("reconciling...")
+
+	// Never reconcile the default partition. Even though users and controllers
+	// are blocked from writing to it, it will get reconciled on snapshot restore
+	// and should just be ignored.
+	if req.ID.Name == resource.DefaultPartitionName {
+		rt.Logger.Trace("skipping reconcile of default partition")
+		return nil
+	}
 
 	// Read partition to make sure we have the latest version.
 	rsp, err := rt.Client.Read(ctx, &pbresource.ReadRequest{Id: req.ID})
@@ -53,23 +67,64 @@ func (r *Reconciler) Reconcile(ctx context.Context, rt controller.Runtime, req c
 		rt.Logger.Error("failed read", "error", err)
 		return err
 	}
-
 	res := rsp.Resource
-	var ap pbtenancy.Partition
-	if err := res.Data.UnmarshalTo(&ap); err != nil {
-		// This should never happen so just return an error for now instead
-		// abandoning the reconciliation by returning nil for consistency
-		// with other controllers.
-		rt.Logger.Error("failed unmarshal", "error", err)
+
+	if resource.IsMarkedForDeletion(res) {
+		return ensureDeleted(ctx, rt, res)
+	}
+
+	if err = ensureHasFinalizer(ctx, rt, res); err != nil {
 		return err
 	}
 
-	// TODO(spatel): "marked for deletion" path
+	if err = ensureHasDefaultNamespace(ctx, rt, res); err != nil {
+		return err
+	}
 
+	return nil
+}
+
+func ensureHasFinalizer(ctx context.Context, rt controller.Runtime, res *pbresource.Resource) error {
+	if resource.HasFinalizer(res, StatusKey) {
+		rt.Logger.Trace("already has finalizer")
+		return nil
+	}
+
+	// Finalizer hasn't been written, so add it.
+	resource.AddFinalizer(res, StatusKey)
+	_, err := rt.Client.Write(ctx, &pbresource.WriteRequest{Resource: res})
+	if err != nil {
+		rt.Logger.Error("failed adding finalizer", "error", err)
+		condition := &pbresource.Condition{
+			Type:    ConditionAccepted,
+			State:   pbresource.Condition_STATE_FALSE,
+			Reason:  EnsureHasFinalizerFailed,
+			Message: err.Error(),
+		}
+		// Write status
+		_, err = rt.Client.WriteStatus(ctx, &pbresource.WriteStatusRequest{
+			Id:  res.Id,
+			Key: StatusKey,
+			Status: &pbresource.Status{
+				ObservedGeneration: res.Generation,
+				Conditions:         []*pbresource.Condition{condition},
+			},
+		})
+		if err != nil {
+			rt.Logger.Error("failed writing status", "error", err)
+			return err
+		}
+		return err
+	}
+	rt.Logger.Trace("added finalizer")
+	return err
+}
+
+func ensureHasDefaultNamespace(ctx context.Context, rt controller.Runtime, res *pbresource.Resource) error {
 	var condition *pbresource.Condition
 
 	// Make sure "default" namespace in partition exists. If not, create it.
-	_, err = rt.Client.Read(ctx, &pbresource.ReadRequest{
+	_, err := rt.Client.Read(ctx, &pbresource.ReadRequest{
 		Id: &pbresource.ID{
 			Name: resource.DefaultNamespaceName,
 			Type: pbtenancy.NamespaceType,
@@ -83,7 +138,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, rt controller.Runtime, req c
 
 	// Default namespace already exists, nothing to do
 	if err == nil {
-		rt.Logger.Trace("default namespace already exists")
+		rt.Logger.Trace("already has default namespace")
 		return nil
 	}
 
@@ -144,5 +199,15 @@ func (r *Reconciler) Reconcile(ctx context.Context, rt controller.Runtime, req c
 			Conditions:         []*pbresource.Condition{condition},
 		},
 	})
+
+	if err != nil {
+		rt.Logger.Error("failed status write", "error", err)
+		return err
+	}
 	return err
+}
+
+func ensureDeleted(ctx context.Context, rt controller.Runtime, res *pbresource.Resource) error {
+	// TODO
+	return nil
 }
