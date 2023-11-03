@@ -44,7 +44,7 @@ git diff "${oss_branch}..${ent_branch}" --numstat -- ${oss_files} \
     ':!.release' \
     ':!build-support' \
     ':!Dockerfile' \
-    ':!GNUmakefile' \
+    ':!Makefile' \
     ':!*/go.mod' \
     ':!*/go.sum' \
     ':!go.mod' \
@@ -61,7 +61,7 @@ git diff "${oss_branch}..${ent_branch}" -- ${oss_files} \
     ':!.release' \
     ':!build-support' \
     ':!Dockerfile' \
-    ':!GNUmakefile' \
+    ':!Makefile' \
     ':!*/go.mod' \
     ':!*/go.sum' \
     ':!go.mod' \
