@@ -8,6 +8,7 @@ import (
 	"os"
 	"sort"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -987,6 +988,7 @@ func testSetupLANServersAndClients(t *testing.T, cfg testLANTopologyConfig) *tes
 		for i := 0; i < freeServers; i++ {
 			idx := i + servers
 			dir, srv := testServerWithConfig(t, func(c *Config) {
+				c.SerfFloodInterval = 1 * time.Second
 				c.NodeName = nameFn(idx+1, true, "", "")
 				c.Build = "1.7.3" // Ensure we can use Operator.SegmentAddr capability
 				c.Bootstrap = false
