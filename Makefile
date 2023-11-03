@@ -23,7 +23,7 @@ COPYWRITE_TOOL_VERSION='v0.16.4'
 
 MOCKED_PB_DIRS= pbdns
 
-GOTAGS ?=
+GOTAGS ?= consulent
 GOPATH=$(shell go env GOPATH)
 GOARCH?=$(shell go env GOARCH)
 MAIN_GOPATH=$(shell go env GOPATH | cut -d: -f1)
@@ -41,6 +41,11 @@ GOLDFLAGS=-X $(GIT_IMPORT).GitCommit=$(GIT_COMMIT)$(GIT_DIRTY) -X $(GIT_IMPORT).
 
 GOTESTSUM_PATH?=$(shell command -v gotestsum)
 
+UPGRADE_TEST_GEN_TAG?=${GOTAGS}
+# Upgrade test code generated from the following version
+# To change the version, GOTAGS=consulent UPGRADE_TEST_GEN_VERSION=1.14.x make upgrade-test-gen
+UPGRADE_TEST_GEN_VERSION?=1.15.x
+
 ifeq ($(FORCE_REBUILD),1)
 NOCACHE=--no-cache
 else
@@ -56,6 +61,7 @@ endif
 
 ifeq ("$(GOTAGS)","")
 CONSUL_COMPAT_TEST_IMAGE=hashicorp/consul
+UPGRADE_TEST_GEN_TAG=""
 else
 CONSUL_COMPAT_TEST_IMAGE=hashicorp/consul-enterprise
 endif
@@ -180,6 +186,20 @@ dev-docker-dbg: dev-docker ## Build containers for debug mode
        --load \
        -f $(CURDIR)/build-support/docker/Consul-Dev-Dbg.dockerfile $(CURDIR)/pkg/bin/
 
+fips-dev-linux:
+	mkdir -p bin
+	CGO_ENABLED=1 GOEXPERIMENT=boringcrypto go install -ldflags "$(GOLDFLAGS)" -tags "fips consulent"
+	# rm needed due to signature caching (https://apple.stackexchange.com/a/428388)
+	rm -f ./bin/consul
+	cp ${MAIN_GOPATH}/bin/consul ./bin/consul
+
+fips-dev-windows: # note: to use this you must have microsoft/go installed
+	mkdir -p bin
+	CGO_ENABLED=1 GOEXPERIMENT=cngcrypto go install -ldflags "$(GOLDFLAGS)" -tags "fips consulent"
+	# rm needed due to signature caching (https://apple.stackexchange.com/a/428388)
+	rm -f ./bin/consul
+	cp ${MAIN_GOPATH}/bin/consul ./bin/consul
+
 .PHONY: dev-docker
 dev-docker: linux dev-build ## Build and tag docker images in dev env
 	@echo "Pulling consul container image - $(CONSUL_IMAGE_VERSION)"
@@ -279,7 +299,7 @@ cov: other-consul dev-build
 	cd api && go test -tags '$(GOTAGS)' ./... -coverprofile=../coverage.api.part
 	grep -h -v "mode: set" coverage.{sdk,api}.part >> coverage.out
 	rm -f coverage.{sdk,api}.part
-	go tool cover -html=coverage.out
+	GOFLAGS='-tags=consulent,consulprem' go tool cover -html=coverage.out
 
 .PHONY: test
 test: other-consul dev-build lint test-internal
@@ -372,7 +392,7 @@ else
 		--rerun-fails=3 \
 		--packages="./..." \
 		-- \
-		--tags $(GOTAGS) \
+		--tags "$(GOTAGS)" \
 		-timeout=30m \
 		./... \
 		--target-image $(CONSUL_COMPAT_TEST_IMAGE) \
@@ -389,6 +409,11 @@ test-metrics-integ: test-compat-integ-setup ## Test metrics integ
 		--target-version local \
 		--latest-image $(CONSUL_COMPAT_TEST_IMAGE) \
 		--latest-version latest
+
+.PHONY: upgrade-test-gen
+upgrade-test-gen:
+	cd ./test/tools && \
+		./generate-upgrade-tests.sh --${UPGRADE_TEST_GEN_TAG}  ${UPGRADE_TEST_GEN_VERSION} ../integration/consul-container/test/upgrade https://github.com/hashicorp
 
 .PHONY: test-connect-ca-providers
 test-connect-ca-providers: ## Running /agent/connect/ca tests in verbose mode
@@ -437,10 +462,8 @@ codegen: codegen-tools ## Deep copy
 	@$(SHELL) $(CURDIR)/agent/proxycfg/deep-copy.sh
 	@$(SHELL) $(CURDIR)/agent/consul/state/deep-copy.sh
 	@$(SHELL) $(CURDIR)/agent/config/deep-copy.sh
-	copywrite headers
-	# Special case for MPL headers in /api and /sdk
-	cd api && $(CURDIR)/build-support/scripts/copywrite-exceptions.sh
-	cd sdk && $(CURDIR)/build-support/scripts/copywrite-exceptions.sh
+	# Do not run copywrite in enterprise as enterprise files don't have copywrite header
+	# copywrite headers
 
 print-%  : ; @echo $($*) ## utility to echo a makefile variable (i.e. 'make print-GOPATH')
 
