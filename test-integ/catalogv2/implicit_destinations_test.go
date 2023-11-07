@@ -101,7 +101,7 @@ func (c testBasicL4ImplicitDestinationsCreator) NewConfig(t *testing.T) *topolog
 	}
 
 	c.topologyConfigAddNodes(t, cluster, nodeName, "default", "default")
-	if false && cluster.Enterprise { // TODO(rb) restore
+	if cluster.Enterprise {
 		c.topologyConfigAddNodes(t, cluster, nodeName, "part1", "default")
 		c.topologyConfigAddNodes(t, cluster, nodeName, "part1", "nsa")
 		c.topologyConfigAddNodes(t, cluster, nodeName, "default", "nsa")
