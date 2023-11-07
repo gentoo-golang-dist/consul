@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/internal/resource"
 	"testing"
 
 	"github.com/oklog/ulid/v2"
@@ -132,7 +133,7 @@ func (suite *nodeHealthControllerTestSuite) TestGetNodeHealthNoNode() {
 
 func (suite *nodeHealthControllerTestSuite) TestGetNodeHealthNoStatus() {
 	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
-		tenancyString := resourcetest.ToTenancyString(tenancy)
+		tenancyString := resource.TenancyToString(tenancy)
 		health, err := getNodeHealth(context.Background(), suite.runtime, suite.nodeNoHealth[tenancyString])
 		require.NoError(suite.T(), err)
 		require.Equal(suite.T(), pbcatalog.Health_HEALTH_PASSING, health)
@@ -141,7 +142,7 @@ func (suite *nodeHealthControllerTestSuite) TestGetNodeHealthNoStatus() {
 
 func (suite *nodeHealthControllerTestSuite) TestGetNodeHealthPassingStatus() {
 	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
-		tenancyString := resourcetest.ToTenancyString(tenancy)
+		tenancyString := resource.TenancyToString(tenancy)
 		health, err := getNodeHealth(context.Background(), suite.runtime, suite.nodePassing[tenancyString])
 		require.NoError(suite.T(), err)
 		require.Equal(suite.T(), pbcatalog.Health_HEALTH_PASSING, health)
@@ -150,7 +151,7 @@ func (suite *nodeHealthControllerTestSuite) TestGetNodeHealthPassingStatus() {
 
 func (suite *nodeHealthControllerTestSuite) TestGetNodeHealthCriticalStatus() {
 	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
-		tenancyString := resourcetest.ToTenancyString(tenancy)
+		tenancyString := resource.TenancyToString(tenancy)
 		health, err := getNodeHealth(context.Background(), suite.runtime, suite.nodeCritical[tenancyString])
 		require.NoError(suite.T(), err)
 		require.Equal(suite.T(), pbcatalog.Health_HEALTH_CRITICAL, health)
@@ -159,7 +160,7 @@ func (suite *nodeHealthControllerTestSuite) TestGetNodeHealthCriticalStatus() {
 
 func (suite *nodeHealthControllerTestSuite) TestGetNodeHealthWarningStatus() {
 	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
-		tenancyString := resourcetest.ToTenancyString(tenancy)
+		tenancyString := resource.TenancyToString(tenancy)
 		health, err := getNodeHealth(context.Background(), suite.runtime, suite.nodeWarning[tenancyString])
 		require.NoError(suite.T(), err)
 		require.Equal(suite.T(), pbcatalog.Health_HEALTH_WARNING, health)
@@ -168,7 +169,7 @@ func (suite *nodeHealthControllerTestSuite) TestGetNodeHealthWarningStatus() {
 
 func (suite *nodeHealthControllerTestSuite) TestGetNodeHealthMaintenanceStatus() {
 	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
-		tenancyString := resourcetest.ToTenancyString(tenancy)
+		tenancyString := resource.TenancyToString(tenancy)
 		health, err := getNodeHealth(context.Background(), suite.runtime, suite.nodeMaintenance[tenancyString])
 		require.NoError(suite.T(), err)
 		require.Equal(suite.T(), pbcatalog.Health_HEALTH_MAINTENANCE, health)
@@ -233,7 +234,7 @@ func (suite *nodeHealthControllerTestSuite) testReconcileStatus(id *pbresource.I
 
 func (suite *nodeHealthControllerTestSuite) TestReconcile_StatusPassing() {
 	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
-		tenancyString := resourcetest.ToTenancyString(tenancy)
+		tenancyString := resource.TenancyToString(tenancy)
 		suite.testReconcileStatus(suite.nodePassing[tenancyString], &pbresource.Condition{
 			Type:    StatusConditionHealthy,
 			State:   pbresource.Condition_STATE_TRUE,
@@ -245,7 +246,7 @@ func (suite *nodeHealthControllerTestSuite) TestReconcile_StatusPassing() {
 
 func (suite *nodeHealthControllerTestSuite) TestReconcile_StatusWarning() {
 	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
-		tenancyString := resourcetest.ToTenancyString(tenancy)
+		tenancyString := resource.TenancyToString(tenancy)
 		suite.testReconcileStatus(suite.nodeWarning[tenancyString], &pbresource.Condition{
 			Type:    StatusConditionHealthy,
 			State:   pbresource.Condition_STATE_FALSE,
@@ -257,7 +258,7 @@ func (suite *nodeHealthControllerTestSuite) TestReconcile_StatusWarning() {
 
 func (suite *nodeHealthControllerTestSuite) TestReconcile_StatusCritical() {
 	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
-		tenancyString := resourcetest.ToTenancyString(tenancy)
+		tenancyString := resource.TenancyToString(tenancy)
 		suite.testReconcileStatus(suite.nodeCritical[tenancyString], &pbresource.Condition{
 			Type:    StatusConditionHealthy,
 			State:   pbresource.Condition_STATE_FALSE,
@@ -269,7 +270,7 @@ func (suite *nodeHealthControllerTestSuite) TestReconcile_StatusCritical() {
 
 func (suite *nodeHealthControllerTestSuite) TestReconcile_StatusMaintenance() {
 	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
-		tenancyString := resourcetest.ToTenancyString(tenancy)
+		tenancyString := resource.TenancyToString(tenancy)
 		suite.testReconcileStatus(suite.nodeMaintenance[tenancyString], &pbresource.Condition{
 			Type:    StatusConditionHealthy,
 			State:   pbresource.Condition_STATE_FALSE,
@@ -281,7 +282,7 @@ func (suite *nodeHealthControllerTestSuite) TestReconcile_StatusMaintenance() {
 
 func (suite *nodeHealthControllerTestSuite) TestReconcile_AvoidRereconciliationWrite() {
 	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
-		tenancyString := resourcetest.ToTenancyString(tenancy)
+		tenancyString := resource.TenancyToString(tenancy)
 		res1 := suite.testReconcileStatus(suite.nodeWarning[tenancyString], &pbresource.Condition{
 			Type:    StatusConditionHealthy,
 			State:   pbresource.Condition_STATE_FALSE,
@@ -321,7 +322,7 @@ func (suite *nodeHealthControllerTestSuite) waitForReconciliation(id *pbresource
 }
 func (suite *nodeHealthControllerTestSuite) TestController() {
 	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
-		tenancyString := resourcetest.ToTenancyString(tenancy)
+		tenancyString := resource.TenancyToString(tenancy)
 		// create the controller manager
 		mgr := controller.NewManager(suite.resourceClient, testutil.Logger(suite.T()))
 
@@ -382,7 +383,7 @@ func (suite *nodeHealthControllerTestSuite) setupNodesWithTenancy(tenancies []*p
 
 	for _, tenancy := range tenancies {
 
-		tenancyString := resourcetest.ToTenancyString(tenancy)
+		tenancyString := resource.TenancyToString(tenancy)
 
 		suite.nodeNoHealth[tenancyString] = suite.writeNode("test-node-no-health", tenancy)
 		suite.nodePassing[tenancyString] = suite.writeNode("test-node-passing", tenancy)
