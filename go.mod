@@ -28,6 +28,7 @@ require (
 	github.com/coredns/coredns v1.10.1
 	github.com/coreos/go-oidc v2.1.0+incompatible
 	github.com/dave/dst v0.27.2
+	github.com/deckarep/golang-set/v2 v2.3.1
 	github.com/docker/go-connections v0.4.0
 	github.com/envoyproxy/go-control-plane v0.11.1
 	github.com/envoyproxy/go-control-plane/xdsmatcher v0.0.0-20230524161521-aaaacbfbe53e
@@ -43,11 +44,11 @@ require (
 	github.com/hashicorp/consul-awsauth v0.0.0-20220713182709-05ac1c5c2706
 	github.com/hashicorp/consul-licensing v0.2.1-0.20230411180742-b861ace4356e
 	github.com/hashicorp/consul-net-rpc v0.0.0-20221205195236-156cfab66a69
-	github.com/hashicorp/consul/api v1.24.0
-	github.com/hashicorp/consul/envoyextensions v0.4.1
-	github.com/hashicorp/consul/proto-public v0.4.1
-	github.com/hashicorp/consul/sdk v0.14.1
-	github.com/hashicorp/consul/troubleshoot v0.3.1
+	github.com/hashicorp/consul/api v1.26.1
+	github.com/hashicorp/consul/envoyextensions v0.5.1
+	github.com/hashicorp/consul/proto-public v0.5.1
+	github.com/hashicorp/consul/sdk v0.15.0
+	github.com/hashicorp/consul/troubleshoot v0.4.1
 	github.com/hashicorp/eventlogger v0.2.3
 	github.com/hashicorp/go-bexpr v0.1.2
 	github.com/hashicorp/go-census v0.1.0

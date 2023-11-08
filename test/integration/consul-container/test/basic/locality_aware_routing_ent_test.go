@@ -17,10 +17,14 @@ import (
 	"github.com/hashicorp/consul/test/integration/consul-container/libs/topology"
 )
 
-func TestLocalityAwareRouting(t *testing.T) {
-	t.Parallel()
+var (
+	localSvcName     = fmt.Sprintf("%s-%s", libservice.StaticServerServiceName, "local")
+	semiLocalSvcName = fmt.Sprintf("%s-%s", libservice.StaticServerServiceName, "semi-local")
+	nonLocalSvcName  = fmt.Sprintf("%s-%s", libservice.StaticServerServiceName, "non-local")
+)
 
-	cluster, _, _ := topology.NewCluster(t, &topology.ClusterConfig{
+func makeCluster(t *testing.T) *libcluster.Cluster {
+	cluster, _, _ := topology.NewClusterWithConfig(t, &topology.ClusterConfig{
 		NumServers:                1,
 		NumClients:                1,
 		ApplyDefaultProxySettings: true,
@@ -30,16 +34,86 @@ func TestLocalityAwareRouting(t *testing.T) {
 			InjectGossipEncryption: true,
 			// TODO(rb): fix the test to not need the service/envoy stack to use :8500
 			AllowHTTPAnyway: true,
-		},
-	})
+		}},
+		`locality { region = "us-east-1", zone = "us-east-1b"}`, // server config
+		`locality { region = "us-west-1", zone = "us-west-1b"}`, // client config
+	)
 
-	node := cluster.Agents[0]
-	client := node.GetClient()
+	return cluster
+}
+
+func TestLocalityAwareRouting_Inheritance(t *testing.T) {
+	t.Parallel()
+
+	cluster := makeCluster(t)
+	serverNode := cluster.Agents[0]
+	clientNode := cluster.Agents[1]
 
 	clientLocality := &api.Locality{
 		Region: "us-west-1",
 		Zone:   "us-west-1b",
 	}
+
+	runTest(t, cluster, clientLocality, []svc{
+		{
+			id: localSvcName,
+			// No locality is set here so that it is inherited from the client node.
+			node: clientNode,
+		},
+		{
+			id: nonLocalSvcName,
+			// No locality is set here so that it is inherited from the server node.
+			node: serverNode,
+		},
+	})
+}
+
+func TestLocalityAwareRouting_ServiceLocality(t *testing.T) {
+	t.Parallel()
+
+	cluster := makeCluster(t)
+	clientNode := cluster.Agents[1]
+
+	clientLocality := &api.Locality{
+		Region: "us-west-1",
+		Zone:   "us-west-1b",
+	}
+
+	runTest(t, cluster, clientLocality, []svc{
+		{
+			id: localSvcName,
+			// No locality is set here so that it is inherited from the node.
+			node: clientNode,
+		},
+		{
+			id: semiLocalSvcName,
+			locality: &api.Locality{
+				Region: "us-west-1",
+				Zone:   "us-west-1a",
+			},
+			node: clientNode,
+		},
+		{
+			id: nonLocalSvcName,
+			locality: &api.Locality{
+				Region: "us-east-1",
+				Zone:   "us-east-1b",
+			},
+			node: clientNode,
+		},
+	})
+}
+
+type svc struct {
+	node     libcluster.Agent
+	id       string
+	locality *api.Locality
+}
+
+// services should be ordered by their expected locality-based priority.
+// This order is used during deregistration and failover verification.
+func runTest(t *testing.T, cluster *libcluster.Cluster, clientLocality *api.Locality, services []svc) {
+	node := cluster.Agents[0]
 
 	require.NoError(t, cluster.ConfigEntryWrite(&api.ServiceConfigEntry{
 		Name:     libservice.StaticServerServiceName,
@@ -53,38 +127,9 @@ func TestLocalityAwareRouting(t *testing.T) {
 		PrioritizeByLocality: &api.ServiceResolverPrioritizeByLocality{Mode: "failover"},
 	}))
 
-	// Create server instances.
-	type svc struct {
-		id       string
-		locality *api.Locality
-	}
-
-	localSvcName := fmt.Sprintf("%s-%s", libservice.StaticServerServiceName, "local")
-	semiLocalSvcName := fmt.Sprintf("%s-%s", libservice.StaticServerServiceName, "semi-local")
-	nonLocalSvcName := fmt.Sprintf("%s-%s", libservice.StaticServerServiceName, "non-local")
-
-	svcs := []svc{
-		{
-			id: nonLocalSvcName,
-			locality: &api.Locality{
-				Region: "us-west-2",
-				Zone:   "us-west-2a",
-			},
-		},
-		{
-			id:       localSvcName,
-			locality: clientLocality,
-		},
-		{
-			id: semiLocalSvcName,
-			locality: &api.Locality{
-				Region: "us-west-1",
-				Zone:   "us-west-2b",
-			},
-		},
-	}
-
-	for i, s := range svcs {
+	// Register services in reverse order to ensure order does not impact prioritization.
+	for i := len(services) - 1; i >= 0; i-- {
+		s := services[i]
 		serviceOpts := &libservice.ServiceOpts{
 			Name:     libservice.StaticServerServiceName,
 			ID:       s.id,
@@ -94,12 +139,12 @@ func TestLocalityAwareRouting(t *testing.T) {
 		}
 
 		// Create a service and proxy instance
-		_, _, err := libservice.CreateAndRegisterStaticServerAndSidecar(node, serviceOpts)
+		_, _, err := libservice.CreateAndRegisterStaticServerAndSidecar(s.node, serviceOpts)
 		require.NoError(t, err)
 	}
 
-	libassert.CatalogServiceHasInstanceCount(t, client, "static-server-sidecar-proxy", 3, nil)
-	libassert.CatalogServiceHasInstanceCount(t, client, libservice.StaticServerServiceName, 3, nil)
+	libassert.CatalogServiceHasInstanceCount(t, node.GetClient(), "static-server-sidecar-proxy", len(services), nil)
+	libassert.CatalogServiceHasInstanceCount(t, node.GetClient(), libservice.StaticServerServiceName, len(services), nil)
 
 	// Create a client proxy instance with the server as an upstream.
 	clientConnectProxy, err := libservice.CreateAndRegisterStaticClientSidecar(node, "", false, false,
@@ -109,20 +154,20 @@ func TestLocalityAwareRouting(t *testing.T) {
 	)
 	require.NoError(t, err)
 
-	libassert.CatalogServiceExists(t, client, "static-client-sidecar-proxy", nil)
+	libassert.CatalogServiceExists(t, node.GetClient(), "static-client-sidecar-proxy", nil)
 	libassert.AssertContainerState(t, clientConnectProxy, "running")
 	_, port := clientConnectProxy.GetAddr()
 
 	// Test failover by deregistering each service in order of locality.
-	for deregisteredSvcs, id := range []string{localSvcName, semiLocalSvcName, nonLocalSvcName} {
+	for deregisteredSvcs, svc := range services {
 		// Call target, expecting nearest locality that has not yet been deregistered.
 		// Initial non-failing wait compensates for lag between service health updates and routing
 		// changes becoming effective.
-		libassert.WaitForFortioName(t, retry.ThirtySeconds(), fmt.Sprintf("http://localhost:%d", port), id, "")
-		ensureConsistentFortioName(t, port, id)
+		libassert.WaitForFortioName(t, retry.ThirtySeconds(), fmt.Sprintf("http://localhost:%d", port), svc.id, "")
+		ensureConsistentFortioName(t, port, svc.id)
 
 		// Move to next failover target.
-		deregisterService(t, client, id, len(svcs)-deregisteredSvcs)
+		deregisterService(t, svc.node.GetClient(), svc.id, len(services)-deregisteredSvcs)
 	}
 }
 
@@ -144,6 +189,6 @@ func deregisterService(t *testing.T, client *api.Client, id string, expectedRema
 		if len(svcs) > expectedRemainingInstances {
 			r.Errorf("waiting on service removal (%d remaining)", len(svcs)-expectedRemainingInstances)
 		}
-		r.Logf("service %s deregistered", id)
 	})
+	t.Logf("service %s deregistered", id)
 }

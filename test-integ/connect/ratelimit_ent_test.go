@@ -266,11 +266,13 @@ func Test_Ratelimit(t *testing.T) {
 	)
 	envoyAdminAddr := fmt.Sprintf("%s:%d", staticServer.Node.LocalAddress(), staticServer.EnvoyAdminPort)
 
-	okStats, _, err := libassert.GetEnvoyOutputWithClient(client, envoyAdminAddr, "stats?filter=public_listener.http_local_rate_limit.ok", nil)
-	require.NoError(t, err)
-	assert.Equal(t, okStats, fmt.Sprintf("public_listener.http_local_rate_limit.ok: %d\n", ok))
+	retry.Run(t, func(r *retry.R) {
+		okStats, _, err := libassert.GetEnvoyOutputWithClient(client, envoyAdminAddr, "stats?filter=public_listener.http_local_rate_limit.ok", nil)
+		require.NoError(r, err)
+		assert.Equal(r, okStats, fmt.Sprintf("public_listener.http_local_rate_limit.ok: %d\n", ok))
 
-	enforcedStats, _, err := libassert.GetEnvoyOutputWithClient(client, envoyAdminAddr, "stats?filter=public_listener.http_local_rate_limit.enforced", nil)
-	require.NoError(t, err)
-	assert.Equal(t, enforcedStats, fmt.Sprintf("public_listener.http_local_rate_limit.enforced: %d\n", enforced))
+		enforcedStats, _, err := libassert.GetEnvoyOutputWithClient(client, envoyAdminAddr, "stats?filter=public_listener.http_local_rate_limit.enforced", nil)
+		require.NoError(r, err)
+		assert.Equal(r, enforcedStats, fmt.Sprintf("public_listener.http_local_rate_limit.enforced: %d\n", enforced))
+	})
 }

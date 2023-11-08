@@ -9,7 +9,7 @@ unset CDPATH
 cd "$(dirname "$0")" # build-support/scripts
 cd ../..             # <ROOT>
 
-if [[ ! -f GNUmakefile ]] || [[ ! -f go.mod ]]; then
+if [[ ! -f Makefile ]] || [[ ! -f go.mod ]]; then
     echo "not in root consul checkout: ${PWD}" >&2
     exit 1
 fi
@@ -44,7 +44,7 @@ git diff "${oss_branch}..${ent_branch}" --numstat -- ${oss_files} \
     ':!.release' \
     ':!build-support' \
     ':!Dockerfile' \
-    ':!GNUmakefile' \
+    ':!Makefile' \
     ':!*/go.mod' \
     ':!*/go.sum' \
     ':!go.mod' \
@@ -61,7 +61,7 @@ git diff "${oss_branch}..${ent_branch}" -- ${oss_files} \
     ':!.release' \
     ':!build-support' \
     ':!Dockerfile' \
-    ':!GNUmakefile' \
+    ':!Makefile' \
     ':!*/go.mod' \
     ':!*/go.sum' \
     ':!go.mod' \
