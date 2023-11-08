@@ -97,8 +97,6 @@ func TestClustersFromSnapshot_Enterprise(t *testing.T) {
 			})
 	}
 
-	tests = append(tests, makeClusterDiscoChainTests(true)...)
-
 	latestEnvoyVersion := xdscommon.EnvoyVersions[0]
 	for _, envoyVersion := range xdscommon.EnvoyVersions {
 		sf, err := xdscommon.DetermineSupportedProxyFeaturesFromString(envoyVersion)
