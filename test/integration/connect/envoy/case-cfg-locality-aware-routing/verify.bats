@@ -30,10 +30,9 @@ load helpers
   run get_envoy_endpoints_configs localhost:19000
   [ "$status" == 0 ]
 
-  echo "$output" | jq -r 'select(.cluster_name | contains("s2.default")).endpoints'
-
-  [ "$(echo "$output" | jq -r 'select(.cluster_name | contains("s2.default")).endpoints | length')" == "3" ]
-  [ "$(echo "$output" | jq -r 'select(.cluster_name | contains("s2.default")).endpoints[] | select(.lb_endpoints[0].endpoint.address.socket_address.port_value == 40100).priority')" == "null" ]
-  [ "$(echo "$output" | jq -r 'select(.cluster_name | contains("s2.default")).endpoints[] | select(.lb_endpoints[0].endpoint.address.socket_address.port_value == 40200).priority')" == "2" ]
-  [ "$(echo "$output" | jq -r 'select(.cluster_name | contains("s2.default")).endpoints[] | select(.lb_endpoints[0].endpoint.address.socket_address.port_value == 40300).priority')" == "1" ]
+  # We have to invert the cluster_name check here, since in Envoy <1.26 it is not populated on outbound clusters.
+  [ "$(echo "$output" | jq -r 'select(.cluster_name | . == null or (contains("local_") | not)).endpoints | length')" == "3" ]
+  [ "$(echo "$output" | jq -r 'select(.cluster_name | . == null or (contains("local_") | not)).endpoints[] | select(.lb_endpoints[0].endpoint.address.socket_address.port_value == 40100).priority')" == "null" ]
+  [ "$(echo "$output" | jq -r 'select(.cluster_name | . == null or (contains("local_") | not)).endpoints[] | select(.lb_endpoints[0].endpoint.address.socket_address.port_value == 40200).priority')" == "2" ]
+  [ "$(echo "$output" | jq -r 'select(.cluster_name | . == null or (contains("local_") | not)).endpoints[] | select(.lb_endpoints[0].endpoint.address.socket_address.port_value == 40300).priority')" == "1" ]
 }
