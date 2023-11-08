@@ -122,8 +122,6 @@ func Test_endpointsFromSnapshot_Enterprise(t *testing.T) {
 			})
 	}
 
-	tests = append(tests, makeEndpointDiscoChainTests(true)...)
-
 	latestEnvoyVersion := xdscommon.EnvoyVersions[0]
 	for _, envoyVersion := range xdscommon.EnvoyVersions {
 		sf, err := xdscommon.DetermineSupportedProxyFeaturesFromString(envoyVersion)
