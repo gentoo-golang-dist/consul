@@ -1,19 +1,8 @@
 {
   "proxyState": {
     "clusters": {
-      "original-destination": {
-        "endpointGroup": {
-          "passthrough": {
-            "config": {
-              "connectTimeout": "5s"
-            }
-          }
-        },
-        "name": "original-destination",
-        "protocol": "PROTOCOL_TCP"
-      },
-      "tcp.api-1.default.dc1.internal.foo.consul": {
-        "altStatName": "tcp.api-1.default.dc1.internal.foo.consul",
+      "tcp.api-2.default.foo.dc1.internal-v1.foo.consul": {
+        "altStatName": "tcp.api-2.default.foo.dc1.internal-v1.foo.consul",
         "endpointGroup": {
           "dynamic": {
             "config": {
@@ -26,10 +15,10 @@
               ],
               "outboundMesh": {
                 "identityKey": "test-identity",
-                "sni": "api-1.default.dc1.internal.foo.consul",
+                "sni": "api-2.default.foo.dc1.internal-v1.foo.consul",
                 "validationContext": {
                   "spiffeIds": [
-                    "spiffe://foo.consul/ap/default/ns/default/identity/api1-identity"
+                    "spiffe://foo.consul/ap/foo/ns/default/identity/api2-identity"
                   ],
                   "trustBundlePeerNameKey": "local"
                 }
@@ -37,7 +26,7 @@
             }
           }
         },
-        "name": "tcp.api-1.default.dc1.internal.foo.consul",
+        "name": "tcp.api-2.default.foo.dc1.internal-v1.foo.consul",
         "protocol": "PROTOCOL_TCP"
       }
     },
@@ -56,52 +45,32 @@
     },
     "listeners": [
       {
-        "capabilities": [
-          "CAPABILITY_TRANSPARENT"
-        ],
-        "defaultRouter": {
-          "l4": {
-            "cluster": {
-              "name": "original-destination"
-            },
-            "statPrefix": "upstream.original-destination"
-          }
-        },
         "direction": "DIRECTION_OUTBOUND",
-        "hostPort": {
-          "host": "127.0.0.1",
-          "port": 15001
-        },
-        "name": "outbound_listener",
+        "name": "foo/local/default/api-2:tcp:/path/to/socket",
         "routers": [
           {
             "l4": {
               "cluster": {
-                "name": "tcp.api-1.default.dc1.internal.foo.consul"
+                "name": "tcp.api-2.default.foo.dc1.internal-v1.foo.consul"
               },
-              "statPrefix": "upstream.tcp.api-1.default.default.dc1"
-            },
-            "match": {
-              "destinationPort": 7070,
-              "prefixRanges": [
-                {
-                  "addressPrefix": "1.1.1.1",
-                  "prefixLen": 32
-                }
-              ]
+              "statPrefix": "upstream.tcp.api-2.default.foo.dc1"
             }
           }
-        ]
+        ],
+        "unixSocket": {
+          "mode": "0666",
+          "path": "/path/to/socket"
+        }
       }
     ]
   },
   "requiredEndpoints": {
-    "tcp.api-1.default.dc1.internal.foo.consul": {
+    "tcp.api-2.default.foo.dc1.internal-v1.foo.consul": {
       "id": {
-        "name": "api-1",
+        "name": "api-2",
         "tenancy": {
           "namespace": "default",
-          "partition": "default",
+          "partition": "foo",
           "peerName": "local"
         },
         "type": {
