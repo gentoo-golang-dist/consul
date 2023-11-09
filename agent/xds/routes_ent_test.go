@@ -45,8 +45,6 @@ func TestRoutesFromSnapshot_Enterprise(t *testing.T) {
 		},
 	}
 
-	tests = append(tests, makeRouteDiscoChainTests(true)...)
-
 	latestEnvoyVersion := xdscommon.EnvoyVersions[0]
 	for _, envoyVersion := range xdscommon.EnvoyVersions {
 		sf, err := xdscommon.DetermineSupportedProxyFeaturesFromString(envoyVersion)

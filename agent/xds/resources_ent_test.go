@@ -25,6 +25,7 @@ func getEnterpriseGoldenTestCases(t *testing.T) []goldenTestCase {
 	}
 
 	cases = append(cases, getTrafficControlPeeringGoldenTestCases(true)...)
+	cases = append(cases, getConnectProxyDiscoChainTests(false)...)
 
 	return cases
 }

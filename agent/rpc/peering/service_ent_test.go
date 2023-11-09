@@ -580,10 +580,11 @@ func TestPeeringService_RemoteInfo(t *testing.T) {
 				Partition: "test-part1",
 			})
 			require.NoError(r, err)
+			require.NotNil(r, p)
+			require.NotNil(r, p.Peering)
 			require.Equal(r, pbpeering.PeeringState_ACTIVE, p.Peering.State)
 		})
 		// Ensure that the acceptor's remote info contains the dialer's dc.
-		require.NotNil(t, p)
 		require.Equal(t, "dc2", p.Peering.Remote.Datacenter)
 		require.Equal(t, "test-part2", p.Peering.Remote.Partition)
 		require.Equal(t, pbcommon.LocalityToProto(s2Locality), p.Peering.Remote.Locality)

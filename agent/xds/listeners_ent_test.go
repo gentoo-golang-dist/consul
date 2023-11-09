@@ -45,8 +45,6 @@ func TestListenersFromSnapshot_Enterprise(t *testing.T) {
 		},
 	}
 
-	tests = append(tests, makeListenerDiscoChainTests(true)...)
-
 	latestEnvoyVersion := xdscommon.EnvoyVersions[0]
 	for _, envoyVersion := range xdscommon.EnvoyVersions {
 		sf, err := xdscommon.DetermineSupportedProxyFeaturesFromString(envoyVersion)
