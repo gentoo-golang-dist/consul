@@ -12,8 +12,8 @@
         "name": "original-destination",
         "protocol": "PROTOCOL_TCP"
       },
-      "tcp.api-1.default.dc1.internal.foo.consul": {
-        "altStatName": "tcp.api-1.default.dc1.internal.foo.consul",
+      "tcp.api-1.default.foo.dc1.internal-v1.foo.consul": {
+        "altStatName": "tcp.api-1.default.foo.dc1.internal-v1.foo.consul",
         "endpointGroup": {
           "dynamic": {
             "config": {
@@ -26,10 +26,10 @@
               ],
               "outboundMesh": {
                 "identityKey": "test-identity",
-                "sni": "api-1.default.dc1.internal.foo.consul",
+                "sni": "api-1.default.foo.dc1.internal-v1.foo.consul",
                 "validationContext": {
                   "spiffeIds": [
-                    "spiffe://foo.consul/ap/default/ns/default/identity/api1-identity"
+                    "spiffe://foo.consul/ap/foo/ns/default/identity/api1-identity"
                   ],
                   "trustBundlePeerNameKey": "local"
                 }
@@ -37,11 +37,11 @@
             }
           }
         },
-        "name": "tcp.api-1.default.dc1.internal.foo.consul",
+        "name": "tcp.api-1.default.foo.dc1.internal-v1.foo.consul",
         "protocol": "PROTOCOL_TCP"
       },
-      "tcp.api-2.default.dc1.internal.foo.consul": {
-        "altStatName": "tcp.api-2.default.dc1.internal.foo.consul",
+      "tcp.api-2.default.foo.dc1.internal-v1.foo.consul": {
+        "altStatName": "tcp.api-2.default.foo.dc1.internal-v1.foo.consul",
         "endpointGroup": {
           "dynamic": {
             "config": {
@@ -54,10 +54,10 @@
               ],
               "outboundMesh": {
                 "identityKey": "test-identity",
-                "sni": "api-2.default.dc1.internal.foo.consul",
+                "sni": "api-2.default.foo.dc1.internal-v1.foo.consul",
                 "validationContext": {
                   "spiffeIds": [
-                    "spiffe://foo.consul/ap/default/ns/default/identity/api2-identity"
+                    "spiffe://foo.consul/ap/foo/ns/default/identity/api2-identity"
                   ],
                   "trustBundlePeerNameKey": "local"
                 }
@@ -65,7 +65,7 @@
             }
           }
         },
-        "name": "tcp.api-2.default.dc1.internal.foo.consul",
+        "name": "tcp.api-2.default.foo.dc1.internal-v1.foo.consul",
         "protocol": "PROTOCOL_TCP"
       }
     },
@@ -89,14 +89,14 @@
           "host": "1.1.1.1",
           "port": 1234
         },
-        "name": "default/local/default/api-1:tcp:1.1.1.1:1234",
+        "name": "foo/local/default/api-1:tcp:1.1.1.1:1234",
         "routers": [
           {
             "l4": {
               "cluster": {
-                "name": "tcp.api-1.default.dc1.internal.foo.consul"
+                "name": "tcp.api-1.default.foo.dc1.internal-v1.foo.consul"
               },
-              "statPrefix": "upstream.tcp.api-1.default.default.dc1"
+              "statPrefix": "upstream.tcp.api-1.default.foo.dc1"
             }
           }
         ]
@@ -123,9 +123,9 @@
           {
             "l4": {
               "cluster": {
-                "name": "tcp.api-2.default.dc1.internal.foo.consul"
+                "name": "tcp.api-2.default.foo.dc1.internal-v1.foo.consul"
               },
-              "statPrefix": "upstream.tcp.api-2.default.default.dc1"
+              "statPrefix": "upstream.tcp.api-2.default.foo.dc1"
             },
             "match": {
               "destinationPort": 7070,
@@ -146,12 +146,12 @@
     ]
   },
   "requiredEndpoints": {
-    "tcp.api-1.default.dc1.internal.foo.consul": {
+    "tcp.api-1.default.foo.dc1.internal-v1.foo.consul": {
       "id": {
         "name": "api-1",
         "tenancy": {
           "namespace": "default",
-          "partition": "default",
+          "partition": "foo",
           "peerName": "local"
         },
         "type": {
@@ -162,12 +162,12 @@
       },
       "port": "mesh"
     },
-    "tcp.api-2.default.dc1.internal.foo.consul": {
+    "tcp.api-2.default.foo.dc1.internal-v1.foo.consul": {
       "id": {
         "name": "api-2",
         "tenancy": {
           "namespace": "default",
-          "partition": "default",
+          "partition": "foo",
           "peerName": "local"
         },
         "type": {

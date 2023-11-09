@@ -12,8 +12,8 @@
         "name": "original-destination",
         "protocol": "PROTOCOL_TCP"
       },
-      "tcp.api-1.default.dc1.internal.foo.consul": {
-        "altStatName": "tcp.api-1.default.dc1.internal.foo.consul",
+      "tcp.api-1.bar.dc1.internal.foo.consul": {
+        "altStatName": "tcp.api-1.bar.dc1.internal.foo.consul",
         "endpointGroup": {
           "dynamic": {
             "config": {
@@ -26,10 +26,10 @@
               ],
               "outboundMesh": {
                 "identityKey": "test-identity",
-                "sni": "api-1.default.dc1.internal.foo.consul",
+                "sni": "api-1.bar.dc1.internal.foo.consul",
                 "validationContext": {
                   "spiffeIds": [
-                    "spiffe://foo.consul/ap/default/ns/default/identity/api1-identity"
+                    "spiffe://foo.consul/ap/default/ns/bar/identity/api1-identity"
                   ],
                   "trustBundlePeerNameKey": "local"
                 }
@@ -37,11 +37,11 @@
             }
           }
         },
-        "name": "tcp.api-1.default.dc1.internal.foo.consul",
+        "name": "tcp.api-1.bar.dc1.internal.foo.consul",
         "protocol": "PROTOCOL_TCP"
       },
-      "tcp.api-2.default.dc1.internal.foo.consul": {
-        "altStatName": "tcp.api-2.default.dc1.internal.foo.consul",
+      "tcp.api-2.bar.dc1.internal.foo.consul": {
+        "altStatName": "tcp.api-2.bar.dc1.internal.foo.consul",
         "endpointGroup": {
           "dynamic": {
             "config": {
@@ -54,10 +54,10 @@
               ],
               "outboundMesh": {
                 "identityKey": "test-identity",
-                "sni": "api-2.default.dc1.internal.foo.consul",
+                "sni": "api-2.bar.dc1.internal.foo.consul",
                 "validationContext": {
                   "spiffeIds": [
-                    "spiffe://foo.consul/ap/default/ns/default/identity/api2-identity"
+                    "spiffe://foo.consul/ap/default/ns/bar/identity/api2-identity"
                   ],
                   "trustBundlePeerNameKey": "local"
                 }
@@ -65,7 +65,7 @@
             }
           }
         },
-        "name": "tcp.api-2.default.dc1.internal.foo.consul",
+        "name": "tcp.api-2.bar.dc1.internal.foo.consul",
         "protocol": "PROTOCOL_TCP"
       }
     },
@@ -105,9 +105,9 @@
           {
             "l4": {
               "cluster": {
-                "name": "tcp.api-1.default.dc1.internal.foo.consul"
+                "name": "tcp.api-1.bar.dc1.internal.foo.consul"
               },
-              "statPrefix": "upstream.tcp.api-1.default.default.dc1"
+              "statPrefix": "upstream.tcp.api-1.bar.default.dc1"
             },
             "match": {
               "destinationPort": 7070,
@@ -122,9 +122,9 @@
           {
             "l4": {
               "cluster": {
-                "name": "tcp.api-2.default.dc1.internal.foo.consul"
+                "name": "tcp.api-2.bar.dc1.internal.foo.consul"
               },
-              "statPrefix": "upstream.tcp.api-2.default.default.dc1"
+              "statPrefix": "upstream.tcp.api-2.bar.default.dc1"
             },
             "match": {
               "destinationPort": 7070,
@@ -145,11 +145,11 @@
     ]
   },
   "requiredEndpoints": {
-    "tcp.api-1.default.dc1.internal.foo.consul": {
+    "tcp.api-1.bar.dc1.internal.foo.consul": {
       "id": {
         "name": "api-1",
         "tenancy": {
-          "namespace": "default",
+          "namespace": "bar",
           "partition": "default",
           "peerName": "local"
         },
@@ -161,11 +161,11 @@
       },
       "port": "mesh"
     },
-    "tcp.api-2.default.dc1.internal.foo.consul": {
+    "tcp.api-2.bar.dc1.internal.foo.consul": {
       "id": {
         "name": "api-2",
         "tenancy": {
-          "namespace": "default",
+          "namespace": "bar",
           "partition": "default",
           "peerName": "local"
         },

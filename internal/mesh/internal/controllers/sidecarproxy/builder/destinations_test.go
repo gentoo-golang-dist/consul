@@ -461,23 +461,23 @@ func TestBuildExplicitDestinations(t *testing.T) {
 func TestBuildImplicitDestinations(t *testing.T) {
 	runWithTenancies(func(tenancy *pbresource.Tenancy) {
 		api1Service := resourcetest.Resource(pbcatalog.ServiceType, "api-1").
-			WithTenancy(resource.DefaultNamespacedTenancy()).
+			WithTenancy(tenancy).
 			WithData(t, serviceData).
 			Build()
 
 		api2Service := resourcetest.Resource(pbcatalog.ServiceType, "api-2").
-			WithTenancy(resource.DefaultNamespacedTenancy()).
+			WithTenancy(tenancy).
 			WithData(t, serviceData).
 			Build()
 
 		api1Endpoints := resourcetest.Resource(pbcatalog.ServiceEndpointsType, "api-1").
 			WithOwner(api1Service.Id).
-			WithTenancy(resource.DefaultNamespacedTenancy()).
+			WithTenancy(tenancy).
 			WithData(t, endpointsData).Build()
 
 		api2Endpoints := resourcetest.Resource(pbcatalog.ServiceEndpointsType, "api-2").
 			WithOwner(api2Service.Id).
-			WithTenancy(resource.DefaultNamespacedTenancy()).
+			WithTenancy(tenancy).
 			WithData(t, endpointsData).Build()
 
 		api1Identity := &pbresource.Reference{
