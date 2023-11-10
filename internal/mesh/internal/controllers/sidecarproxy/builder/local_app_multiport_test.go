@@ -143,7 +143,7 @@ func TestBuildLocalApp_Multiport(t *testing.T) {
 		}
 
 		for name, c := range cases {
-			t.Run(name, func(t *testing.T) {
+			t.Run(resourcetest.AppendTenancyInfoSubtest(t.Name(), name, tenancy), func(t *testing.T) {
 				proxyTmpl := New(testProxyStateTemplateID(tenancy), testIdentityRef(tenancy), "foo.consul", "dc1", false, nil).
 					BuildLocalApp(c.workload, nil).
 					Build()
@@ -155,7 +155,7 @@ func TestBuildLocalApp_Multiport(t *testing.T) {
 				})
 
 				actual := protoToJSON(t, proxyTmpl)
-				expected := JSONToProxyTemplate(t, golden.GetBytes(t, actual, name+".golden"))
+				expected := JSONToProxyTemplate(t, golden.GetBytes(t, actual, name+"-"+tenancy.Namespace+"-"+tenancy.Partition+".golden"))
 
 				// sort routers on listener from golden file
 				expectedRouters := expected.ProxyState.Listeners[0].Routers
