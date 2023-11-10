@@ -33,8 +33,8 @@ import (
 func Test_Ratelimit(t *testing.T) {
 	t.Parallel()
 
-	staticServerSID := topology.NewServiceID("static-server", "default", "default")
-	staticClientSID := topology.NewServiceID("static-client", "default", "default")
+	staticServerSID := topology.NewID("static-server", "default", "default")
+	staticClientSID := topology.NewID("static-client", "default", "default")
 
 	clu := &topology.Config{
 		Images: topology.Images{
@@ -57,7 +57,7 @@ func Test_Ratelimit(t *testing.T) {
 					{
 						Kind: topology.NodeKindClient,
 						Name: "dc1-client1",
-						Services: []*topology.Service{
+						Services: []*topology.Workload{
 							{
 								ID:             staticServerSID,
 								Image:          "docker.mirror.hashicorp.services/fortio/fortio",
@@ -75,7 +75,7 @@ func Test_Ratelimit(t *testing.T) {
 					{
 						Kind: topology.NodeKindClient,
 						Name: "dc1-client2",
-						Services: []*topology.Service{
+						Services: []*topology.Workload{
 							{
 								ID:             staticClientSID,
 								Image:          "docker.mirror.hashicorp.services/fortio/fortio",
