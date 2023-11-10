@@ -303,7 +303,7 @@ func TestUnified_AllMappingsToProxyStateTemplate(t *testing.T) {
 		cache.TrackComputedDestinations(resourcetest.MustDecode[*pbmesh.ComputedExplicitDestinations](t, compDestProxy5))
 		cache.TrackComputedDestinations(resourcetest.MustDecode[*pbmesh.ComputedExplicitDestinations](t, compDestProxy6))
 
-		t.Run("Service", func(t *testing.T) {
+		t.Run(resourcetest.AppendTenancyInfoSubtest(t.Name(), "Service", tenancy), func(t *testing.T) {
 			t.Run("map dest service", func(t *testing.T) {
 				requests, err := cache.MapService(
 					context.Background(),
