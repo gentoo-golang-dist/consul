@@ -4,6 +4,7 @@
 package builder
 
 import (
+	"github.com/hashicorp/consul/proto/private/prototest"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"sort"
 	"testing"
@@ -18,7 +19,6 @@ import (
 	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v2beta1"
 	"github.com/hashicorp/consul/proto-public/pbmesh/v2beta1/pbproxystate"
 	"github.com/hashicorp/consul/proto-public/pbresource"
-	"github.com/hashicorp/consul/proto/private/prototest"
 )
 
 func TestBuildLocalApp(t *testing.T) {
@@ -101,7 +101,7 @@ func TestBuildLocalApp(t *testing.T) {
 		}
 
 		for name, c := range cases {
-			t.Run(name, func(t *testing.T) {
+			t.Run(resourcetest.AppendTenancyInfoSubtest(t.Name(), name, tenancy), func(t *testing.T) {
 				proxyTmpl := New(testProxyStateTemplateID(tenancy), testIdentityRef(tenancy), "foo.consul", "dc1", true, nil).
 					BuildLocalApp(c.workload, nil).
 					Build()
@@ -113,7 +113,7 @@ func TestBuildLocalApp(t *testing.T) {
 				})
 
 				actual := protoToJSON(t, proxyTmpl)
-				expected := JSONToProxyTemplate(t, golden.GetBytes(t, actual, name+".golden"))
+				expected := JSONToProxyTemplate(t, golden.GetBytes(t, actual, name+"-"+tenancy.Namespace+"-"+tenancy.Partition+".golden"))
 
 				// sort routers on listener from golden file
 				expectedRouters := expected.ProxyState.Listeners[0].Routers
@@ -219,7 +219,7 @@ func TestBuildLocalApp_WithProxyConfiguration(t *testing.T) {
 		}
 
 		for name, c := range cases {
-			t.Run(name, func(t *testing.T) {
+			t.Run(resourcetest.AppendTenancyInfoSubtest(t.Name(), name, tenancy), func(t *testing.T) {
 				proxyTmpl := New(testProxyStateTemplateID(tenancy), testIdentityRef(tenancy), "foo.consul", "dc1", true, c.proxyCfg).
 					BuildLocalApp(c.workload, nil).
 					Build()
@@ -231,7 +231,7 @@ func TestBuildLocalApp_WithProxyConfiguration(t *testing.T) {
 				})
 
 				actual := protoToJSON(t, proxyTmpl)
-				expected := JSONToProxyTemplate(t, golden.GetBytes(t, actual, name+".golden"))
+				expected := JSONToProxyTemplate(t, golden.GetBytes(t, actual, name+"-"+tenancy.Namespace+"-"+tenancy.Partition+".golden"))
 
 				// sort routers on listener from golden file
 				expectedRouters := expected.ProxyState.Listeners[0].Routers

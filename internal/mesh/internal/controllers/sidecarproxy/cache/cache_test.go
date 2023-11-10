@@ -6,7 +6,6 @@ package cache
 import (
 	"context"
 	"github.com/hashicorp/consul/internal/mesh/internal/controllers/routes/routestest"
-	"github.com/hashicorp/consul/internal/mesh/internal/controllers/sidecarproxy"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -25,7 +24,7 @@ import (
 )
 
 func TestIdentities(t *testing.T) {
-	sidecarproxy.RunWithTenancies(func(tenancy *pbresource.Tenancy) {
+	resourcetest.RunWithTenancies(func(tenancy *pbresource.Tenancy) {
 		cache := New()
 
 		identityID1 := resourcetest.Resource(pbauth.WorkloadIdentityType, "workload-identity-1").
@@ -82,7 +81,7 @@ func TestIdentities(t *testing.T) {
 }
 
 func TestMapComputedTrafficPermissions(t *testing.T) {
-	sidecarproxy.RunWithTenancies(func(tenancy *pbresource.Tenancy) {
+	resourcetest.RunWithTenancies(func(tenancy *pbresource.Tenancy) {
 		client := svctest.RunResourceService(t, types.Register, catalog.RegisterTypes)
 		ctp := resourcetest.Resource(pbauth.ComputedTrafficPermissionsType, "workload-identity-1").
 			WithTenancy(tenancy).
@@ -135,7 +134,7 @@ func TestMapComputedTrafficPermissions(t *testing.T) {
 }
 
 func TestUnified_AllMappingsToProxyStateTemplate(t *testing.T) {
-	sidecarproxy.RunWithTenancies(func(tenancy *pbresource.Tenancy) {
+	resourcetest.RunWithTenancies(func(tenancy *pbresource.Tenancy) {
 		var (
 			cache  = New()
 			client = svctest.RunResourceService(t, types.Register, catalog.RegisterTypes)
@@ -393,7 +392,7 @@ func TestUnified_AllMappingsToProxyStateTemplate(t *testing.T) {
 			})
 		})
 
-		t.Run(sidecarproxy.AppendTenancyInfoSubtest(t.Name(), "ComputedRoutes", tenancy), func(t *testing.T) {
+		t.Run(resourcetest.AppendTenancyInfoSubtest(t.Name(), "ComputedRoutes", tenancy), func(t *testing.T) {
 			t.Run("map web routes", func(t *testing.T) {
 				requests, err := cache.MapComputedRoutes(
 					context.Background(),
