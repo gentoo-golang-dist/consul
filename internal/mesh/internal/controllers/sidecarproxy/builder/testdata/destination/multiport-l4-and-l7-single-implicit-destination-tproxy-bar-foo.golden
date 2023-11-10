@@ -100,8 +100,8 @@
     "identity": {
       "name": "test-identity",
       "tenancy": {
-        "namespace": "default",
-        "partition": "default",
+        "namespace": "bar",
+        "partition": "foo",
         "peerName": "local"
       },
       "type": {
@@ -264,8 +264,8 @@
   "requiredLeafCertificates": {
     "test-identity": {
       "name": "test-identity",
-      "namespace": "default",
-      "partition": "default"
+      "namespace": "bar",
+      "partition": "foo"
     }
   },
   "requiredTrustBundles": {

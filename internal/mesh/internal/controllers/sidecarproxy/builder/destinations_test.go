@@ -4,7 +4,6 @@
 package builder
 
 import (
-	"fmt"
 	"testing"
 	"time"
 
@@ -72,7 +71,7 @@ func TestBuildExplicitDestinations(t *testing.T) {
 	types.Register(registry)
 	catalog.RegisterTypes(registry)
 
-	runWithTenancies(func(tenancy *pbresource.Tenancy) {
+	resourcetest.RunWithTenancies(func(tenancy *pbresource.Tenancy) {
 		api1Service := resourcetest.Resource(pbcatalog.ServiceType, "api-1").
 			WithTenancy(tenancy).
 			WithData(t, serviceData).
@@ -443,8 +442,8 @@ func TestBuildExplicitDestinations(t *testing.T) {
 		}
 
 		for name, c := range cases {
-			t.Run(appendTenancyInfoSubtest(t.Name(), name, tenancy), func(t *testing.T) {
-				proxyTmpl := New(testProxyStateTemplateID(), testIdentityRef(), "foo.consul", "dc1", false, nil).
+			t.Run(resourcetest.AppendTenancyInfoSubtest(t.Name(), name, tenancy), func(t *testing.T) {
+				proxyTmpl := New(testProxyStateTemplateID(tenancy), testIdentityRef(tenancy), "foo.consul", "dc1", false, nil).
 					BuildDestinations(c.destinations).
 					Build()
 
@@ -459,7 +458,7 @@ func TestBuildExplicitDestinations(t *testing.T) {
 }
 
 func TestBuildImplicitDestinations(t *testing.T) {
-	runWithTenancies(func(tenancy *pbresource.Tenancy) {
+	resourcetest.RunWithTenancies(func(tenancy *pbresource.Tenancy) {
 		api1Service := resourcetest.Resource(pbcatalog.ServiceType, "api-1").
 			WithTenancy(tenancy).
 			WithData(t, serviceData).
@@ -572,8 +571,8 @@ func TestBuildImplicitDestinations(t *testing.T) {
 		}
 
 		for name, c := range cases {
-			t.Run(appendTenancyInfoSubtest(t.Name(), name, tenancy), func(t *testing.T) {
-				proxyTmpl := New(testProxyStateTemplateID(), testIdentityRef(), "foo.consul", "dc1", false, proxyCfg).
+			t.Run(resourcetest.AppendTenancyInfoSubtest(t.Name(), name, tenancy), func(t *testing.T) {
+				proxyTmpl := New(testProxyStateTemplateID(tenancy), testIdentityRef(tenancy), "foo.consul", "dc1", false, proxyCfg).
 					BuildDestinations(c.destinations).
 					Build()
 
@@ -584,20 +583,4 @@ func TestBuildImplicitDestinations(t *testing.T) {
 			})
 		}
 	}, t)
-}
-
-func appendTenancyInfoSubtest(name string, subtest string, tenancy *pbresource.Tenancy) string {
-	return fmt.Sprintf("%s_%s_Namespace_%s_Partition/%s", name, tenancy.Namespace, tenancy.Partition, subtest)
-}
-
-func appendTenancyInfo(name string, tenancy *pbresource.Tenancy) string {
-	return fmt.Sprintf("%s_%s_Namespace_%s_Partition", name, tenancy.Namespace, tenancy.Partition)
-}
-
-func runWithTenancies(testFunc func(tenancy *pbresource.Tenancy), t *testing.T) {
-	for _, tenancy := range resourcetest.TestTenancies() {
-		t.Run(appendTenancyInfo(t.Name(), tenancy), func(t *testing.T) {
-			testFunc(tenancy)
-		})
-	}
 }

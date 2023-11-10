@@ -28,7 +28,7 @@ func TestBuildMultiportImplicitDestinations(t *testing.T) {
 		datacenter  = "dc1"
 	)
 
-	runWithTenancies(func(tenancy *pbresource.Tenancy) {
+	resourcetest.RunWithTenancies(func(tenancy *pbresource.Tenancy) {
 		// TODO(rb/v2): add a fetchertest package to construct implicit upstreams
 		// correctly from inputs. the following is far too manual and error prone
 		// to be an accurate representation of what implicit upstreams look like.
@@ -234,8 +234,8 @@ func TestBuildMultiportImplicitDestinations(t *testing.T) {
 		}
 
 		for name, c := range cases {
-			t.Run(appendTenancyInfoSubtest(t.Name(), name, tenancy), func(t *testing.T) {
-				proxyTmpl := New(testProxyStateTemplateID(), testIdentityRef(), trustDomain, datacenter, false, proxyCfg).
+			t.Run(resourcetest.AppendTenancyInfoSubtest(t.Name(), name, tenancy), func(t *testing.T) {
+				proxyTmpl := New(testProxyStateTemplateID(tenancy), testIdentityRef(tenancy), trustDomain, datacenter, false, proxyCfg).
 					BuildDestinations(c.getDestinations()).
 					Build()
 
@@ -259,20 +259,4 @@ func TestBuildMultiportImplicitDestinations(t *testing.T) {
 			})
 		}
 	}, t)
-}
-
-func appendTenancyInfoSubtest(name string, subtest string, tenancy *pbresource.Tenancy) string {
-	return fmt.Sprintf("%s_%s_Namespace_%s_Partition/%s", name, tenancy.Namespace, tenancy.Partition, subtest)
-}
-
-func appendTenancyInfo(name string, tenancy *pbresource.Tenancy) string {
-	return fmt.Sprintf("%s_%s_Namespace_%s_Partition", name, tenancy.Namespace, tenancy.Partition)
-}
-
-func runWithTenancies(testFunc func(tenancy *pbresource.Tenancy), t *testing.T) {
-	for _, tenancy := range resourcetest.TestTenancies() {
-		t.Run(appendTenancyInfo(t.Name(), tenancy), func(t *testing.T) {
-			testFunc(tenancy)
-		})
-	}
 }

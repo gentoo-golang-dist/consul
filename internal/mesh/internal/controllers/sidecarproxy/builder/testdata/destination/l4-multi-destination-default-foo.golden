@@ -129,7 +129,7 @@
       "name": "test-identity",
       "tenancy": {
         "namespace": "default",
-        "partition": "default",
+        "partition": "foo",
         "peerName": "local"
       },
       "type": {
@@ -309,7 +309,7 @@
     "test-identity": {
       "name": "test-identity",
       "namespace": "default",
-      "partition": "default"
+      "partition": "foo"
     }
   },
   "requiredTrustBundles": {
