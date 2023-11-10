@@ -26,7 +26,7 @@ func TestListenersFromSnapshot_Enterprise(t *testing.T) {
 		t.Skip("too slow for testing.Short")
 	}
 
-	tests := []listenerTestCase{
+	tests := []goldenTestCase{
 		{
 			name:   "ingress-partitioned",
 			create: proxycfg.TestConfigSnapshotIngress_Enterprise,

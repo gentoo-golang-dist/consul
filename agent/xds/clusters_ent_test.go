@@ -28,7 +28,7 @@ func TestClustersFromSnapshot_Enterprise(t *testing.T) {
 		t.Skip("too slow for testing.Short")
 	}
 
-	tests := []clusterTestCase{
+	tests := []goldenTestCase{
 		{
 			name:   "mesh-gateway-namespaced",
 			create: proxycfg.TestConfigSnapshotMeshGateway_Namespaces,
@@ -83,13 +83,13 @@ func TestClustersFromSnapshot_Enterprise(t *testing.T) {
 	for _, c := range tcs {
 		variation := c.variation
 		tests = append(tests,
-			clusterTestCase{
+			goldenTestCase{
 				name: c.name,
 				create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 					return proxycfg.TestConfigSnapshotDiscoveryChain(t, variation, false, nil, nil)
 				},
 			},
-			clusterTestCase{
+			goldenTestCase{
 				name: fmt.Sprintf("%s-non-default-ap-ns", c.name),
 				create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 					return proxycfg.TestConfigSnapshotDiscoveryChain(t, variation, true, nil, nil)

@@ -33,7 +33,7 @@ func Test_endpointsFromSnapshot_Enterprise(t *testing.T) {
 		t.Skip("too slow for testing.Short")
 	}
 
-	tests := []endpointTestCase{
+	tests := []goldenTestCase{
 		{
 			// this test ensures that the cluster names for local services
 			// get created with the namespaces instead of "default"
@@ -108,13 +108,13 @@ func Test_endpointsFromSnapshot_Enterprise(t *testing.T) {
 	for _, c := range tcs {
 		variation := c.variation
 		tests = append(tests,
-			endpointTestCase{
+			goldenTestCase{
 				name: c.name,
 				create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 					return proxycfg.TestConfigSnapshotDiscoveryChain(t, variation, false, c.nsFn, nil)
 				},
 			},
-			endpointTestCase{
+			goldenTestCase{
 				name: fmt.Sprintf("%s-non-default-ap-ns", c.name),
 				create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 					return proxycfg.TestConfigSnapshotDiscoveryChain(t, variation, true, c.nsFn, nil)
