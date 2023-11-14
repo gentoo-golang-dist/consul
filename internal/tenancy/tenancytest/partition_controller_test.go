@@ -70,6 +70,8 @@ func (ts *testSuite) waitForReconciliation(id *pbresource.ID, reason string) {
 }
 
 func (ts *testSuite) TestController_HappyPath() {
+	//ts.T().Skip()
+
 	// Create partition ap1
 	ap1 := rtest.Resource(pbtenancy.PartitionType, "ap1").
 		WithTenancy(resource.DefaultClusteredTenancy()).
