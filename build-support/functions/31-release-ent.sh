@@ -1,19 +1,11 @@
 function build_consul_release {
    status_stage "===> Building Consul Enterprise"
    GOTAGS="consulent" build_consul "$1" "ent" "$2" || return 1
-   status_stage "===> Building Consul Enterprise Pro"
-   GOTAGS="consulent consulpro" build_consul "$1" "pro" "$2" || return 1
-   status_stage "===> Building Consul Enterprise Premium"
-   GOTAGS="consulent consulprem" build_consul "$1" "prem" "$2" || return 1
 }
 
 function package_release {
    status_stage "===> Packaging release for Enterprise"
    package_release_one "$1" "$2" "ent" || return 1
-   status_stage "===> Packaging release for Enterprise Pro"
-   package_release_one "$1" "${2/+ent/+pro}" "pro" || return 1
-   status_stage "===> Packaging release for Enterprise Premium"
-   package_release_one "$1" "${2/+ent/+prem}" "prem" || return 1
    return 0
 }
 
