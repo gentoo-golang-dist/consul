@@ -9,14 +9,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
-
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	libassert "github.com/hashicorp/consul/test/integration/consul-container/libs/assert"
 	"github.com/hashicorp/consul/testing/deployer/sprawl/sprawltest"
 	"github.com/hashicorp/consul/testing/deployer/topology"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // Spins up a one-server cluster with static-server and static-client.
@@ -33,8 +32,8 @@ import (
 func Test_Ratelimit(t *testing.T) {
 	t.Parallel()
 
-	staticServerSID := topology.NewServiceID("static-server", "default", "default")
-	staticClientSID := topology.NewServiceID("static-client", "default", "default")
+	staticServerSID := topology.NewID("static-server", "default", "default")
+	staticClientSID := topology.NewID("static-client", "default", "default")
 
 	clu := &topology.Config{
 		Images: topology.Images{
@@ -57,7 +56,7 @@ func Test_Ratelimit(t *testing.T) {
 					{
 						Kind: topology.NodeKindClient,
 						Name: "dc1-client1",
-						Services: []*topology.Service{
+						Services: []*topology.Workload{
 							{
 								ID:             staticServerSID,
 								Image:          "docker.mirror.hashicorp.services/fortio/fortio",
@@ -75,7 +74,7 @@ func Test_Ratelimit(t *testing.T) {
 					{
 						Kind: topology.NodeKindClient,
 						Name: "dc1-client2",
-						Services: []*topology.Service{
+						Services: []*topology.Workload{
 							{
 								ID:             staticClientSID,
 								Image:          "docker.mirror.hashicorp.services/fortio/fortio",
@@ -87,7 +86,7 @@ func Test_Ratelimit(t *testing.T) {
 									"-http-port", "8080",
 									"-redirect-port", "-disabled",
 								},
-								Upstreams: []*topology.Upstream{
+								Destinations: []*topology.Destination{
 									{
 										ID:        staticServerSID,
 										LocalPort: 5000,
@@ -146,7 +145,7 @@ func Test_Ratelimit(t *testing.T) {
 	client, err := sp.HTTPClientForCluster("dc1")
 	require.NoError(t, err)
 
-	staticClient := sp.Topology().Clusters["dc1"].ServiceByID(
+	staticClient := sp.Topology().Clusters["dc1"].WorkloadByID(
 		topology.NewNodeID("dc1-client2", "default"),
 		staticClientSID,
 	)
@@ -260,7 +259,7 @@ func Test_Ratelimit(t *testing.T) {
 		t.Log("...ok, got 200 response")
 	})
 
-	staticServer := sp.Topology().Clusters["dc1"].ServiceByID(
+	staticServer := sp.Topology().Clusters["dc1"].WorkloadByID(
 		topology.NewNodeID("dc1-client1", "default"),
 		staticServerSID,
 	)
