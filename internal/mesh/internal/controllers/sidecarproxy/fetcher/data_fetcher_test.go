@@ -6,7 +6,6 @@ package fetcher
 import (
 	"context"
 	"fmt"
-	mockres "github.com/hashicorp/consul/agent/grpc-external/services/resource"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -54,18 +53,8 @@ type dataFetcherSuite struct {
 func (suite *dataFetcherSuite) SetupTest() {
 	suite.ctx = testutil.TestContext(suite.T())
 	suite.tenancies = resourcetest.TestTenancies()
-	mockTenancyBridge := &mockres.MockTenancyBridge{}
 	suite.tenancies = resourcetest.TestTenancies()
-	for _, tenancy := range suite.tenancies {
-		mockTenancyBridge.On("PartitionExists", tenancy.Partition).Return(true, nil)
-		mockTenancyBridge.On("NamespaceExists", tenancy.Partition, tenancy.Namespace).Return(true, nil)
-		mockTenancyBridge.On("IsPartitionMarkedForDeletion", tenancy.Partition).Return(false, nil)
-		mockTenancyBridge.On("IsNamespaceMarkedForDeletion", tenancy.Partition, tenancy.Namespace).Return(false, nil)
-	}
-	cfg := mockres.Config{
-		TenancyBridge: mockTenancyBridge,
-	}
-	suite.client = svctest.RunResourceServiceWithConfig(suite.T(), cfg, types.Register, catalog.RegisterTypes)
+	suite.client = svctest.RunResourceServiceWithTenancies(suite.T(), types.Register, catalog.RegisterTypes)
 	suite.resourceClient = resourcetest.NewClient(suite.client)
 	suite.rt = controller.Runtime{
 		Client: suite.client,

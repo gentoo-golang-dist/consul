@@ -448,7 +448,7 @@ func TestBuildExplicitDestinations(t *testing.T) {
 					Build()
 
 				actual := protoToJSON(t, proxyTmpl)
-				expected := golden.Get(t, actual, name+"-"+tenancy.Namespace+"-"+tenancy.Partition+".golden")
+				expected := golden.Get(t, actual, name+"-"+tenancy.Partition+"-"+tenancy.Namespace+".golden")
 
 				require.JSONEq(t, expected, actual)
 			})
@@ -577,7 +577,7 @@ func TestBuildImplicitDestinations(t *testing.T) {
 					Build()
 
 				actual := protoToJSON(t, proxyTmpl)
-				expected := golden.Get(t, actual, name+"-"+tenancy.Namespace+"-"+tenancy.Partition+".golden")
+				expected := golden.Get(t, actual, name+"-"+tenancy.Partition+"-"+tenancy.Namespace+".golden")
 
 				require.JSONEq(t, expected, actual)
 			})
