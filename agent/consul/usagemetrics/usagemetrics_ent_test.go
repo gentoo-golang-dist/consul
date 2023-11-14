@@ -76,7 +76,7 @@ func TestUsageReporter_emitNodeUsage_Enterprise(t *testing.T) {
 		require.Len(t, intervals, 1)
 		intv := intervals[0]
 
-		got := retainGaugesWithPrefixes(intv.Gauges, "consul.usage.test.consul.state.nodes;")
+		got := retainGaugesWithPrefixes(intv.Gauges, "consul.usage.test.consul.state.nodes;", "consul.usage.test.state.nodes;")
 		assertEqualGaugeMaps(t, tcase.expectedGauges, got)
 	}
 
@@ -85,6 +85,14 @@ func TestUsageReporter_emitNodeUsage_Enterprise(t *testing.T) {
 			expectedGauges: map[string]metrics.GaugeValue{
 				"consul.usage.test.consul.state.nodes;datacenter=dc1;partition=default": {
 					Name:  "consul.usage.test.consul.state.nodes",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+					},
+				},
+				"consul.usage.test.state.nodes;datacenter=dc1;partition=default": {
+					Name:  "consul.usage.test.state.nodes",
 					Value: 0,
 					Labels: []metrics.Label{
 						{Name: "datacenter", Value: "dc1"},
@@ -130,6 +138,30 @@ func TestUsageReporter_emitNodeUsage_Enterprise(t *testing.T) {
 				},
 				"consul.usage.test.consul.state.nodes;datacenter=dc1;partition=beta": {
 					Name:  "consul.usage.test.consul.state.nodes",
+					Value: 1,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "beta"},
+					},
+				},
+				"consul.usage.test.state.nodes;datacenter=dc1;partition=default": {
+					Name:  "consul.usage.test.state.nodes",
+					Value: 3,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+					},
+				},
+				"consul.usage.test.state.nodes;datacenter=dc1;partition=alpha": {
+					Name:  "consul.usage.test.state.nodes",
+					Value: 1,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "alpha"},
+					},
+				},
+				"consul.usage.test.state.nodes;datacenter=dc1;partition=beta": {
+					Name:  "consul.usage.test.state.nodes",
 					Value: 1,
 					Labels: []metrics.Label{
 						{Name: "datacenter", Value: "dc1"},
@@ -183,7 +215,7 @@ func TestUsageReporter_emitPeeringUsage_Enterprise(t *testing.T) {
 		require.Len(t, intervals, 1)
 		intv := intervals[0]
 
-		got := retainGaugesWithPrefixes(intv.Gauges, "consul.usage.test.consul.state.peerings;")
+		got := retainGaugesWithPrefixes(intv.Gauges, "consul.usage.test.consul.state.peerings;", "consul.usage.test.state.peerings;")
 		assertEqualGaugeMaps(t, tcase.expectedGauges, got)
 	}
 
@@ -192,6 +224,14 @@ func TestUsageReporter_emitPeeringUsage_Enterprise(t *testing.T) {
 			expectedGauges: map[string]metrics.GaugeValue{
 				"consul.usage.test.consul.state.peerings;datacenter=dc1;partition=default": {
 					Name:  "consul.usage.test.consul.state.peerings",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+					},
+				},
+				"consul.usage.test.state.peerings;datacenter=dc1;partition=default": {
+					Name:  "consul.usage.test.state.peerings",
 					Value: 0,
 					Labels: []metrics.Label{
 						{Name: "datacenter", Value: "dc1"},
@@ -254,6 +294,30 @@ func TestUsageReporter_emitPeeringUsage_Enterprise(t *testing.T) {
 						{Name: "partition", Value: "beta"},
 					},
 				},
+				"consul.usage.test.state.peerings;datacenter=dc1;partition=default": {
+					Name:  "consul.usage.test.state.peerings",
+					Value: 3,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+					},
+				},
+				"consul.usage.test.state.peerings;datacenter=dc1;partition=alpha": {
+					Name:  "consul.usage.test.state.peerings",
+					Value: 1,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "alpha"},
+					},
+				},
+				"consul.usage.test.state.peerings;datacenter=dc1;partition=beta": {
+					Name:  "consul.usage.test.state.peerings",
+					Value: 1,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "beta"},
+					},
+				},
 			},
 		},
 	}
@@ -302,7 +366,7 @@ func TestUsageReporter_emitMemberUsage_Enterprise(t *testing.T) {
 		require.Len(t, intervals, 1)
 		intv := intervals[0]
 
-		got := retainGaugesWithPrefixes(intv.Gauges, "consul.usage.test.consul.members.")
+		got := retainGaugesWithPrefixes(intv.Gauges, "consul.usage.test.consul.members.", "consul.usage.test.members.")
 		assertEqualGaugeMaps(t, tcase.expectedGauges, got)
 	}
 
@@ -318,6 +382,20 @@ func TestUsageReporter_emitMemberUsage_Enterprise(t *testing.T) {
 				},
 				"consul.usage.test.consul.members.clients;datacenter=dc1": {
 					Name:  "consul.usage.test.consul.members.clients",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+					},
+				},
+				"consul.usage.test.members.servers;datacenter=dc1": {
+					Name:  "consul.usage.test.members.servers",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+					},
+				},
+				"consul.usage.test.members.clients;datacenter=dc1": {
+					Name:  "consul.usage.test.members.clients",
 					Value: 0,
 					Labels: []metrics.Label{
 						{Name: "datacenter", Value: "dc1"},
@@ -415,6 +493,47 @@ func TestUsageReporter_emitMemberUsage_Enterprise(t *testing.T) {
 						{Name: "segment", Value: ""},
 					},
 				},
+				"consul.usage.test.members.servers;datacenter=dc1": {
+					Name:  "consul.usage.test.members.servers",
+					Value: 2,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+					},
+				},
+				"consul.usage.test.members.clients;datacenter=dc1": {
+					Name:  "consul.usage.test.members.clients",
+					Value: 3,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+					},
+				},
+				"consul.usage.test.members.clients;datacenter=dc1;partition=default;segment=": {
+					Name:  "consul.usage.test.members.clients",
+					Value: 1,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+						{Name: "segment", Value: ""},
+					},
+				},
+				"consul.usage.test.members.clients;datacenter=dc1;partition=alpha;segment=": {
+					Name:  "consul.usage.test.members.clients",
+					Value: 1,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "alpha"},
+						{Name: "segment", Value: ""},
+					},
+				},
+				"consul.usage.test.members.clients;datacenter=dc1;partition=beta;segment=": {
+					Name:  "consul.usage.test.members.clients",
+					Value: 1,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "beta"},
+						{Name: "segment", Value: ""},
+					},
+				},
 			},
 		},
 	}
@@ -464,7 +583,9 @@ func TestUsageReporter_emitServiceUsage_Enterprise(t *testing.T) {
 
 		got := retainGaugesWithPrefixes(intv.Gauges,
 			"consul.usage.test.consul.state.services;",
-			"consul.usage.test.consul.state.service_instances;")
+			"consul.usage.test.consul.state.service_instances;",
+			"consul.usage.test.state.services;",
+			"consul.usage.test.state.service_instances;")
 		assertEqualGaugeMaps(t, tcase.expectedGauges, got)
 	}
 
@@ -482,6 +603,24 @@ func TestUsageReporter_emitServiceUsage_Enterprise(t *testing.T) {
 				},
 				"consul.usage.test.consul.state.service_instances;datacenter=dc1;partition=default;namespace=default": {
 					Name:  "consul.usage.test.consul.state.service_instances",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+						{Name: "namespace", Value: "default"},
+					},
+				},
+				"consul.usage.test.state.services;datacenter=dc1;partition=default;namespace=default": {
+					Name:  "consul.usage.test.state.services",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+						{Name: "namespace", Value: "default"},
+					},
+				},
+				"consul.usage.test.state.service_instances;datacenter=dc1;partition=default;namespace=default": {
+					Name:  "consul.usage.test.state.service_instances",
 					Value: 0,
 					Labels: []metrics.Label{
 						{Name: "datacenter", Value: "dc1"},
@@ -708,6 +847,114 @@ func TestUsageReporter_emitServiceUsage_Enterprise(t *testing.T) {
 						{Name: "namespace", Value: "car"},
 					},
 				},
+				"consul.usage.test.state.services;datacenter=dc1;partition=default;namespace=default": {
+					Name:  "consul.usage.test.state.services",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+						{Name: "namespace", Value: "default"},
+					},
+				},
+				"consul.usage.test.state.service_instances;datacenter=dc1;partition=default;namespace=default": {
+					Name:  "consul.usage.test.state.service_instances",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+						{Name: "namespace", Value: "default"},
+					},
+				},
+				"consul.usage.test.state.services;datacenter=dc1;partition=default;namespace=foo": {
+					Name:  "consul.usage.test.state.services",
+					Value: 1,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+						{Name: "namespace", Value: "foo"},
+					},
+				},
+				"consul.usage.test.state.service_instances;datacenter=dc1;partition=default;namespace=foo": {
+					Name:  "consul.usage.test.state.service_instances",
+					Value: 2,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+						{Name: "namespace", Value: "foo"},
+					},
+				},
+				"consul.usage.test.state.services;datacenter=dc1;partition=default;namespace=bar": {
+					Name:  "consul.usage.test.state.services",
+					Value: 1,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+						{Name: "namespace", Value: "bar"},
+					},
+				},
+				"consul.usage.test.state.service_instances;datacenter=dc1;partition=default;namespace=bar": {
+					Name:  "consul.usage.test.state.service_instances",
+					Value: 1,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+						{Name: "namespace", Value: "bar"},
+					},
+				},
+				"consul.usage.test.state.services;datacenter=dc1;partition=alpha;namespace=default": {
+					Name:  "consul.usage.test.state.services",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "alpha"},
+						{Name: "namespace", Value: "default"},
+					},
+				},
+				"consul.usage.test.state.services;datacenter=dc1;partition=alpha;namespace=goo": {
+					Name:  "consul.usage.test.state.services",
+					Value: 1,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "alpha"},
+						{Name: "namespace", Value: "goo"},
+					},
+				},
+				"consul.usage.test.state.service_instances;datacenter=dc1;partition=alpha;namespace=default": {
+					Name:  "consul.usage.test.state.service_instances",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "alpha"},
+						{Name: "namespace", Value: "default"},
+					},
+				},
+				"consul.usage.test.state.service_instances;datacenter=dc1;partition=alpha;namespace=goo": {
+					Name:  "consul.usage.test.state.service_instances",
+					Value: 2,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "alpha"},
+						{Name: "namespace", Value: "goo"},
+					},
+				},
+				"consul.usage.test.state.services;datacenter=dc1;partition=alpha;namespace=car": {
+					Name:  "consul.usage.test.state.services",
+					Value: 1,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "alpha"},
+						{Name: "namespace", Value: "car"},
+					},
+				},
+				"consul.usage.test.state.service_instances;datacenter=dc1;partition=alpha;namespace=car": {
+					Name:  "consul.usage.test.state.service_instances",
+					Value: 1,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "alpha"},
+						{Name: "namespace", Value: "car"},
+					},
+				},
 			},
 		},
 	}
@@ -756,7 +1003,7 @@ func TestUsageReporter_emitKVUsage_Enterprise(t *testing.T) {
 		require.Len(t, intervals, 1)
 		intv := intervals[0]
 
-		got := retainGaugesWithPrefixes(intv.Gauges, "consul.usage.test.consul.state.kv_entries;")
+		got := retainGaugesWithPrefixes(intv.Gauges, "consul.usage.test.consul.state.kv_entries;", "consul.usage.test.state.kv_entries;")
 		assertEqualGaugeMaps(t, tcase.expectedGauges, got)
 	}
 
@@ -765,6 +1012,14 @@ func TestUsageReporter_emitKVUsage_Enterprise(t *testing.T) {
 			expectedGauges: map[string]metrics.GaugeValue{
 				"consul.usage.test.consul.state.kv_entries;datacenter=dc1;namespace=default": {
 					Name:  "consul.usage.test.consul.state.kv_entries",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "namespace", Value: "default"},
+					},
+				},
+				"consul.usage.test.state.kv_entries;datacenter=dc1;namespace=default": {
+					Name:  "consul.usage.test.state.kv_entries",
 					Value: 0,
 					Labels: []metrics.Label{
 						{Name: "datacenter", Value: "dc1"},
@@ -820,6 +1075,30 @@ func TestUsageReporter_emitKVUsage_Enterprise(t *testing.T) {
 						{Name: "namespace", Value: "bar"},
 					},
 				},
+				"consul.usage.test.state.kv_entries;datacenter=dc1;namespace=default": {
+					Name:  "consul.usage.test.state.kv_entries",
+					Value: 1,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "namespace", Value: "default"},
+					},
+				},
+				"consul.usage.test.state.kv_entries;datacenter=dc1;namespace=foo": {
+					Name:  "consul.usage.test.state.kv_entries",
+					Value: 2,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "namespace", Value: "foo"},
+					},
+				},
+				"consul.usage.test.state.kv_entries;datacenter=dc1;namespace=bar": {
+					Name:  "consul.usage.test.state.kv_entries",
+					Value: 0,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "namespace", Value: "bar"},
+					},
+				},
 			},
 		},
 	}
@@ -867,7 +1146,7 @@ func TestUsageReporter_emitConnectUsage_Enterprise(t *testing.T) {
 		require.Len(t, intervals, 1)
 		intv := intervals[0]
 
-		got := retainGaugesWithPrefixes(intv.Gauges, "consul.usage.test.consul.state.connect_instances;")
+		got := retainGaugesWithPrefixes(intv.Gauges, "consul.usage.test.consul.state.connect_instances;", "consul.usage.test.state.connect_instances;")
 		assertEqualGaugeMaps(t, tcase.expectedGauges, got)
 	}
 
@@ -885,19 +1164,20 @@ func TestUsageReporter_emitConnectUsage_Enterprise(t *testing.T) {
 				string(structs.ServiceKindTerminatingGateway),
 				"connect-native",
 			} {
-				gaugeName := "consul.usage.test.consul.state.connect_instances"
-				gaugeKey := gaugeName + ";datacenter=dc1;partition=" + partition + ";namespace=" + namespace
-				gaugeKeyWithKindLabel := fmt.Sprintf("%s;kind=%s", gaugeKey, kind)
-				if _, ok := gauges[gaugeKeyWithKindLabel]; !ok {
-					gauges[gaugeKeyWithKindLabel] = metrics.GaugeValue{
-						Name:  gaugeName,
-						Value: 0,
-						Labels: []metrics.Label{
-							{Name: "datacenter", Value: "dc1"},
-							{Name: "partition", Value: partition},
-							{Name: "namespace", Value: namespace},
-							{Name: "kind", Value: kind},
-						},
+				for _, gaugeName := range []string{"consul.usage.test.consul.state.connect_instances", "consul.usage.test.state.connect_instances"} {
+					gaugeKey := gaugeName + ";datacenter=dc1;partition=" + partition + ";namespace=" + namespace
+					gaugeKeyWithKindLabel := fmt.Sprintf("%s;kind=%s", gaugeKey, kind)
+					if _, ok := gauges[gaugeKeyWithKindLabel]; !ok {
+						gauges[gaugeKeyWithKindLabel] = metrics.GaugeValue{
+							Name:  gaugeName,
+							Value: 0,
+							Labels: []metrics.Label{
+								{Name: "datacenter", Value: "dc1"},
+								{Name: "partition", Value: partition},
+								{Name: "namespace", Value: namespace},
+								{Name: "kind", Value: kind},
+							},
+						}
 					}
 				}
 			}
@@ -954,6 +1234,36 @@ func TestUsageReporter_emitConnectUsage_Enterprise(t *testing.T) {
 						{Name: "kind", Value: "connect-proxy"},
 					},
 				},
+				"consul.usage.test.state.connect_instances;datacenter=dc1;partition=default;namespace=default;kind=connect-proxy": {
+					Name:  "consul.usage.test.state.connect_instances",
+					Value: 1,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+						{Name: "namespace", Value: "default"},
+						{Name: "kind", Value: "connect-proxy"},
+					},
+				},
+				"consul.usage.test.state.connect_instances;datacenter=dc1;partition=default;namespace=default;kind=ingress-gateway": {
+					Name:  "consul.usage.test.state.connect_instances",
+					Value: 1,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+						{Name: "namespace", Value: "default"},
+						{Name: "kind", Value: "ingress-gateway"},
+					},
+				},
+				"consul.usage.test.state.connect_instances;datacenter=dc1;partition=connect-alpha;namespace=default;kind=connect-proxy": {
+					Name:  "consul.usage.test.state.connect_instances",
+					Value: 1,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "connect-alpha"},
+						{Name: "namespace", Value: "default"},
+						{Name: "kind", Value: "connect-proxy"},
+					},
+				},
 			}),
 		},
 	}
@@ -1001,7 +1311,7 @@ func TestUsageReporter_emitConfigEntryUsage_Enterprise(t *testing.T) {
 		require.Len(t, intervals, 1)
 		intv := intervals[0]
 
-		got := retainGaugesWithPrefixes(intv.Gauges, "consul.usage.test.consul.state.config_entries;")
+		got := retainGaugesWithPrefixes(intv.Gauges, "consul.usage.test.consul.state.config_entries;", "consul.usage.test.state.config_entries;")
 		assertEqualGaugeMaps(t, tcase.expectedGauges, got)
 	}
 
@@ -1011,20 +1321,21 @@ func TestUsageReporter_emitConfigEntryUsage_Enterprise(t *testing.T) {
 		}
 
 		visitTenants(partitionNamespace, func(partition, namespace string) {
-			for _, kind := range structs.AllConfigEntryKinds {
-				gaugeName := "consul.usage.test.consul.state.config_entries"
-				gaugeKey := gaugeName + ";datacenter=dc1;partition=" + partition + ";namespace=" + namespace
-				gaugeKeyWithKindLabel := fmt.Sprintf("%s;kind=%s", gaugeKey, kind)
-				if _, ok := gauges[gaugeKeyWithKindLabel]; !ok {
-					gauges[gaugeKeyWithKindLabel] = metrics.GaugeValue{
-						Name:  gaugeName,
-						Value: 0,
-						Labels: []metrics.Label{
-							{Name: "datacenter", Value: "dc1"},
-							{Name: "partition", Value: partition},
-							{Name: "namespace", Value: namespace},
-							{Name: "kind", Value: kind},
-						},
+			for _, gaugeName := range []string{"consul.usage.test.consul.state.config_entries", "consul.usage.test.state.config_entries"} {
+				for _, kind := range structs.AllConfigEntryKinds {
+					gaugeKey := gaugeName + ";datacenter=dc1;partition=" + partition + ";namespace=" + namespace
+					gaugeKeyWithKindLabel := fmt.Sprintf("%s;kind=%s", gaugeKey, kind)
+					if _, ok := gauges[gaugeKeyWithKindLabel]; !ok {
+						gauges[gaugeKeyWithKindLabel] = metrics.GaugeValue{
+							Name:  gaugeName,
+							Value: 0,
+							Labels: []metrics.Label{
+								{Name: "datacenter", Value: "dc1"},
+								{Name: "partition", Value: partition},
+								{Name: "namespace", Value: namespace},
+								{Name: "kind", Value: kind},
+							},
+						}
 					}
 				}
 			}
@@ -1094,6 +1405,26 @@ func TestUsageReporter_emitConfigEntryUsage_Enterprise(t *testing.T) {
 				},
 				"consul.usage.test.consul.state.config_entries;datacenter=dc1;partition=config-alpha;namespace=default;kind=ingress-gateway": {
 					Name:  "consul.usage.test.consul.state.config_entries",
+					Value: 4,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "config-alpha"},
+						{Name: "namespace", Value: "default"},
+						{Name: "kind", Value: "ingress-gateway"},
+					},
+				},
+				"consul.usage.test.state.config_entries;datacenter=dc1;partition=default;namespace=default;kind=ingress-gateway": {
+					Name:  "consul.usage.test.state.config_entries",
+					Value: 3,
+					Labels: []metrics.Label{
+						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
+						{Name: "namespace", Value: "default"},
+						{Name: "kind", Value: "ingress-gateway"},
+					},
+				},
+				"consul.usage.test.state.config_entries;datacenter=dc1;partition=config-alpha;namespace=default;kind=ingress-gateway": {
+					Name:  "consul.usage.test.state.config_entries",
 					Value: 4,
 					Labels: []metrics.Label{
 						{Name: "datacenter", Value: "dc1"},

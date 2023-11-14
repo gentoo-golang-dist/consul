@@ -4,8 +4,9 @@ package usagemetrics
 
 import (
 	"github.com/armon/go-metrics"
-	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/serf/serf"
+
+	"github.com/hashicorp/consul/agent/structs"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
@@ -21,6 +22,13 @@ func (u *UsageMetricsReporter) emitNodeUsage(nodeUsage state.NodeUsage) {
 				metrics.Label{Name: "partition", Value: partition},
 			),
 		)
+		metrics.SetGaugeWithLabels(
+			[]string{"state", "nodes"},
+			float32(nodeCount),
+			append(u.metricLabels,
+				metrics.Label{Name: "partition", Value: partition},
+			),
+		)
 	}
 }
 
@@ -28,6 +36,13 @@ func (u *UsageMetricsReporter) emitPeeringUsage(peeringUsage state.PeeringUsage)
 	for partition, peeringCount := range peeringUsage.PartitionPeerings {
 		metrics.SetGaugeWithLabels(
 			[]string{"consul", "state", "peerings"},
+			float32(peeringCount),
+			append(u.metricLabels,
+				metrics.Label{Name: "partition", Value: partition},
+			),
+		)
+		metrics.SetGaugeWithLabels(
+			[]string{"state", "peerings"},
 			float32(peeringCount),
 			append(u.metricLabels,
 				metrics.Label{Name: "partition", Value: partition},
@@ -69,6 +84,14 @@ func (u *UsageMetricsReporter) emitMemberUsage(members []serf.Member) {
 				metrics.Label{Name: "segment", Value: key.segment},
 			),
 		)
+		metrics.SetGaugeWithLabels(
+			[]string{"members", "clients"},
+			float32(c),
+			append(u.metricLabels,
+				metrics.Label{Name: "partition", Value: key.partition},
+				metrics.Label{Name: "segment", Value: key.segment},
+			),
+		)
 	}
 
 	// HCS bills based on a segment-less consul_members_clients query
@@ -77,10 +100,20 @@ func (u *UsageMetricsReporter) emitMemberUsage(members []serf.Member) {
 		float32(totalClients),
 		u.metricLabels,
 	)
+	metrics.SetGaugeWithLabels(
+		[]string{"members", "clients"},
+		float32(totalClients),
+		u.metricLabels,
+	)
 
 	// HCS does not bill on this metric
 	metrics.SetGaugeWithLabels(
 		[]string{"consul", "members", "servers"},
+		float32(servers),
+		u.metricLabels,
+	)
+	metrics.SetGaugeWithLabels(
+		[]string{"members", "servers"},
 		float32(servers),
 		u.metricLabels,
 	)
@@ -92,6 +125,14 @@ func (u *UsageMetricsReporter) emitServiceUsage(serviceUsage structs.ServiceUsag
 		for ns, serviceCount := range namespaceServices {
 			metrics.SetGaugeWithLabels(
 				[]string{"consul", "state", "services"},
+				float32(serviceCount),
+				append(u.metricLabels,
+					metrics.Label{Name: "partition", Value: partition},
+					metrics.Label{Name: "namespace", Value: ns},
+				),
+			)
+			metrics.SetGaugeWithLabels(
+				[]string{"state", "services"},
 				float32(serviceCount),
 				append(u.metricLabels,
 					metrics.Label{Name: "partition", Value: partition},
@@ -112,6 +153,14 @@ func (u *UsageMetricsReporter) emitServiceUsage(serviceUsage structs.ServiceUsag
 					metrics.Label{Name: "namespace", Value: ns},
 				),
 			)
+			metrics.SetGaugeWithLabels(
+				[]string{"state", "service_instances"},
+				float32(serviceInstanceCount),
+				append(u.metricLabels,
+					metrics.Label{Name: "partition", Value: partition},
+					metrics.Label{Name: "namespace", Value: ns},
+				),
+			)
 		}
 	}
 
@@ -120,6 +169,15 @@ func (u *UsageMetricsReporter) emitServiceUsage(serviceUsage structs.ServiceUsag
 			for kind, connectServiceCount := range connectServiceKindInstances {
 				metrics.SetGaugeWithLabels(
 					[]string{"consul", "state", "connect_instances"},
+					float32(connectServiceCount),
+					append(u.metricLabels,
+						metrics.Label{Name: "partition", Value: partition},
+						metrics.Label{Name: "namespace", Value: ns},
+						metrics.Label{Name: "kind", Value: kind},
+					),
+				)
+				metrics.SetGaugeWithLabels(
+					[]string{"state", "connect_instances"},
 					float32(connectServiceCount),
 					append(u.metricLabels,
 						metrics.Label{Name: "partition", Value: partition},
@@ -147,6 +205,13 @@ func (u *UsageMetricsReporter) emitKVUsage(kvUsage state.KVUsage) {
 				metrics.Label{Name: "namespace", Value: ns},
 			),
 		)
+		metrics.SetGaugeWithLabels(
+			[]string{"state", "kv_entries"},
+			float32(kvCount),
+			append(u.metricLabels,
+				metrics.Label{Name: "namespace", Value: ns},
+			),
+		)
 	}
 }
 
@@ -156,6 +221,15 @@ func (u *UsageMetricsReporter) emitConfigEntryUsage(configUsage state.ConfigEntr
 			for kind, i := range configByKind {
 				metrics.SetGaugeWithLabels(
 					[]string{"consul", "state", "config_entries"},
+					float32(i),
+					append(u.metricLabels,
+						metrics.Label{Name: "partition", Value: partition},
+						metrics.Label{Name: "namespace", Value: ns},
+						metrics.Label{Name: "kind", Value: kind},
+					),
+				)
+				metrics.SetGaugeWithLabels(
+					[]string{"state", "config_entries"},
 					float32(i),
 					append(u.metricLabels,
 						metrics.Label{Name: "partition", Value: partition},

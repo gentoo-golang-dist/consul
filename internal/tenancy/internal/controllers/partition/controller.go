@@ -54,6 +54,7 @@ type Reconciler struct {
 //   - When a parition is marked for deletion, ensure that all its tenants are deleted.
 func (r *Reconciler) Reconcile(ctx context.Context, rt controller.Runtime, req controller.Request) error {
 	rt.Logger = rt.Logger.With("resource", req.ID.Name, "controller", "partition")
+	rt.Logger.Debug("\n\n\nreconciling")
 
 	// Never reconcile the default partition. Even though users and controllers
 	// are blocked from writing to it, it will get reconciled on snapshot restore
@@ -269,6 +270,7 @@ func ensureResourceDeleted(ctx context.Context, rt controller.Runtime, res *pbre
 		resource.RemoveFinalizer(res, StatusKey)
 		_, err := rt.Client.Write(ctx, &pbresource.WriteRequest{Resource: res})
 		if err != nil {
+			rt.Logger.Error("failed write to remove finalizer")
 			return writeStatus(ctx, rt, res, ConditionDeleted, ReasonDeletionInProgress, err)
 		}
 		rt.Logger.Trace("removed finalizer")
