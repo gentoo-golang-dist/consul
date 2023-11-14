@@ -218,6 +218,10 @@ func (suite *controllerTestSuite) setupWithTenancy(tenancy *pbresource.Tenancy) 
 		WithTenancy(tenancy).
 		Write(suite.T(), suite.client)
 
+	suite.T().Cleanup(func() {
+		suite.client.MustDelete(suite.T(), suite.workloadRes.Id)
+	})
+
 	suite.serviceData = &pbcatalog.Service{
 		Workloads: &pbcatalog.WorkloadSelector{Names: []string{"service-1-workloads"}},
 		Ports: []*pbcatalog.ServicePort{
@@ -239,14 +243,27 @@ func (suite *controllerTestSuite) setupWithTenancy(tenancy *pbresource.Tenancy) 
 		WithTenancy(tenancy).
 		WithData(suite.T(), suite.serviceData).
 		Build()
+
+	suite.T().Cleanup(func() {
+		suite.client.MustDelete(suite.T(), suite.destService1.Id)
+	})
+
 	suite.destService2 = resourcetest.Resource(pbcatalog.ServiceType, "dest-service-2").
 		WithTenancy(tenancy).
 		WithData(suite.T(), suite.serviceData).
 		Build()
+	suite.T().Cleanup(func() {
+		suite.client.MustDelete(suite.T(), suite.destService2.Id)
+	})
+
 	suite.destService3 = resourcetest.Resource(pbcatalog.ServiceType, "dest-service-3").
 		WithTenancy(tenancy).
 		WithData(suite.T(), suite.serviceData).
 		Build()
+
+	suite.T().Cleanup(func() {
+		suite.client.MustDelete(suite.T(), suite.destService3.Id)
+	})
 
 	suite.destService1Ref = resource.Reference(suite.destService1.Id, "")
 	suite.destService2Ref = resource.Reference(suite.destService2.Id, "")
@@ -923,13 +940,6 @@ func (suite *controllerTestSuite) requireComputedDestinations(t resourcetest.T, 
 	resourcetest.RequireOwner(t, cdRes, resource.ReplaceType(pbcatalog.WorkloadType, id), true)
 }
 
-func (suite *controllerTestSuite) cleanUpNodes() {
-	suite.client.MustDelete(suite.T(), suite.workloadRes.Id)
-	suite.client.MustDelete(suite.T(), suite.destService1.Id)
-	suite.client.MustDelete(suite.T(), suite.destService2.Id)
-	suite.client.MustDelete(suite.T(), suite.destService3.Id)
-}
-
 func (suite *controllerTestSuite) appendTenancyInfo(tenancy *pbresource.Tenancy) string {
 	return fmt.Sprintf("%s_Namespace_%s_Partition", tenancy.Namespace, tenancy.Partition)
 }
@@ -938,9 +948,6 @@ func (suite *controllerTestSuite) runTestCaseWithTenancies(t func(*pbresource.Te
 	for _, tenancy := range suite.tenancies {
 		suite.Run(suite.appendTenancyInfo(tenancy), func() {
 			suite.setupWithTenancy(tenancy)
-			suite.T().Cleanup(func() {
-				suite.cleanUpNodes()
-			})
 			t(tenancy)
 		})
 	}
