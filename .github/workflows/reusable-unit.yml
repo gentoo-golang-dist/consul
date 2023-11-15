@@ -100,7 +100,7 @@ jobs:
             
             # some tests expect this umask, and arm images have a different default
             umask 0022
-          
+
             go run gotest.tools/gotestsum@v${{env.GOTESTSUM_VERSION}} \
               --format=short-verbose \
               --jsonfile /tmp/jsonfile/go-test.log \
