@@ -132,7 +132,6 @@ jobs:
           --rerun-fails-report=/tmp/gotestsum-rerun-fails \
           --packages="$PACKAGE_NAMES" \
           --junitfile ${{env.TEST_RESULTS}}/gotestsum-report.xml -- \
-          ${{inputs.go-test-flags}} \
           -tags="${{env.GOTAGS}}" \
           ${{inputs.go-test-flags}} \
           -cover -coverprofile=coverage.txt \
