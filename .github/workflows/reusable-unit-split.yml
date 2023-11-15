@@ -120,8 +120,6 @@ jobs:
           PACKAGE_NAMES="${{ join(matrix.package, ' ') }}"
           # PACKAGE_NAMES="${{ matrix.package }}"
 
-          ${{inputs.go-test-flags}}
-          
           # some tests expect this umask, and arm images have a different default
           umask 0022
 
@@ -134,6 +132,7 @@ jobs:
           --rerun-fails-report=/tmp/gotestsum-rerun-fails \
           --packages="$PACKAGE_NAMES" \
           --junitfile ${{env.TEST_RESULTS}}/gotestsum-report.xml -- \
+          ${{inputs.go-test-flags}} \
           -tags="${{env.GOTAGS}}" \
           -cover -coverprofile=coverage.txt \
           -timeout=30m
