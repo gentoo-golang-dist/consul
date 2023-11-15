@@ -25,18 +25,6 @@ Or:
 
 `GOTAGS='consulent' make dev-build`
 
-### Building with a perpetual premium license
-
-Run:
-
-`GOTAGS='consulent consulprem' make dev-build`
-
-### Building with a perpetual pro license
-
-Run:
-
-`GOTAGS='consulent consulpro' make dev-build`
-
 ### Building with additional accepted public keys for signed licenses
 
 By default only the HashiCorp organizations public key is accepted as a valid signer of
@@ -86,13 +74,13 @@ Be sure to set the correct tags when running the tests for enterprise as well.
 ### Running tests from terminal
 
 ```bash
-go test ./... -tags="consulent consulprem consuldev"
+go test ./... -tags="consulent consuldev"
 ```
 
 ### Running tests in Goland
 
 Select `Run > Edit Configurations`. Then select `Edit Configuration Templates > go test`. 
-Then add `-tags="consulent consulprem consuldev"` to `go tool arguments`. Next add `CONSUL_LICENSE=<your license>` or 
+Then add `-tags="consulent consuldev"` to `go tool arguments`. Next add `CONSUL_LICENSE=<your license>` or 
 `CONSUL_LICENSE_PATH=<your license path>` to the `Environment` field. Hit `Ok` to save the template. 
 
 Now new runtime configurations should use these values by default. 
@@ -104,7 +92,7 @@ to include the necessary tags:
 
 ```
 {
-  "go.buildTags": "consulent consulprem consuldev",
+  "go.buildTags": "consulent consuldev",
 }
 ```
 
