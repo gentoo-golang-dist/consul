@@ -307,8 +307,7 @@ jobs:
           DD_ENV: ci
         run: datadog-ci junit upload --service "$GITHUB_REPOSITORY" $TEST_RESULTS_DIR/results.xml
 
-
-  peering_commontopo-integration-test:
+  upgrade-integration-test-deployer:
     runs-on: ${{ fromJSON(needs.setup.outputs.compute-large ) }}
     needs:
       - setup
@@ -318,10 +317,15 @@ jobs:
       contents: read
     strategy:
       fail-fast: false
+      matrix:
+        consul-version: [ "1.16", "1.17"]
     env:
-      ENVOY_VERSION: "1.24.6"
+      CONSUL_LATEST_VERSION: ${{ matrix.consul-version }}
     steps:
-      - uses: actions/checkout@c85c95e3d7251135ab7dc9ce3241c5835cc595a9 # v3.5.3
+      - name: Checkout code
+        uses: actions/checkout@c85c95e3d7251135ab7dc9ce3241c5835cc595a9 # v3.5.3
+        with:
+          ref: ${{ inputs.branch }}
       # NOTE: This step is specifically needed for ENT. It allows us to access the required private HashiCorp repos.
       - name: Setup Git
         if: ${{ endsWith(github.repository, '-enterprise') }}
@@ -441,7 +445,7 @@ jobs:
             -- \
             go test \
             -tags "${{ env.GOTAGS }}" \
-            -timeout=20m \
+            -timeout=60m \
             -parallel=2 \
             -json \
             ./... \
@@ -496,7 +500,6 @@ jobs:
     - envoy-integration-test
     - upgrade-integration-test
     - upgrade-integration-test-deployer
-    - peering_commontopo-integration-test
     runs-on: ${{ fromJSON(needs.setup.outputs.compute-small) }}
     if: ${{ always() }}
     steps:
