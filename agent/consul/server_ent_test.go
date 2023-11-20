@@ -13,14 +13,17 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul-net-rpc/net/rpc"
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/memberlist"
 	"github.com/hashicorp/serf/serf"
 
-	"github.com/hashicorp/consul-net-rpc/net/rpc"
-
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/reporting"
+	"github.com/hashicorp/consul/internal/resource"
+	"github.com/hashicorp/consul/internal/storage"
+	"github.com/hashicorp/consul/proto-public/pbresource"
+	pbtenancy "github.com/hashicorp/consul/proto-public/pbtenancy/v2beta1"
 	"github.com/hashicorp/consul/proto/private/pbcommon"
 	"github.com/hashicorp/consul/proto/private/pbpartition"
 	"github.com/hashicorp/consul/sdk/freeport"
@@ -1434,4 +1437,60 @@ func TestAgent_ReloadConfig_Reporting_EnvVar(t *testing.T) {
 			require.Equal(t, tc.expected, s.config.Reporting.License.Enabled)
 		})
 	}
+}
+
+func TestServer_InitTenancy(t *testing.T) {
+	t.Parallel()
+
+	_, conf := testServerConfig(t)
+	deps := newDefaultDeps(t, conf)
+	deps.Experiments = []string{"v2tenancy"}
+	deps.Registry = NewTypeRegistry()
+
+	s, err := newServerWithDeps(t, conf, deps)
+	require.NoError(t, err)
+
+	// first initTenancy call happens here
+	waitForLeaderEstablishment(t, s)
+	testrpc.WaitForLeader(t, s.RPC, "dc1")
+
+	nsID := &pbresource.ID{
+		Type:    pbtenancy.NamespaceType,
+		Tenancy: resource.DefaultPartitionedTenancy(),
+		Name:    resource.DefaultNamespaceName,
+	}
+
+	ns, err := s.resourceServiceServer.Backend.Read(context.Background(), storage.StrongConsistency, nsID)
+	require.NoError(t, err)
+	require.Equal(t, resource.DefaultNamespaceName, ns.Id.Name)
+
+	apID := &pbresource.ID{
+		Type:    pbtenancy.PartitionType,
+		Tenancy: resource.DefaultClusteredTenancy(),
+		Name:    resource.DefaultPartitionName,
+	}
+
+	ap, err := s.resourceServiceServer.Backend.Read(context.Background(), storage.StrongConsistency, apID)
+	require.NoError(t, err)
+	require.Equal(t, resource.DefaultPartitionName, ap.Id.Name)
+
+	// explicitly call initiTenancy to verify we do not re-create
+	err = s.initTenancy(context.Background(), s.resourceServiceServer.Backend)
+	require.NoError(t, err)
+
+	// read namespace again
+	storedNS, err := s.resourceServiceServer.Backend.Read(context.Background(), storage.StrongConsistency, nsID)
+	require.NoError(t, err)
+
+	require.Equal(t, ns.Id.Uid, storedNS.Id.Uid)
+	require.Equal(t, ns.Generation, storedNS.Generation)
+	require.Equal(t, ns.Version, storedNS.Version)
+
+	// read partition again
+	storedAP, err := s.resourceServiceServer.Backend.Read(context.Background(), storage.StrongConsistency, apID)
+	require.NoError(t, err)
+
+	require.Equal(t, ap.Id.Uid, storedAP.Id.Uid)
+	require.Equal(t, ap.Generation, storedAP.Generation)
+	require.Equal(t, ap.Version, storedAP.Version)
 }
