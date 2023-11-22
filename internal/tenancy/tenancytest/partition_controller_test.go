@@ -16,6 +16,7 @@ import (
 	"github.com/hashicorp/consul/internal/resource/demo"
 	rtest "github.com/hashicorp/consul/internal/resource/resourcetest"
 	"github.com/hashicorp/consul/internal/tenancy"
+	"github.com/hashicorp/consul/internal/tenancy/internal/controllers/common"
 	"github.com/hashicorp/consul/internal/tenancy/internal/controllers/partition"
 	"github.com/hashicorp/consul/proto-public/pbresource"
 	pbtenancy "github.com/hashicorp/consul/proto-public/pbtenancy/v2beta1"
@@ -79,7 +80,7 @@ func (ts *testSuite) TestController_HappyPath() {
 		Write(ts.T(), ts.client)
 
 	// Wait for it to be accepted
-	ts.waitForReconciliation(ap1.Id, partition.ReasonAcceptedOK)
+	ts.waitForReconciliation(ap1.Id, common.ReasonAcceptedOK)
 
 	// Verify partition finalizer added
 	ap1 = ts.client.RequireResourceMeta(ts.T(), ap1.Id, resource.FinalizerKey, partition.StatusKey)
@@ -119,7 +120,7 @@ func (ts *testSuite) TestController_DeleteBlockedByTenantsWithFinalizers() {
 		Write(ts.T(), ts.client)
 
 	// Wait for it to be accepted
-	ts.waitForReconciliation(ap1.Id, partition.ReasonAcceptedOK)
+	ts.waitForReconciliation(ap1.Id, common.ReasonAcceptedOK)
 
 	// Add rl1 to partition
 	_ = rtest.Resource(demo.TypeV1RecordLabel, "rl1").
@@ -139,10 +140,10 @@ func (ts *testSuite) TestController_DeleteBlockedByTenantsWithFinalizers() {
 
 	// Delete should be blocked by rl2 tenant with finalizer
 	ts.client.WaitForStatusConditionAnyGen(ts.T(), ap1.Id, partition.StatusKey, &pbresource.Condition{
-		Type:    partition.ConditionDeleted,
+		Type:    common.ConditionDeleted,
 		State:   pbresource.Condition_STATE_FALSE,
-		Reason:  partition.ReasonDeletionInProgress,
-		Message: partition.ErrStillHasTenants.Error(),
+		Reason:  common.ReasonDeletionInProgress,
+		Message: common.ErrStillHasTenants.Error(),
 	})
 
 	// Remove the finalizer on rl2 to unblock deletion of ap1

@@ -2488,6 +2488,54 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 				EnterpriseMeta: fooTeamFooMeta,
 			},
 			{
+				AccessorID: "34400fa0-f4d1-c124-4af4-1f8d1e3d794d",
+				SecretID:   "6dc4fcb7-d980-e142-7ebf-c83723be865f",
+				TemplatedPolicies: []*structs.ACLTemplatedPolicy{
+					{
+						TemplateName: "builtin/service",
+						TemplateVariables: &structs.ACLTemplatedPolicyVariables{
+							Name: "service-1",
+						},
+					},
+				},
+				Local:          false,
+				EnterpriseMeta: defaultMeta,
+			},
+			{
+				AccessorID: "5c09afa3-e493-f208-61c0-0fcaf63286f5",
+				SecretID:   "c0b54590-a9ed-85ab-8b6a-56ddbb20251b",
+				TemplatedPolicies: []*structs.ACLTemplatedPolicy{
+					{
+						TemplateName: "builtin/service",
+						TemplateVariables: &structs.ACLTemplatedPolicyVariables{
+							Name: "service-1",
+						},
+					},
+				},
+				Local:          true,
+				EnterpriseMeta: fooMeta,
+			},
+			{
+				AccessorID: "bba6f849-bf0d-0300-7109-e861443a20fd",
+				SecretID:   "086e8bc6-63fe-3431-86bf-b5bee32f4b2b",
+				TemplatedPolicies: []*structs.ACLTemplatedPolicy{
+					{
+						TemplateName: "builtin/service",
+						TemplateVariables: &structs.ACLTemplatedPolicyVariables{
+							Name: "service-1",
+						},
+					},
+					{
+						TemplateName: "builtin/service",
+						TemplateVariables: &structs.ACLTemplatedPolicyVariables{
+							Name: "service-2",
+						},
+					},
+				},
+				Local:          true,
+				EnterpriseMeta: fooTeamFooMeta,
+			},
+			{
 				AccessorID: "e7c6ee2b-d111-4d0f-beb3-4aab0cfe50e7",
 				SecretID:   "612fc9ef-406d-4155-aa68-b3e07c7ec411",
 				Policies: []structs.ACLTokenPolicyLink{
@@ -2589,7 +2637,7 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, maxIdx, idx)
 			// includes the anonymous token
-			require.Len(t, tokens, 5)
+			require.Len(t, tokens, 7)
 		})
 
 		// tests listing tokens by policy within a namespace
@@ -2715,6 +2763,60 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 			require.Len(t, tokens, 0)
 		})
 
+		// tests listing tokens by a service name within the default namespace and partition (for templated policies)
+		t.Run("servicename-default-templated-policy", func(t *testing.T) {
+			t.Parallel()
+			idx, tokens, err := s.ACLTokenListWithParameters(nil, ACLTokenListParameters{
+				ServiceName:    "service-1",
+				EnterpriseMeta: &defaultMeta,
+			})
+			require.NoError(t, err)
+			require.Len(t, tokens, 1)
+			require.Equal(t, maxIndices["default"], idx)
+			require.Equal(t, "34400fa0-f4d1-c124-4af4-1f8d1e3d794d", tokens[0].AccessorID)
+			require.Equal(t, "default", tokens[0].PartitionOrDefault())
+			require.Equal(t, "default", tokens[0].NamespaceOrDefault())
+		})
+
+		// tests listing tokens by a service name within a non-default partition and the default namespace (for templated policies)
+		t.Run("servicename-team-foo-templated-policy", func(t *testing.T) {
+			t.Parallel()
+			idx, tokens, err := s.ACLTokenListWithParameters(nil, ACLTokenListParameters{
+				ServiceName:    "service-1",
+				EnterpriseMeta: &fooMeta,
+			})
+			require.NoError(t, err)
+			require.Len(t, tokens, 1)
+			require.Equal(t, maxIndices["team-foo"], idx)
+			require.Equal(t, "5c09afa3-e493-f208-61c0-0fcaf63286f5", tokens[0].AccessorID)
+			require.Equal(t, "team-foo", tokens[0].PartitionOrDefault())
+			require.Equal(t, "default", tokens[0].NamespaceOrDefault())
+		})
+
+		// tests listing tokens by an servicename within a non-default partition and a non-default namespace
+		t.Run("servicename-team-foo-foo-templated-policy", func(t *testing.T) {
+			t.Parallel()
+			// The token has two service names, so it should be possible to fetch with either.
+			for _, name := range []string{"service-1", "service-2"} {
+				_, tokens, err := s.ACLTokenListWithParameters(nil, ACLTokenListParameters{
+					ServiceName:    name,
+					EnterpriseMeta: &fooTeamFooMeta,
+				})
+				require.NoError(t, err)
+				require.Len(t, tokens, 1)
+				require.Equal(t, "bba6f849-bf0d-0300-7109-e861443a20fd", tokens[0].AccessorID)
+				require.Equal(t, "team-foo", tokens[0].PartitionOrDefault())
+				require.Equal(t, "foo", tokens[0].NamespaceOrDefault())
+			}
+			// Ensure we do not select a token when no name match exists.
+			_, tokens, err := s.ACLTokenListWithParameters(nil, ACLTokenListParameters{
+				ServiceName:    "service-3",
+				EnterpriseMeta: &fooTeamFooMeta,
+			})
+			require.NoError(t, err)
+			require.Len(t, tokens, 0)
+		})
+
 		// tests that you can use a wildcard ns and an auth method for listing
 		// Note that we still will not allow using a wildcard for the authmethods ent meta
 		t.Run("method-wildcard", func(t *testing.T) {
@@ -2742,9 +2844,9 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 			idx, tokens, err := s.ACLTokenList(nil, true, false, "", "", "", nil, &fooMeta)
 			require.NoError(t, err)
 			require.Equal(t, maxIndices["team-foo"], idx)
-			require.Len(t, tokens, 2)
+			require.Len(t, tokens, 3)
 			for _, token := range tokens {
-				require.Contains(t, []string{"459a834a-f06f-4154-bb9f-bb97bb804f28", "8fffaaa0-cc88-42d7-a051-a40e1dc2d9bc"}, token.AccessorID)
+				require.Contains(t, []string{"459a834a-f06f-4154-bb9f-bb97bb804f28", "8fffaaa0-cc88-42d7-a051-a40e1dc2d9bc", "5c09afa3-e493-f208-61c0-0fcaf63286f5"}, token.AccessorID)
 			}
 
 			// nolint:staticcheck
@@ -2765,12 +2867,14 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 			idx, tokens, err := s.ACLTokenList(nil, true, false, "", "", "", nil, &wildcardMeta)
 			require.NoError(t, err)
 			require.Equal(t, maxIdx, idx)
-			require.Len(t, tokens, 3)
+			require.Len(t, tokens, 5)
 			for _, token := range tokens {
 				require.Contains(t, []string{
 					"8fffaaa0-cc88-42d7-a051-a40e1dc2d9bc",
 					"efaa9e42-f7a3-4fd7-a53d-6665642d081f",
 					"459a834a-f06f-4154-bb9f-bb97bb804f28",
+					"5c09afa3-e493-f208-61c0-0fcaf63286f5",
+					"bba6f849-bf0d-0300-7109-e861443a20fd",
 				}, token.AccessorID)
 			}
 
@@ -2870,6 +2974,5 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 		err := s.ACLTokenSet(200, token)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "No such auth method with Name")
-
 	})
 }
