@@ -74,6 +74,7 @@ func TestAC6Failovers(t *testing.T) {
 
 func TestNET5029Failovers(t *testing.T) {
 	// TODO: *.{a,b} are not actually peering tests, and should technically be moved elsewhere
+	t.FailNow()
 	suites := map[string]ac6FailoversSuite{
 		"1.a": {
 			FarInAcc:     true,
