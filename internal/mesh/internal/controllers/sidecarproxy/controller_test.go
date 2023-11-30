@@ -806,20 +806,18 @@ func (suite *controllerTestSuite) TestController() {
 			webProxyStateTemplate = suite.client.WaitForNewVersion(suite.T(), webProxyStateTemplateID, webProxyStateTemplate.Version)
 			apiProxyStateTemplate = suite.client.WaitForNewVersion(suite.T(), apiProxyStateTemplateID, apiProxyStateTemplate.Version)
 
-			for ten := range suite.api {
-				listenerNameApi := fmt.Sprintf("%s/local/%s/api-service", ten.Partition, ten.Namespace)
-				clusterNameApi := fmt.Sprintf("api-service.%s.%s", ten.Namespace, ten.Partition)
-				if ten.Partition == "default" {
-					clusterNameApi = fmt.Sprintf("api-service.%s", ten.Namespace)
-				}
-				listenerNameDb := fmt.Sprintf("%s/local/%s/db-service", ten.Partition, ten.Namespace)
-				clusterNameDb := fmt.Sprintf("db-service.%s.%s", ten.Namespace, ten.Partition)
-				if ten.Partition == "default" {
-					clusterNameDb = fmt.Sprintf("db-service.%s", ten.Namespace)
-				}
-				requireImplicitDestinationsFound(t, listenerNameApi, clusterNameApi, webProxyStateTemplate)
-				requireImplicitDestinationsFound(t, listenerNameDb, clusterNameDb, webProxyStateTemplate)
+			listenerNameApi := fmt.Sprintf("%s/local/%s/api-service", tenancy.Partition, tenancy.Namespace)
+			clusterNameApi := fmt.Sprintf("api-service.%s.%s", tenancy.Namespace, tenancy.Partition)
+			if tenancy.Partition == "default" {
+				clusterNameApi = fmt.Sprintf("api-service.%s", tenancy.Namespace)
 			}
+			listenerNameDb := fmt.Sprintf("%s/local/%s/db-service", tenancy.Partition, tenancy.Namespace)
+			clusterNameDb := fmt.Sprintf("db-service.%s.%s", tenancy.Namespace, tenancy.Partition)
+			if tenancy.Partition == "default" {
+				clusterNameDb = fmt.Sprintf("db-service.%s", tenancy.Namespace)
+			}
+			requireImplicitDestinationsFound(t, listenerNameApi, clusterNameApi, webProxyStateTemplate)
+			requireImplicitDestinationsFound(t, listenerNameDb, clusterNameDb, webProxyStateTemplate)
 		})
 
 		testutil.RunStep(suite.T(), "traffic permissions", func(t *testing.T) {
@@ -891,20 +889,18 @@ func (suite *controllerTestSuite) TestController() {
 
 			webProxyStateTemplate = suite.client.WaitForNewVersion(suite.T(), webProxyStateTemplateID, webProxyStateTemplate.Version)
 
-			for ten := range suite.api {
-				listenerNameApi := fmt.Sprintf("%s/local/%s/api-service", ten.Partition, ten.Namespace)
-				clusterNameApi := fmt.Sprintf("api-service.%s.%s", ten.Namespace, ten.Partition)
-				if ten.Partition == "default" {
-					clusterNameApi = fmt.Sprintf("api-service.%s", ten.Namespace)
-				}
-				listenerNameDb := fmt.Sprintf("%s/local/%s/db-service", ten.Partition, ten.Namespace)
-				clusterNameDb := fmt.Sprintf("db-service.%s.%s", ten.Namespace, ten.Partition)
-				if ten.Partition == "default" {
-					clusterNameDb = fmt.Sprintf("db-service.%s", ten.Namespace)
-				}
-				requireImplicitDestinationsFound(t, listenerNameApi, clusterNameApi, webProxyStateTemplate)
-				requireImplicitDestinationsFound(t, listenerNameDb, clusterNameDb, webProxyStateTemplate)
+			listenerNameApi := fmt.Sprintf("%s/local/%s/api-service", tenancy.Partition, tenancy.Namespace)
+			clusterNameApi := fmt.Sprintf("api-service.%s.%s", tenancy.Namespace, tenancy.Partition)
+			if tenancy.Partition == "default" {
+				clusterNameApi = fmt.Sprintf("api-service.%s", tenancy.Namespace)
 			}
+			listenerNameDb := fmt.Sprintf("%s/local/%s/db-service", tenancy.Partition, tenancy.Namespace)
+			clusterNameDb := fmt.Sprintf("db-service.%s.%s", tenancy.Namespace, tenancy.Partition)
+			if tenancy.Partition == "default" {
+				clusterNameDb = fmt.Sprintf("db-service.%s", tenancy.Namespace)
+			}
+			requireImplicitDestinationsFound(t, listenerNameApi, clusterNameApi, webProxyStateTemplate)
+			requireImplicitDestinationsFound(t, listenerNameDb, clusterNameDb, webProxyStateTemplate)
 		})
 	})
 }
