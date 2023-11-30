@@ -972,7 +972,7 @@ func requireExplicitDestinations(t *testing.T, listenerName string, clusterName 
 	requireClustersAndEndpoints(t, clusterName, &tmpl, found)
 }
 
-func requireImplicitDestinationsFound(t *testing.T, name string, clusterName string, tmplResource *pbresource.Resource) {
+func requireImplicitDestinationsFound(t *testing.T, listenerName string, clusterName string, tmplResource *pbresource.Resource) {
 	t.Helper()
 
 	var tmpl pbmesh.ProxyStateTemplate
@@ -999,7 +999,7 @@ func requireImplicitDestinationsFound(t *testing.T, name string, clusterName str
 				case *pbproxystate.Router_L7:
 					require.NotNil(t, x.L7.Route)
 					routerName := x.L7.Route.Name
-					foundByName = strings.Contains(routerName, name)
+					foundByName = strings.Contains(routerName, listenerName)
 				default:
 					t.Fatalf("unexpected type of destination: %T", r.Destination)
 				}
