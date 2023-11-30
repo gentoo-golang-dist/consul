@@ -958,9 +958,7 @@ func requireExplicitDestinations(t *testing.T, listenerName string, clusterName 
 
 	// Check outbound listener.
 	var foundListener bool
-	var names []string
 	for _, l := range tmpl.ProxyState.Listeners {
-		names = append(names, l.Name)
 		if strings.Contains(l.Name, listenerName) && l.Direction == pbproxystate.Direction_DIRECTION_OUTBOUND {
 			foundListener = true
 			break
