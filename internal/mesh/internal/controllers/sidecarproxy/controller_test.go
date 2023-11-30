@@ -577,7 +577,7 @@ func (suite *controllerTestSuite) TestReconcile_ExistingProxyStateTemplate_NoUpd
 func (suite *controllerTestSuite) TestController() {
 	mgr := controller.NewManager(suite.client, suite.runtime.Logger)
 
-	// Initialize controller depende/cies.
+	// Initialize controller dependencies.
 	c := cache.New()
 	trustDomainFetcher := func() (string, error) { return "test.consul", nil }
 
@@ -656,8 +656,6 @@ func (suite *controllerTestSuite) TestController() {
 				requireExplicitDestinationsFound(t, listenerName, clusterName, webProxyStateTemplate)
 			}
 		})
-
-		// TODO update the rest of this.
 
 		testutil.RunStep(suite.T(), "update api's ports to be non-mesh", func(t *testing.T) {
 			// Update destination's service endpoints and workload to be non-mesh
@@ -806,8 +804,20 @@ func (suite *controllerTestSuite) TestController() {
 			webProxyStateTemplate = suite.client.WaitForNewVersion(suite.T(), webProxyStateTemplateID, webProxyStateTemplate.Version)
 			apiProxyStateTemplate = suite.client.WaitForNewVersion(suite.T(), apiProxyStateTemplateID, apiProxyStateTemplate.Version)
 
-			requireImplicitDestinationsFound(t, "api", webProxyStateTemplate)
-			requireImplicitDestinationsFound(t, "db", webProxyStateTemplate)
+			for ten := range suite.api {
+				listenerNameApi := fmt.Sprintf("%s/local/%s/api-service", ten.partition, ten.namespace)
+				clusterNameApi := fmt.Sprintf("api-service.%s.%s", ten.namespace, ten.partition)
+				if ten.partition == "default" {
+					clusterNameApi = fmt.Sprintf("api-service.%s", ten.namespace)
+				}
+				listenerNameDb := fmt.Sprintf("%s/local/%s/db-service", ten.partition, ten.namespace)
+				clusterNameDb := fmt.Sprintf("db-service.%s.%s", ten.namespace, ten.partition)
+				if ten.partition == "default" {
+					clusterNameDb = fmt.Sprintf("db-service.%s", ten.namespace)
+				}
+				requireImplicitDestinationsFound(t, listenerNameApi, clusterNameApi, webProxyStateTemplate)
+				requireImplicitDestinationsFound(t, listenerNameDb, clusterNameDb, webProxyStateTemplate)
+			}
 		})
 
 		testutil.RunStep(suite.T(), "traffic permissions", func(t *testing.T) {
@@ -879,8 +889,20 @@ func (suite *controllerTestSuite) TestController() {
 
 			webProxyStateTemplate = suite.client.WaitForNewVersion(suite.T(), webProxyStateTemplateID, webProxyStateTemplate.Version)
 
-			requireImplicitDestinationsFound(t, "api", webProxyStateTemplate)
-			requireImplicitDestinationsFound(t, "db", webProxyStateTemplate)
+			for ten := range suite.api {
+				listenerNameApi := fmt.Sprintf("%s/local/%s/api-service", ten.partition, ten.namespace)
+				clusterNameApi := fmt.Sprintf("api-service.%s.%s", ten.namespace, ten.partition)
+				if ten.partition == "default" {
+					clusterNameApi = fmt.Sprintf("api-service.%s", ten.namespace)
+				}
+				listenerNameDb := fmt.Sprintf("%s/local/%s/db-service", ten.partition, ten.namespace)
+				clusterNameDb := fmt.Sprintf("db-service.%s.%s", ten.namespace, ten.partition)
+				if ten.partition == "default" {
+					clusterNameDb = fmt.Sprintf("db-service.%s", ten.namespace)
+				}
+				requireImplicitDestinationsFound(t, listenerNameApi, clusterNameApi, webProxyStateTemplate)
+				requireImplicitDestinationsFound(t, listenerNameDb, clusterNameDb, webProxyStateTemplate)
+			}
 		})
 	})
 }
@@ -950,7 +972,7 @@ func requireExplicitDestinations(t *testing.T, listenerName string, clusterName 
 	requireClustersAndEndpoints(t, clusterName, &tmpl, found)
 }
 
-func requireImplicitDestinationsFound(t *testing.T, name string, tmplResource *pbresource.Resource) {
+func requireImplicitDestinationsFound(t *testing.T, name string, clusterName string, tmplResource *pbresource.Resource) {
 	t.Helper()
 
 	var tmpl pbmesh.ProxyStateTemplate
@@ -994,7 +1016,7 @@ func requireImplicitDestinationsFound(t *testing.T, name string, tmplResource *p
 	}
 	require.True(t, foundListener)
 
-	requireClustersAndEndpoints(t, name, &tmpl, true)
+	requireClustersAndEndpoints(t, clusterName, &tmpl, true)
 }
 
 func requireClustersAndEndpoints(t *testing.T, name string, tmpl *pbmesh.ProxyStateTemplate, found bool) {
