@@ -577,7 +577,7 @@ func (suite *controllerTestSuite) TestReconcile_ExistingProxyStateTemplate_NoUpd
 func (suite *controllerTestSuite) TestController() {
 	mgr := controller.NewManager(suite.client, suite.runtime.Logger)
 
-	// Initialize controller dependencies.
+	// Initialize controller depende/cies.
 	c := cache.New()
 	trustDomainFetcher := func() (string, error) { return "test.consul", nil }
 
@@ -656,6 +656,8 @@ func (suite *controllerTestSuite) TestController() {
 				requireExplicitDestinationsFound(t, listenerName, clusterName, webProxyStateTemplate)
 			}
 		})
+
+		// TODO update the rest of this.
 
 		testutil.RunStep(suite.T(), "update api's ports to be non-mesh", func(t *testing.T) {
 			// Update destination's service endpoints and workload to be non-mesh
@@ -748,7 +750,14 @@ func (suite *controllerTestSuite) TestController() {
 			// We should also get a new web proxy template resource as this destination should be added again.
 			webProxyStateTemplate = suite.client.WaitForNewVersion(suite.T(), webProxyStateTemplateID, webProxyStateTemplate.Version)
 
-			requireExplicitDestinationsFound(t, "api", "api", webProxyStateTemplate)
+			for ten := range suite.api {
+				listenerName := fmt.Sprintf("%s/local/%s/api-service", ten.partition, ten.namespace)
+				clusterName := fmt.Sprintf("api-service.%s.%s", ten.namespace, ten.partition)
+				if ten.partition == "default" {
+					clusterName = fmt.Sprintf("api-service.%s", ten.namespace)
+				}
+				requireExplicitDestinationsFound(t, listenerName, clusterName, webProxyStateTemplate)
+			}
 		})
 
 		testutil.RunStep(suite.T(), "delete the proxy state template and check re-generation", func(t *testing.T) {
@@ -758,7 +767,14 @@ func (suite *controllerTestSuite) TestController() {
 			require.NoError(suite.T(), err)
 
 			webProxyStateTemplate = suite.client.WaitForNewVersion(suite.T(), webProxyStateTemplateID, webProxyStateTemplate.Version)
-			requireExplicitDestinationsFound(t, "api", "api", webProxyStateTemplate)
+			for ten := range suite.api {
+				listenerName := fmt.Sprintf("%s/local/%s/api-service", ten.partition, ten.namespace)
+				clusterName := fmt.Sprintf("api-service.%s.%s", ten.namespace, ten.partition)
+				if ten.partition == "default" {
+					clusterName = fmt.Sprintf("api-service.%s", ten.namespace)
+				}
+				requireExplicitDestinationsFound(t, listenerName, clusterName, webProxyStateTemplate)
+			}
 		})
 
 		testutil.RunStep(suite.T(), "add implicit upstream and enable tproxy", func(t *testing.T) {
