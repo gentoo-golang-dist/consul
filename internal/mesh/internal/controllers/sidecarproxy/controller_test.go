@@ -577,7 +577,7 @@ func (suite *controllerTestSuite) TestReconcile_ExistingProxyStateTemplate_NoUpd
 func (suite *controllerTestSuite) TestController() {
 	mgr := controller.NewManager(suite.client, suite.runtime.Logger)
 
-	// Initialize controller depende/cies.
+	// Initialize controller dependencies.
 	c := cache.New()
 	trustDomainFetcher := func() (string, error) { return "test.consul", nil }
 
@@ -656,8 +656,6 @@ func (suite *controllerTestSuite) TestController() {
 				requireExplicitDestinationsFound(t, listenerName, clusterName, webProxyStateTemplate)
 			}
 		})
-
-		// TODO update the rest of this.
 
 		testutil.RunStep(suite.T(), "update api's ports to be non-mesh", func(t *testing.T) {
 			// Update destination's service endpoints and workload to be non-mesh
