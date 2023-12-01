@@ -425,7 +425,7 @@ func TestStateStore_Namespace_List(t *testing.T) {
 	})
 
 	t.Run("all deleted", func(t *testing.T) {
-		idx, namespaces, err := s.NamespaceListDeleted(nil)
+		idx, namespaces, err := s.NamespaceListDeletionStatus(nil)
 
 		require.NoError(t, err)
 		require.Equal(t, uint64(12), idx)

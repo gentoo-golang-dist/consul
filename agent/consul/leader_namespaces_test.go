@@ -6,6 +6,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/hashicorp/consul/internal/protoutil"
+	"google.golang.org/protobuf/types/known/timestamppb"
 	"os"
 	"sync"
 	"testing"
@@ -1780,4 +1782,47 @@ func waitForSystemMetadata(t require.TestingT, srv *Server, key, value string) {
 
 		ws.Watch(time.After(50 * time.Millisecond))
 	}
+}
+
+func TestLeader_DeferredNamespaceDeletionWithDeleteAtSet(t *testing.T) {
+	state := state.NewStateStore(nil)
+
+	var idx uint64
+
+	require.NoError(t, state.PartitionWrite(idx, &pbpartition.Partition{Name: "ap2"}))
+
+	ns1 := pbnamespace.Namespace{Name: "ns1", Partition: "ap2"}
+	require.NoError(t, state.NamespaceWrite(idx, &ns1, false))
+
+	ns2 := protoutil.Clone[*pbnamespace.Namespace](&ns1)
+	ns2.DeletedAt = timestamppb.Now()
+	//write ns with DeletedAt set
+	idx++
+	require.NoError(t, state.NamespaceWrite(idx, ns2, false))
+
+	CalledDelete := false
+	require.NoError(t, MaybeDeleteNamespaces(context.Background(), state, func(ctx context.Context, entMeta acl.EnterpriseMeta) {
+		CalledDelete = true
+	}))
+	require.True(t, CalledDelete)
+}
+
+// This test was added to check that the workaround for the bug documented in
+// https://github.com/hashicorp/consul-enterprise/pull/7841 behave correctly and
+// lead to namespace being deleted without having an entry for it in, NamespaceListDeletionStatus
+func TestLeader_DeferredNamespaceDeletionWithDeleteAtSetAfterWrite(t *testing.T) {
+	state := state.NewStateStore(nil)
+
+	require.NoError(t, state.PartitionWrite(0, &pbpartition.Partition{Name: "ap2"}))
+
+	ns1 := pbnamespace.Namespace{Name: "ns1", Partition: "ap2", DeletedAt: timestamppb.Now()}
+	restore := state.Restore()
+
+	require.NoError(t, restore.Namespace(&ns1))
+	require.NoError(t, restore.Commit())
+	CalledDelete := false
+	require.NoError(t, MaybeDeleteNamespaces(context.Background(), state, func(ctx context.Context, entMeta acl.EnterpriseMeta) {
+		CalledDelete = true
+	}))
+	require.True(t, CalledDelete)
 }
