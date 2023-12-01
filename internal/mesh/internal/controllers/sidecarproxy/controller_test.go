@@ -75,6 +75,8 @@ type apiData struct {
 	computedTrafficPermissions     *pbresource.Resource
 	computedTrafficPermissionsData *pbauth.ComputedTrafficPermissions
 	service                        *pbresource.Resource
+	apiDestinationListenerName     string
+	apiDestinationClusterName      string
 	serviceData                    *pbcatalog.Service
 	endpoints                      *pbresource.Resource
 	endpointsData                  *pbcatalog.ServiceEndpoints
@@ -166,7 +168,7 @@ func (suite *controllerTestSuite) setupSuiteWithTenancy(tenancy *pbresource.Tena
 
 	suite.api = make(map[tenancyKey]apiData)
 
-	for _, t := range suite.tenancies {
+	for i, t := range suite.tenancies {
 		var a apiData
 
 		a.computedTrafficPermissionsData = &pbauth.ComputedTrafficPermissions{
@@ -243,6 +245,9 @@ func (suite *controllerTestSuite) setupSuiteWithTenancy(tenancy *pbresource.Tena
 			Tenancy: a.workloadID.Tenancy,
 			Type:    pbauth.WorkloadIdentityType,
 		}
+
+		a.apiDestinationListenerName = builder.DestinationListenerName(resource.Reference(a.service.Id, ""), "tcp", "127.0.0.1", uint32(1234+i))
+		a.apiDestinationClusterName = builder.DestinationSNI(resource.Reference(a.service.Id, ""), "dc1", "test.consul")
 
 		a.proxyStateTemplate = builder.New(resource.ReplaceType(pbmesh.ProxyStateTemplateType, a.workloadID),
 			identityRef, "test.consul", "dc1", false, nil).
@@ -623,9 +628,9 @@ func (suite *controllerTestSuite) TestController() {
 
 		var destinations []*pbmesh.Destination
 		var i uint32
-		for _, a := range suite.api {
+		for _, t := range suite.tenancies {
 			destinations = append(destinations, &pbmesh.Destination{
-				DestinationRef:  resource.Reference(a.service.Id, ""),
+				DestinationRef:  resource.Reference(suite.api[toTenancyKey(t)].service.Id, ""),
 				DestinationPort: "tcp",
 				ListenAddr: &pbmesh.Destination_IpPort{
 					IpPort: &pbmesh.IPPortAddress{
@@ -647,13 +652,8 @@ func (suite *controllerTestSuite) TestController() {
 		testutil.RunStep(suite.T(), "add explicit destinations and check that new proxy state is generated", func(t *testing.T) {
 			webProxyStateTemplate = suite.client.WaitForNewVersion(suite.T(), webProxyStateTemplateID, webProxyStateTemplate.Version)
 
-			for ten := range suite.api {
-				listenerName := fmt.Sprintf("%s/local/%s/api-service", ten.Partition, ten.Namespace)
-				clusterName := fmt.Sprintf("api-service.%s.%s", ten.Namespace, ten.Partition)
-				if ten.Partition == "default" {
-					clusterName = fmt.Sprintf("api-service.%s", ten.Namespace)
-				}
-				requireExplicitDestinationsFound(t, listenerName, clusterName, webProxyStateTemplate)
+			for _, data := range suite.api {
+				requireExplicitDestinationsFound(t, data.apiDestinationListenerName, data.apiDestinationClusterName, webProxyStateTemplate)
 			}
 		})
 
@@ -717,9 +717,7 @@ func (suite *controllerTestSuite) TestController() {
 			// We should get a new web proxy template resource because this destination should be removed.
 			webProxyStateTemplate = suite.client.WaitForNewVersion(suite.T(), webProxyStateTemplateID, webProxyStateTemplate.Version)
 
-			listenerName := fmt.Sprintf("%s/local/%s/api-service", tenancy.Partition, tenancy.Namespace)
-			clusterName := fmt.Sprintf("api-service.%s.%s", tenancy.Namespace, tenancy.Partition)
-			requireExplicitDestinationsNotFound(t, listenerName, clusterName, webProxyStateTemplate)
+			requireExplicitDestinationsNotFound(t, api.apiDestinationListenerName, api.apiDestinationClusterName, webProxyStateTemplate)
 		})
 
 		testutil.RunStep(suite.T(), "update ports to be mesh again", func(t *testing.T) {
@@ -750,13 +748,8 @@ func (suite *controllerTestSuite) TestController() {
 			// We should also get a new web proxy template resource as this destination should be added again.
 			webProxyStateTemplate = suite.client.WaitForNewVersion(suite.T(), webProxyStateTemplateID, webProxyStateTemplate.Version)
 
-			for ten := range suite.api {
-				listenerName := fmt.Sprintf("%s/local/%s/api-service", ten.Partition, ten.Namespace)
-				clusterName := fmt.Sprintf("api-service.%s.%s", ten.Namespace, ten.Partition)
-				if ten.Partition == "default" {
-					clusterName = fmt.Sprintf("api-service.%s", ten.Namespace)
-				}
-				requireExplicitDestinationsFound(t, listenerName, clusterName, webProxyStateTemplate)
+			for _, data := range suite.api {
+				requireExplicitDestinationsFound(t, data.apiDestinationListenerName, data.apiDestinationClusterName, webProxyStateTemplate)
 			}
 		})
 
@@ -767,13 +760,8 @@ func (suite *controllerTestSuite) TestController() {
 			require.NoError(suite.T(), err)
 
 			webProxyStateTemplate = suite.client.WaitForNewVersion(suite.T(), webProxyStateTemplateID, webProxyStateTemplate.Version)
-			for ten := range suite.api {
-				listenerName := fmt.Sprintf("%s/local/%s/api-service", ten.Partition, ten.Namespace)
-				clusterName := fmt.Sprintf("api-service.%s.%s", ten.Namespace, ten.Partition)
-				if ten.Partition == "default" {
-					clusterName = fmt.Sprintf("api-service.%s", ten.Namespace)
-				}
-				requireExplicitDestinationsFound(t, listenerName, clusterName, webProxyStateTemplate)
+			for _, data := range suite.api {
+				requireExplicitDestinationsFound(t, data.apiDestinationListenerName, data.apiDestinationClusterName, webProxyStateTemplate)
 			}
 		})
 
@@ -806,17 +794,12 @@ func (suite *controllerTestSuite) TestController() {
 			webProxyStateTemplate = suite.client.WaitForNewVersion(suite.T(), webProxyStateTemplateID, webProxyStateTemplate.Version)
 			apiProxyStateTemplate = suite.client.WaitForNewVersion(suite.T(), apiProxyStateTemplateID, apiProxyStateTemplate.Version)
 
-			listenerNameApi := fmt.Sprintf("%s/local/%s/api-service", tenancy.Partition, tenancy.Namespace)
-			clusterNameApi := fmt.Sprintf("api-service.%s.%s", tenancy.Namespace, tenancy.Partition)
-			if tenancy.Partition == "default" {
-				clusterNameApi = fmt.Sprintf("api-service.%s", tenancy.Namespace)
-			}
 			listenerNameDb := fmt.Sprintf("%s/local/%s/db-service", tenancy.Partition, tenancy.Namespace)
 			clusterNameDb := fmt.Sprintf("db-service.%s.%s", tenancy.Namespace, tenancy.Partition)
 			if tenancy.Partition == "default" {
 				clusterNameDb = fmt.Sprintf("db-service.%s", tenancy.Namespace)
 			}
-			requireImplicitDestinationsFound(t, listenerNameApi, clusterNameApi, webProxyStateTemplate)
+			requireImplicitDestinationsFound(t, api.apiDestinationListenerName, api.apiDestinationClusterName, webProxyStateTemplate)
 			requireImplicitDestinationsFound(t, listenerNameDb, clusterNameDb, webProxyStateTemplate)
 		})
 
@@ -889,17 +872,12 @@ func (suite *controllerTestSuite) TestController() {
 
 			webProxyStateTemplate = suite.client.WaitForNewVersion(suite.T(), webProxyStateTemplateID, webProxyStateTemplate.Version)
 
-			listenerNameApi := fmt.Sprintf("%s/local/%s/api-service", tenancy.Partition, tenancy.Namespace)
-			clusterNameApi := fmt.Sprintf("api-service.%s.%s", tenancy.Namespace, tenancy.Partition)
-			if tenancy.Partition == "default" {
-				clusterNameApi = fmt.Sprintf("api-service.%s", tenancy.Namespace)
-			}
 			listenerNameDb := fmt.Sprintf("%s/local/%s/db-service", tenancy.Partition, tenancy.Namespace)
 			clusterNameDb := fmt.Sprintf("db-service.%s.%s", tenancy.Namespace, tenancy.Partition)
 			if tenancy.Partition == "default" {
 				clusterNameDb = fmt.Sprintf("db-service.%s", tenancy.Namespace)
 			}
-			requireImplicitDestinationsFound(t, listenerNameApi, clusterNameApi, webProxyStateTemplate)
+			requireImplicitDestinationsFound(t, api.apiDestinationListenerName, api.apiDestinationClusterName, webProxyStateTemplate)
 			requireImplicitDestinationsFound(t, listenerNameDb, clusterNameDb, webProxyStateTemplate)
 		})
 	})
@@ -957,7 +935,7 @@ func requireExplicitDestinations(t *testing.T, listenerName string, clusterName 
 	// Check outbound listener.
 	var foundListener bool
 	for _, l := range tmpl.ProxyState.Listeners {
-		if strings.Contains(l.Name, listenerName) && l.Direction == pbproxystate.Direction_DIRECTION_OUTBOUND {
+		if l.Name == listenerName && l.Direction == pbproxystate.Direction_DIRECTION_OUTBOUND {
 			foundListener = true
 			break
 		}
