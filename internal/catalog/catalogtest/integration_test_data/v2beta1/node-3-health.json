@@ -19,8 +19,7 @@
          "kind": "Node"
       },
       "tenancy": {
-         "partition": "default",
-         "namespace": "default",
+         "partition": "default",     
          "peer_name": "local"
       },
       "name": "node-3"
