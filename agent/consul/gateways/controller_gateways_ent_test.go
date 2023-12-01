@@ -10,8 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/go-hclog"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/controller"
@@ -461,6 +462,20 @@ func TestAPIGatewayControllerJWT(t *testing.T) {
 							},
 						},
 					},
+					Services: structs.ServiceRouteReferences{
+						structs.ServiceName{Name: "http-upstream", EnterpriseMeta: *defaultMeta}: []structs.ResourceReference{
+							{
+								Kind:           "http-route",
+								Name:           "http-route-one",
+								SectionName:    "",
+								EnterpriseMeta: *defaultMeta,
+							},
+						},
+					},
+					RaftIndex: structs.RaftIndex{
+						CreateIndex: 7,
+						ModifyIndex: 9,
+					},
 				},
 			},
 		},
@@ -875,15 +890,13 @@ func TestAPIGatewayControllerJWT(t *testing.T) {
 					EnterpriseMeta: *defaultMeta,
 					Listeners: []structs.BoundAPIGatewayListener{
 						{
-							Name: "l1",
-							Routes: []structs.ResourceReference{
-								{
-									Kind:           structs.HTTPRoute,
-									Name:           "http-route-one",
-									EnterpriseMeta: *defaultMeta,
-								},
-							},
+							Name:   "l1",
+							Routes: []structs.ResourceReference{},
 						},
+					},
+					RaftIndex: structs.RaftIndex{
+						CreateIndex: 7,
+						ModifyIndex: 7,
 					},
 				},
 			},
@@ -1123,6 +1136,19 @@ func TestAPIGatewayControllerJWT(t *testing.T) {
 								},
 							},
 						},
+					},
+					Services: structs.ServiceRouteReferences{
+						structs.ServiceName{Name: "http-upstream", EnterpriseMeta: *defaultMeta}: []structs.ResourceReference{
+							{
+								Kind:           "http-route",
+								Name:           "http-route-one",
+								EnterpriseMeta: *defaultMeta,
+							},
+						},
+					},
+					RaftIndex: structs.RaftIndex{
+						CreateIndex: 6,
+						ModifyIndex: 8,
 					},
 				},
 			},

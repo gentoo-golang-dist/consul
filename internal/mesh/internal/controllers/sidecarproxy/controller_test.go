@@ -652,9 +652,11 @@ func (suite *controllerTestSuite) TestController() {
 		testutil.RunStep(suite.T(), "add explicit destinations and check that new proxy state is generated", func(t *testing.T) {
 			webProxyStateTemplate = suite.client.WaitForNewVersion(suite.T(), webProxyStateTemplateID, webProxyStateTemplate.Version)
 
-			for _, data := range suite.api {
-				requireExplicitDestinationsFound(t, data.destinationListenerName, data.destinationClusterName, webProxyStateTemplate)
-			}
+			suite.waitForProxyStateTemplateState(t, webProxyStateTemplateID, func(rt resourcetest.T, tmpl *pbmesh.ProxyStateTemplate) {
+				for _, data := range suite.api {
+					requireExplicitDestinationsFound(t, data.destinationListenerName, data.destinationClusterName, tmpl)
+				}
+			})
 		})
 
 		testutil.RunStep(suite.T(), "update api's ports to be non-mesh", func(t *testing.T) {
@@ -717,7 +719,9 @@ func (suite *controllerTestSuite) TestController() {
 			// We should get a new web proxy template resource because this destination should be removed.
 			webProxyStateTemplate = suite.client.WaitForNewVersion(suite.T(), webProxyStateTemplateID, webProxyStateTemplate.Version)
 
-			requireExplicitDestinationsNotFound(t, api.destinationListenerName, api.destinationClusterName, webProxyStateTemplate)
+			suite.waitForProxyStateTemplateState(t, webProxyStateTemplateID, func(rt resourcetest.T, tmpl *pbmesh.ProxyStateTemplate) {
+				requireExplicitDestinationsNotFound(t, api.destinationListenerName, api.destinationClusterName, tmpl)
+			})
 		})
 
 		testutil.RunStep(suite.T(), "update ports to be mesh again", func(t *testing.T) {
@@ -748,9 +752,11 @@ func (suite *controllerTestSuite) TestController() {
 			// We should also get a new web proxy template resource as this destination should be added again.
 			webProxyStateTemplate = suite.client.WaitForNewVersion(suite.T(), webProxyStateTemplateID, webProxyStateTemplate.Version)
 
-			for _, data := range suite.api {
-				requireExplicitDestinationsFound(t, data.destinationListenerName, data.destinationClusterName, webProxyStateTemplate)
-			}
+			suite.waitForProxyStateTemplateState(t, webProxyStateTemplateID, func(rt resourcetest.T, tmpl *pbmesh.ProxyStateTemplate) {
+				for _, data := range suite.api {
+					requireExplicitDestinationsFound(t, data.destinationListenerName, data.destinationClusterName, tmpl)
+				}
+			})
 		})
 
 		testutil.RunStep(suite.T(), "delete the proxy state template and check re-generation", func(t *testing.T) {
@@ -760,9 +766,12 @@ func (suite *controllerTestSuite) TestController() {
 			require.NoError(suite.T(), err)
 
 			webProxyStateTemplate = suite.client.WaitForNewVersion(suite.T(), webProxyStateTemplateID, webProxyStateTemplate.Version)
-			for _, data := range suite.api {
-				requireExplicitDestinationsFound(t, data.destinationListenerName, data.destinationClusterName, webProxyStateTemplate)
-			}
+
+			suite.waitForProxyStateTemplateState(t, webProxyStateTemplateID, func(rt resourcetest.T, tmpl *pbmesh.ProxyStateTemplate) {
+				for _, data := range suite.api {
+					requireExplicitDestinationsFound(t, data.destinationListenerName, data.destinationClusterName, tmpl)
+				}
+			})
 		})
 
 		testutil.RunStep(suite.T(), "add implicit upstream and enable tproxy", func(t *testing.T) {
@@ -794,13 +803,15 @@ func (suite *controllerTestSuite) TestController() {
 			webProxyStateTemplate = suite.client.WaitForNewVersion(suite.T(), webProxyStateTemplateID, webProxyStateTemplate.Version)
 			apiProxyStateTemplate = suite.client.WaitForNewVersion(suite.T(), apiProxyStateTemplateID, apiProxyStateTemplate.Version)
 
-			listenerNameDb := fmt.Sprintf("%s/local/%s/db-service", tenancy.Partition, tenancy.Namespace)
-			clusterNameDb := fmt.Sprintf("db-service.%s.%s", tenancy.Namespace, tenancy.Partition)
-			if tenancy.Partition == "default" {
-				clusterNameDb = fmt.Sprintf("db-service.%s", tenancy.Namespace)
-			}
-			requireImplicitDestinationsFound(t, api.destinationListenerName, api.destinationClusterName, webProxyStateTemplate)
-			requireImplicitDestinationsFound(t, listenerNameDb, clusterNameDb, webProxyStateTemplate)
+			suite.waitForProxyStateTemplateState(t, webProxyStateTemplateID, func(rt resourcetest.T, tmpl *pbmesh.ProxyStateTemplate) {
+				listenerNameDb := fmt.Sprintf("%s/local/%s/db-service", tenancy.Partition, tenancy.Namespace)
+				clusterNameDb := fmt.Sprintf("db-service.%s.%s", tenancy.Namespace, tenancy.Partition)
+				if tenancy.Partition == "default" {
+					clusterNameDb = fmt.Sprintf("db-service.%s", tenancy.Namespace)
+				}
+				requireImplicitDestinationsFound(t, api.destinationListenerName, api.destinationClusterName, tmpl)
+				requireImplicitDestinationsFound(t, listenerNameDb, clusterNameDb, tmpl)
+			})
 		})
 
 		testutil.RunStep(suite.T(), "traffic permissions", func(t *testing.T) {
@@ -872,13 +883,15 @@ func (suite *controllerTestSuite) TestController() {
 
 			webProxyStateTemplate = suite.client.WaitForNewVersion(suite.T(), webProxyStateTemplateID, webProxyStateTemplate.Version)
 
-			listenerNameDb := fmt.Sprintf("%s/local/%s/db-service", tenancy.Partition, tenancy.Namespace)
-			clusterNameDb := fmt.Sprintf("db-service.%s.%s", tenancy.Namespace, tenancy.Partition)
-			if tenancy.Partition == "default" {
-				clusterNameDb = fmt.Sprintf("db-service.%s", tenancy.Namespace)
-			}
-			requireImplicitDestinationsFound(t, api.destinationListenerName, api.destinationClusterName, webProxyStateTemplate)
-			requireImplicitDestinationsFound(t, listenerNameDb, clusterNameDb, webProxyStateTemplate)
+			suite.waitForProxyStateTemplateState(t, webProxyStateTemplateID, func(rt resourcetest.T, tmpl *pbmesh.ProxyStateTemplate) {
+				listenerNameDb := fmt.Sprintf("%s/local/%s/db-service", tenancy.Partition, tenancy.Namespace)
+				clusterNameDb := fmt.Sprintf("db-service.%s.%s", tenancy.Namespace, tenancy.Partition)
+				if tenancy.Partition == "default" {
+					clusterNameDb = fmt.Sprintf("db-service.%s", tenancy.Namespace)
+				}
+				requireImplicitDestinationsFound(t, api.destinationListenerName, api.destinationClusterName, tmpl)
+				requireImplicitDestinationsFound(t, listenerNameDb, clusterNameDb, tmpl)
+			})
 		})
 	})
 }
@@ -917,20 +930,16 @@ func TestMeshController(t *testing.T) {
 	suite.Run(t, new(controllerTestSuite))
 }
 
-func requireExplicitDestinationsFound(t *testing.T, listenerName, clusterName string, tmplResource *pbresource.Resource) {
-	requireExplicitDestinations(t, listenerName, clusterName, tmplResource, true)
+func requireExplicitDestinationsFound(t *testing.T, listenerName, clusterName string, tmpl *pbmesh.ProxyStateTemplate) {
+	requireExplicitDestinations(t, listenerName, clusterName, tmpl, true)
 }
 
-func requireExplicitDestinationsNotFound(t *testing.T, listenerName, clusterName string, tmplResource *pbresource.Resource) {
-	requireExplicitDestinations(t, listenerName, clusterName, tmplResource, false)
+func requireExplicitDestinationsNotFound(t *testing.T, listenerName, clusterName string, tmpl *pbmesh.ProxyStateTemplate) {
+	requireExplicitDestinations(t, listenerName, clusterName, tmpl, false)
 }
 
-func requireExplicitDestinations(t *testing.T, listenerName string, clusterName string, tmplResource *pbresource.Resource, found bool) {
+func requireExplicitDestinations(t resourcetest.T, listenerName string, clusterName string, tmpl *pbmesh.ProxyStateTemplate, found bool) {
 	t.Helper()
-
-	var tmpl pbmesh.ProxyStateTemplate
-	err := tmplResource.Data.UnmarshalTo(&tmpl)
-	require.NoError(t, err)
 
 	// Check outbound listener.
 	var foundListener bool
@@ -943,15 +952,11 @@ func requireExplicitDestinations(t *testing.T, listenerName string, clusterName 
 
 	require.Equal(t, found, foundListener)
 
-	requireClustersAndEndpoints(t, clusterName, &tmpl, found)
+	requireClustersAndEndpoints(t, clusterName, tmpl, found)
 }
 
-func requireImplicitDestinationsFound(t *testing.T, listenerName string, clusterName string, tmplResource *pbresource.Resource) {
+func requireImplicitDestinationsFound(t resourcetest.T, listenerName string, clusterName string, tmpl *pbmesh.ProxyStateTemplate) {
 	t.Helper()
-
-	var tmpl pbmesh.ProxyStateTemplate
-	err := tmplResource.Data.UnmarshalTo(&tmpl)
-	require.NoError(t, err)
 
 	// Check outbound listener.
 	var foundListener bool
@@ -990,15 +995,15 @@ func requireImplicitDestinationsFound(t *testing.T, listenerName string, cluster
 	}
 	require.True(t, foundListener)
 
-	requireClustersAndEndpoints(t, clusterName, &tmpl, true)
+	requireClustersAndEndpoints(t, clusterName, tmpl, true)
 }
 
-func requireClustersAndEndpoints(t *testing.T, name string, tmpl *pbmesh.ProxyStateTemplate, found bool) {
+func requireClustersAndEndpoints(t resourcetest.T, clusterName string, tmpl *pbmesh.ProxyStateTemplate, found bool) {
 	t.Helper()
 
 	var foundCluster bool
 	for c := range tmpl.ProxyState.Clusters {
-		if strings.Contains(c, name) {
+		if strings.Contains(c, clusterName) {
 			foundCluster = true
 			break
 		}
@@ -1008,13 +1013,23 @@ func requireClustersAndEndpoints(t *testing.T, name string, tmpl *pbmesh.ProxySt
 
 	var foundEndpoints bool
 	for c := range tmpl.RequiredEndpoints {
-		if strings.Contains(c, name) {
+		if strings.Contains(c, clusterName) {
 			foundEndpoints = true
 			break
 		}
 	}
 
 	require.Equal(t, found, foundEndpoints)
+}
+
+func (suite *controllerTestSuite) waitForProxyStateTemplateState(t *testing.T, id *pbresource.ID, verify func(resourcetest.T, *pbmesh.ProxyStateTemplate)) {
+	suite.client.WaitForResourceState(t, id, func(rt resourcetest.T, res *pbresource.Resource) {
+		var tmpl pbmesh.ProxyStateTemplate
+		err := res.Data.UnmarshalTo(&tmpl)
+		require.NoError(rt, err)
+
+		verify(rt, &tmpl)
+	})
 }
 
 func resourceID(rtype *pbresource.Type, name string, tenancy *pbresource.Tenancy) *pbresource.ID {
