@@ -217,9 +217,18 @@ func (s *Store) NamespaceBatchDelete(idx uint64, req *pbnamespace.NamespaceRaftD
 	return tx.Commit()
 }
 
+// NamespaceListDeletionStatus uses the NamespaceDeletionsStatus table entries to return the list of namespaces pending
+// deletion.
+func (s *Store) NamespaceListDeletionStatus(ws memdb.WatchSet) (uint64, []*pbnamespace.NamespaceDeletionStatus, error) {
+	tx := s.db.ReadTxn()
+	defer tx.Abort()
+
+	return namespaceListDeletionStatusTxn(tx, ws)
+}
+
 // NamespaceListDeleted uses the NamespaceDeletionsStatus table entries to return the list of namespaces pending
 // deletion.
-func (s *Store) NamespaceListDeleted(ws memdb.WatchSet) (uint64, []*pbnamespace.NamespaceDeletionStatus, error) {
+func (s *Store) NamespaceListDeleted(ws memdb.WatchSet) (uint64, []*pbnamespace.Namespace, error) {
 	tx := s.db.ReadTxn()
 	defer tx.Abort()
 
@@ -365,7 +374,7 @@ func namespaceListTxn(tx ReadTxn, ws memdb.WatchSet, partition string) (uint64, 
 	return idx, result, nil
 }
 
-func namespaceListDeletedTxn(tx ReadTxn, ws memdb.WatchSet) (uint64, []*pbnamespace.NamespaceDeletionStatus, error) {
+func namespaceListDeletionStatusTxn(tx ReadTxn, ws memdb.WatchSet) (uint64, []*pbnamespace.NamespaceDeletionStatus, error) {
 	// NOTE: This function doesn't care about partitions, since there's one
 	// namespace deletion routine for all partitions.
 	// Everything in the namespace deletions table is pending deletion.
@@ -383,6 +392,29 @@ func namespaceListDeletedTxn(tx ReadTxn, ws memdb.WatchSet) (uint64, []*pbnamesp
 	var result []*pbnamespace.NamespaceDeletionStatus
 	for ns := iter.Next(); ns != nil; ns = iter.Next() {
 		result = append(result, ns.(*pbnamespace.NamespaceDeletionStatus))
+	}
+
+	return idx, result, nil
+}
+
+func namespaceListDeletedTxn(tx ReadTxn, ws memdb.WatchSet) (uint64, []*pbnamespace.Namespace, error) {
+	// NOTE: This function doesn't care about partitions, since there's one
+	// namespace deletion routine for all partitions.
+	// Everything in the namespace deletions table is pending deletion.
+	iter, err := tx.Get(tableNamespace, indexDeleted, BoolQuery{Value: true})
+	if err != nil {
+		return 0, nil, fmt.Errorf("failed namespace lookup: %v", err)
+	}
+
+	// Instead of watching iter.WatchCh() we only need to watch the index entry for the namespace deletions table.
+	// This will be noisy as secondary datacenters update there deletion status, but
+	// the index entry for vanilla namespaces table is prefix by partition.
+	// This is an easier mechanism to get new deletion events.
+	idx := maxIndexWatchTxn(tx, ws, tableNamespace)
+
+	var result []*pbnamespace.Namespace
+	for ns := iter.Next(); ns != nil; ns = iter.Next() {
+		result = append(result, ns.(*pbnamespace.Namespace))
 	}
 
 	return idx, result, nil
