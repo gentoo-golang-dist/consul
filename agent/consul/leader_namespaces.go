@@ -5,8 +5,10 @@ package consul
 import (
 	"context"
 	"fmt"
+	"github.com/hashicorp/consul/internal/protoutil"
 	"github.com/hashicorp/consul/internal/resource"
 	"github.com/hashicorp/consul/proto-public/pbresource"
+	"google.golang.org/protobuf/proto"
 	"sort"
 	"strings"
 	"time"
@@ -291,8 +293,12 @@ func (r *NamespaceIndexReplicator) DiffRemoteAndLocalState(localRaw interface{},
 			// marking in the primary first and mark it locally as being deleted.
 			// We want to ensure that we do not re-mark for deletion as it could
 			// cause blocking queries to wake up unecessarily.
+
+			// namespaces from the local state store need to be cloned so when we mutate them,
+			// the mutation don't affect the instance held by the state store.
+			ns := protoutil.Clone[*pbnamespace.Namespace](local[localIdx])
 			if local[localIdx].IsActive() {
-				deletions = append(deletions, local[localIdx])
+				deletions = append(deletions, ns)
 			}
 
 			// increment just the local idx
@@ -315,7 +321,10 @@ func (r *NamespaceIndexReplicator) DiffRemoteAndLocalState(localRaw interface{},
 
 	for ; localIdx < len(local); localIdx++ {
 		if local[localIdx].IsActive() {
-			deletions = append(deletions, local[localIdx])
+			// namespaces from the local state store need to be cloned so when we mutate them,
+			// the mutation don't affect the instance held by the state store.
+			ns := proto.Clone(local[localIdx]).(*pbnamespace.Namespace)
+			deletions = append(deletions, ns)
 		}
 	}
 
@@ -601,27 +610,66 @@ func (s *Server) runNamespaceDeletions(ctx context.Context) error {
 		}
 
 		// actually run the deletion here
-		ws := memdb.NewWatchSet()
+
 		state := s.fsm.State()
-		_, namespaces, err := state.NamespaceListDeleted(ws)
+
+		err := MaybeDeleteNamespaces(ctx, state, func(ctx context.Context, entMeta acl.EnterpriseMeta) {
+			s.removeNamespaceAndData(ctx, raftLimiter, entMeta)
+		})
 		if err != nil {
 			namespaceLogger.Warn("encountered an error while searching for deleted namespaces", "error", err)
 			continue
 		}
-
-		if len(namespaces) == 0 {
-			ws.Add(state.AbandonCh())
-
-			// wait for a namespace to be deleted or the routine to be cancelled
-			ws.WatchCtx(ctx)
-			continue
-		}
-
-		for _, ns := range namespaces {
-			entMeta := acl.EnterpriseMeta{Partition: ns.Partition, Namespace: ns.Name}
-			_ = s.removeNamespaceAndData(ctx, raftLimiter, entMeta)
-		}
 	}
+}
+
+func MaybeDeleteNamespaces(ctx context.Context, state *state.Store, removeNamespaceAndData func(ctx context.Context, entMeta acl.EnterpriseMeta)) error {
+	ws := memdb.NewWatchSet()
+	_, namespaceStatuses, err := state.NamespaceListDeletionStatus(ws)
+	if err != nil {
+		return err
+	}
+
+	// Normally any deleted namespace would have an associated status where we track deletion. We had a bug where
+	// namespaces where marked for deletion by mutating the pointer held by memdb which result into the namespace
+	// being marked for deletion without an associate status. That would make deleting those namespaces impossible
+	// if we only watch status.
+	// instead we watch both and we dedup to make sure we delete each entry once.
+	_, namespaces, err := state.NamespaceListDeleted(ws)
+	if err != nil {
+		return err
+	}
+
+	if len(namespaceStatuses) == 0 && len(namespaces) == 0 {
+		ws.Add(state.AbandonCh())
+
+		// wait for a namespace to be deleted or the routine to be cancelled
+		ws.WatchCtx(ctx)
+		return err
+	}
+
+	nsLinks := dedupNamespacesAndStatuses(namespaces, namespaceStatuses)
+	for _, ns := range nsLinks {
+		entMeta := acl.EnterpriseMeta{Partition: ns.Partition, Namespace: ns.Name}
+		removeNamespaceAndData(ctx, entMeta)
+	}
+	return nil
+}
+
+type nsLinkType struct {
+	Name      string
+	Partition string
+}
+
+func dedupNamespacesAndStatuses(namespaces []*pbnamespace.Namespace, statuses []*pbnamespace.NamespaceDeletionStatus) map[string]nsLinkType {
+	links := make(map[string]nsLinkType)
+	for _, ns := range namespaces {
+		links[ns.Name+ns.Partition] = nsLinkType{Name: ns.Name, Partition: ns.Partition}
+	}
+	for _, ns := range statuses {
+		links[ns.Name+ns.Partition] = nsLinkType{Name: ns.Name, Partition: ns.Partition}
+	}
+	return links
 }
 
 func (s *Server) runPartitionDeletions(ctx context.Context) error {
