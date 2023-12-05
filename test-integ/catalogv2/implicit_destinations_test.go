@@ -207,14 +207,6 @@ func (c testBasicL4ImplicitDestinationsCreator) topologyConfigAddNodes(
 			),
 		},
 	}
-	var sources []*pbauth.Source
-	for _, ten := range c.tenancies {
-		sources = append(sources, &pbauth.Source{
-			IdentityName: "static-client",
-			Namespace:    ten.Namespace,
-			Partition:    ten.Partition,
-		})
-	}
 	trafficPerms := sprawltest.MustSetResourceData(t, &pbresource.Resource{
 		Id: &pbresource.ID{
 			Type:    pbauth.TrafficPermissionsType,
@@ -227,7 +219,11 @@ func (c testBasicL4ImplicitDestinationsCreator) topologyConfigAddNodes(
 		},
 		Action: pbauth.Action_ACTION_ALLOW,
 		Permissions: []*pbauth.Permission{{
-			Sources: sources,
+			Sources: []*pbauth.Source{{
+				IdentityName: "static-client",
+				Namespace:    tenancy.Namespace,
+				Partition:    tenancy.Partition,
+			}},
 		}},
 	})
 
