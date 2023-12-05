@@ -5,17 +5,14 @@ import (
 	"time"
 
 	envoy_listener_v3 "github.com/envoyproxy/go-control-plane/envoy/config/listener/v3"
-	envoy_route_v3 "github.com/envoyproxy/go-control-plane/envoy/config/route/v3"
 	envoy_fault_common_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/common/fault/v3"
 	envoy_fault_http_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/fault/v3"
-	envoy_http_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/http_connection_manager/v3"
 	envoy_type_v3 "github.com/envoyproxy/go-control-plane/envoy/type/v3"
 	"github.com/mitchellh/mapstructure"
 	"google.golang.org/protobuf/types/known/durationpb"
 
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/envoyextensions/extensioncommon"
-	"github.com/hashicorp/consul/envoyextensions/xdscommon"
 )
 
 const Name = "builtin/fault-injection"
@@ -111,18 +108,6 @@ func (f *filter) PatchFilters(cfg *extensioncommon.RuntimeConfig, ff []*envoy_li
 		}
 	}
 
-	hcm, i, err := extensioncommon.GetHTTPConnectionManager(ff...)
-	if err != nil {
-		return ff, fmt.Errorf("failed to get http_connection_manager: %w", err)
-	}
-
-	// Mutating hcm does not affect the serialized data in ff so we replace it entirely
-	newHcm, err := extensioncommon.MakeFilter("envoy.filters.network.http_connection_manager", hcm)
-	if err != nil {
-		return ff, fmt.Errorf("failed to create new http_connection_manager filter: %w", err)
-	}
-	ff[i] = newHcm
-
 	fiFilter, err := extensioncommon.MakeEnvoyHTTPFilter(
 		EnvoyName,
 		&envoy_fault_http_v3.HTTPFault{
@@ -143,14 +128,4 @@ func (f *filter) PatchFilters(cfg *extensioncommon.RuntimeConfig, ff []*envoy_li
 		extensioncommon.InsertOptions{
 			Location: extensioncommon.InsertFirst,
 		})
-}
-
-// TODO(john.landa) remove duplicate with rate limit filter
-func getPublicListener(hcm *envoy_http_v3.HttpConnectionManager) *envoy_route_v3.VirtualHost {
-	for _, host := range hcm.GetRouteConfig().GetVirtualHosts() {
-		if host.Name == xdscommon.PublicListenerName {
-			return host
-		}
-	}
-	return nil
 }

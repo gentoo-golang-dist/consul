@@ -406,7 +406,7 @@ func Test_FaultInjection_Abort_With_Header(t *testing.T) {
 	// Verify static-client1 requests are aborted by static-server
 	retry.RunWith(&retry.Timer{Timeout: 60 * time.Second, Wait: time.Millisecond * 500}, t, func(r *retry.R) {
 		req, err := http.NewRequest(http.MethodPost, url1, nil)
-		require.NoError(t, err)
+		require.NoError(r, err)
 
 		req.Header.Add("Content-Type", "text/plain")
 		req.Header.Add("x-fault-injection", "foobar")
