@@ -85,7 +85,7 @@ func TestBasicL4ImplicitDestinations(t *testing.T) {
 		"static-server",
 		"static-client",
 	} {
-		libassert.CatalogV2ServiceHasEndpointCount(t, clientV2, name, nil, 2)
+		libassert.CatalogV2ServiceHasEndpointCount(t, clientV2, name, nil, 1)
 	}
 
 	// Check relationships
@@ -179,16 +179,14 @@ func (c testBasicL4ImplicitDestinationsCreator) topologyConfigAddNodes(
 		},
 	}
 	var impliedDestinations []*topology.Destination
-	for _, ten := range c.tenancies {
-		impliedDestinations = append(impliedDestinations, &topology.Destination{
-			ID:       newID("static-server", ten),
-			PortName: "http",
-		})
-		impliedDestinations = append(impliedDestinations, &topology.Destination{
-			ID:       newID("static-server", ten),
-			PortName: "http2",
-		})
-	}
+	impliedDestinations = append(impliedDestinations, &topology.Destination{
+		ID:       newID("static-server", tenancy),
+		PortName: "http",
+	})
+	impliedDestinations = append(impliedDestinations, &topology.Destination{
+		ID:       newID("static-server", tenancy),
+		PortName: "http2",
+	})
 
 	clientNode := &topology.Node{
 		Kind:      topology.NodeKindDataplane,
