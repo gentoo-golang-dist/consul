@@ -227,7 +227,7 @@ jobs:
   #   with:
   #     directory: .
   #     uploaded-binary-name: 'consul-bin-arm64'
-  #     runner-count: 12
+  #     runner-count: 6
   #     runs-on: "['self-hosted', 'ondemand', 'os=macos-arm', 'arm64']"
   #     go-test-flags: "${{ (github.ref_name != 'main' && !startsWith(github.ref_name, 'release/')) && '-short' || '' }}"
   #     repository-name: ${{ github.repository }}
