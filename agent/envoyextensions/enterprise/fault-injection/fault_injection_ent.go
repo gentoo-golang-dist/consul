@@ -12,7 +12,6 @@ import (
 	envoy_type_v3 "github.com/envoyproxy/go-control-plane/envoy/type/v3"
 	"github.com/mitchellh/mapstructure"
 	"google.golang.org/protobuf/types/known/durationpb"
-	"google.golang.org/protobuf/types/known/wrapperspb"
 
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/envoyextensions/extensioncommon"
@@ -116,10 +115,6 @@ func (f *filter) PatchFilters(cfg *extensioncommon.RuntimeConfig, ff []*envoy_li
 	if err != nil {
 		return ff, fmt.Errorf("failed to get http_connection_manager: %w", err)
 	}
-
-	// Update to add user agent and use remote address
-	hcm.AddUserAgent = wrapperspb.Bool(true)
-	hcm.UseRemoteAddress = wrapperspb.Bool(true)
 
 	// Mutating hcm does not affect the serialized data in ff so we replace it entirely
 	newHcm, err := extensioncommon.MakeFilter("envoy.filters.network.http_connection_manager", hcm)
