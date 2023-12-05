@@ -351,7 +351,7 @@ func TestOIDC_OIDCCallback_Enterprise(t *testing.T) {
 			context.Background(),
 			state, "wrong_code", "my-nonce",
 		)
-		testutil.RequireErrorContains(t, err, "cannot fetch token")
+		testutil.RequireErrorContains(t, err, "Error exchanging oidc code")
 	})
 
 	t.Run("invalid client nonce", func(t *testing.T) {
