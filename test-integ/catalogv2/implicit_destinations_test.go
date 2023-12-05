@@ -37,7 +37,33 @@ import (
 // - default/nsa
 // - part1/nsa
 func TestBasicL4ImplicitDestinations(t *testing.T) {
-	cfg := testBasicL4ImplicitDestinationsCreator{}.NewConfig(t)
+	tenancies := []*pbresource.Tenancy{{
+		Namespace: "default",
+		Partition: "default",
+	}}
+
+	if utils.IsEnterprise() {
+		tenancies = append(tenancies, &pbresource.Tenancy{
+			Namespace: "default",
+			Partition: "default",
+		})
+		tenancies = append(tenancies, &pbresource.Tenancy{
+			Namespace: "default",
+			Partition: "nsa",
+		})
+		tenancies = append(tenancies, &pbresource.Tenancy{
+			Namespace: "part1",
+			Partition: "default",
+		})
+		tenancies = append(tenancies, &pbresource.Tenancy{
+			Namespace: "part1",
+			Partition: "nsa",
+		})
+	}
+
+	cfg := testBasicL4ImplicitDestinationsCreator{
+		tenancies: tenancies,
+	}.NewConfig(t)
 
 	sp := sprawltest.Launch(t, cfg)
 
@@ -81,7 +107,9 @@ func TestBasicL4ImplicitDestinations(t *testing.T) {
 	}
 }
 
-type testBasicL4ImplicitDestinationsCreator struct{}
+type testBasicL4ImplicitDestinationsCreator struct {
+	tenancies []*pbresource.Tenancy
+}
 
 func (c testBasicL4ImplicitDestinationsCreator) NewConfig(t *testing.T) *topology.Config {
 	const clusterName = "dc1"
@@ -100,32 +128,8 @@ func (c testBasicL4ImplicitDestinationsCreator) NewConfig(t *testing.T) *topolog
 		return fmt.Sprintf("%s-box%d", clusterName, lastNode)
 	}
 
-	tenancies := []*pbresource.Tenancy{{
-		Namespace: "default",
-		Partition: "default",
-	}}
-
-	if cluster.Enterprise {
-		tenancies = append(tenancies, &pbresource.Tenancy{
-			Namespace: "default",
-			Partition: "default",
-		})
-		tenancies = append(tenancies, &pbresource.Tenancy{
-			Namespace: "default",
-			Partition: "nsa",
-		})
-		tenancies = append(tenancies, &pbresource.Tenancy{
-			Namespace: "part1",
-			Partition: "default",
-		})
-		tenancies = append(tenancies, &pbresource.Tenancy{
-			Namespace: "part1",
-			Partition: "nsa",
-		})
-	}
-
-	for _, ten := range tenancies {
-		c.topologyConfigAddNodes(t, cluster, nodeName, ten, tenancies)
+	for _, ten := range c.tenancies {
+		c.topologyConfigAddNodes(t, cluster, nodeName, ten)
 	}
 
 	return &topology.Config{
@@ -145,7 +149,6 @@ func (c testBasicL4ImplicitDestinationsCreator) topologyConfigAddNodes(
 	cluster *topology.Cluster,
 	nodeName func() string,
 	tenancy *pbresource.Tenancy,
-	tenancies []*pbresource.Tenancy,
 ) {
 	clusterName := cluster.Name
 
@@ -176,7 +179,7 @@ func (c testBasicL4ImplicitDestinationsCreator) topologyConfigAddNodes(
 		},
 	}
 	var impliedDestinations []*topology.Destination
-	for _, ten := range tenancies {
+	for _, ten := range c.tenancies {
 		impliedDestinations = append(impliedDestinations, &topology.Destination{
 			ID:       newID("static-server", ten),
 			PortName: "http",
@@ -205,7 +208,7 @@ func (c testBasicL4ImplicitDestinationsCreator) topologyConfigAddNodes(
 		},
 	}
 	var sources []*pbauth.Source
-	for _, ten := range tenancies {
+	for _, ten := range c.tenancies {
 		sources = append(sources, &pbauth.Source{
 			IdentityName: "static-client",
 			Namespace:    ten.Namespace,
