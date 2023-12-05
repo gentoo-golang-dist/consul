@@ -218,7 +218,7 @@ func (c testBasicL4ImplicitDestinationsCreator) topologyConfigAddNodes(
 	trafficPerms := sprawltest.MustSetResourceData(t, &pbresource.Resource{
 		Id: &pbresource.ID{
 			Type:    pbauth.TrafficPermissionsType,
-			Name:    "static-server-perms",
+			Name:    fmt.Sprintf("static-server-perms-%s-%s", tenancy.Partition, tenancy.Namespace),
 			Tenancy: tenancy,
 		},
 	}, &pbauth.TrafficPermissions{
