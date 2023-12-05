@@ -85,7 +85,7 @@ func TestBasicL4ImplicitDestinations(t *testing.T) {
 		"static-server",
 		"static-client",
 	} {
-		libassert.CatalogV2ServiceHasEndpointCount(t, clientV2, name, nil, 1)
+		libassert.CatalogV2ServiceHasEndpointCount(t, clientV2, name, nil, 2)
 	}
 
 	// Check relationships
@@ -218,7 +218,7 @@ func (c testBasicL4ImplicitDestinationsCreator) topologyConfigAddNodes(
 	trafficPerms := sprawltest.MustSetResourceData(t, &pbresource.Resource{
 		Id: &pbresource.ID{
 			Type:    pbauth.TrafficPermissionsType,
-			Name:    fmt.Sprintf("static-server-perms-%s-%s", tenancy.Partition, tenancy.Namespace),
+			Name:    "static-server-perms",
 			Tenancy: tenancy,
 		},
 	}, &pbauth.TrafficPermissions{
