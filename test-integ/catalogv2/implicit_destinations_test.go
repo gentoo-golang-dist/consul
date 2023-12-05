@@ -98,7 +98,7 @@ func TestBasicL4ImplicitDestinations(t *testing.T) {
 
 			clusterPrefix := clusterPrefixForDestination(dest)
 
-			asserter.DestinationEndpointStatus(t, wrk, clusterPrefix+".", "HEALTHY", 1)
+			asserter.DestinationEndpointStatus(t, wrk, clusterPrefix+".", "HEALTHY", 2)
 			if dest.LocalPort > 0 {
 				asserter.HTTPServiceEchoes(t, wrk, dest.LocalPort, "")
 			}
