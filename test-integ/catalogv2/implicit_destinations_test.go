@@ -85,7 +85,7 @@ func TestBasicL4ImplicitDestinations(t *testing.T) {
 		"static-server",
 		"static-client",
 	} {
-		libassert.CatalogV2ServiceHasEndpointCount(t, clientV2, name, nil, 1)
+		libassert.CatalogV2ServiceHasEndpointCount(t, clientV2, name, nil, 2)
 	}
 
 	// Check relationships
