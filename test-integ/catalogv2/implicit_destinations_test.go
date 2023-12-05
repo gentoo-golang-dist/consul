@@ -100,11 +100,32 @@ func (c testBasicL4ImplicitDestinationsCreator) NewConfig(t *testing.T) *topolog
 		return fmt.Sprintf("%s-box%d", clusterName, lastNode)
 	}
 
-	c.topologyConfigAddNodes(t, cluster, nodeName, "default", "default")
+	tenancies := []*pbresource.Tenancy{{
+		Namespace: "default",
+		Partition: "default",
+	}}
+
 	if cluster.Enterprise {
-		c.topologyConfigAddNodes(t, cluster, nodeName, "part1", "default")
-		c.topologyConfigAddNodes(t, cluster, nodeName, "part1", "nsa")
-		c.topologyConfigAddNodes(t, cluster, nodeName, "default", "nsa")
+		tenancies = append(tenancies, &pbresource.Tenancy{
+			Namespace: "default",
+			Partition: "default",
+		})
+		tenancies = append(tenancies, &pbresource.Tenancy{
+			Namespace: "default",
+			Partition: "nsa",
+		})
+		tenancies = append(tenancies, &pbresource.Tenancy{
+			Namespace: "part1",
+			Partition: "default",
+		})
+		tenancies = append(tenancies, &pbresource.Tenancy{
+			Namespace: "part1",
+			Partition: "nsa",
+		})
+	}
+
+	for _, ten := range tenancies {
+		c.topologyConfigAddNodes(t, cluster, nodeName, ten, tenancies)
 	}
 
 	return &topology.Config{
@@ -123,34 +144,30 @@ func (c testBasicL4ImplicitDestinationsCreator) topologyConfigAddNodes(
 	t *testing.T,
 	cluster *topology.Cluster,
 	nodeName func() string,
-	partition,
-	namespace string,
+	tenancy *pbresource.Tenancy,
+	tenancies []*pbresource.Tenancy,
 ) {
 	clusterName := cluster.Name
 
-	newID := func(name string) topology.ID {
+	tenancy.PeerName = "local"
+
+	newID := func(name string, tenancy *pbresource.Tenancy) topology.ID {
 		return topology.ID{
-			Partition: partition,
-			Namespace: namespace,
+			Partition: tenancy.Partition,
+			Namespace: tenancy.Namespace,
 			Name:      name,
 		}
-	}
-
-	tenancy := &pbresource.Tenancy{
-		Partition: partition,
-		Namespace: namespace,
-		PeerName:  "local",
 	}
 
 	serverNode := &topology.Node{
 		Kind:      topology.NodeKindDataplane,
 		Version:   topology.NodeVersionV2,
-		Partition: partition,
+		Partition: tenancy.Partition,
 		Name:      nodeName(),
 		Workloads: []*topology.Workload{
 			topoutil.NewFortioWorkloadWithDefaults(
 				clusterName,
-				newID("static-server"),
+				newID("static-server", tenancy),
 				topology.NodeVersionV2,
 				func(wrk *topology.Workload) {
 					wrk.EnableTransparentProxy = true
@@ -158,31 +175,42 @@ func (c testBasicL4ImplicitDestinationsCreator) topologyConfigAddNodes(
 			),
 		},
 	}
+	var impliedDestinations []*topology.Destination
+	for _, ten := range tenancies {
+		impliedDestinations = append(impliedDestinations, &topology.Destination{
+			ID:       newID("static-server", ten),
+			PortName: "http",
+		})
+		impliedDestinations = append(impliedDestinations, &topology.Destination{
+			ID:       newID("static-server", ten),
+			PortName: "http2",
+		})
+	}
+
 	clientNode := &topology.Node{
 		Kind:      topology.NodeKindDataplane,
 		Version:   topology.NodeVersionV2,
-		Partition: partition,
+		Partition: tenancy.Partition,
 		Name:      nodeName(),
 		Workloads: []*topology.Workload{
 			topoutil.NewFortioWorkloadWithDefaults(
 				clusterName,
-				newID("static-client"),
+				newID("static-client", tenancy),
 				topology.NodeVersionV2,
 				func(wrk *topology.Workload) {
 					wrk.EnableTransparentProxy = true
-					wrk.ImpliedDestinations = []*topology.Destination{
-						{
-							ID:       newID("static-server"),
-							PortName: "http",
-						},
-						{
-							ID:       newID("static-server"),
-							PortName: "http2",
-						},
-					}
+					wrk.ImpliedDestinations = impliedDestinations
 				},
 			),
 		},
+	}
+	var sources []*pbauth.Source
+	for _, ten := range tenancies {
+		sources = append(sources, &pbauth.Source{
+			IdentityName: "static-client",
+			Namespace:    ten.Namespace,
+			Partition:    ten.Partition,
+		})
 	}
 	trafficPerms := sprawltest.MustSetResourceData(t, &pbresource.Resource{
 		Id: &pbresource.ID{
@@ -196,10 +224,7 @@ func (c testBasicL4ImplicitDestinationsCreator) topologyConfigAddNodes(
 		},
 		Action: pbauth.Action_ACTION_ALLOW,
 		Permissions: []*pbauth.Permission{{
-			Sources: []*pbauth.Source{{
-				IdentityName: "static-client",
-				Namespace:    namespace,
-			}},
+			Sources: sources,
 		}},
 	})
 
