@@ -5,20 +5,19 @@ package resource_test
 import (
 	"testing"
 
-	svc "github.com/hashicorp/consul/agent/grpc-external/services/resource"
-	svctest "github.com/hashicorp/consul/agent/grpc-external/services/resource/testing"
-	"github.com/hashicorp/consul/internal/resource"
-	"github.com/hashicorp/consul/internal/resource/demo"
-	rtest "github.com/hashicorp/consul/internal/resource/resourcetest"
-	"github.com/hashicorp/consul/internal/tenancy"
-	"github.com/hashicorp/consul/proto-public/pbresource"
-	pbtenancy "github.com/hashicorp/consul/proto-public/pbtenancy/v2beta1"
-	pbdemo "github.com/hashicorp/consul/proto/private/pbdemo/v1"
-	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/anypb"
+
+	svctest "github.com/hashicorp/consul/agent/grpc-external/services/resource/testing"
+	"github.com/hashicorp/consul/internal/resource"
+	"github.com/hashicorp/consul/internal/resource/demo"
+	rtest "github.com/hashicorp/consul/internal/resource/resourcetest"
+	"github.com/hashicorp/consul/proto-public/pbresource"
+	pbtenancy "github.com/hashicorp/consul/proto-public/pbtenancy/v2beta1"
+	pbdemo "github.com/hashicorp/consul/proto/private/pbdemo/v1"
+	"github.com/hashicorp/consul/sdk/testutil"
 )
 
 // Partition specific tests for the Write endpoint
@@ -75,11 +74,11 @@ func TestWrite_Of_Tenant_When_PartitionMarkedForDeletion(t *testing.T) {
 
 	for desc, tc := range testCases {
 		t.Run(desc, func(t *testing.T) {
-			registry := resource.NewRegistry()
-			tenancyBridge := tenancy.NewV2TenancyBridge()
-			config := svc.Config{TenancyBridge: tenancyBridge, Registry: registry, UseV2Tenancy: true}
-			resourceClient := svctest.RunResourceServiceWithConfig(t, config, tenancy.RegisterTypes, demo.RegisterTypes)
-			tenancyBridge.WithClient(resourceClient)
+			resourceClient := svctest.NewResourceServiceBuilder().
+				WithV2Tenancy(true).
+				WithRegisterFns(demo.RegisterTypes).
+				Run(t)
+
 			client := rtest.NewClient(resourceClient)
 			ctx := testutil.TestContext(t)
 
