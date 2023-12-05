@@ -179,14 +179,16 @@ func (c testBasicL4ImplicitDestinationsCreator) topologyConfigAddNodes(
 		},
 	}
 	var impliedDestinations []*topology.Destination
-	impliedDestinations = append(impliedDestinations, &topology.Destination{
-		ID:       newID("static-server", tenancy),
-		PortName: "http",
-	})
-	impliedDestinations = append(impliedDestinations, &topology.Destination{
-		ID:       newID("static-server", tenancy),
-		PortName: "http2",
-	})
+	for _, ten := range c.tenancies {
+		impliedDestinations = append(impliedDestinations, &topology.Destination{
+			ID:       newID("static-server", ten),
+			PortName: "http",
+		})
+		impliedDestinations = append(impliedDestinations, &topology.Destination{
+			ID:       newID("static-server", ten),
+			PortName: "http2",
+		})
+	}
 
 	clientNode := &topology.Node{
 		Kind:      topology.NodeKindDataplane,
