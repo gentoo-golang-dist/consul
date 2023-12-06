@@ -41,6 +41,19 @@ func TestPartitionLifecycle(t *testing.T) {
 	numNamespaces := 5
 	numServices := 5
 
+	// Default namespace and partition are expected to exist
+	// when we boostrap a cluster
+	defaultPartition := client.RequireResourceExists(t, &pbresource.ID{
+		Name: DefaultPartitionName,
+		Type: pbtenancy.PartitionType,
+	})
+
+	client.RequireResourceExists(t, &pbresource.ID{
+		Name:    DefaultNamespaceName,
+		Type:    pbtenancy.NamespaceType,
+		Tenancy: &pbresource.Tenancy{Partition: defaultPartition.Id.Name},
+	})
+
 	for i := 0; i < numPartitions; i++ {
 		partition := createPartition(t, client, fmt.Sprintf("partition-%d", i))
 		partitions = append(partitions, partition)

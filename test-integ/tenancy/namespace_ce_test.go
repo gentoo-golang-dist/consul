@@ -34,10 +34,10 @@ func TestNamespaceLifecycle(t *testing.T) {
 	cluster := sp.Topology().Clusters["cluster1"]
 	client := NewClient(sp.ResourceServiceClientForCluster(cluster.Name))
 
-	// // 3 namespaces
-	// // @ 3 services per namespace
-	// // ==============================
-	// // 9 resources total
+	// 3 namespaces
+	// @ 3 services per namespace
+	// ==============================
+	// 9 resources total
 	tenants := []*pbresource.Resource{}
 	numNamespaces := 3
 	numServices := 3
@@ -51,7 +51,7 @@ func TestNamespaceLifecycle(t *testing.T) {
 	})
 
 	// Namespaces are created in default partition
-	namespaces := createNamespaces(t, client, numNamespaces, DefaultNamespaceName)
+	namespaces := createNamespaces(t, client, numNamespaces, DefaultPartitionName)
 
 	for _, namespace := range namespaces {
 		services := createServices(t, client, numServices, DefaultPartitionName, namespace.Id.Name)
@@ -59,7 +59,7 @@ func TestNamespaceLifecycle(t *testing.T) {
 	}
 
 	// Verify test setup
-	require.Equal(t, len(tenants), 9)
+	require.Equal(t, len(tenants), numNamespaces*numServices)
 
 	// List namespaces
 	listRsp, err := client.List(client.Context(t), &pbresource.ListRequest{
