@@ -45,10 +45,6 @@ func TestBasicL4ImplicitDestinations(t *testing.T) {
 	if utils.IsEnterprise() {
 		tenancies = append(tenancies, &pbresource.Tenancy{
 			Namespace: "default",
-			Partition: "default",
-		})
-		tenancies = append(tenancies, &pbresource.Tenancy{
-			Namespace: "default",
 			Partition: "nsa",
 		})
 		tenancies = append(tenancies, &pbresource.Tenancy{
@@ -81,11 +77,13 @@ func TestBasicL4ImplicitDestinations(t *testing.T) {
 	t.Log(topology.RenderRelationships(ships))
 
 	// Make sure things are truly in v2 not v1.
-	for _, name := range []string{
-		"static-server",
-		"static-client",
-	} {
-		libassert.CatalogV2ServiceHasEndpointCount(t, clientV2, name, nil, 2)
+	for _, tenancy := range tenancies {
+		for _, name := range []string{
+			"static-server",
+			"static-client",
+		} {
+			libassert.CatalogV2ServiceHasEndpointCount(t, clientV2, name, tenancy, 1)
+		}
 	}
 
 	// Check relationships
@@ -98,7 +96,7 @@ func TestBasicL4ImplicitDestinations(t *testing.T) {
 
 			clusterPrefix := clusterPrefixForDestination(dest)
 
-			asserter.DestinationEndpointStatus(t, wrk, clusterPrefix+".", "HEALTHY", 2)
+			asserter.DestinationEndpointStatus(t, wrk, clusterPrefix+".", "HEALTHY", 1)
 			if dest.LocalPort > 0 {
 				asserter.HTTPServiceEchoes(t, wrk, dest.LocalPort, "")
 			}
@@ -128,8 +126,8 @@ func (c testBasicL4ImplicitDestinationsCreator) NewConfig(t *testing.T) *topolog
 		return fmt.Sprintf("%s-box%d", clusterName, lastNode)
 	}
 
-	for _, ten := range c.tenancies {
-		c.topologyConfigAddNodes(t, cluster, nodeName, ten)
+	for i := range c.tenancies {
+		c.topologyConfigAddNodes(t, cluster, nodeName, c.tenancies[i])
 	}
 
 	return &topology.Config{
