@@ -54,7 +54,7 @@ func insertTestPartition(t *testing.T, a *TestAgent, ap string) {
 	}
 }
 
-func verifyNamespacedSession(t *testing.T, r *retry.R, a *TestAgent, want structs.Session) {
+func verifyNamespacedSession(r *retry.R, a *TestAgent, want structs.Session) {
 	args := &structs.SessionSpecificRequest{
 		Datacenter:     "dc1",
 		SessionID:      want.ID,
@@ -73,7 +73,7 @@ func verifyNamespacedSession(t *testing.T, r *retry.R, a *TestAgent, want struct
 	got := *(out.Sessions[0])
 	got.CreateIndex = 0
 	got.ModifyIndex = 0
-	assert.Equal(t, want, got)
+	assert.Equal(r, want, got)
 }
 
 func TestSessionCreate_Namespaced(t *testing.T) {
@@ -168,7 +168,7 @@ func TestSessionCreate_Namespaced(t *testing.T) {
 			Behavior:       structs.SessionKeysRelease,
 			EnterpriseMeta: entMeta,
 		}
-		verifyNamespacedSession(t, r, a, want)
+		verifyNamespacedSession(r, a, want)
 	})
 
 	// Creating a session without passing a namespace places it in the default namespace
@@ -201,7 +201,7 @@ func TestSessionCreate_Namespaced(t *testing.T) {
 			Behavior:       structs.SessionKeysRelease,
 			EnterpriseMeta: *structs.DefaultEnterpriseMetaInDefaultPartition(),
 		}
-		verifyNamespacedSession(t, r, a, want)
+		verifyNamespacedSession(r, a, want)
 	})
 }
 
