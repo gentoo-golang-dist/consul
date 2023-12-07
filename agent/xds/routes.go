@@ -445,6 +445,8 @@ func (s *ResourceGenerator) routesForAPIGateway(cfgSnap *proxycfg.ConfigSnapshot
 	readyListeners := getReadyListeners(cfgSnap)
 	listenerNames := maps.Keys(readyListeners)
 	sort.Strings(listenerNames)
+
+	// Iterate over all listeners that are ready and configure their routes.
 	for _, listenerName := range listenerNames {
 		readyListener, ok := readyListeners[listenerName]
 		if !ok {
@@ -488,6 +490,7 @@ func (s *ResourceGenerator) routesForAPIGateway(cfgSnap *proxycfg.ConfigSnapshot
 
 			domains := generateUpstreamAPIsDomains(readyListener.listenerKey, upstream, consolidatedRoute.Hostnames)
 
+			consolidatedRoute := consolidatedRoute // Reassignment to avoid closure issues with the loop variable.
 			filterBuilder := perRouteFilterBuilder{providerMap: cfgSnap.JWTProviders, listener: &readyListener.listenerCfg, route: &consolidatedRoute}
 			virtualHost, err := s.makeUpstreamRouteForDiscoveryChain(cfgSnap, uid, chain, domains, false, filterBuilder)
 			if err != nil {
@@ -631,6 +634,7 @@ func (s *ResourceGenerator) makeUpstreamRouteForDiscoveryChain(
 	if startNode == nil {
 		return nil, fmt.Errorf("missing first node in compiled discovery chain for: %s", chain.ServiceName)
 	}
+	fmt.Printf("startNode %+v\n", startNode)
 
 	upstreamsSnapshot, err := cfgSnap.ToConfigSnapshotUpstreams()
 	if err != nil && !forMeshGateway {
@@ -656,6 +660,8 @@ func (s *ResourceGenerator) makeUpstreamRouteForDiscoveryChain(
 			if nextNode.LoadBalancer != nil {
 				lb = nextNode.LoadBalancer
 			}
+
+			fmt.Printf("nextNode %+v\n", nextNode)
 
 			switch nextNode.Type {
 			case structs.DiscoveryGraphNodeTypeSplitter:
