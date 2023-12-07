@@ -1,6 +1,8 @@
 // Copyright (c) HashiCorp, Inc.
 // SPDX-License-Identifier: BUSL-1.1
 
+//go:build !consulent
+
 package types
 
 import (
@@ -18,6 +20,4 @@ func Register(r resource.Registry) {
 	RegisterNamespaceExportedServices(r)
 	RegisterPartitionExportedServices(r)
 	RegisterComputedExportedServices(r)
-
-	RegisterSamenessGroup(r)
 }
