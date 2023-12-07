@@ -693,6 +693,8 @@ func TestGatewayChainSynthesizer_Synthesize(t *testing.T) {
 				},
 			}},
 		},
+
+		/* TODO (t-eckert) When we have namespaces in CE, uncomment this to test it.
 		"HTTPRoute-based listener with namespace": {
 			synthesizer: NewGatewayChainSynthesizer("dc1", "domain", "suffix", &structs.APIGatewayConfigEntry{
 				Kind: structs.APIGateway,
@@ -787,9 +789,9 @@ func TestGatewayChainSynthesizer_Synthesize(t *testing.T) {
 				Namespace:   "prod",
 				Datacenter:  "dc1",
 				Protocol:    "http",
-				StartNode:   "router:gateway-suffix-9b9265b.default.default",
+				StartNode:   "router:gateway-suffix-9b9265b.prod.default",
 				Nodes: map[string]*structs.DiscoveryGraphNode{
-					"router:gateway-suffix-9b9265b.default.default": {
+					"router:gateway-suffix-9b9265b.prod.default": {
 						Type: "router",
 						Name: "gateway-suffix-9b9265b.default.default",
 						Routes: []*structs.DiscoveryRoute{{
@@ -844,7 +846,7 @@ func TestGatewayChainSynthesizer_Synthesize(t *testing.T) {
 							NextNode: "resolver:foo.prod.default.dc1",
 						}},
 					},
-					"resolver:foo.default.default.dc1": {
+					"resolver:foo.prod.default.dc1": {
 						Type: "resolver",
 						Name: "foo.prod.default.dc1",
 						Resolver: &structs.DiscoveryResolver{
@@ -856,28 +858,29 @@ func TestGatewayChainSynthesizer_Synthesize(t *testing.T) {
 				},
 				Targets: map[string]*structs.DiscoveryTarget{
 					"gateway-suffix-9b9265b.default.default.dc1": {
-						ID:             "gateway-suffix-9b9265b.default.default.dc1",
+						ID:             "gateway-suffix-9b9265b.prod.default.dc1",
 						Service:        "gateway-suffix-9b9265b",
 						Datacenter:     "dc1",
 						Partition:      "default",
 						Namespace:      "default",
 						ConnectTimeout: 5000000000,
-						SNI:            "gateway-suffix-9b9265b.default.dc1.internal.domain",
-						Name:           "gateway-suffix-9b9265b.default.dc1.internal.domain",
+						SNI:            "gateway-suffix-9b9265b.prod.dc1.internal.domain",
+						Name:           "gateway-suffix-9b9265b.prod.dc1.internal.domain",
 					},
 					"foo.default.default.dc1": {
-						ID:             "foo.default.default.dc1",
+						ID:             "foo.prod.default.dc1",
 						Service:        "foo",
 						Datacenter:     "dc1",
 						Partition:      "default",
 						Namespace:      "default",
 						ConnectTimeout: 5000000000,
-						SNI:            "foo.default.dc1.internal.domain",
-						Name:           "foo.default.dc1.internal.domain",
+						SNI:            "foo.prod.dc1.internal.domain",
+						Name:           "foo.prod.dc1.internal.domain",
 					},
 				},
 			}},
 		},
+		*/
 		"HTTPRoute with virtual resolver": {
 			synthesizer: NewGatewayChainSynthesizer("dc1", "domain", "suffix", &structs.APIGatewayConfigEntry{
 				Kind: structs.APIGateway,
