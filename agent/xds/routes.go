@@ -634,7 +634,6 @@ func (s *ResourceGenerator) makeUpstreamRouteForDiscoveryChain(
 	if startNode == nil {
 		return nil, fmt.Errorf("missing first node in compiled discovery chain for: %s", chain.ServiceName)
 	}
-	fmt.Printf("startNode %+v\n", startNode)
 
 	upstreamsSnapshot, err := cfgSnap.ToConfigSnapshotUpstreams()
 	if err != nil && !forMeshGateway {
@@ -660,8 +659,6 @@ func (s *ResourceGenerator) makeUpstreamRouteForDiscoveryChain(
 			if nextNode.LoadBalancer != nil {
 				lb = nextNode.LoadBalancer
 			}
-
-			fmt.Printf("nextNode %+v\n", nextNode)
 
 			switch nextNode.Type {
 			case structs.DiscoveryGraphNodeTypeSplitter:
