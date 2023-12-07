@@ -3,12 +3,14 @@
 package api
 
 import (
-	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"testing"
 	"time"
+
+	"github.com/hashicorp/consul/sdk/testutil"
+	"github.com/hashicorp/consul/sdk/testutil/retry"
 )
 
-func createTestEntLock(t *testing.T, c *Client, key string, ns string) (*Lock, *Session) {
+func createTestEntLock(t testutil.TestingTB, c *Client, key string, ns string) (*Lock, *Session) {
 	t.Helper()
 	session := c.Session()
 
@@ -86,7 +88,7 @@ func TestAPI_LockForceInvalidate_Namespaced(t *testing.T) {
 	}
 
 	retry.Run(t, func(r *retry.R) {
-		lock, session := createTestEntLock(t, c, "test/lock", "foo")
+		lock, session := createTestEntLock(r, c, "test/lock", "foo")
 		defer session.Destroy(lock.opts.Session, &WriteOptions{Namespace: "foo"})
 
 		// Should work
