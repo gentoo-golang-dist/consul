@@ -3,6 +3,7 @@
 package tenancy
 
 import (
+	"context"
 	"fmt"
 	"testing"
 
@@ -30,11 +31,11 @@ func TestPartitionLifecycle(t *testing.T) {
 	cluster := sp.Topology().Clusters["cluster1"]
 	client := NewClient(sp.ResourceServiceClientForCluster(cluster.Name))
 
-	// // 5 partitions
-	// // @ 5 namespaces per partition
-	// // @ 5 services per namespace
-	// // ==============================
-	// // 155 resources total
+	// 5 partitions
+	// @ 5 namespaces per partition
+	// @ 5 services per namespace
+	// ==============================
+	// 155 resources total
 	partitions := []*pbresource.Resource{}
 	tenants := []*pbresource.Resource{}
 	numPartitions := 5
@@ -67,8 +68,12 @@ func TestPartitionLifecycle(t *testing.T) {
 		}
 	}
 
-	// verify test setup
-	require.Equal(t, len(tenants), 150)
+	// Verify test setup
+	totalNamespaces := numPartitions * numNamespaces
+	totalServices := totalNamespaces * numServices
+	totalTenants := totalNamespaces + totalServices
+
+	require.Equal(t, len(tenants), totalTenants)
 
 	// List partitions
 	listRsp, err := client.List(client.Context(t), &pbresource.ListRequest{
@@ -90,4 +95,19 @@ func TestPartitionLifecycle(t *testing.T) {
 	for _, tenant := range tenants {
 		client.RequireResourceNotFound(t, tenant.Id)
 	}
+}
+
+func createPartition(t *testing.T, resourceServiceClient *Client, apName string) *pbresource.Resource {
+	partition := &pbresource.Resource{
+		Id: &pbresource.ID{
+			Name:    apName,
+			Type:    pbtenancy.PartitionType,
+			Tenancy: &pbresource.Tenancy{},
+		},
+	}
+	rsp, err := resourceServiceClient.Write(context.Background(), &pbresource.WriteRequest{Resource: partition})
+	require.NoError(t, err)
+	partition = resourceServiceClient.WaitForResourceExists(t, rsp.Resource.Id)
+
+	return partition
 }
