@@ -6,10 +6,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 )
 
-func createTestEntLock(t retry.TestingTB, c *Client, key string, ns string) (*Lock, *Session) {
+func createTestEntLock(t testutil.TestingTB, c *Client, key string, ns string) (*Lock, *Session) {
 	t.Helper()
 	session := c.Session()
 

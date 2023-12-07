@@ -20,6 +20,7 @@ import (
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/private/pbnamespace"
 	"github.com/hashicorp/consul/proto/private/pbpartition"
+	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
@@ -54,7 +55,7 @@ func insertTestPartition(t *testing.T, a *TestAgent, ap string) {
 	}
 }
 
-func verifyNamespacedSession(r *retry.R, a *TestAgent, want structs.Session) {
+func verifyNamespacedSession(r testutil.TestingTB, a *TestAgent, want structs.Session) {
 	args := &structs.SessionSpecificRequest{
 		Datacenter:     "dc1",
 		SessionID:      want.ID,
