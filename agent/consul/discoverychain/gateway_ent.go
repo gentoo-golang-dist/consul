@@ -11,7 +11,7 @@ import (
 
 // entTargetNamespacePartition returns the formatted namespace and partition
 // for targeting a specific upstream in the Enterprise version of Consul.
-// This allows the gateway to disabiguate between upstreams with the same
+// This allows the gateway to disambiguate between upstreams with the same
 // name in different namespaces and partitions.
 func entTargetNamespacePartition(ns, pt string) string {
 	return fmt.Sprintf("%s.%s.", ns, pt)
