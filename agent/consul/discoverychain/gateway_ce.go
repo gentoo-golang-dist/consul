@@ -5,16 +5,16 @@
 
 package discoverychain
 
-// entTargetNamespacePartition returns the formatted namespace and partition
+// entTargetNamespace returns the formatted namespace
 // for targeting a specific upstream in the Enterprise version of Consul.
 // Its behavior is non-enterprise environments is to return an empty string.
-func entTargetNamespacePartition(ns, pt string) string {
-	// This should ease the transition of namespaces into CE.
-	/* TODO (t-eckert) We will want to use something like this when namespaces come to CE.
-	if ns != "" {
-		return fmt.Sprintf("%s.", ns)
-	}
-	*/
+func entTargetNamespace(ns string) string {
+	return ""
+}
 
+// entTargetPartition returns the formatted partition
+// for targeting a specific upstream in the Enterprise version of Consul.
+// Its behavior is non-enterprise environments is to return an empty string.
+func entTargetPartition(pt string) string {
 	return ""
 }

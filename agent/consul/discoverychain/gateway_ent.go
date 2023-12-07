@@ -9,10 +9,18 @@ import (
 	"fmt"
 )
 
-// entTargetNamespacePartition returns the formatted namespace and partition
+// entTargetNamespace returns the formatted namespace
 // for targeting a specific upstream in the Enterprise version of Consul.
 // This allows the gateway to disambiguate between upstreams with the same
-// name in different namespaces and partitions.
-func entTargetNamespacePartition(ns, pt string) string {
-	return fmt.Sprintf("%s.%s.", ns, pt)
+// name in different namespaces.
+func entTargetNamespace(ns string) string {
+	return fmt.Sprintf("%s.", ns)
+}
+
+// entTargetPartition returns the formatted partition
+// for targeting a specific upstream in the Enterprise version of Consul.
+// This allows the gateway to disambiguate between upstreams with the same
+// name in different partitions.
+func entTargetPartition(pt string) string {
+	return fmt.Sprintf("%s.", pt)
 }
