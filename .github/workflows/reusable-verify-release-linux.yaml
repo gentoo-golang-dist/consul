@@ -1,0 +1,50 @@
+# Copyright (c) HashiCorp, Inc.
+# SPDX-License-Identifier: MPL-2.0
+
+name: Verify Release - Linux
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: The x.y.z version (also need to specify applicable suffixes like +ent and -dev)'
+        required: true
+        type: string
+      runs-on:
+        description: An expression indicating which kind of runners to use.
+        required: true
+        type: string
+      include-fips:
+        description: Indicates whether we should check for FIPS binaries and docker images. Versions below 1.16.0 should be false.
+        required: false
+        type: boolean
+        default: true
+
+jobs:
+  verify-linux-packages:
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [
+          { name: "consul", version-suffix: "", fips: false },
+          { name: "consul-enterprise", version-suffix: "+ent", fips: false },
+          { name: "consul-enterprise-fips", version-suffix: "+ent.fips1402", fips: true },
+        ]
+        image: [
+          { name: "ubuntu", arch: "amd64", package-manager: "apt", dockerfile: "./build-support/docker/Verify-Release-Ubuntu.dockerfile" },
+          { name: "debian", arch: "amd64", package-manager: "apt", dockerfile: "./build-support/docker/Verify-Release-Debian.dockerfile" },
+          { name: "fedora", arch: "amd64", package-manager: "rpm", dockerfile: "./build-support/docker/Verify-Release-Fedora.dockerfile" },
+          { name: "centos", arch: "amd64", package-manager: "rpm", dockerfile: "./build-support/docker/Verify-Release-CentOS.dockerfile" },
+          { name: "amazon", arch: "amd64", package-manager: "rpm", dockerfile: "./build-support/docker/Verify-Release-Amazon.dockerfile" },
+        ]
+    steps:
+      - uses: actions/checkout@c85c95e3d7251135ab7dc9ce3241c5835cc595a9 # v3.5.3
+      - name: docker build ${{ matrix.image.arch }} ${{ matrix.image.name }}
+        if: ${{ !matrix.package.fips || (inputs.include-fips && matrix.package.fips) }}
+        run: |
+          docker build \
+          --build-arg PACKAGE=${{ matrix.package.name }} \
+          --build-arg VERSION=${{ inputs.version }}${{ matrix.package.version-suffix }} \
+          --build-arg TARGETARCH=${{ matrix.image.arch }} \
+          -f ${{ matrix.image.dockerfile }} .
