@@ -227,7 +227,6 @@ func (g *Generator) generateAgentHCL(node *topology.Node, enableV2, enableV2Tena
 			}
 			b.format("]")
 		}
-
 	} else {
 		if cluster.Enterprise && node.Images.GreaterThanVersion(topology.MinVersionAgentTokenPartition) {
 			b.add("partition", node.Partition)
