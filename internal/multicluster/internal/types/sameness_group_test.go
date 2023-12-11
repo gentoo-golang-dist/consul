@@ -16,7 +16,7 @@ import (
 func TestSamenessGroupACLs(t *testing.T) {
 	// Wire up a registry to generically invoke hooks
 	registry := resource.NewRegistry()
-	Register(registry)
+	RegisterEnterprise(registry)
 
 	type testcase struct {
 		rules   string
