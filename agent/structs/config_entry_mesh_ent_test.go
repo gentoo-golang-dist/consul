@@ -32,6 +32,7 @@ func TestMeshConfigEntry_Normalize_Enterprise(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			err := tc.entry.Normalize()
+			tc.expected.SetHash(tc.entry.GetHash())
 			require.NoError(t, err)
 			require.Equal(t, tc.expected, tc.entry)
 		})
