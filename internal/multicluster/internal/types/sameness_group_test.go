@@ -100,7 +100,7 @@ func TestSamenessGroupValidations(t *testing.T) {
 	}
 
 	cases := map[string]testcase{
-		"sameness group with peer": {
+		"sameness group with peer along with local partition": {
 			Resource: resourcetest.Resource(pbmulticluster.SamenessGroupType, "sameness-group").
 				WithTenancy(resource.DefaultPartitionedTenancy()).
 				WithData(t, &pbmulticluster.SamenessGroup{
@@ -246,7 +246,7 @@ func TestSamenessGroupValidations(t *testing.T) {
 					Members: []*pbmulticluster.SamenessGroupMember{},
 				}).
 				Build(),
-			expectError: []string{`sameness groups must have at least one member`},
+			expectError: []string{`sameness group must have at least one member`},
 		},
 		"sameness group does not include local partition ": {
 			Resource: resourcetest.Resource(pbmulticluster.SamenessGroupType, "sameness-group").
@@ -261,7 +261,7 @@ func TestSamenessGroupValidations(t *testing.T) {
 					},
 				}).
 				Build(),
-			expectError: []string{`the local partition must be a member of sameness groups`},
+			expectError: []string{`the local partition must be a member of the sameness group`},
 		},
 		"sameness group with empty partition": {
 			Resource: resourcetest.Resource(pbmulticluster.SamenessGroupType, "sameness-group").
