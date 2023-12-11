@@ -281,7 +281,7 @@ func TestSamenessGroupValidations(t *testing.T) {
 					},
 				}).
 				Build(),
-			expectError: []string{`invalid element at index 1 of list "partition": can not be empty`},
+			expectError: []string{`invalid element at index 1 of list "partition": cannot be empty`},
 		},
 		"sameness group with empty peer": {
 			Resource: resourcetest.Resource(pbmulticluster.SamenessGroupType, "sameness-group").
@@ -301,7 +301,7 @@ func TestSamenessGroupValidations(t *testing.T) {
 					},
 				}).
 				Build(),
-			expectError: []string{`invalid element at index 1 of list "peer": can not be empty`},
+			expectError: []string{`invalid element at index 1 of list "peer": cannot be empty`},
 		},
 		"sameness group with duplicate peer": {
 			Resource: resourcetest.Resource(pbmulticluster.SamenessGroupType, "sameness-group").
@@ -326,7 +326,7 @@ func TestSamenessGroupValidations(t *testing.T) {
 					},
 				}).
 				Build(),
-			expectError: []string{`invalid element at index 2 of list "members": sameness group members must be unique`},
+			expectError: []string{`invalid element at index 2 of list "peer": sameness group peers must be unique`},
 		},
 		"sameness group with duplicate partition": {
 			Resource: resourcetest.Resource(pbmulticluster.SamenessGroupType, "sameness-group").
@@ -346,7 +346,7 @@ func TestSamenessGroupValidations(t *testing.T) {
 					},
 				}).
 				Build(),
-			expectError: []string{`invalid element at index 1 of list "members": sameness group members must be unique`},
+			expectError: []string{`invalid element at index 1 of list "partition": sameness group partitions must be unique`},
 		},
 	}
 
