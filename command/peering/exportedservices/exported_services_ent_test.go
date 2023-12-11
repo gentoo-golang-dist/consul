@@ -5,7 +5,6 @@ package exportedservices
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"testing"
 
 	"github.com/mitchellh/cli"
@@ -135,8 +134,6 @@ func TestExportedServicesCommand_Enterprise(t *testing.T) {
 		code := cmd.Run(args)
 		require.Equal(t, 0, code)
 		output := ui.OutputWriter.Bytes()
-		output1 := ui.OutputWriter.String()
-		fmt.Println(output1)
 
 		var services []structs.ServiceID
 		require.NoError(t, json.Unmarshal(output, &services))
