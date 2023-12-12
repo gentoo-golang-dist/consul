@@ -198,7 +198,7 @@ func (c testBasicL4ImplicitDestinationsCreator) topologyConfigAddNodes(
 				topology.NodeVersionV2,
 				func(wrk *topology.Workload) {
 					wrk.EnableTransparentProxy = true
-					wrk.WorkloadIdentity = "single-client"
+					wrk.WorkloadIdentity = "single-client-identity"
 					wrk.ImpliedDestinations = impliedDestinations
 				},
 			),
@@ -207,7 +207,7 @@ func (c testBasicL4ImplicitDestinationsCreator) topologyConfigAddNodes(
 	var sources []*pbauth.Source
 	for _, ten := range c.tenancies {
 		sources = append(sources, &pbauth.Source{
-			IdentityName: "static-client",
+			IdentityName: "static-client-identity",
 			Namespace:    ten.Namespace,
 			Partition:    ten.Partition,
 		})
