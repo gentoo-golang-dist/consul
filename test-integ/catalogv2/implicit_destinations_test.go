@@ -199,7 +199,7 @@ func (c testBasicL4ImplicitDestinationsCreator) topologyConfigAddNodes(
 				topology.NodeVersionV2,
 				func(wrk *topology.Workload) {
 					wrk.EnableTransparentProxy = true
-					wrk.WorkloadIdentity = "single-client-identity"
+					wrk.WorkloadIdentity = "static-client-identity"
 					wrk.ImpliedDestinations = impliedDestinations
 				},
 			),
