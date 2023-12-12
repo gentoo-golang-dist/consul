@@ -170,6 +170,7 @@ func (c testBasicL4ImplicitDestinationsCreator) topologyConfigAddNodes(
 				topology.NodeVersionV2,
 				func(wrk *topology.Workload) {
 					wrk.EnableTransparentProxy = true
+					wrk.WorkloadIdentity = "static-server-identity"
 				},
 			),
 		},
@@ -220,7 +221,7 @@ func (c testBasicL4ImplicitDestinationsCreator) topologyConfigAddNodes(
 		},
 	}, &pbauth.TrafficPermissions{
 		Destination: &pbauth.Destination{
-			IdentityName: "static-server",
+			IdentityName: "static-server-identity",
 		},
 		Action: pbauth.Action_ACTION_ALLOW,
 		Permissions: []*pbauth.Permission{{
