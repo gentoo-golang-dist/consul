@@ -226,7 +226,7 @@ func (c testBasicL4ImplicitDestinationsCreator) topologyConfigAddNodes(
 		Action: pbauth.Action_ACTION_ALLOW,
 		Permissions: []*pbauth.Permission{{
 			Sources: []*pbauth.Source{{
-				IdentityName: "static-client",
+				IdentityName: "static-client-identity",
 				Namespace:    tenancy.Namespace,
 				Partition:    tenancy.Partition,
 			}},
