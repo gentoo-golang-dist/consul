@@ -14,6 +14,12 @@ import (
 )
 
 func (b *V2TenancyBridge) PartitionExists(partition string) (bool, error) {
+	// The default partition always conceptually exists even if the resource
+	// for it hasn't yet been created.
+	if partition == resource.DefaultPartitionName {
+		return true, nil
+	}
+
 	_, err := b.client.Read(context.Background(), &pbresource.ReadRequest{
 		Id: &pbresource.ID{
 			Name:    partition,

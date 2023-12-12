@@ -9,13 +9,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	pbcatalog "github.com/hashicorp/consul/proto-public/pbcatalog/v2beta1"
 	"github.com/hashicorp/consul/proto-public/pbresource"
 	pbtenancy "github.com/hashicorp/consul/proto-public/pbtenancy/v2beta1"
-	"github.com/hashicorp/consul/test-integ/topoutil"
-	"github.com/hashicorp/consul/test/integration/consul-container/libs/utils"
 	"github.com/hashicorp/consul/testing/deployer/sprawl/sprawltest"
-	"github.com/hashicorp/consul/testing/deployer/topology"
 )
 
 // TestPartitionLifecycle sets up the following:
@@ -35,62 +31,49 @@ func TestPartitionLifecycle(t *testing.T) {
 	cluster := sp.Topology().Clusters["cluster1"]
 	client := NewClient(sp.ResourceServiceClientForCluster(cluster.Name))
 
-	// // 5 partitions
-	// // @ 5 namespaces per partition
-	// // @ 5 services per namespace
-	// // ==============================
-	// // ~125 resources total
+	// 5 partitions
+	// @ 5 namespaces per partition
+	// @ 5 services per namespace
+	// ==============================
+	// 155 resources total
 	partitions := []*pbresource.Resource{}
 	tenants := []*pbresource.Resource{}
 	numPartitions := 5
 	numNamespaces := 5
 	numServices := 5
 
+	// Default namespace and partition are expected to exist
+	// when we boostrap a cluster
+	defaultPartition := client.RequireResourceExists(t, &pbresource.ID{
+		Name: DefaultPartitionName,
+		Type: pbtenancy.PartitionType,
+	})
+
+	client.RequireResourceExists(t, &pbresource.ID{
+		Name:    DefaultNamespaceName,
+		Type:    pbtenancy.NamespaceType,
+		Tenancy: &pbresource.Tenancy{Partition: defaultPartition.Id.Name},
+	})
+
 	for i := 0; i < numPartitions; i++ {
-		partition := &pbresource.Resource{
-			Id: &pbresource.ID{
-				Name:    fmt.Sprintf("partition-%d", i),
-				Type:    pbtenancy.PartitionType,
-				Tenancy: &pbresource.Tenancy{},
-			},
-		}
-		rsp, err := client.Write(context.Background(), &pbresource.WriteRequest{Resource: partition})
-		require.NoError(t, err)
-		partition = client.WaitForResourceExists(t, rsp.Resource.Id)
+		partition := createPartition(t, client, fmt.Sprintf("partition-%d", i))
 		partitions = append(partitions, partition)
 
-		for j := 0; j < numNamespaces; j++ {
-			namespace := &pbresource.Resource{
-				Id: &pbresource.ID{
-					Name:    fmt.Sprintf("namespace-%d", j),
-					Type:    pbtenancy.NamespaceType,
-					Tenancy: &pbresource.Tenancy{Partition: partition.Id.Name},
-				},
-			}
-			rsp, err := client.Write(context.Background(), &pbresource.WriteRequest{Resource: namespace})
-			require.NoError(t, err)
-			namespace = client.WaitForResourceExists(t, rsp.Resource.Id)
-			tenants = append(tenants, namespace)
+		namespaces := createNamespaces(t, client, numNamespaces, partition.Id.Name)
+		tenants = append(tenants, namespaces...)
 
-			for k := 0; k < numServices; k++ {
-				service := &pbresource.Resource{
-					Id: &pbresource.ID{
-						Name:    fmt.Sprintf("service-%d", k),
-						Type:    pbcatalog.ServiceType,
-						Tenancy: &pbresource.Tenancy{Partition: partition.Id.Name, Namespace: namespace.Id.Name},
-					},
-				}
-				service = sprawltest.MustSetResourceData(t, service, &pbcatalog.Service{
-					Workloads: &pbcatalog.WorkloadSelector{},
-					Ports:     []*pbcatalog.ServicePort{},
-				})
-				rsp, err := client.Write(context.Background(), &pbresource.WriteRequest{Resource: service})
-				require.NoError(t, err)
-				service = client.WaitForResourceExists(t, rsp.Resource.Id)
-				tenants = append(tenants, service)
-			}
+		for _, namespace := range namespaces {
+			services := createServices(t, client, numServices, partition.Id.Name, namespace.Id.Name)
+			tenants = append(tenants, services...)
 		}
 	}
+
+	// Verify test setup
+	totalNamespaces := numPartitions * numNamespaces
+	totalServices := totalNamespaces * numServices
+	totalTenants := totalNamespaces + totalServices
+
+	require.Equal(t, len(tenants), totalTenants)
 
 	// List partitions
 	listRsp, err := client.List(client.Context(t), &pbresource.ListRequest{
@@ -114,21 +97,17 @@ func TestPartitionLifecycle(t *testing.T) {
 	}
 }
 
-func newConfig(t *testing.T) *topology.Config {
-	const clusterName = "cluster1"
-	servers := topoutil.NewTopologyServerSet(clusterName+"-server", 3, []string{clusterName}, nil)
-
-	cluster := &topology.Cluster{
-		Enterprise:      true,
-		Name:            clusterName,
-		Nodes:           servers,
-		EnableV2:        true,
-		EnableV2Tenancy: true,
+func createPartition(t *testing.T, resourceServiceClient *Client, apName string) *pbresource.Resource {
+	partition := &pbresource.Resource{
+		Id: &pbresource.ID{
+			Name:    apName,
+			Type:    pbtenancy.PartitionType,
+			Tenancy: &pbresource.Tenancy{},
+		},
 	}
+	rsp, err := resourceServiceClient.Write(context.Background(), &pbresource.WriteRequest{Resource: partition})
+	require.NoError(t, err)
+	partition = resourceServiceClient.WaitForResourceExists(t, rsp.Resource.Id)
 
-	return &topology.Config{
-		Images:   utils.TargetImages(),
-		Networks: []*topology.Network{{Name: clusterName}},
-		Clusters: []*topology.Cluster{cluster},
-	}
+	return partition
 }
