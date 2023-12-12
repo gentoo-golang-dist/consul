@@ -150,8 +150,6 @@ func (c testBasicL4ImplicitDestinationsCreator) topologyConfigAddNodes(
 ) {
 	clusterName := cluster.Name
 
-	tenancy.PeerName = "local"
-
 	newID := func(name string, tenancy *pbresource.Tenancy) topology.ID {
 		return topology.ID{
 			Partition: tenancy.Partition,
