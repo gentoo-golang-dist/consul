@@ -7,6 +7,7 @@ package types
 
 import (
 	"fmt"
+
 	"github.com/hashicorp/consul/internal/resource"
 	pbmulticluster "github.com/hashicorp/consul/proto-public/pbmulticluster/v2beta1"
 	"github.com/hashicorp/go-multierror"

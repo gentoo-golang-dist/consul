@@ -7,12 +7,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hashicorp/go-memdb"
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/private/pbnamespace"
 	"github.com/hashicorp/consul/proto/private/pbpartition"
-	memdb "github.com/hashicorp/go-memdb"
-	"github.com/stretchr/testify/require"
 )
 
 // TestStore_Enterprise_IntentionsListLegacy creates ConfigEntry based Intentions but with empty
@@ -403,11 +404,11 @@ func TestStore_Enterprise_IntentionsList(t *testing.T) {
 
 		t.Run("default namespace via nil", func(t *testing.T) {
 			expected := structs.Intentions{
-				//cmpIntention(testIntention(
+				// cmpIntention(testIntention(
 				//	svc{part: "default", ns: "alpha", name: "foo"}, svc{part: "default", ns: "beta", name: "bar"})),
 				cmpIntention(testIntention(
 					svc{part: "default", ns: "default", name: "foo"}, svc{part: "default", ns: "default", name: "bar"})),
-				//cmpIntention(testIntention(
+				// cmpIntention(testIntention(
 				//	svc{part: "default", ns: "alpha", name: "foo"}, svc{part: "default", ns: "beta", name: "*"})),
 				cmpIntention(testIntention(
 					svc{part: "default", ns: "default", name: "foo"}, svc{part: "default", ns: "default", name: "*"})),
@@ -432,11 +433,11 @@ func TestStore_Enterprise_IntentionsList(t *testing.T) {
 
 		t.Run("default namespace explicit", func(t *testing.T) {
 			expected := structs.Intentions{
-				//cmpIntention(testIntention(
+				// cmpIntention(testIntention(
 				//	svc{part: "default", ns: "alpha", name: "foo"}, svc{part: "default", ns: "beta", name: "bar"})),
 				cmpIntention(testIntention(
 					svc{part: "default", ns: "default", name: "foo"}, svc{part: "default", ns: "default", name: "bar"})),
-				//cmpIntention(testIntention(
+				// cmpIntention(testIntention(
 				//	svc{part: "default", ns: "alpha", name: "foo"}, svc{part: "default", ns: "beta", name: "*"})),
 				cmpIntention(testIntention(
 					svc{part: "default", ns: "default", name: "foo"}, svc{part: "default", ns: "default", name: "*"})),
@@ -464,11 +465,11 @@ func TestStore_Enterprise_IntentionsList(t *testing.T) {
 			expected := structs.Intentions{
 				cmpIntention(testIntention(
 					svc{part: "default", ns: "alpha", name: "foo"}, svc{part: "default", ns: "beta", name: "bar"})),
-				//cmpIntention(testIntention(
+				// cmpIntention(testIntention(
 				//	svc{part: "default", ns: "default", name: "foo"}, svc{part: "default", ns: "default", name: "bar"})),
 				cmpIntention(testIntention(
 					svc{part: "default", ns: "alpha", name: "foo"}, svc{part: "default", ns: "beta", name: "*"})),
-				//cmpIntention(testIntention(
+				// cmpIntention(testIntention(
 				//	svc{part: "default", ns: "default", name: "foo"}, svc{part: "default", ns: "default", name: "*"})),
 				cmpIntention(testIntention(
 					svc{part: "default", ns: "*", name: "*"}, svc{part: "default", ns: "alpha", name: "*"})),
@@ -492,13 +493,13 @@ func TestStore_Enterprise_IntentionsList(t *testing.T) {
 
 		t.Run("completely different namespace", func(t *testing.T) {
 			expected := structs.Intentions{
-				//cmpIntention(testIntention(
+				// cmpIntention(testIntention(
 				//	svc{part: "default", ns: "alpha", name: "foo"}, svc{part: "default", ns: "beta", name: "bar"})),
-				//cmpIntention(testIntention(
+				// cmpIntention(testIntention(
 				//	svc{part: "default", ns: "default", name: "foo"}, svc{part: "default", ns: "default", name: "bar"})),
-				//cmpIntention(testIntention(
+				// cmpIntention(testIntention(
 				//	svc{part: "default", ns: "alpha", name: "foo"}, svc{part: "default", ns: "beta", name: "*"})),
-				//cmpIntention(testIntention(
+				// cmpIntention(testIntention(
 				//	svc{part: "default", ns: "default", name: "foo"}, svc{part: "default", ns: "default", name: "*"})),
 				cmpIntention(testIntention(
 					svc{part: "default", ns: "*", name: "*"}, svc{part: "default", ns: "alpha", name: "*"})),
@@ -1399,12 +1400,12 @@ func TestStore_IntentionTopology_Enterprise(t *testing.T) {
 		services structs.ServiceList
 	}
 	type testCase struct {
-		name            string
-		defaultDecision acl.EnforcementDecision
-		intentions      []structs.ServiceIntentionsConfigEntry
-		target          structs.ServiceName
-		downstreams     bool
-		expect          expect
+		name         string
+		defaultAllow bool
+		intentions   []structs.ServiceIntentionsConfigEntry
+		target       structs.ServiceName
+		downstreams  bool
+		expect       expect
 	}
 
 	run := func(t *testing.T, tc testCase, s *Store) {
@@ -1428,7 +1429,7 @@ func TestStore_IntentionTopology_Enterprise(t *testing.T) {
 			idx++
 		}
 
-		idx, got, err := s.IntentionTopology(nil, tc.target, tc.downstreams, tc.defaultDecision, structs.IntentionTargetService)
+		idx, got, err := s.IntentionTopology(nil, tc.target, tc.downstreams, tc.defaultAllow, structs.IntentionTargetService)
 		require.NoError(t, err)
 		require.Equal(t, tc.expect.idx, idx)
 
@@ -1441,10 +1442,10 @@ func TestStore_IntentionTopology_Enterprise(t *testing.T) {
 
 	tests := []testCase{
 		{
-			name:            "(upstream) cross-partition allowed by Allow defaultDecision",
-			defaultDecision: acl.Allow,
-			target:          structs.NewServiceName("web", &defaultMeta),
-			downstreams:     false,
+			name:         "(upstream) cross-partition allowed by defaultAllow",
+			defaultAllow: true,
+			target:       structs.NewServiceName("web", &defaultMeta),
+			downstreams:  false,
 			expect: expect{
 				idx: 6,
 				services: structs.ServiceList{
@@ -1460,8 +1461,7 @@ func TestStore_IntentionTopology_Enterprise(t *testing.T) {
 			},
 		},
 		{
-			name:            "(upstream) cross-partition allowed by intention",
-			defaultDecision: acl.Deny,
+			name: "(upstream) cross-partition allowed by intention",
 			intentions: []structs.ServiceIntentionsConfigEntry{
 				{
 					Kind:           structs.ServiceIntentions,
@@ -1489,10 +1489,10 @@ func TestStore_IntentionTopology_Enterprise(t *testing.T) {
 			},
 		},
 		{
-			name:            "(downstream) cross-partition allowed by Allow defaultDecision",
-			defaultDecision: acl.Allow,
-			target:          structs.NewServiceName("mysql", &remoteMeta),
-			downstreams:     true,
+			name:         "(downstream) cross-partition allowed by defaultAllow",
+			defaultAllow: true,
+			target:       structs.NewServiceName("mysql", &remoteMeta),
+			downstreams:  true,
 			expect: expect{
 				idx: 9,
 				services: structs.ServiceList{
@@ -1512,8 +1512,7 @@ func TestStore_IntentionTopology_Enterprise(t *testing.T) {
 			},
 		},
 		{
-			name:            "(downstream) cross-partition allowed by intention",
-			defaultDecision: acl.Deny,
+			name: "(downstream) cross-partition allowed by intention",
 			intentions: []structs.ServiceIntentionsConfigEntry{
 				{
 					Kind:           structs.ServiceIntentions,
@@ -1592,12 +1591,12 @@ func TestStore_IntentionTopology_Enterprise_LegacyIntentions(t *testing.T) {
 		services structs.ServiceList
 	}
 	type testCase struct {
-		name            string
-		defaultDecision acl.EnforcementDecision
-		intentions      []structs.Intention
-		target          structs.ServiceName
-		downstreams     bool
-		expect          expect
+		name         string
+		defaultAllow bool
+		intentions   []structs.Intention
+		target       structs.ServiceName
+		downstreams  bool
+		expect       expect
 	}
 
 	run := func(t *testing.T, tc testCase, s *Store) {
@@ -1621,7 +1620,7 @@ func TestStore_IntentionTopology_Enterprise_LegacyIntentions(t *testing.T) {
 			idx++
 		}
 
-		idx, got, err := s.IntentionTopology(nil, tc.target, tc.downstreams, tc.defaultDecision, structs.IntentionTargetService)
+		idx, got, err := s.IntentionTopology(nil, tc.target, tc.downstreams, tc.defaultAllow, structs.IntentionTargetService)
 		require.NoError(t, err)
 		require.Equal(t, tc.expect.idx, idx)
 
@@ -1634,8 +1633,7 @@ func TestStore_IntentionTopology_Enterprise_LegacyIntentions(t *testing.T) {
 
 	tests := []testCase{
 		{
-			name:            "(upstream) cross-partition allowed by intention",
-			defaultDecision: acl.Deny,
+			name: "(upstream) cross-partition allowed by intention",
 			intentions: []structs.Intention{
 				{
 					SourceName:           "web",
@@ -1661,8 +1659,7 @@ func TestStore_IntentionTopology_Enterprise_LegacyIntentions(t *testing.T) {
 			},
 		},
 		{
-			name:            "(downstream) cross-partition allowed by intention",
-			defaultDecision: acl.Deny,
+			name: "(downstream) cross-partition allowed by intention",
 			intentions: []structs.Intention{
 				{
 					SourceName:           "web",

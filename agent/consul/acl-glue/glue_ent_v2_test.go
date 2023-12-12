@@ -5,15 +5,15 @@ package aclglue
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/acl"
 	svctest "github.com/hashicorp/consul/agent/grpc-external/services/resource/testing"
 	"github.com/hashicorp/consul/internal/multicluster"
 	"github.com/hashicorp/consul/internal/resource/resourcetest"
 	pbcatalog "github.com/hashicorp/consul/proto-public/pbcatalog/v2beta1"
 	pbmulticluster "github.com/hashicorp/consul/proto-public/pbmulticluster/v2beta1"
 	"github.com/hashicorp/consul/proto-public/pbresource"
-	"github.com/stretchr/testify/require"
-
-	"github.com/hashicorp/consul/acl"
 )
 
 func TestExportsForPartitionV2(t *testing.T) {
@@ -25,8 +25,10 @@ func TestExportsForPartitionV2(t *testing.T) {
 	}
 
 	run := func(t *testing.T, c testCase) {
-
-		client := svctest.RunResourceService(t, multicluster.RegisterTypes)
+		client := svctest.NewResourceServiceBuilder().
+			WithRegisterFns(multicluster.RegisterTypes).
+			WithTenancies(resourcetest.Tenancy("foo")).
+			Run(t)
 
 		if c.computedExportedServices != nil {
 			resourcetest.Resource(pbmulticluster.ComputedExportedServicesType, ComputedExportedServicesName).

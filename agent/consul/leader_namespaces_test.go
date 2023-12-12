@@ -6,12 +6,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/hashicorp/consul/internal/protoutil"
-	"google.golang.org/protobuf/types/known/timestamppb"
 	"os"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/hashicorp/consul/internal/protoutil"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/hashicorp/go-memdb"
 	"github.com/stretchr/testify/assert"
@@ -1747,10 +1748,10 @@ func TestLeader_TransitionBetweenWANFederationAndPartitioning(t *testing.T) {
 
 		// The OTHER background goroutine should kick in.
 		retry.Run(t, func(r *retry.R) {
-			waitForSystemMetadata(t, s1, structs.SystemMetadataHasWANSerfDatacentersKey, "1")
+			waitForSystemMetadata(r, s1, structs.SystemMetadataHasWANSerfDatacentersKey, "1")
 
 			// We're still joined and we have one server from dc1 and one from dc3
-			requireSerfMembersCount(t, s1.WANMembers(), 2, 2)
+			requireSerfMembersCount(r, s1.WANMembers(), 2, 2)
 		})
 
 		// Now unblock the fixup background routine.
