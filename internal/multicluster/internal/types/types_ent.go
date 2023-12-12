@@ -7,4 +7,5 @@ import (
 )
 
 func RegisterEnterprise(r resource.Registry) {
+	RegisterSamenessGroup(r)
 }
