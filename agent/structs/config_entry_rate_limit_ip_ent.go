@@ -86,6 +86,15 @@ type RateLimitIPConfigEntry struct {
 	DNS             *ReadWriteRatesConfig `json:",omitempty"` //  OperationCategoryDNS             OperationCategory = "DNS"
 	Subscribe       *ReadWriteRatesConfig `json:",omitempty"` //  OperationCategorySubscribe       OperationCategory = "Subscribe"
 	Resource        *ReadWriteRatesConfig `json:",omitempty"` //  OperationCategoryResource        OperationCategory = "Resource"
+	Hash            uint64
+}
+
+func (r *RateLimitIPConfigEntry) GetHash() uint64 {
+	return r.Hash
+}
+
+func (r *RateLimitIPConfigEntry) SetHash(h uint64) {
+	r.Hash = h
 }
 
 func (r *RateLimitIPConfigEntry) GetKind() string {
@@ -128,6 +137,11 @@ func (r *RateLimitIPConfigEntry) Normalize() error {
 	if r.EnterpriseMeta.Partition == "" {
 		r.EnterpriseMeta.Partition = DefaultPartitionName
 	}
+	h, err := HashConfigEntry(r)
+	if err != nil {
+		return err
+	}
+	r.Hash = h
 	return nil
 }
 
