@@ -24,12 +24,13 @@ import (
 	"github.com/hashicorp/consul/agent/router"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/proto/private/pbnamespace"
+	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/types"
 )
 
-func newDefaultDepsEnterprise(t *testing.T, logger hclog.Logger, c *Config) EnterpriseDeps {
+func newDefaultDepsEnterprise(t testutil.TestingTB, logger hclog.Logger, c *Config) EnterpriseDeps {
 	t.Helper()
 
 	mgr, err := licensemanager.New(logger, &licensemanager.LicensingConfig{

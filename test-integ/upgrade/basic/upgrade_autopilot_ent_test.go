@@ -102,6 +102,10 @@ func Test_Upgrade_Autopilot_Basic_Agentless(t *testing.T) {
 	cluster.Nodes[0].Disabled = true //  server 1 -- remove existing agent server 1
 	cluster.Nodes[1].Disabled = true //  server 2 -- remove existing agent server 2
 	cluster.Nodes[2].Disabled = true //  server 3 -- remove existing agent server 3
+	// server 4 to 6 -- set IsNewServer to false
+	cluster.Nodes[6].IsNewServer = false
+	cluster.Nodes[7].IsNewServer = false
+	cluster.Nodes[8].IsNewServer = false
 	require.NoError(t, sp.RelaunchWithPhase(cfg, sprawl.LaunchPhaseRegular))
 
 	ct.PostUpgradeValidation(t)

@@ -33,9 +33,8 @@ func FillAuthorizerContext(authzContext *acl.AuthorizerContext) {
 
 // initTenancy create the base tenancy objects (default/default)
 func initTenancy(ctx context.Context, b *inmem.Backend) error {
-
-	//TODO(dhiaayachi): This is now called for testing purpose but at some point we need to add something similar
-	// when bootstrapping a server, probably in the tenancy controllers.
+	// We're bypassing the resource service since it blocks writes
+	// of builtins like these.
 	apID := &pbresource.ID{
 		Type:    pbtenancy.PartitionType,
 		Name:    resource.DefaultPartitionName,
@@ -92,5 +91,4 @@ func initTenancy(ctx context.Context, b *inmem.Backend) error {
 		}
 	}
 	return nil
-
 }
