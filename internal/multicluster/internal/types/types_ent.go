@@ -6,5 +6,6 @@ import (
 	"github.com/hashicorp/consul/internal/resource"
 )
 
-func RegisterEnterprise(r resource.Registry) {
+func RegisterEnterpriseTypes(r resource.Registry) {
+	RegisterSamenessGroup(r)
 }
