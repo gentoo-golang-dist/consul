@@ -41,7 +41,6 @@ func TestBasicL4ImplicitDestinations(t *testing.T) {
 		Namespace: "default",
 		Partition: "default",
 	}}
-
 	if utils.IsEnterprise() {
 		tenancies = append(tenancies, &pbresource.Tenancy{
 			Namespace: "default",
@@ -170,13 +169,17 @@ func (c testBasicL4ImplicitDestinationsCreator) topologyConfigAddNodes(
 				topology.NodeVersionV2,
 				func(wrk *topology.Workload) {
 					wrk.EnableTransparentProxy = true
-					wrk.WorkloadIdentity = "static-server-identity"
 				},
 			),
 		},
 	}
+
 	var impliedDestinations []*topology.Destination
 	for _, ten := range c.tenancies {
+		// For now we include all services in the same partition as implicit upstreams.
+		if tenancy.Partition != ten.Partition {
+			continue
+		}
 		impliedDestinations = append(impliedDestinations, &topology.Destination{
 			ID:       newID("static-server", ten),
 			PortName: "http",
@@ -199,20 +202,21 @@ func (c testBasicL4ImplicitDestinationsCreator) topologyConfigAddNodes(
 				topology.NodeVersionV2,
 				func(wrk *topology.Workload) {
 					wrk.EnableTransparentProxy = true
-					wrk.WorkloadIdentity = "static-client-identity"
 					wrk.ImpliedDestinations = impliedDestinations
 				},
 			),
 		},
 	}
+
 	var sources []*pbauth.Source
 	for _, ten := range c.tenancies {
 		sources = append(sources, &pbauth.Source{
-			IdentityName: "static-client-identity",
+			IdentityName: "static-client",
 			Namespace:    ten.Namespace,
 			Partition:    ten.Partition,
 		})
 	}
+
 	trafficPerms := sprawltest.MustSetResourceData(t, &pbresource.Resource{
 		Id: &pbresource.ID{
 			Type:    pbauth.TrafficPermissionsType,
@@ -221,7 +225,7 @@ func (c testBasicL4ImplicitDestinationsCreator) topologyConfigAddNodes(
 		},
 	}, &pbauth.TrafficPermissions{
 		Destination: &pbauth.Destination{
-			IdentityName: "static-server-identity",
+			IdentityName: "static-server",
 		},
 		Action: pbauth.Action_ACTION_ALLOW,
 		Permissions: []*pbauth.Permission{{
