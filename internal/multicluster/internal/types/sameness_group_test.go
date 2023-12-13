@@ -372,10 +372,10 @@ func TestSamenessGroupMutation(t *testing.T) {
 			WithData(t, tc.resource).
 			Build()
 
-		err := ValidateSamenessGroup(res)
+		err := MutateSamenessGroup(res)
 		require.NoError(t, err)
 
-		err = MutateSamenessGroup(res)
+		err = ValidateSamenessGroup(res)
 		require.NoError(t, err)
 
 		got := resourcetest.MustDecode[*pbmulticluster.SamenessGroup](t, res)

@@ -112,7 +112,7 @@ var MutateSamenessGroup = resource.DecodeAndMutate(mutateSamenessGroup)
 // The mutation hook makes the local partition as first member of the sameness group
 func mutateSamenessGroup(res *DecodedSamenessGroup) (bool, error) {
 
-	// If the local partition is the first member, we do not need mutation
+	// If the local partition is the first member, we do not need to mutate
 	if len(res.Data.Members) > 0 && res.Data.Members[0].GetPartition() == res.Id.Tenancy.Partition {
 		return false, nil
 	}
@@ -126,10 +126,19 @@ func mutateSamenessGroup(res *DecodedSamenessGroup) (bool, error) {
 		},
 	}
 
+	includesLocalPartition := false
 	for _, mem := range res.Data.Members {
-		if mem.GetPartition() != res.Id.Tenancy.Partition {
+		if mem.GetPartition() == res.Id.Tenancy.Partition {
+			includesLocalPartition = true
+		} else {
 			members = append(members, mem)
 		}
+	}
+
+	if !includesLocalPartition {
+		// Local partition is not part of members, so we are not mutating and
+		// leaving it for validation to catch this error.
+		return false, nil
 	}
 
 	res.Data.Members = members
