@@ -28,8 +28,8 @@ const (
 	ReasonEnsureDefaultNamespaceFailed = "EnsureDefaultNamespaceFailed"
 )
 
-func Controller(registry resource.Registry) controller.Controller {
-	return controller.ForType(pbtenancy.PartitionType).
+func Controller(registry resource.Registry) *controller.Controller {
+	return controller.NewController(StatusKey, pbtenancy.PartitionType).
 		WithReconciler(&Reconciler{Registry: registry})
 }
 
