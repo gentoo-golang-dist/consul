@@ -360,9 +360,10 @@ func TestSamenessGroupValidations(t *testing.T) {
 
 func TestSamenessGroupMutation(t *testing.T) {
 	type testcase struct {
-		tenancy  *pbresource.Tenancy
-		resource *pbmulticluster.SamenessGroup
-		expected *pbmulticluster.SamenessGroup
+		tenancy               *pbresource.Tenancy
+		resource              *pbmulticluster.SamenessGroup
+		expected              *pbmulticluster.SamenessGroup
+		expectValidationError string
 	}
 
 	run := func(t *testing.T, tc testcase) {
@@ -376,10 +377,15 @@ func TestSamenessGroupMutation(t *testing.T) {
 		require.NoError(t, err)
 
 		err = ValidateSamenessGroup(res)
-		require.NoError(t, err)
+		if tc.expectValidationError != "" {
+			require.ErrorContains(t, err, tc.expectValidationError)
+		} else {
+			require.NoError(t, err)
 
-		got := resourcetest.MustDecode[*pbmulticluster.SamenessGroup](t, res)
-		prototest.AssertDeepEqual(t, tc.expected, got.Data)
+			got := resourcetest.MustDecode[*pbmulticluster.SamenessGroup](t, res)
+			prototest.AssertDeepEqual(t, tc.expected, got.Data)
+		}
+
 	}
 
 	cases := map[string]testcase{
@@ -535,6 +541,29 @@ func TestSamenessGroupMutation(t *testing.T) {
 					},
 				},
 			},
+		},
+		"sameness group without local partition": {
+			tenancy: &pbresource.Tenancy{Partition: "partition"},
+			resource: &pbmulticluster.SamenessGroup{
+				Members: []*pbmulticluster.SamenessGroupMember{
+					{
+						Member: &pbmulticluster.SamenessGroupMember_Peer{
+							Peer: "east",
+						},
+					},
+					{
+						Member: &pbmulticluster.SamenessGroupMember_Peer{
+							Peer: "west",
+						},
+					},
+					{
+						Member: &pbmulticluster.SamenessGroupMember_Partition{
+							Partition: "partition-1",
+						},
+					},
+				},
+			},
+			expectValidationError: "the local partition must be a member of the sameness group",
 		},
 	}
 
