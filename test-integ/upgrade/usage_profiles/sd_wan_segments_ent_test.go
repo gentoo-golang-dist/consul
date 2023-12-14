@@ -23,7 +23,7 @@ const (
 // to a specified long term support version
 // Clusters:
 //   - 3 network segments (default, alpha, beta), 3 client agents per segments
-//     multi-cluster (TODO)
+//   - each cluster is federated with the other two through network area
 //
 // Workload: service discovery (no mesh) (TODO)
 func Test_Upgrade_ServiceDiscovery_Wan_Segment(t *testing.T) {
@@ -34,33 +34,53 @@ func Test_Upgrade_ServiceDiscovery_Wan_Segment(t *testing.T) {
 	require.NoError(t, err)
 	t.Log("Created topology:", dc1.Name, "enterprise:", utils.IsEnterprise())
 
+	dc2, err := createClusterTopology("dc2")
+	require.NoError(t, err)
+	t.Log("Created topology:", dc2.Name, "enterprise:", utils.IsEnterprise())
+
 	toplogyConfig := &topology.Config{
 		Networks: []*topology.Network{
-			{Name: "dc1"},
+			{Name: "wan", Type: "wan"},
+			{Name: dc1.Name},
+			{Name: dc2.Name},
+		},
+		Clusters: []*topology.Cluster{dc1, dc2},
+		NetworkAreas: []*topology.NetworkArea{
+			// dc1 and dc2 are federated through network area
+			{
+				Primary: topology.PeerCluster{
+					Name: dc1.Name,
+				},
+				Secondary: topology.PeerCluster{
+					Name: dc2.Name,
+				},
+			},
 		},
 	}
-	toplogyConfig.Clusters = append(toplogyConfig.Clusters, dc1)
 	sp := sprawltest.Launch(t, toplogyConfig)
 
 	cfg := sp.Config()
 	require.NoError(t, sp.Upgrade(cfg, "dc1", sprawl.UpgradeTypeStandard, utils.TargetImages(), nil))
+	require.NoError(t, sp.Upgrade(cfg, "dc2", sprawl.UpgradeTypeStandard, utils.TargetImages(), nil))
 	t.Log("Finished standard upgrade ...")
 }
 
-func createClusterTopology(name string) (*topology.Cluster, error) {
+func createClusterTopology(dcName string) (*topology.Cluster, error) {
 	clu := &topology.Cluster{
-		Name:   name,
+		Name:   dcName,
 		Images: utils.LatestImages(),
 		Nodes: []*topology.Node{
 			{
 				Kind: topology.NodeKindServer,
-				Name: fmt.Sprintf("%s-server1", name),
+				Name: fmt.Sprintf("%s-server1", dcName),
 				Addresses: []*topology.Address{
-					{Network: "dc1"},
+					{Network: dcName},
+					{Network: "wan"},
 				},
 			},
 		},
-		Enterprise: utils.IsEnterprise(),
+		DisableGossipEncryption: true,
+		Enterprise:              utils.IsEnterprise(),
 		Segments: map[string]int{
 			"alpha": 8303,
 			"beta":  8304,
@@ -69,18 +89,18 @@ func createClusterTopology(name string) (*topology.Cluster, error) {
 
 	clientAgentsPerSegment := 3
 	// Create 3 client agents in default segment
-	nodes := createClientAgentNodes(clientAgentsPerSegment, name, nil)
+	nodes := createClientAgentNodes(clientAgentsPerSegment, dcName, nil)
 	clu.Nodes = append(clu.Nodes, nodes...)
 
 	// Create 3 client agents in segment alpha
-	nodes = createClientAgentNodes(clientAgentsPerSegment, name, &topology.NetworkSegment{
+	nodes = createClientAgentNodes(clientAgentsPerSegment, dcName, &topology.NetworkSegment{
 		Name: "alpha",
 		Port: 8303,
 	})
 	clu.Nodes = append(clu.Nodes, nodes...)
 
 	// Create 3 client agents in segment beta
-	nodes = createClientAgentNodes(clientAgentsPerSegment, name, &topology.NetworkSegment{
+	nodes = createClientAgentNodes(clientAgentsPerSegment, dcName, &topology.NetworkSegment{
 		Name: "beta",
 		Port: 8304,
 	})
