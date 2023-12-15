@@ -18,6 +18,7 @@ func RegisterSamenessGroup(r resource.Registry) {
 		Proto:    &pbmulticluster.SamenessGroup{},
 		Scope:    resource.ScopePartition,
 		Validate: ValidateSamenessGroup,
+		Mutate:   MutateSamenessGroup,
 		ACLs: &resource.ACLHooks{
 			Read:  aclReadHookSamenessGroup,
 			Write: aclWriteHookSamenessGroup,
@@ -48,8 +49,12 @@ func validateSamenessGroup(res *DecodedSamenessGroup) error {
 		return merr
 	}
 
-	partition := res.Id.Tenancy.Partition
-	includesLocal := false
+	if !includesPartition(res.Data, res.Id.Tenancy.Partition) {
+		merr = multierror.Append(merr, resource.ErrInvalidListElement{
+			Name:    "partition",
+			Wrapped: fmt.Errorf("the local partition must be a member of the sameness group"),
+		})
+	}
 
 	seenPartitions := make(map[string]struct{})
 	seenPeers := make(map[string]struct{})
@@ -62,10 +67,6 @@ func validateSamenessGroup(res *DecodedSamenessGroup) error {
 					Index:   indx,
 					Wrapped: fmt.Errorf("cannot be empty"),
 				})
-			}
-
-			if partition == member.GetPartition() {
-				includesLocal = true
 			}
 
 			if _, ok := seenPartitions[member.GetPartition()]; ok {
@@ -96,12 +97,51 @@ func validateSamenessGroup(res *DecodedSamenessGroup) error {
 		}
 	}
 
-	if !includesLocal {
-		merr = multierror.Append(merr, resource.ErrInvalidListElement{
-			Name:    "partition",
-			Wrapped: fmt.Errorf("the local partition must be a member of the sameness group"),
-		})
+	return merr
+}
+
+var MutateSamenessGroup = resource.DecodeAndMutate(mutateSamenessGroup)
+
+// The mutation hook makes the local partition as first member of the sameness group
+func mutateSamenessGroup(res *DecodedSamenessGroup) (bool, error) {
+
+	// If the local partition is the first member, we do not need to mutate
+	if len(res.Data.Members) > 0 && res.Data.Members[0].GetPartition() == res.Id.Tenancy.Partition {
+		return false, nil
 	}
 
-	return merr
+	if !includesPartition(res.Data, res.Id.Tenancy.Partition) {
+		// Local partition is not part of members, so we are not mutating and
+		// leaving it for validation to catch this error.
+		return false, nil
+	}
+
+	// Append the local partition at the beginning
+	members := []*pbmulticluster.SamenessGroupMember{
+		{
+			Member: &pbmulticluster.SamenessGroupMember_Partition{
+				Partition: res.Id.Tenancy.Partition,
+			},
+		},
+	}
+
+	for _, mem := range res.Data.Members {
+		if mem.GetPartition() != res.Id.Tenancy.Partition {
+			members = append(members, mem)
+		}
+	}
+
+	res.Data.Members = members
+
+	return true, nil
+}
+
+func includesPartition(samenessGroup *pbmulticluster.SamenessGroup, partition string) bool {
+	for _, mem := range samenessGroup.Members {
+		if mem.GetPartition() == partition {
+			return true
+		}
+	}
+
+	return false
 }
