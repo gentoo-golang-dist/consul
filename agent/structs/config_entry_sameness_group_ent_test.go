@@ -147,3 +147,67 @@ func TestSamenessGroupConfigEntry_Validate_Enterprise(t *testing.T) {
 		})
 	}
 }
+
+func TestSamenessGroupConfigEntry_ToQueryFailoverTargets(t *testing.T) {
+	cases := map[string]struct {
+		sg        *SamenessGroupConfigEntry
+		expect    []QueryFailoverTarget
+		namespace string
+	}{
+		"nil-group": {
+			namespace: "ns1",
+			sg:        nil,
+			expect:    nil,
+		},
+		"no-members": {
+			namespace: "ns1",
+			sg:        &SamenessGroupConfigEntry{},
+			expect:    []QueryFailoverTarget{},
+		},
+		"include-local": {
+			namespace: "ns1",
+			sg: &SamenessGroupConfigEntry{
+				Name:           "some-sg",
+				EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "default"),
+				IncludeLocal:   true,
+				Members: []SamenessGroupMember{
+					{Partition: "ap2"},
+					{Peer: "peer1"},
+				},
+			},
+			expect: []QueryFailoverTarget{
+				{EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "ns1")},
+				{EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap2", "ns1")},
+				{Peer: "peer1", EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "ns1")},
+			},
+		},
+		"mixed-members": {
+			namespace: "ns1",
+			sg: &SamenessGroupConfigEntry{
+				Name:           "some-sg",
+				EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "default"),
+				Members: []SamenessGroupMember{
+					{Partition: "ap1"},
+					{Partition: "ap2"},
+					{Peer: "peer1"},
+					{Peer: "peer2"},
+					{Partition: "ap3"},
+					{Peer: "peer3"},
+				},
+			},
+			expect: []QueryFailoverTarget{
+				{EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "ns1")},
+				{EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap2", "ns1")},
+				{EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "ns1"), Peer: "peer1"},
+				{EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "ns1"), Peer: "peer2"},
+				{EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap3", "ns1")},
+				{EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("ap1", "ns1"), Peer: "peer3"},
+			},
+		},
+	}
+	for tn, tc := range cases {
+		t.Run(tn, func(t *testing.T) {
+			require.Equal(t, tc.expect, tc.sg.ToQueryFailoverTargets(tc.namespace))
+		})
+	}
+}

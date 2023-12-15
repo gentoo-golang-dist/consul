@@ -136,13 +136,18 @@ func (s *SamenessGroupConfigEntry) ToQueryFailoverTargets(namespace string) []Qu
 
 	// If a namespace is provided, we add the namespace to each target
 	for _, m := range s.AllMembers() {
-		targets = append(targets, QueryFailoverTarget{
+		partition := m.Partition
+		if m.Peer != "" {
+			partition = s.PartitionOrDefault()
+		}
+		target := QueryFailoverTarget{
 			Peer: m.Peer,
 			EnterpriseMeta: acl.EnterpriseMeta{
-				Partition: m.Partition,
+				Partition: partition,
 				Namespace: namespace,
 			},
-		})
+		}
+		targets = append(targets, target)
 	}
 
 	return targets
