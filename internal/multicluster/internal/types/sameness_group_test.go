@@ -9,6 +9,7 @@ import (
 	"github.com/hashicorp/consul/internal/resource/resourcetest"
 	pbmulticluster "github.com/hashicorp/consul/proto-public/pbmulticluster/v2beta1"
 	"github.com/hashicorp/consul/proto-public/pbresource"
+	"github.com/hashicorp/consul/proto/private/prototest"
 	"github.com/hashicorp/go-multierror"
 	"github.com/stretchr/testify/require"
 )
@@ -347,6 +348,222 @@ func TestSamenessGroupValidations(t *testing.T) {
 				}).
 				Build(),
 			expectError: []string{`invalid element at index 1 of list "partition": sameness group partitions must be unique`},
+		},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			run(t, tc)
+		})
+	}
+}
+
+func TestSamenessGroupMutation(t *testing.T) {
+	type testcase struct {
+		tenancy               *pbresource.Tenancy
+		resource              *pbmulticluster.SamenessGroup
+		expected              *pbmulticluster.SamenessGroup
+		expectValidationError string
+	}
+
+	run := func(t *testing.T, tc testcase) {
+
+		res := resourcetest.Resource(pbmulticluster.SamenessGroupType, "sameness-group").
+			WithTenancy(tc.tenancy).
+			WithData(t, tc.resource).
+			Build()
+
+		err := MutateSamenessGroup(res)
+		require.NoError(t, err)
+
+		err = ValidateSamenessGroup(res)
+		if tc.expectValidationError != "" {
+			require.ErrorContains(t, err, tc.expectValidationError)
+		} else {
+			require.NoError(t, err)
+
+			got := resourcetest.MustDecode[*pbmulticluster.SamenessGroup](t, res)
+			prototest.AssertDeepEqual(t, tc.expected, got.Data)
+		}
+
+	}
+
+	cases := map[string]testcase{
+		"sameness group with local partition at last": {
+			tenancy: &pbresource.Tenancy{Partition: "partition"},
+			resource: &pbmulticluster.SamenessGroup{
+				Members: []*pbmulticluster.SamenessGroupMember{
+					{
+						Member: &pbmulticluster.SamenessGroupMember_Peer{
+							Peer: "east",
+						},
+					},
+					{
+						Member: &pbmulticluster.SamenessGroupMember_Peer{
+							Peer: "west",
+						},
+					},
+					{
+						Member: &pbmulticluster.SamenessGroupMember_Partition{
+							Partition: "partition-1",
+						},
+					},
+					{
+						Member: &pbmulticluster.SamenessGroupMember_Partition{
+							Partition: "partition",
+						},
+					},
+				},
+			},
+			expected: &pbmulticluster.SamenessGroup{
+				Members: []*pbmulticluster.SamenessGroupMember{
+					{
+						Member: &pbmulticluster.SamenessGroupMember_Partition{
+							Partition: "partition",
+						},
+					},
+					{
+						Member: &pbmulticluster.SamenessGroupMember_Peer{
+							Peer: "east",
+						},
+					},
+					{
+						Member: &pbmulticluster.SamenessGroupMember_Peer{
+							Peer: "west",
+						},
+					},
+					{
+						Member: &pbmulticluster.SamenessGroupMember_Partition{
+							Partition: "partition-1",
+						},
+					},
+				},
+			},
+		},
+		"sameness group with local partition in between last": {
+			tenancy: &pbresource.Tenancy{Partition: "partition"},
+			resource: &pbmulticluster.SamenessGroup{
+				Members: []*pbmulticluster.SamenessGroupMember{
+					{
+						Member: &pbmulticluster.SamenessGroupMember_Peer{
+							Peer: "east",
+						},
+					},
+					{
+						Member: &pbmulticluster.SamenessGroupMember_Partition{
+							Partition: "partition",
+						},
+					},
+					{
+						Member: &pbmulticluster.SamenessGroupMember_Peer{
+							Peer: "west",
+						},
+					},
+					{
+						Member: &pbmulticluster.SamenessGroupMember_Partition{
+							Partition: "partition-1",
+						},
+					},
+				},
+			},
+			expected: &pbmulticluster.SamenessGroup{
+				Members: []*pbmulticluster.SamenessGroupMember{
+					{
+						Member: &pbmulticluster.SamenessGroupMember_Partition{
+							Partition: "partition",
+						},
+					},
+					{
+						Member: &pbmulticluster.SamenessGroupMember_Peer{
+							Peer: "east",
+						},
+					},
+					{
+						Member: &pbmulticluster.SamenessGroupMember_Peer{
+							Peer: "west",
+						},
+					},
+					{
+						Member: &pbmulticluster.SamenessGroupMember_Partition{
+							Partition: "partition-1",
+						},
+					},
+				},
+			},
+		},
+		"sameness group with local partition at first": {
+			tenancy: &pbresource.Tenancy{Partition: "partition"},
+			resource: &pbmulticluster.SamenessGroup{
+				Members: []*pbmulticluster.SamenessGroupMember{
+					{
+						Member: &pbmulticluster.SamenessGroupMember_Partition{
+							Partition: "partition",
+						},
+					},
+					{
+						Member: &pbmulticluster.SamenessGroupMember_Peer{
+							Peer: "east",
+						},
+					},
+					{
+						Member: &pbmulticluster.SamenessGroupMember_Peer{
+							Peer: "west",
+						},
+					},
+					{
+						Member: &pbmulticluster.SamenessGroupMember_Partition{
+							Partition: "partition-1",
+						},
+					},
+				},
+			},
+			expected: &pbmulticluster.SamenessGroup{
+				Members: []*pbmulticluster.SamenessGroupMember{
+					{
+						Member: &pbmulticluster.SamenessGroupMember_Partition{
+							Partition: "partition",
+						},
+					},
+					{
+						Member: &pbmulticluster.SamenessGroupMember_Peer{
+							Peer: "east",
+						},
+					},
+					{
+						Member: &pbmulticluster.SamenessGroupMember_Peer{
+							Peer: "west",
+						},
+					},
+					{
+						Member: &pbmulticluster.SamenessGroupMember_Partition{
+							Partition: "partition-1",
+						},
+					},
+				},
+			},
+		},
+		"sameness group without local partition": {
+			tenancy: &pbresource.Tenancy{Partition: "partition"},
+			resource: &pbmulticluster.SamenessGroup{
+				Members: []*pbmulticluster.SamenessGroupMember{
+					{
+						Member: &pbmulticluster.SamenessGroupMember_Peer{
+							Peer: "east",
+						},
+					},
+					{
+						Member: &pbmulticluster.SamenessGroupMember_Peer{
+							Peer: "west",
+						},
+					},
+					{
+						Member: &pbmulticluster.SamenessGroupMember_Partition{
+							Partition: "partition-1",
+						},
+					},
+				},
+			},
+			expectValidationError: "the local partition must be a member of the sameness group",
 		},
 	}
 

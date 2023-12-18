@@ -98,7 +98,6 @@ func TestPreparedQuery_Enterprise_Execute(t *testing.T) {
 	require.NoError(t, upsertTestNamespace(es.server.codec, "root", es.server.datacenter, "foo", nil))
 	require.NoError(t, upsertTestNamespace(es.server.codec, "root", es.server.datacenter, "bar", nil))
 	require.NoError(t, upsertTestNamespace(es.server.codec, "root", es.server.datacenter, "ns3", nil))
-	require.NoError(t, upsertTestPartition(es.server.server, "root", "pt2", nil))
 	_, err := upsertTestCustomizedNamespaceInPartition(es.server.codec, "root", es.server.datacenter, "ns3", "pt2", nil)
 	require.NoError(t, err)
 	_, err = upsertTestCustomizedNamespaceInPartition(es.server.codec, "root", es.server.datacenter, "foo", "pt2", nil)
@@ -251,10 +250,14 @@ func TestPreparedQuery_Enterprise_Execute(t *testing.T) {
 							Peer: es.peeringServer.acceptingPeerName,
 							EnterpriseMeta: acl.EnterpriseMeta{
 								Namespace: "ns3",
+								Partition: "pt2",
 							},
 						},
 						{
 							Peer: es.peeringServer.acceptingPeerName,
+							EnterpriseMeta: acl.EnterpriseMeta{
+								Partition: "pt2",
+							},
 						},
 					},
 				},
@@ -327,7 +330,7 @@ func TestPreparedQuery_Enterprise_Execute(t *testing.T) {
 			expectedService:   serviceInPeerWithNamespaceReq.Service.Service,
 			expectedNamespace: serviceInPeerWithNamespaceReq.Service.EnterpriseMeta.Namespace,
 			expectedAddress:   serviceInPeerWithNamespaceReq.Address,
-			expectedPartition: "default",
+			expectedPartition: "pt2",
 			expectedPeerName:  es.peeringServer.acceptingPeerName,
 		},
 		{
@@ -337,7 +340,7 @@ func TestPreparedQuery_Enterprise_Execute(t *testing.T) {
 			expectedService:   peerServiceReq.Service.Service,
 			expectedNamespace: "default",
 			expectedAddress:   peerServiceReq.Address,
-			expectedPartition: "default",
+			expectedPartition: "pt2",
 			expectedPeerName:  es.peeringServer.acceptingPeerName,
 		},
 	}
@@ -358,7 +361,7 @@ func TestPreparedQuery_Enterprise_Execute(t *testing.T) {
 			assert.Equal(t, tt.expectedPeerName, reply.PeerName)
 
 			setHealthEnt(t, tt.healthFailCodec, *tt.serviceReq, api.HealthCritical)
-			checkHealthStatus(t, es.server.codec, *tt.serviceReq, tt.expectedPeerName, api.HealthCritical, "")
+			checkHealthStatus(t, es.server.codec, *tt.serviceReq, tt.expectedPartition, tt.expectedPeerName, api.HealthCritical, "")
 		})
 	}
 	// End of peering tests
@@ -448,7 +451,7 @@ func TestPreparedQuery_Enterprise_Execute(t *testing.T) {
 			expectedService:   serviceInPeerWithNamespaceReq.Service.Service,
 			expectedNamespace: serviceInPeerWithNamespaceReq.Service.EnterpriseMeta.Namespace,
 			expectedAddress:   serviceInPeerWithNamespaceReq.Address,
-			expectedPartition: "default",
+			expectedPartition: "pt2",
 			expectedPeerName:  es.peeringServer.acceptingPeerName,
 		},
 	}
@@ -469,7 +472,7 @@ func TestPreparedQuery_Enterprise_Execute(t *testing.T) {
 			assert.Equal(t, tt.expectedPeerName, reply.PeerName)
 
 			setHealthEnt(t, tt.healthFailCodec, *tt.serviceReq, api.HealthCritical)
-			checkHealthStatus(t, es.server.codec, *tt.serviceReq, tt.expectedPeerName, api.HealthCritical, "")
+			checkHealthStatus(t, es.server.codec, *tt.serviceReq, tt.expectedPartition, tt.expectedPeerName, api.HealthCritical, "")
 		})
 	}
 	// End of sameness group tests
@@ -618,7 +621,7 @@ func TestPreparedQuery_Enterprise_Execute(t *testing.T) {
 			assert.Equal(t, tt.expectedDatacenter, reply.Nodes[0].Node.Datacenter)
 
 			setHealthEnt(t, tt.healthFailCodec, *tt.serviceReq, api.HealthCritical)
-			checkHealthStatus(t, es.server.codec, *tt.serviceReq, "", api.HealthCritical, tt.expectedDatacenter)
+			checkHealthStatus(t, es.server.codec, *tt.serviceReq, "", "", api.HealthCritical, tt.expectedDatacenter)
 		})
 	}
 
@@ -803,7 +806,7 @@ func TestPreparedQuery_Enterprise_querySameness(t *testing.T) {
 			expectedPeer:       sgPeer,
 			expectedDatacenter: localTestDC,
 			expectedNamespace:  "",
-			expectedPartition:  "",
+			expectedPartition:  "default",
 			expectedReplies:    1,
 			expectedQuery:      "partition:default|peer:sameness-peer",
 		},
@@ -854,7 +857,7 @@ func TestPreparedQuery_Enterprise_querySameness(t *testing.T) {
 			expectedPeer:       sgPeerInNs,
 			expectedDatacenter: localTestDC,
 			expectedNamespace:  ns,
-			expectedPartition:  "",
+			expectedPartition:  "default",
 			expectedReplies:    1,
 			expectedQuery:      "partition:default|peer:sameness-peer-in-namespace",
 		},
@@ -905,7 +908,7 @@ func TestPreparedQuery_Enterprise_querySameness(t *testing.T) {
 			expectedPeer:       sgPeerInAp,
 			expectedDatacenter: localTestDC,
 			expectedNamespace:  "",
-			expectedPartition:  "",
+			expectedPartition:  sgAp,
 			expectedReplies:    1,
 			expectedQuery:      "partition:sameness-partition|peer:sameness-peer-in-partition",
 		},
@@ -1157,6 +1160,8 @@ func createExecutePeeringServersEnt(t *testing.T) *executeServers {
 	es := newExecuteServers(t)
 	es.initTokensEnt(t)
 	es.exportPeeringServicesEnt(t)
+	require.NoError(t, upsertTestPartition(es.server.server, "root", "pt2", nil))
+	es.initPeering(t, "pt2")
 
 	return es
 }
@@ -1175,8 +1180,8 @@ func (es *executeServers) exportPeeringServicesEnt(t *testing.T) {
 				},
 				{
 					Name:      "foo",
-					Consumers: []structs.ServiceConsumer{{Peer: es.peeringServer.dialingPeerName}},
 					Namespace: "ns3",
+					Consumers: []structs.ServiceConsumer{{Peer: es.peeringServer.dialingPeerName}},
 				},
 			},
 		},
@@ -1222,11 +1227,11 @@ func setHealthEnt(t *testing.T, codec rpc.ClientCodec, originalReq structs.Regis
 	require.NoError(t, msgpackrpc.CallWithCodec(codec, "Catalog.Register", &originalReq, &out))
 }
 
-func checkHealthStatus(t *testing.T, codec rpc.ClientCodec, originalReq structs.RegisterRequest, peerName string, expectedHealthStatus string, datacenter string) {
+func checkHealthStatus(t *testing.T, codec rpc.ClientCodec, originalReq structs.RegisterRequest, localPartition, peerName string, expectedHealthStatus string, datacenter string) {
 	chkReq := structs.ServiceSpecificRequest{
 		Datacenter:     datacenter,
 		ServiceName:    originalReq.Service.Service,
-		EnterpriseMeta: originalReq.Service.EnterpriseMeta,
+		EnterpriseMeta: acl.NewEnterpriseMetaWithPartition(localPartition, originalReq.Service.NamespaceOrDefault()),
 		PeerName:       peerName,
 		QueryOptions: structs.QueryOptions{
 			Token: "root",
