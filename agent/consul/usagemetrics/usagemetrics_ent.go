@@ -197,21 +197,25 @@ func (u *UsageMetricsReporter) emitServiceUsage(serviceUsage structs.ServiceUsag
 }
 
 func (u *UsageMetricsReporter) emitKVUsage(kvUsage state.KVUsage) {
-	for ns, kvCount := range kvUsage.NamespaceKV {
-		metrics.SetGaugeWithLabels(
-			[]string{"consul", "state", "kv_entries"},
-			float32(kvCount),
-			append(u.metricLabels,
-				metrics.Label{Name: "namespace", Value: ns},
-			),
-		)
-		metrics.SetGaugeWithLabels(
-			[]string{"state", "kv_entries"},
-			float32(kvCount),
-			append(u.metricLabels,
-				metrics.Label{Name: "namespace", Value: ns},
-			),
-		)
+	for partition, nameSpaceKVCount := range kvUsage.NamespaceKV {
+		for ns, kvCount := range nameSpaceKVCount {
+			metrics.SetGaugeWithLabels(
+				[]string{"consul", "state", "kv_entries"},
+				float32(kvCount),
+				append(u.metricLabels,
+					metrics.Label{Name: "partition", Value: partition},
+					metrics.Label{Name: "namespace", Value: ns},
+				),
+			)
+			metrics.SetGaugeWithLabels(
+				[]string{"state", "kv_entries"},
+				float32(kvCount),
+				append(u.metricLabels,
+					metrics.Label{Name: "partition", Value: partition},
+					metrics.Label{Name: "namespace", Value: ns},
+				),
+			)
+		}
 	}
 }
 

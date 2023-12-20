@@ -24,7 +24,7 @@ type EnterprisePeeringUsage struct {
 
 type EnterpriseKVUsage struct {
 	// A map of namespace to number of KV entries in that namespace
-	NamespaceKV map[string]int
+	NamespaceKV map[string]map[string]int
 }
 
 type EnterpriseConfigEntryUsage struct {
@@ -250,7 +250,7 @@ func compileEnterpriseKVUsage(tx ReadTxn, usage KVUsage) (KVUsage, error) {
 
 	// namespaces exist in a partition but aren't partition aware as far as the content
 	// goes so we're only going to track the entries per namespace
-	namespaceKV := make(map[string]int)
+	namespaceKV := make(map[string]map[string]int)
 
 	for _, partition := range partitionNames {
 		_, namespaces, err := namespaceListTxn(tx, nil, partition)
@@ -270,7 +270,7 @@ func compileEnterpriseKVUsage(tx ReadTxn, usage KVUsage) (KVUsage, error) {
 				return KVUsage{}, fmt.Errorf("failed namespace lookup %q in partition %q kvs lookup: %w", ns.Name, partition, err)
 			}
 
-			namespaceKV[ns.Name] += namespaceKVUsage.Count
+			namespaceKV[partition][ns.Name] += namespaceKVUsage.Count
 		}
 	}
 
