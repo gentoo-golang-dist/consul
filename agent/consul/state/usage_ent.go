@@ -253,13 +253,15 @@ func compileEnterpriseKVUsage(tx ReadTxn, usage KVUsage) (KVUsage, error) {
 	namespaceKV := make(map[string]map[string]int)
 
 	for _, partition := range partitionNames {
+		namespaceKV[partition] = make(map[string]int)
+
 		_, namespaces, err := namespaceListTxn(tx, nil, partition)
 		if err != nil {
 			return KVUsage{}, fmt.Errorf("failed to list namespaces in the %q partition: %w", partition, err)
 		}
 
 		for _, ns := range namespaces {
-			if _, ok := namespaceKV[ns.Name]; ok {
+			if _, ok := namespaceKV[partition][ns.Name]; ok {
 				// we've already looked up this namespace so skip it
 				continue
 			}
