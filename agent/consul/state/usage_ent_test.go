@@ -670,11 +670,21 @@ func TestStateStore_Usage_KV_Enterprise(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, uint64(11), idx)
 	require.Equal(t, 9, usage.KVCount)
-	require.Equal(t, map[string]int{
-		"default": 5,
-		"foo":     4,
-		"bar":     0,
-	}, usage.NamespaceKV)
+	require.Equal(t, map[string]map[string]int{
+		"default": {
+			"default": 3,
+			"foo":     2,
+			"bar":     0,
+		},
+		"foo-part": {
+			"default": 0,
+			"foo":     0,
+		},
+		"p1": {
+			"default": 2,
+			"foo":     2,
+		},
+	}, usage.PartitionNamespaceKV)
 }
 
 func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {

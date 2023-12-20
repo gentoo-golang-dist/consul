@@ -197,7 +197,7 @@ func (u *UsageMetricsReporter) emitServiceUsage(serviceUsage structs.ServiceUsag
 }
 
 func (u *UsageMetricsReporter) emitKVUsage(kvUsage state.KVUsage) {
-	for partition, nameSpaceKVCount := range kvUsage.NamespaceKV {
+	for partition, nameSpaceKVCount := range kvUsage.PartitionNamespaceKV {
 		for ns, kvCount := range nameSpaceKVCount {
 			metrics.SetGaugeWithLabels(
 				[]string{"consul", "state", "kv_entries"},

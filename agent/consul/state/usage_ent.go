@@ -24,7 +24,7 @@ type EnterprisePeeringUsage struct {
 
 type EnterpriseKVUsage struct {
 	// A map of namespace to number of KV entries in that namespace
-	NamespaceKV map[string]map[string]int
+	PartitionNamespaceKV map[string]map[string]int
 }
 
 type EnterpriseConfigEntryUsage struct {
@@ -108,7 +108,7 @@ func addEnterpriseKVUsage(usageDeltas map[string]int, change memdb.Change) {
 	}
 
 	svc := changeObject(change).(*structs.DirEntry)
-	usageDeltas[namespacedIndexEntryName(svc.EnterpriseMeta.Namespace, "kvs")] += delta
+	usageDeltas[partitionedAndNamespacedIndexEntryName("kvs", &svc.EnterpriseMeta)] += delta
 }
 
 func addEnterpriseConfigEntryUsage(usageDeltas map[string]int, change memdb.Change) {
@@ -250,10 +250,11 @@ func compileEnterpriseKVUsage(tx ReadTxn, usage KVUsage) (KVUsage, error) {
 
 	// namespaces exist in a partition but aren't partition aware as far as the content
 	// goes so we're only going to track the entries per namespace
-	namespaceKV := make(map[string]map[string]int)
+	partitionNamespaceKV := make(map[string]map[string]int)
 
 	for _, partition := range partitionNames {
-		namespaceKV[partition] = make(map[string]int)
+
+		partitionNamespaceKV[partition] = make(map[string]int)
 
 		_, namespaces, err := namespaceListTxn(tx, nil, partition)
 		if err != nil {
@@ -261,23 +262,23 @@ func compileEnterpriseKVUsage(tx ReadTxn, usage KVUsage) (KVUsage, error) {
 		}
 
 		for _, ns := range namespaces {
-			if _, ok := namespaceKV[partition][ns.Name]; ok {
+			if _, ok := partitionNamespaceKV[partition][ns.Name]; ok {
 				// we've already looked up this namespace so skip it
 				continue
 			}
 			entMeta := acl.NewEnterpriseMetaWithPartition(partition, ns.Name)
 
-			namespaceKVUsage, err := firstUsageEntry(nil, tx, namespacedIndexEntryName(entMeta.Namespace, "kvs"))
+			namespaceKVUsage, err := firstUsageEntry(nil, tx, partitionedAndNamespacedIndexEntryName("kvs", &entMeta))
 			if err != nil {
 				return KVUsage{}, fmt.Errorf("failed namespace lookup %q in partition %q kvs lookup: %w", ns.Name, partition, err)
 			}
 
-			namespaceKV[partition][ns.Name] += namespaceKVUsage.Count
+			partitionNamespaceKV[partition][ns.Name] += namespaceKVUsage.Count
 		}
 	}
 
 	usage.EnterpriseKVUsage = EnterpriseKVUsage{
-		NamespaceKV: namespaceKV,
+		PartitionNamespaceKV: partitionNamespaceKV,
 	}
 	return usage, nil
 }
