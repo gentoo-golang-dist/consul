@@ -23,7 +23,7 @@ type EnterprisePeeringUsage struct {
 }
 
 type EnterpriseKVUsage struct {
-	// A map of namespace to number of KV entries in that namespace
+	// A map[partition][namespace] to number of KV entries in that namespace
 	PartitionNamespaceKV map[string]map[string]int
 }
 
