@@ -1010,19 +1010,21 @@ func TestUsageReporter_emitKVUsage_Enterprise(t *testing.T) {
 	cases := map[string]testCase{
 		"empty-state": {
 			expectedGauges: map[string]metrics.GaugeValue{
-				"consul.usage.test.consul.state.kv_entries;datacenter=dc1;namespace=default": {
+				"consul.usage.test.consul.state.kv_entries;datacenter=dc1;partition=default;namespace=default": {
 					Name:  "consul.usage.test.consul.state.kv_entries",
 					Value: 0,
 					Labels: []metrics.Label{
 						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
 						{Name: "namespace", Value: "default"},
 					},
 				},
-				"consul.usage.test.state.kv_entries;datacenter=dc1;namespace=default": {
+				"consul.usage.test.state.kv_entries;datacenter=dc1;partition=default;namespace=default": {
 					Name:  "consul.usage.test.state.kv_entries",
 					Value: 0,
 					Labels: []metrics.Label{
 						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
 						{Name: "namespace", Value: "default"},
 					},
 				},
@@ -1051,51 +1053,57 @@ func TestUsageReporter_emitKVUsage_Enterprise(t *testing.T) {
 				}))
 			},
 			expectedGauges: map[string]metrics.GaugeValue{
-				"consul.usage.test.consul.state.kv_entries;datacenter=dc1;namespace=default": {
+				"consul.usage.test.consul.state.kv_entries;datacenter=dc1;partition=default;namespace=default": {
 					Name:  "consul.usage.test.consul.state.kv_entries",
 					Value: 1,
 					Labels: []metrics.Label{
 						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
 						{Name: "namespace", Value: "default"},
 					},
 				},
-				"consul.usage.test.consul.state.kv_entries;datacenter=dc1;namespace=foo": {
+				"consul.usage.test.consul.state.kv_entries;datacenter=dc1;partition=default;namespace=foo": {
 					Name:  "consul.usage.test.consul.state.kv_entries",
 					Value: 2,
 					Labels: []metrics.Label{
 						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
 						{Name: "namespace", Value: "foo"},
 					},
 				},
-				"consul.usage.test.consul.state.kv_entries;datacenter=dc1;namespace=bar": {
+				"consul.usage.test.consul.state.kv_entries;datacenter=dc1;partition=default;namespace=bar": {
 					Name:  "consul.usage.test.consul.state.kv_entries",
 					Value: 0,
 					Labels: []metrics.Label{
 						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
 						{Name: "namespace", Value: "bar"},
 					},
 				},
-				"consul.usage.test.state.kv_entries;datacenter=dc1;namespace=default": {
+				"consul.usage.test.state.kv_entries;datacenter=dc1;partition=default;namespace=default": {
 					Name:  "consul.usage.test.state.kv_entries",
 					Value: 1,
 					Labels: []metrics.Label{
 						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
 						{Name: "namespace", Value: "default"},
 					},
 				},
-				"consul.usage.test.state.kv_entries;datacenter=dc1;namespace=foo": {
+				"consul.usage.test.state.kv_entries;datacenter=dc1;partition=default;namespace=foo": {
 					Name:  "consul.usage.test.state.kv_entries",
 					Value: 2,
 					Labels: []metrics.Label{
 						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
 						{Name: "namespace", Value: "foo"},
 					},
 				},
-				"consul.usage.test.state.kv_entries;datacenter=dc1;namespace=bar": {
+				"consul.usage.test.state.kv_entries;datacenter=dc1;partition=default;namespace=bar": {
 					Name:  "consul.usage.test.state.kv_entries",
 					Value: 0,
 					Labels: []metrics.Label{
 						{Name: "datacenter", Value: "dc1"},
+						{Name: "partition", Value: "default"},
 						{Name: "namespace", Value: "bar"},
 					},
 				},
