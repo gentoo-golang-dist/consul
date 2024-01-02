@@ -18,6 +18,9 @@ env:
   GOPRIVATE: github.com/hashicorp # Required for enterprise deps
 
 jobs:
+  get-go-version:
+    uses: ./.github/workflows/reusable-get-go-version.yml
+
   set-product-version:
     runs-on: [self-hosted, linux]
     outputs:
@@ -80,38 +83,28 @@ jobs:
           path: ${{ steps.generate-metadata-file.outputs.filepath }}
 
   build:
-    needs: set-product-version
+    needs:
+    - set-product-version
+    - get-go-version
     runs-on: ubuntu-20.04 # temporarily use GH runner until our runners support 20.04
     strategy:
       matrix:
         include:
-          - {go: "1.20.12",
-            goos: "linux", goarch: "386", gotags: "consulent"}
-          - {go: "1.20.12",
-            goos: "linux", goarch: "amd64", gotags: "consulent"}
-          - {go: "1.20.12",
-            goos: "linux", goarch: "arm", gotags: "consulent"}
-          - {go: "1.20.12",
-            goos: "linux", goarch: "arm64", gotags: "consulent"}
-          - {go: "1.20.12",
-            goos: "freebsd", goarch: "386", gotags: "consulent"}
-          - {go: "1.20.12",
-            goos: "freebsd", goarch: "amd64", gotags: "consulent"}
-          - {go: "1.20.12",
-            goos: "windows", goarch: "386", gotags: "consulent"}
-          - {go: "1.20.12",
-            goos: "windows", goarch: "amd64", gotags: "consulent"}
-          - {go: "1.20.12",
-            goos: "solaris", goarch: "amd64", gotags: "consulent"}
-          - {go: "1.20.12",
-            goos: "linux", goarch: "amd64", gotags: "consulent,fips", env: "CGO_ENABLED=1 GOEXPERIMENT=boringcrypto", fips: ".fips1402", pkg_suffix: "-fips"}
-          - {go: "1.20.12",
-            goos: "linux", goarch: "arm64", gotags: "consulent,fips", env: "CGO_ENABLED=1 GOEXPERIMENT=boringcrypto CC=aarch64-linux-gnu-gcc", fips: ".fips1402", pkg_suffix: "-fips"}
-          - {go: "1.20.12",
-            goos: "windows", goarch: "amd64", gotags: "consulent,fips", fips: ".fips1402" }
+          - {goos: "linux", goarch: "386", gotags: "consulent"}
+          - {goos: "linux", goarch: "amd64", gotags: "consulent"}
+          - {goos: "linux", goarch: "arm", gotags: "consulent"}
+          - {goos: "linux", goarch: "arm64", gotags: "consulent"}
+          - {goos: "freebsd", goarch: "386", gotags: "consulent"}
+          - {goos: "freebsd", goarch: "amd64", gotags: "consulent"}
+          - {goos: "windows", goarch: "386", gotags: "consulent"}
+          - {goos: "windows", goarch: "amd64", gotags: "consulent"}
+          - {goos: "solaris", goarch: "amd64", gotags: "consulent"}
+          - {goos: "linux", goarch: "amd64", gotags: "consulent,fips", env: "CGO_ENABLED=1 GOEXPERIMENT=boringcrypto", fips: ".fips1402", pkg_suffix: "-fips"}
+          - {goos: "linux", goarch: "arm64", gotags: "consulent,fips", env: "CGO_ENABLED=1 GOEXPERIMENT=boringcrypto CC=aarch64-linux-gnu-gcc", fips: ".fips1402", pkg_suffix: "-fips"}
+          - {goos: "windows", goarch: "amd64", gotags: "consulent,fips", fips: ".fips1402" }
       fail-fast: true
 
-    name: Go ${{ matrix.go }} ${{ matrix.goos }} ${{ matrix.goarch }} ${{ matrix.fips }} build
+    name: Go ${{ needs.get-go-version.outputs.go-version }} ${{ matrix.goos }} ${{ matrix.goarch }} ${{ matrix.fips }} build
     steps:
       - uses: actions/checkout@c85c95e3d7251135ab7dc9ce3241c5835cc595a9 # v3.5.3
       # TODO: Add this to OSS as a conditional
@@ -191,7 +184,7 @@ jobs:
           product_name: consul-enterprise
           zip_name: consul_${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
           product_version: ${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}
-          go_version: ${{ matrix.go }}
+          go_version: ${{ needs.get-go-version.outputs.go-version }}
           os: ${{ matrix.goos }}
           arch: ${{ matrix.goarch }}
           reproducible: nope
@@ -241,17 +234,18 @@ jobs:
           path: out/${{ env.DEB_PACKAGE }}
 
   build-s390x:
-    needs: set-product-version
+    needs:
+    - set-product-version
+    - get-go-version
     if: ${{ endsWith(github.repository, '-enterprise') }}
     runs-on: ubuntu-latest
     strategy:
       matrix:
         include:
-          - {go: "1.20.12",
-            goos: "linux", goarch: "s390x", gotags: "consulent"}
+          - {goos: "linux", goarch: "s390x", gotags: "consulent"}
       fail-fast: true
 
-    name: Go ${{ matrix.go }} ${{ matrix.goos }} ${{ matrix.goarch }} build
+    name: Go ${{ needs.get-go-version.outputs.go-version }} ${{ matrix.goos }} ${{ matrix.goarch }} build
     steps:
       - uses: actions/checkout@c85c95e3d7251135ab7dc9ce3241c5835cc595a9 # v3.5.3
 
@@ -296,7 +290,7 @@ jobs:
           product_name: consul-enterprise
           zip_name: consul_${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
           product_version: ${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}
-          go_version: ${{ matrix.go }}
+          go_version: ${{ needs.get-go-version.outputs.go-version }}
           os: ${{ matrix.goos }}
           arch: ${{ matrix.goarch }}
           reproducible: nope
@@ -309,17 +303,18 @@ jobs:
             go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o "$BIN_PATH" -trimpath -buildvcs=false
 
   build-darwin:
-    needs: set-product-version
+    needs:
+    - set-product-version
+    - get-go-version
     runs-on: [self-hosted, macos]
     strategy:
       matrix:
         goos: [ darwin ]
         goarch: [ "amd64", "arm64" ]
-        go: [ "1.20.12" ]
         gotags: [ "consulent,netcgo" ]
       fail-fast: true
 
-    name: Go ${{ matrix.go }} ${{ matrix.goos }} ${{ matrix.goarch }} build
+    name: Go ${{ needs.get-go-version.outputs.go-version }} ${{ matrix.goos }} ${{ matrix.goarch }} build
     steps:
       - uses: actions/checkout@c85c95e3d7251135ab7dc9ce3241c5835cc595a9 # v3.5.3
 
@@ -362,7 +357,7 @@ jobs:
           product_name: consul-enterprise
           zip_name: consul_${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
           product_version: ${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}
-          go_version: ${{ matrix.go }}
+          go_version: ${{ needs.get-go-version.outputs.go-version }}
           os: ${{ matrix.goos }}
           arch: ${{ matrix.goarch }}
           reproducible: nope
