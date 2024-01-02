@@ -66,6 +66,28 @@ func Test_Upgrade_ServiceDiscovery_Wan_Segment(t *testing.T) {
 }
 
 func createClusterTopology(dcName string) (*topology.Cluster, error) {
+	serverExtraConfig := `
+dns_config {
+	allow_stale = true
+	enable_truncate = true
+	only_passing = true
+	node_ttl = "60s"
+	service_ttl {
+		"*" = "15s"
+	}
+	enable_additional_node_meta_txt = false
+}
+limits {
+	rpc_rate                  = 1000
+	rpc_max_burst             = 3000
+	http_max_conns_per_client = 1000
+}
+
+enable_script_checks       = true
+enable_local_script_checks = true
+disable_remote_exec        = true
+disable_update_check       = true
+`
 	clu := &topology.Cluster{
 		Name:   dcName,
 		Images: utils.LatestImages(),
@@ -77,6 +99,7 @@ func createClusterTopology(dcName string) (*topology.Cluster, error) {
 					{Network: dcName},
 					{Network: "wan"},
 				},
+				ExtraConfig: serverExtraConfig,
 			},
 		},
 		DisableGossipEncryption: true,
