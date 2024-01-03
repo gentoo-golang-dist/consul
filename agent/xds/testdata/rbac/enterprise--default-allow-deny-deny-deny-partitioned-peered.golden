@@ -16,7 +16,6 @@
               "authenticated": {
                 "principalName": {
                   "safeRegex": {
-                    "googleRe2": {},
                     "regex": "^spiffe://test.consul/ns/one/dc/[^/]+/svc/web$"
                   }
                 }
@@ -26,7 +25,6 @@
               "authenticated": {
                 "principalName": {
                   "safeRegex": {
-                    "googleRe2": {},
                     "regex": "^spiffe://test.consul/ap/other/ns/one/dc/[^/]+/svc/web$"
                   }
                 }
@@ -36,7 +34,6 @@
               "authenticated": {
                 "principalName": {
                   "safeRegex": {
-                    "googleRe2": {},
                     "regex": "^spiffe://peer1.domain/ap/peer1ap/ns/one/dc/[^/]+/svc/web$"
                   }
                 }

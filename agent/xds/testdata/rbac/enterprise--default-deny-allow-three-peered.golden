@@ -15,7 +15,6 @@
               "authenticated": {
                 "principalName": {
                   "safeRegex": {
-                    "googleRe2": {},
                     "regex": "^spiffe://peer1.domain/ap/peer1ap/ns/foo/dc/[^/]+/svc/[^/]+$"
                   }
                 }
@@ -28,7 +27,6 @@
                     "authenticated": {
                       "principalName": {
                         "safeRegex": {
-                          "googleRe2": {},
                           "regex": "^spiffe://peer1.domain/ap/peer1ap/ns/[^/]+/dc/[^/]+/svc/[^/]+$"
                         }
                       }
@@ -39,7 +37,6 @@
                       "authenticated": {
                         "principalName": {
                           "safeRegex": {
-                            "googleRe2": {},
                             "regex": "^spiffe://peer1.domain/ap/peer1ap/ns/foo/dc/[^/]+/svc/[^/]+$"
                           }
                         }
@@ -53,7 +50,6 @@
               "authenticated": {
                 "principalName": {
                   "safeRegex": {
-                    "googleRe2": {},
                     "regex": "^spiffe://peer2.domain/ap/peer2ap/ns/[^/]+/dc/[^/]+/svc/[^/]+$"
                   }
                 }

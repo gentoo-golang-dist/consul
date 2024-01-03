@@ -15,7 +15,6 @@
               "authenticated": {
                 "principalName": {
                   "safeRegex": {
-                    "googleRe2": {},
                     "regex": "^spiffe://test.consul/ns/one/dc/[^/]+/svc/web$"
                   }
                 }
@@ -25,7 +24,6 @@
               "authenticated": {
                 "principalName": {
                   "safeRegex": {
-                    "googleRe2": {},
                     "regex": "^spiffe://test.consul/ap/other/ns/one/dc/[^/]+/svc/web$"
                   }
                 }
@@ -38,7 +36,6 @@
                     "authenticated": {
                       "principalName": {
                         "safeRegex": {
-                          "googleRe2": {},
                           "regex": "^spiffe://test.consul/gateway/mesh/dc/[^/]+$"
                         }
                       }
@@ -49,7 +46,6 @@
                       "name": "x-forwarded-client-cert",
                       "stringMatch": {
                         "safeRegex": {
-                          "googleRe2": {},
                           "regex": "^[^,]+;URI=spiffe://peer1.domain/ap/peer1ap/ns/one/dc/[^/]+/svc/web(?:,.*)?$"
                         }
                       }

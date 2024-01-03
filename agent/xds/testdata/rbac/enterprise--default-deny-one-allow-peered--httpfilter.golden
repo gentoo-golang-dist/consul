@@ -18,7 +18,6 @@
                     "authenticated": {
                       "principalName": {
                         "safeRegex": {
-                          "googleRe2": {},
                           "regex": "^spiffe://test.consul/gateway/mesh/dc/[^/]+$"
                         }
                       }
@@ -29,7 +28,6 @@
                       "name": "x-forwarded-client-cert",
                       "stringMatch": {
                         "safeRegex": {
-                          "googleRe2": {},
                           "regex": "^[^,]+;URI=spiffe://peer1.domain/ap/peer1ap/ns/foo/dc/[^/]+/svc/web(?:,.*)?$"
                         }
                       }
