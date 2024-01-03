@@ -15,7 +15,6 @@
               "authenticated": {
                 "principalName": {
                   "safeRegex": {
-                    "googleRe2": {},
                     "regex": "^spiffe://test.consul/ns/one/dc/[^/]+/svc/cron$"
                   }
                 }
@@ -25,7 +24,6 @@
               "authenticated": {
                 "principalName": {
                   "safeRegex": {
-                    "googleRe2": {},
                     "regex": "^spiffe://test.consul/ns/one/dc/[^/]+/svc/web$"
                   }
                 }
@@ -35,7 +33,6 @@
               "authenticated": {
                 "principalName": {
                   "safeRegex": {
-                    "googleRe2": {},
                     "regex": "^spiffe://test.consul/ns/two/dc/[^/]+/svc/unsafe$"
                   }
                 }
@@ -45,7 +42,6 @@
               "authenticated": {
                 "principalName": {
                   "safeRegex": {
-                    "googleRe2": {},
                     "regex": "^spiffe://test.consul/ns/wild-a/dc/[^/]+/svc/foo$"
                   }
                 }
@@ -55,7 +51,6 @@
               "authenticated": {
                 "principalName": {
                   "safeRegex": {
-                    "googleRe2": {},
                     "regex": "^spiffe://test.consul/ap/other/ns/two/dc/[^/]+/svc/cron$"
                   }
                 }
@@ -68,7 +63,6 @@
                     "authenticated": {
                       "principalName": {
                         "safeRegex": {
-                          "googleRe2": {},
                           "regex": "^spiffe://test.consul/ns/wild-b/dc/[^/]+/svc/[^/]+$"
                         }
                       }
@@ -79,7 +73,6 @@
                       "authenticated": {
                         "principalName": {
                           "safeRegex": {
-                            "googleRe2": {},
                             "regex": "^spiffe://test.consul/ns/wild-b/dc/[^/]+/svc/bar$"
                           }
                         }
@@ -96,7 +89,6 @@
                     "authenticated": {
                       "principalName": {
                         "safeRegex": {
-                          "googleRe2": {},
                           "regex": "^spiffe://test.consul/ns/[^/]+/dc/[^/]+/svc/[^/]+$"
                         }
                       }
@@ -107,7 +99,6 @@
                       "authenticated": {
                         "principalName": {
                           "safeRegex": {
-                            "googleRe2": {},
                             "regex": "^spiffe://test.consul/ns/two/dc/[^/]+/svc/web$"
                           }
                         }
@@ -119,7 +110,6 @@
                       "authenticated": {
                         "principalName": {
                           "safeRegex": {
-                            "googleRe2": {},
                             "regex": "^spiffe://test.consul/ns/two/dc/[^/]+/svc/unsafe$"
                           }
                         }
@@ -131,7 +121,6 @@
                       "authenticated": {
                         "principalName": {
                           "safeRegex": {
-                            "googleRe2": {},
                             "regex": "^spiffe://test.consul/ns/two/dc/[^/]+/svc/cron$"
                           }
                         }
@@ -143,7 +132,6 @@
                       "authenticated": {
                         "principalName": {
                           "safeRegex": {
-                            "googleRe2": {},
                             "regex": "^spiffe://test.consul/ns/one/dc/[^/]+/svc/web$"
                           }
                         }
@@ -155,7 +143,6 @@
                       "authenticated": {
                         "principalName": {
                           "safeRegex": {
-                            "googleRe2": {},
                             "regex": "^spiffe://test.consul/ns/one/dc/[^/]+/svc/unsafe$"
                           }
                         }
@@ -167,7 +154,6 @@
                       "authenticated": {
                         "principalName": {
                           "safeRegex": {
-                            "googleRe2": {},
                             "regex": "^spiffe://test.consul/ns/one/dc/[^/]+/svc/cron$"
                           }
                         }
@@ -179,7 +165,6 @@
                       "authenticated": {
                         "principalName": {
                           "safeRegex": {
-                            "googleRe2": {},
                             "regex": "^spiffe://test.consul/ns/wild-b/dc/[^/]+/svc/[^/]+$"
                           }
                         }
@@ -191,7 +176,6 @@
                       "authenticated": {
                         "principalName": {
                           "safeRegex": {
-                            "googleRe2": {},
                             "regex": "^spiffe://test.consul/ns/wild-a/dc/[^/]+/svc/[^/]+$"
                           }
                         }
