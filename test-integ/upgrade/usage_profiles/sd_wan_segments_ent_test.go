@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/test/integration/consul-container/libs/utils"
 	"github.com/hashicorp/consul/testing/deployer/sprawl"
 	"github.com/hashicorp/consul/testing/deployer/sprawl/sprawltest"
@@ -59,10 +60,76 @@ func Test_Upgrade_ServiceDiscovery_Wan_Segment(t *testing.T) {
 	}
 	sp := sprawltest.Launch(t, toplogyConfig)
 
+	validation := registerWorkloadToTopology(t, sp)
+	err = validation()
+	require.NoError(t, err)
+
 	cfg := sp.Config()
 	require.NoError(t, sp.Upgrade(cfg, "dc1", sprawl.UpgradeTypeStandard, utils.TargetImages(), nil))
 	require.NoError(t, sp.Upgrade(cfg, "dc2", sprawl.UpgradeTypeStandard, utils.TargetImages(), nil))
 	t.Log("Finished standard upgrade ...")
+
+	// Post upgrade validation
+	err = validation()
+	require.NoError(t, err)
+}
+
+// registerWorkloadToTopology register workload to the topology
+// and return a validation function
+func registerWorkloadToTopology(t *testing.T, sp *sprawl.Sprawl) func() error {
+	// Register workload
+
+	// Register node level health check on every nodes in the cluster
+	nodeCheckName := "node_script_health_check"
+	nodeScriptHealthCheck := api.AgentCheckRegistration{
+		Name: nodeCheckName,
+		AgentServiceCheck: api.AgentServiceCheck{
+			Name:     "Always passing",
+			Args:     []string{"/bin/sh", "-c", "exit 0"},
+			Interval: "10s",
+		},
+	}
+
+	for _, cluster := range sp.Config().Clusters {
+		for _, node := range cluster.Nodes {
+			consulCli, err := sp.APIClientForNode(cluster.Name, node.ID(), "root")
+			require.NoError(t, err)
+
+			agent := consulCli.Agent()
+			err = agent.CheckRegister(&nodeScriptHealthCheck)
+			require.NoError(t, err)
+		}
+	}
+
+	// TODO: KV data, service discovery data
+
+	validationFunc := func() error {
+		// Make sure node checks can be retrieved from all nodes
+		for _, cluster := range sp.Config().Clusters {
+			for _, node := range cluster.Nodes {
+				consulCli, err := sp.APIClientForNode(cluster.Name, node.ID(), "root")
+				require.NoError(t, err)
+
+				agent := consulCli.Agent()
+				checks, err := agent.Checks()
+				require.NoError(t, err)
+				require.NotEmpty(t, checks)
+
+				checkFound := false
+				for _, check := range checks {
+					if check.Name == nodeCheckName {
+						checkFound = true
+					}
+				}
+				if !checkFound {
+					return fmt.Errorf("node check %s not found at node %s", nodeCheckName, node.ID())
+				}
+			}
+		}
+		return nil
+	}
+
+	return validationFunc
 }
 
 func createClusterTopology(dcName string) (*topology.Cluster, error) {
@@ -137,6 +204,13 @@ disable_update_check       = true
 func createClientAgentNodes(count int, dcName string, segment *topology.NetworkSegment) []*topology.Node {
 	nodes := []*topology.Node{}
 
+	clientExtraConfig := `
+enable_script_checks       = true
+enable_local_script_checks = true
+disable_remote_exec        = true
+disable_update_check       = true
+`
+
 	namePrefix := fmt.Sprintf("%s", dcName)
 	if segment != nil {
 		namePrefix = fmt.Sprintf("%s-%s", namePrefix, segment.Name)
@@ -144,8 +218,9 @@ func createClientAgentNodes(count int, dcName string, segment *topology.NetworkS
 
 	for i := 1; i <= count; i++ {
 		node := &topology.Node{
-			Name: fmt.Sprintf("%s-client%d", namePrefix, i),
-			Kind: topology.NodeKindClient,
+			Name:        fmt.Sprintf("%s-client%d", namePrefix, i),
+			Kind:        topology.NodeKindClient,
+			ExtraConfig: clientExtraConfig,
 		}
 		if segment != nil {
 			node.Segment = &topology.NetworkSegment{
