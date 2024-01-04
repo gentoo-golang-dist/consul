@@ -53,5 +53,5 @@ jobs:
         with:
           working-directory: ${{ matrix.directory }}
           version: v1.51.1
-          args: --build-tags="${{ env.GOTAGS }}" -v
+          args: --timeout=20m --build-tags="${{ env.GOTAGS }}" -v
           skip-cache: true
