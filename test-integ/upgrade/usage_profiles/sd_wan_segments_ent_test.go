@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/google/go-cmp/cmp"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/api"
@@ -18,6 +19,9 @@ import (
 const (
 	// The long term support version
 	ltsVersion = "1.15.7"
+
+	globalManagmentPolicyID  = "00000000-0000-0000-0000-000000000001"
+	anonymousTokenAccessorID = "00000000-0000-0000-0000-000000000002"
 )
 
 // Test_Upgrade_ServiceDiscovery_Wan_Segment test upgrade from a source version
@@ -76,6 +80,11 @@ func Test_Upgrade_ServiceDiscovery_Wan_Segment(t *testing.T) {
 
 // registerWorkloadToTopology register workload to the topology
 // and return a validation function
+//
+// Workload:
+// - node level health check on every nodes in the cluster
+// - ACL tokens
+// - KV data (TODO)
 func registerWorkloadToTopology(t *testing.T, sp *sprawl.Sprawl) func() error {
 	// Register workload
 
@@ -92,7 +101,7 @@ func registerWorkloadToTopology(t *testing.T, sp *sprawl.Sprawl) func() error {
 
 	for _, cluster := range sp.Config().Clusters {
 		for _, node := range cluster.Nodes {
-			consulCli, err := sp.APIClientForNode(cluster.Name, node.ID(), "root")
+			consulCli, err := sp.APIClientForNode(cluster.Name, node.ID(), "")
 			require.NoError(t, err)
 
 			agent := consulCli.Agent()
@@ -101,13 +110,64 @@ func registerWorkloadToTopology(t *testing.T, sp *sprawl.Sprawl) func() error {
 		}
 	}
 
+	// Register ACL tokens for reading/modifying KV data
+	policyRule := `
+key_prefix "" {
+	policy = "write"
+}
+`
+	// Store all the tokens pre-upgrade in clusterTokens for post-upgrade validation
+	clusterTokens := map[string]map[string]*api.ACLToken{}
+	for _, cluster := range sp.Config().Clusters {
+		client, err := sp.APIClientForCluster(cluster.Name, "")
+		require.NoError(t, err)
+		acl := client.ACL()
+		policy, _, err := acl.PolicyCreate(
+			&api.ACLPolicy{
+				Name:  "KV-read-write-policy",
+				Rules: policyRule,
+			},
+			&api.WriteOptions{},
+		)
+		require.NoError(t, err)
+
+		token := &api.ACLToken{
+			Description: "KV read/write token",
+			Policies:    []*api.ACLTokenPolicyLink{{ID: policy.ID}},
+		}
+		token, _, err = acl.TokenCreate(token, &api.WriteOptions{})
+		require.NoError(t, err)
+
+		clusterTokens[cluster.Name] = map[string]*api.ACLToken{
+			token.AccessorID: token,
+		}
+
+		// retrieve the bootstrap token and there must be only one
+		tokenFilter := api.ACLTokenFilterOptions{
+			Policy: globalManagmentPolicyID,
+		}
+		tokenEntries, _, err := acl.TokenListFiltered(tokenFilter, &api.QueryOptions{})
+		require.NoError(t, err)
+		require.Equal(t, 1, len(tokenEntries))
+		bootstrapToken, _, err := acl.TokenRead(tokenEntries[0].AccessorID, &api.QueryOptions{})
+		require.NoError(t, err)
+		require.NotEmpty(t, bootstrapToken)
+		clusterTokens[cluster.Name][bootstrapToken.AccessorID] = bootstrapToken
+
+		// retrieve the anonymous token and there must be only one
+		anonymousToken, _, err := acl.TokenRead(anonymousTokenAccessorID, &api.QueryOptions{})
+		clusterTokens[cluster.Name][anonymousToken.AccessorID] = anonymousToken
+		require.NoError(t, err)
+	}
+
 	// TODO: KV data, service discovery data
 
+	// construct a validation func to be called after upgrade
 	validationFunc := func() error {
 		// Make sure node checks can be retrieved from all nodes
 		for _, cluster := range sp.Config().Clusters {
 			for _, node := range cluster.Nodes {
-				consulCli, err := sp.APIClientForNode(cluster.Name, node.ID(), "root")
+				consulCli, err := sp.APIClientForNode(cluster.Name, node.ID(), "")
 				require.NoError(t, err)
 
 				agent := consulCli.Agent()
@@ -126,6 +186,20 @@ func registerWorkloadToTopology(t *testing.T, sp *sprawl.Sprawl) func() error {
 				}
 			}
 		}
+
+		// Make sure tokens can be retrieved from all clusters
+		for _, cluster := range sp.Config().Clusters {
+			tokens := clusterTokens[cluster.Name]
+			client, err := sp.APIClientForCluster(cluster.Name, "")
+			require.NoError(t, err)
+			acl := client.ACL()
+			for _, token := range tokens {
+				retrievedToken, _, err := acl.TokenRead(token.AccessorID, &api.QueryOptions{})
+				require.NoError(t, err)
+				require.True(t, cmp.Equal(token, retrievedToken))
+			}
+		}
+
 		return nil
 	}
 
