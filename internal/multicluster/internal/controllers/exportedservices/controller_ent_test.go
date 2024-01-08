@@ -1,0 +1,699 @@
+//go:build consulent
+
+// This file tests the behaviour of the controller
+// when handling sameness groups.
+
+package exportedservices
+
+import (
+	"github.com/hashicorp/consul/internal/controller"
+	"github.com/hashicorp/consul/internal/resource"
+	rtest "github.com/hashicorp/consul/internal/resource/resourcetest"
+	pbcatalog "github.com/hashicorp/consul/proto-public/pbcatalog/v2beta1"
+	pbmulticluster "github.com/hashicorp/consul/proto-public/pbmulticluster/v2beta1"
+	"github.com/hashicorp/consul/proto-public/pbresource"
+	"github.com/hashicorp/consul/proto/private/prototest"
+	"github.com/stretchr/testify/require"
+)
+
+func (suite *controllerSuite) TestReconcile_ComputeCES_WithSamenessGroupReference() {
+	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
+		suite.writeService("svc-0", tenancy)
+		suite.writeService("svc-1", tenancy)
+		suite.writeService("svc-2", tenancy)
+
+		samenessGroupData := &pbmulticluster.SamenessGroup{
+			Members: []*pbmulticluster.SamenessGroupMember{
+				{
+					Member: &pbmulticluster.SamenessGroupMember_Partition{
+						Partition: "part-3",
+					},
+				},
+				{
+					Member: &pbmulticluster.SamenessGroupMember_Partition{
+						Partition: tenancy.Partition,
+					},
+				},
+			},
+		}
+		samenessGrpRes1 := suite.writeSamenessGroup("sg-1", tenancy, samenessGroupData)
+
+		// Export the svc-0 service to just peers
+		exportedSvcData := &pbmulticluster.ExportedServices{
+			Services: []string{"svc-0"},
+			Consumers: []*pbmulticluster.ExportedServicesConsumer{
+				{ConsumerTenancy: &pbmulticluster.ExportedServicesConsumer_Peer{Peer: "peer-1"}},
+				{ConsumerTenancy: &pbmulticluster.ExportedServicesConsumer_Peer{Peer: "peer-2"}},
+				{ConsumerTenancy: &pbmulticluster.ExportedServicesConsumer_SamenessGroup{SamenessGroup: "sg-1"}},
+			},
+		}
+		suite.writeExportedService("exp-svc-0", tenancy, exportedSvcData)
+
+		samenessGroupData = &pbmulticluster.SamenessGroup{
+			Members: []*pbmulticluster.SamenessGroupMember{
+				{
+					Member: &pbmulticluster.SamenessGroupMember_Partition{
+						Partition: tenancy.Partition,
+					},
+				},
+				{
+					Member: &pbmulticluster.SamenessGroupMember_Peer{
+						Peer: "peer-n",
+					},
+				},
+			},
+		}
+		samenessGrpRes2 := suite.writeSamenessGroup("sg-2", tenancy, samenessGroupData)
+
+		nesData := &pbmulticluster.NamespaceExportedServices{
+			Consumers: []*pbmulticluster.ExportedServicesConsumer{
+				{ConsumerTenancy: &pbmulticluster.ExportedServicesConsumer_Peer{Peer: "peer-2"}},
+				{ConsumerTenancy: &pbmulticluster.ExportedServicesConsumer_Partition{Partition: "part-1"}},
+				{ConsumerTenancy: &pbmulticluster.ExportedServicesConsumer_SamenessGroup{SamenessGroup: "sg-2"}},
+			},
+		}
+		suite.writeNamespaceExportedService("nes", tenancy, nesData)
+
+		samenessGroupData = &pbmulticluster.SamenessGroup{
+			Members: []*pbmulticluster.SamenessGroupMember{
+				{
+					Member: &pbmulticluster.SamenessGroupMember_Peer{
+						Peer: "peer-m",
+					},
+				},
+				{
+					Member: &pbmulticluster.SamenessGroupMember_Partition{
+						Partition: tenancy.Partition,
+					},
+				},
+				{
+					Member: &pbmulticluster.SamenessGroupMember_Partition{
+						Partition: "part-m",
+					},
+				},
+			},
+		}
+		samenessGrpRes3 := suite.writeSamenessGroup("sg-3", tenancy, samenessGroupData)
+
+		// Export all services in a given partition to `part-n` partition
+		pesData := &pbmulticluster.PartitionExportedServices{
+			Consumers: []*pbmulticluster.ExportedServicesConsumer{
+				{ConsumerTenancy: &pbmulticluster.ExportedServicesConsumer_Partition{Partition: "part-n"}},
+				{ConsumerTenancy: &pbmulticluster.ExportedServicesConsumer_SamenessGroup{SamenessGroup: "sg-3"}},
+			},
+		}
+		suite.writePartitionedExportedService("pes", tenancy, pesData)
+
+		id := rtest.Resource(pbmulticluster.ComputedExportedServicesType, "global").WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition}).ID()
+		require.NotNil(suite.T(), id)
+
+		err := suite.reconciler.Reconcile(suite.ctx, suite.rt, controller.Request{ID: id})
+		require.NoError(suite.T(), err)
+
+		computedCES := suite.getComputedExportedSvc(id)
+
+		expectedCES := &pbmulticluster.ComputedExportedServices{
+			Consumers: []*pbmulticluster.ComputedExportedService{
+				{
+					TargetRef: &pbresource.Reference{
+						Type:    pbcatalog.ServiceType,
+						Tenancy: tenancy,
+						Name:    "svc-0",
+					},
+					Consumers: []*pbmulticluster.ComputedExportedServicesConsumer{
+						suite.constructConsumer("peer-1", "peer"),
+						suite.constructConsumer("peer-2", "peer"),
+						suite.constructConsumer("peer-m", "peer"),
+						suite.constructConsumer("peer-n", "peer"),
+						suite.constructConsumer("part-1", "partition"),
+						suite.constructConsumer("part-3", "partition"),
+						suite.constructConsumer("part-m", "partition"),
+						suite.constructConsumer("part-n", "partition"),
+					},
+				},
+				{
+					TargetRef: &pbresource.Reference{
+						Type:    pbcatalog.ServiceType,
+						Tenancy: tenancy,
+						Name:    "svc-1",
+					},
+					Consumers: []*pbmulticluster.ComputedExportedServicesConsumer{
+						suite.constructConsumer("peer-2", "peer"),
+						suite.constructConsumer("peer-m", "peer"),
+						suite.constructConsumer("peer-n", "peer"),
+						suite.constructConsumer("part-1", "partition"),
+						suite.constructConsumer("part-m", "partition"),
+						suite.constructConsumer("part-n", "partition"),
+					},
+				},
+				{
+					TargetRef: &pbresource.Reference{
+						Type:    pbcatalog.ServiceType,
+						Tenancy: tenancy,
+						Name:    "svc-2",
+					},
+					Consumers: []*pbmulticluster.ComputedExportedServicesConsumer{
+						suite.constructConsumer("peer-2", "peer"),
+						suite.constructConsumer("peer-m", "peer"),
+						suite.constructConsumer("peer-n", "peer"),
+						suite.constructConsumer("part-1", "partition"),
+						suite.constructConsumer("part-m", "partition"),
+						suite.constructConsumer("part-n", "partition"),
+					},
+				},
+			},
+		}
+
+		prototest.AssertDeepEqual(suite.T(), expectedCES, computedCES)
+
+		suite.client.MustDelete(suite.T(), samenessGrpRes1.Id)
+		suite.client.MustDelete(suite.T(), samenessGrpRes2.Id)
+		suite.client.MustDelete(suite.T(), samenessGrpRes3.Id)
+	})
+}
+
+func (suite *controllerSuite) TestControllerWithSamenessGroups() {
+	// Run the controller manager
+	mgr := controller.NewManager(suite.client, suite.rt.Logger)
+	mgr.Register(Controller(suite.samenessGroupExpander))
+	mgr.SetRaftLeader(true)
+	go mgr.Run(suite.ctx)
+
+	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
+		id := rtest.Resource(pbmulticluster.ComputedExportedServicesType, "global").WithTenancy(&pbresource.Tenancy{
+			Partition: tenancy.Partition,
+		}).ID()
+		require.NotNil(suite.T(), id)
+
+		svc1 := suite.writeService("svc1", tenancy)
+		exportedSvcData := &pbmulticluster.ExportedServices{
+			Services: []string{"svc1", "svcx"},
+			Consumers: []*pbmulticluster.ExportedServicesConsumer{
+				{
+					ConsumerTenancy: &pbmulticluster.ExportedServicesConsumer_Peer{
+						Peer: "peer-0",
+					},
+				},
+				{
+					ConsumerTenancy: &pbmulticluster.ExportedServicesConsumer_Partition{
+						Partition: "part-0",
+					},
+				},
+			},
+		}
+
+		expSvc := suite.writeExportedService("expsvc", tenancy, exportedSvcData)
+		require.NotNil(suite.T(), expSvc)
+
+		res := suite.client.WaitForResourceExists(suite.T(), id)
+		computedCES := suite.getComputedExportedSvc(id)
+
+		expectedComputedExportedService := constructComputedExportedServices(
+			constructComputedExportedService(
+				constructSvcReference("svc1", tenancy),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-0", "peer"),
+					suite.constructConsumer("part-0", "partition"),
+				}),
+		)
+
+		prototest.AssertDeepEqual(suite.T(), expectedComputedExportedService, computedCES)
+
+		svc2 := suite.writeService("svc2", tenancy)
+		svc0 := suite.writeService("svc0", &pbresource.Tenancy{Partition: tenancy.Partition, Namespace: "app"})
+
+		exportedNamespaceSvcData := &pbmulticluster.NamespaceExportedServices{
+			Consumers: []*pbmulticluster.ExportedServicesConsumer{{ConsumerTenancy: &pbmulticluster.ExportedServicesConsumer_Peer{
+				Peer: "peer-1",
+			}}},
+		}
+		namespaceExportedSvc := suite.writeNamespaceExportedService("namesvc", tenancy, exportedNamespaceSvcData)
+
+		res = suite.client.WaitForNewVersion(suite.T(), id, res.Version)
+		computedCES = suite.getComputedExportedSvc(res.Id)
+		expectedComputedExportedService = constructComputedExportedServices(
+			constructComputedExportedService(
+				constructSvcReference("svc1", tenancy),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-0", "peer"),
+					suite.constructConsumer("peer-1", "peer"),
+					suite.constructConsumer("part-0", "partition"),
+				},
+			),
+			constructComputedExportedService(
+				constructSvcReference("svc2", tenancy),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-1", "peer"),
+				},
+			),
+		)
+
+		prototest.AssertDeepEqual(suite.T(), expectedComputedExportedService, computedCES)
+
+		svc3 := suite.writeService("svc3", tenancy)
+
+		res = suite.client.WaitForNewVersion(suite.T(), id, res.Version)
+		computedCES = suite.getComputedExportedSvc(res.Id)
+		expectedComputedExportedService = constructComputedExportedServices(
+			constructComputedExportedService(
+				constructSvcReference("svc1", tenancy),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-0", "peer"),
+					suite.constructConsumer("peer-1", "peer"),
+					suite.constructConsumer("part-0", "partition"),
+				},
+			),
+			constructComputedExportedService(
+				constructSvcReference("svc2", tenancy),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-1", "peer"),
+				},
+			),
+			constructComputedExportedService(
+				constructSvcReference("svc3", tenancy),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-1", "peer"),
+				},
+			),
+		)
+
+		prototest.AssertDeepEqual(suite.T(), expectedComputedExportedService, computedCES)
+
+		suite.client.MustDelete(suite.T(), svc3.Id)
+
+		res = suite.client.WaitForNewVersion(suite.T(), id, res.Version)
+		computedCES = suite.getComputedExportedSvc(res.Id)
+		expectedComputedExportedService = constructComputedExportedServices(
+			constructComputedExportedService(
+				constructSvcReference("svc1", tenancy),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-0", "peer"),
+					suite.constructConsumer("peer-1", "peer"),
+					suite.constructConsumer("part-0", "partition"),
+				},
+			),
+			constructComputedExportedService(
+				constructSvcReference("svc2", tenancy),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-1", "peer"),
+				},
+			),
+		)
+
+		prototest.AssertDeepEqual(suite.T(), expectedComputedExportedService, computedCES)
+
+		partitionedExportedSvcData := &pbmulticluster.PartitionExportedServices{
+			Consumers: []*pbmulticluster.ExportedServicesConsumer{{ConsumerTenancy: &pbmulticluster.ExportedServicesConsumer_Peer{
+				Peer: "peer-1",
+			}}, {ConsumerTenancy: &pbmulticluster.ExportedServicesConsumer_Peer{
+				Peer: "peer-2",
+			}}},
+		}
+		partExpService := suite.writePartitionedExportedService("partsvc", tenancy, partitionedExportedSvcData)
+
+		res = suite.client.WaitForNewVersion(suite.T(), id, res.Version)
+		computedCES = suite.getComputedExportedSvc(res.Id)
+		expectedComputedExportedService = constructComputedExportedServices(
+			constructComputedExportedService(
+				constructSvcReference("svc0", &pbresource.Tenancy{Partition: tenancy.Partition, Namespace: "app", PeerName: resource.DefaultPeerName}),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-1", "peer"),
+					suite.constructConsumer("peer-2", "peer"),
+				},
+			),
+			constructComputedExportedService(
+				constructSvcReference("svc1", tenancy),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-0", "peer"),
+					suite.constructConsumer("peer-1", "peer"),
+					suite.constructConsumer("peer-2", "peer"),
+					suite.constructConsumer("part-0", "partition"),
+				},
+			),
+			constructComputedExportedService(
+				constructSvcReference("svc2", tenancy),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-1", "peer"),
+					suite.constructConsumer("peer-2", "peer"),
+				},
+			),
+		)
+		prototest.AssertDeepEqual(suite.T(), expectedComputedExportedService, computedCES)
+
+		svc4 := suite.writeService("svc4", &pbresource.Tenancy{Partition: tenancy.Partition, Namespace: "app"})
+
+		res = suite.client.WaitForNewVersion(suite.T(), id, res.Version)
+		computedCES = suite.getComputedExportedSvc(res.Id)
+		expectedComputedExportedService = constructComputedExportedServices(
+			constructComputedExportedService(
+				constructSvcReference("svc0", &pbresource.Tenancy{Partition: tenancy.Partition, Namespace: "app", PeerName: resource.DefaultPeerName}),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-1", "peer"),
+					suite.constructConsumer("peer-2", "peer"),
+				},
+			),
+			constructComputedExportedService(
+				constructSvcReference("svc4", &pbresource.Tenancy{Partition: tenancy.Partition, Namespace: "app", PeerName: resource.DefaultPeerName}),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-1", "peer"),
+					suite.constructConsumer("peer-2", "peer"),
+				},
+			),
+			constructComputedExportedService(
+				constructSvcReference("svc1", tenancy),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-0", "peer"),
+					suite.constructConsumer("peer-1", "peer"),
+					suite.constructConsumer("peer-2", "peer"),
+					suite.constructConsumer("part-0", "partition"),
+				},
+			),
+			constructComputedExportedService(
+				constructSvcReference("svc2", tenancy),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-1", "peer"),
+					suite.constructConsumer("peer-2", "peer"),
+				},
+			),
+		)
+		prototest.AssertDeepEqual(suite.T(), expectedComputedExportedService, computedCES)
+
+		samenessGroupData := &pbmulticluster.SamenessGroup{
+			Members: []*pbmulticluster.SamenessGroupMember{
+				{
+					Member: &pbmulticluster.SamenessGroupMember_Peer{
+						Peer: "peer-x",
+					},
+				},
+				{
+					Member: &pbmulticluster.SamenessGroupMember_Partition{
+						Partition: tenancy.Partition,
+					},
+				},
+				{
+					Member: &pbmulticluster.SamenessGroupMember_Partition{
+						Partition: "part-y",
+					},
+				},
+			},
+		}
+		samenessGrpRes := suite.writeSamenessGroup("sg-1", tenancy, samenessGroupData)
+
+		res = suite.client.RequireVersionUnchanged(suite.T(), id, res.Version)
+		computedCES = suite.getComputedExportedSvc(res.Id)
+
+		// We reuse the same expectedComputedService object since the sameness group
+		// created is not referenced anywhere yet.
+		prototest.AssertDeepEqual(suite.T(), expectedComputedExportedService, computedCES)
+
+		// Edit the exported service config to include the
+		// sameness group reference.
+		exportedSvcData.Consumers = append(exportedSvcData.Consumers, &pbmulticluster.ExportedServicesConsumer{
+			ConsumerTenancy: &pbmulticluster.ExportedServicesConsumer_SamenessGroup{
+				SamenessGroup: "sg-1",
+			},
+		})
+		expSvc = suite.writeExportedService(expSvc.Id.Name, tenancy, exportedSvcData)
+
+		res = suite.client.WaitForNewVersion(suite.T(), id, res.Version)
+
+		computedCES = suite.getComputedExportedSvc(res.Id)
+		expectedComputedExportedService = constructComputedExportedServices(
+			constructComputedExportedService(
+				constructSvcReference("svc0", &pbresource.Tenancy{Partition: tenancy.Partition, Namespace: "app", PeerName: resource.DefaultPeerName}),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-1", "peer"),
+					suite.constructConsumer("peer-2", "peer"),
+				},
+			),
+			constructComputedExportedService(
+				constructSvcReference("svc4", &pbresource.Tenancy{Partition: tenancy.Partition, Namespace: "app", PeerName: resource.DefaultPeerName}),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-1", "peer"),
+					suite.constructConsumer("peer-2", "peer"),
+				},
+			),
+			constructComputedExportedService(
+				constructSvcReference("svc1", tenancy),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-0", "peer"),
+					suite.constructConsumer("peer-1", "peer"),
+					suite.constructConsumer("peer-2", "peer"),
+					suite.constructConsumer("peer-x", "peer"),
+					suite.constructConsumer("part-0", "partition"),
+					suite.constructConsumer("part-y", "partition"),
+				},
+			),
+			constructComputedExportedService(
+				constructSvcReference("svc2", tenancy),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-1", "peer"),
+					suite.constructConsumer("peer-2", "peer"),
+				},
+			),
+		)
+
+		prototest.AssertDeepEqual(suite.T(), expectedComputedExportedService, computedCES)
+
+		suite.client.MustDelete(suite.T(), svc4.Id)
+
+		res = suite.client.WaitForNewVersion(suite.T(), id, res.Version)
+		computedCES = suite.getComputedExportedSvc(res.Id)
+		expectedComputedExportedService = constructComputedExportedServices(
+			constructComputedExportedService(
+				constructSvcReference("svc0", &pbresource.Tenancy{Partition: tenancy.Partition, Namespace: "app", PeerName: resource.DefaultPeerName}),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-1", "peer"),
+					suite.constructConsumer("peer-2", "peer"),
+				},
+			),
+			constructComputedExportedService(
+				constructSvcReference("svc1", tenancy),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-0", "peer"),
+					suite.constructConsumer("peer-1", "peer"),
+					suite.constructConsumer("peer-2", "peer"),
+					suite.constructConsumer("peer-x", "peer"),
+					suite.constructConsumer("part-0", "partition"),
+					suite.constructConsumer("part-y", "partition"),
+				},
+			),
+			constructComputedExportedService(
+				constructSvcReference("svc2", tenancy),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-1", "peer"),
+					suite.constructConsumer("peer-2", "peer"),
+				},
+			),
+		)
+
+		prototest.AssertDeepEqual(suite.T(), expectedComputedExportedService, computedCES)
+
+		// Modify sameness group resource to add a new partition
+		// as a member
+		samenessGroupData.Members = append(samenessGroupData.Members, &pbmulticluster.SamenessGroupMember{
+			Member: &pbmulticluster.SamenessGroupMember_Partition{
+				Partition: "part-z",
+			},
+		})
+		samenessGrpRes = suite.writeSamenessGroup(samenessGrpRes.Id.Name, tenancy, samenessGroupData)
+		res = suite.client.WaitForNewVersion(suite.T(), id, res.Version)
+
+		computedCES = suite.getComputedExportedSvc(res.Id)
+		expectedComputedExportedService = constructComputedExportedServices(
+			constructComputedExportedService(
+				constructSvcReference("svc0", &pbresource.Tenancy{Partition: tenancy.Partition, Namespace: "app", PeerName: resource.DefaultPeerName}),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-1", "peer"),
+					suite.constructConsumer("peer-2", "peer"),
+				},
+			),
+			constructComputedExportedService(
+				constructSvcReference("svc1", tenancy),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-0", "peer"),
+					suite.constructConsumer("peer-1", "peer"),
+					suite.constructConsumer("peer-2", "peer"),
+					suite.constructConsumer("peer-x", "peer"),
+					suite.constructConsumer("part-0", "partition"),
+					suite.constructConsumer("part-y", "partition"),
+					suite.constructConsumer("part-z", "partition"),
+				},
+			),
+			constructComputedExportedService(
+				constructSvcReference("svc2", tenancy),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-1", "peer"),
+					suite.constructConsumer("peer-2", "peer"),
+				},
+			),
+		)
+		prototest.AssertDeepEqual(suite.T(), expectedComputedExportedService, computedCES)
+
+		// Delete the sameness group resource
+		suite.client.MustDelete(suite.T(), samenessGrpRes.Id)
+		res = suite.client.WaitForNewVersion(suite.T(), id, res.Version)
+		computedCES = suite.getComputedExportedSvc(res.Id)
+		expectedComputedExportedService = constructComputedExportedServices(
+			constructComputedExportedService(
+				constructSvcReference("svc0", &pbresource.Tenancy{Partition: tenancy.Partition, Namespace: "app", PeerName: resource.DefaultPeerName}),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-1", "peer"),
+					suite.constructConsumer("peer-2", "peer"),
+				},
+			),
+			constructComputedExportedService(
+				constructSvcReference("svc1", tenancy),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-0", "peer"),
+					suite.constructConsumer("peer-1", "peer"),
+					suite.constructConsumer("peer-2", "peer"),
+					suite.constructConsumer("part-0", "partition"),
+				},
+			),
+			constructComputedExportedService(
+				constructSvcReference("svc2", tenancy),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-1", "peer"),
+					suite.constructConsumer("peer-2", "peer"),
+				},
+			),
+		)
+		prototest.AssertDeepEqual(suite.T(), expectedComputedExportedService, computedCES)
+
+		suite.writeService("svc5", tenancy)
+
+		res = suite.client.WaitForNewVersion(suite.T(), id, res.Version)
+		computedCES = suite.getComputedExportedSvc(res.Id)
+		expectedComputedExportedService = constructComputedExportedServices(
+			constructComputedExportedService(
+				constructSvcReference("svc0", &pbresource.Tenancy{Partition: tenancy.Partition, Namespace: "app", PeerName: resource.DefaultPeerName}),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-1", "peer"),
+					suite.constructConsumer("peer-2", "peer"),
+				},
+			),
+			constructComputedExportedService(
+				constructSvcReference("svc1", tenancy),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-0", "peer"),
+					suite.constructConsumer("peer-1", "peer"),
+					suite.constructConsumer("peer-2", "peer"),
+					suite.constructConsumer("part-0", "partition"),
+				},
+			),
+			constructComputedExportedService(
+				constructSvcReference("svc2", tenancy),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-1", "peer"),
+					suite.constructConsumer("peer-2", "peer"),
+				},
+			),
+			constructComputedExportedService(
+				constructSvcReference("svc5", tenancy),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-1", "peer"),
+					suite.constructConsumer("peer-2", "peer"),
+				},
+			),
+		)
+		prototest.AssertDeepEqual(suite.T(), expectedComputedExportedService, computedCES)
+
+		suite.client.MustDelete(suite.T(), partExpService.Id)
+
+		res = suite.client.WaitForNewVersion(suite.T(), id, res.Version)
+		computedCES = suite.getComputedExportedSvc(res.Id)
+		expectedComputedExportedService = constructComputedExportedServices(
+			constructComputedExportedService(
+				constructSvcReference("svc1", tenancy),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-0", "peer"),
+					suite.constructConsumer("peer-1", "peer"),
+					suite.constructConsumer("part-0", "partition"),
+				},
+			),
+			constructComputedExportedService(
+				constructSvcReference("svc2", tenancy),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-1", "peer"),
+				},
+			),
+			constructComputedExportedService(
+				constructSvcReference("svc5", tenancy),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-1", "peer"),
+				},
+			),
+		)
+		prototest.AssertDeepEqual(suite.T(), expectedComputedExportedService, computedCES)
+
+		suite.client.MustDelete(suite.T(), namespaceExportedSvc.Id)
+		res = suite.client.WaitForNewVersion(suite.T(), id, res.Version)
+		computedCES = suite.getComputedExportedSvc(res.Id)
+		expectedComputedExportedService = constructComputedExportedServices(
+			constructComputedExportedService(
+				constructSvcReference("svc1", tenancy),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-0", "peer"),
+					suite.constructConsumer("part-0", "partition"),
+				},
+			),
+		)
+		prototest.AssertDeepEqual(suite.T(), expectedComputedExportedService, computedCES)
+
+		suite.client.MustDelete(suite.T(), expSvc.Id)
+		suite.client.WaitForDeletion(suite.T(), res.Id)
+
+		namespaceExportedSvc = suite.writeNamespaceExportedService("namesvc1", &pbresource.Tenancy{Partition: tenancy.Partition, Namespace: "app"}, exportedNamespaceSvcData)
+
+		res = suite.client.WaitForResourceExists(suite.T(), id)
+		computedCES = suite.getComputedExportedSvc(res.Id)
+		expectedComputedExportedService = constructComputedExportedServices(
+			constructComputedExportedService(
+				constructSvcReference("svc0", &pbresource.Tenancy{Partition: tenancy.Partition, Namespace: "app", PeerName: resource.DefaultPeerName}),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-1", "peer"),
+				},
+			),
+		)
+		prototest.AssertDeepEqual(suite.T(), expectedComputedExportedService, computedCES)
+
+		expSvc = suite.writeExportedService("expsvc1", tenancy, exportedSvcData)
+		res = suite.client.WaitForNewVersion(suite.T(), id, res.Version)
+		computedCES = suite.getComputedExportedSvc(res.Id)
+		expectedComputedExportedService = constructComputedExportedServices(
+			constructComputedExportedService(
+				constructSvcReference("svc0", &pbresource.Tenancy{Partition: tenancy.Partition, Namespace: "app", PeerName: resource.DefaultPeerName}),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-1", "peer"),
+				},
+			),
+			constructComputedExportedService(
+				constructSvcReference("svc1", tenancy),
+				[]*pbmulticluster.ComputedExportedServicesConsumer{
+					suite.constructConsumer("peer-0", "peer"),
+					suite.constructConsumer("part-0", "partition"),
+				},
+			),
+		)
+		prototest.AssertDeepEqual(suite.T(), expectedComputedExportedService, computedCES)
+
+		suite.client.MustDelete(suite.T(), svc0.Id)
+		suite.client.MustDelete(suite.T(), svc1.Id)
+		suite.client.WaitForDeletion(suite.T(), res.Id)
+
+		// Delete other resources
+		suite.client.MustDelete(suite.T(), svc2.Id)
+		suite.client.MustDelete(suite.T(), svc3.Id)
+		suite.client.MustDelete(suite.T(), expSvc.Id)
+		suite.client.MustDelete(suite.T(), namespaceExportedSvc.Id)
+		suite.client.MustDelete(suite.T(), partExpService.Id)
+	})
+}
+
+func (suite *controllerSuite) writeSamenessGroup(name string, tenancy *pbresource.Tenancy, data *pbmulticluster.SamenessGroup) *pbresource.Resource {
+	return rtest.Resource(pbmulticluster.SamenessGroupType, name).
+		WithData(suite.T(), data).
+		WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition}).
+		Write(suite.T(), suite.client)
+}
