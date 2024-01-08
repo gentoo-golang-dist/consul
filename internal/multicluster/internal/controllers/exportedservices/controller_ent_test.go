@@ -6,6 +6,8 @@
 package exportedservices
 
 import (
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/internal/controller"
 	"github.com/hashicorp/consul/internal/resource"
 	rtest "github.com/hashicorp/consul/internal/resource/resourcetest"
@@ -13,7 +15,6 @@ import (
 	pbmulticluster "github.com/hashicorp/consul/proto-public/pbmulticluster/v2beta1"
 	"github.com/hashicorp/consul/proto-public/pbresource"
 	"github.com/hashicorp/consul/proto/private/prototest"
-	"github.com/stretchr/testify/require"
 )
 
 func (suite *controllerSuite) TestReconcile_ComputeCES_WithSamenessGroupReference() {
@@ -113,14 +114,14 @@ func (suite *controllerSuite) TestReconcile_ComputeCES_WithSamenessGroupReferenc
 		computedCES := suite.getComputedExportedSvc(id)
 
 		expectedCES := &pbmulticluster.ComputedExportedServices{
-			Consumers: []*pbmulticluster.ComputedExportedService{
+			Services: []*pbmulticluster.ComputedExportedService{
 				{
 					TargetRef: &pbresource.Reference{
 						Type:    pbcatalog.ServiceType,
 						Tenancy: tenancy,
 						Name:    "svc-0",
 					},
-					Consumers: []*pbmulticluster.ComputedExportedServicesConsumer{
+					Consumers: []*pbmulticluster.ComputedExportedServiceConsumer{
 						suite.constructConsumer("peer-1", "peer"),
 						suite.constructConsumer("peer-2", "peer"),
 						suite.constructConsumer("peer-m", "peer"),
@@ -137,7 +138,7 @@ func (suite *controllerSuite) TestReconcile_ComputeCES_WithSamenessGroupReferenc
 						Tenancy: tenancy,
 						Name:    "svc-1",
 					},
-					Consumers: []*pbmulticluster.ComputedExportedServicesConsumer{
+					Consumers: []*pbmulticluster.ComputedExportedServiceConsumer{
 						suite.constructConsumer("peer-2", "peer"),
 						suite.constructConsumer("peer-m", "peer"),
 						suite.constructConsumer("peer-n", "peer"),
@@ -152,7 +153,7 @@ func (suite *controllerSuite) TestReconcile_ComputeCES_WithSamenessGroupReferenc
 						Tenancy: tenancy,
 						Name:    "svc-2",
 					},
-					Consumers: []*pbmulticluster.ComputedExportedServicesConsumer{
+					Consumers: []*pbmulticluster.ComputedExportedServiceConsumer{
 						suite.constructConsumer("peer-2", "peer"),
 						suite.constructConsumer("peer-m", "peer"),
 						suite.constructConsumer("peer-n", "peer"),
@@ -211,7 +212,7 @@ func (suite *controllerSuite) TestControllerWithSamenessGroups() {
 		expectedComputedExportedService := constructComputedExportedServices(
 			constructComputedExportedService(
 				constructSvcReference("svc1", tenancy),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-0", "peer"),
 					suite.constructConsumer("part-0", "partition"),
 				}),
@@ -234,7 +235,7 @@ func (suite *controllerSuite) TestControllerWithSamenessGroups() {
 		expectedComputedExportedService = constructComputedExportedServices(
 			constructComputedExportedService(
 				constructSvcReference("svc1", tenancy),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-0", "peer"),
 					suite.constructConsumer("peer-1", "peer"),
 					suite.constructConsumer("part-0", "partition"),
@@ -242,7 +243,7 @@ func (suite *controllerSuite) TestControllerWithSamenessGroups() {
 			),
 			constructComputedExportedService(
 				constructSvcReference("svc2", tenancy),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-1", "peer"),
 				},
 			),
@@ -257,7 +258,7 @@ func (suite *controllerSuite) TestControllerWithSamenessGroups() {
 		expectedComputedExportedService = constructComputedExportedServices(
 			constructComputedExportedService(
 				constructSvcReference("svc1", tenancy),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-0", "peer"),
 					suite.constructConsumer("peer-1", "peer"),
 					suite.constructConsumer("part-0", "partition"),
@@ -265,13 +266,13 @@ func (suite *controllerSuite) TestControllerWithSamenessGroups() {
 			),
 			constructComputedExportedService(
 				constructSvcReference("svc2", tenancy),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-1", "peer"),
 				},
 			),
 			constructComputedExportedService(
 				constructSvcReference("svc3", tenancy),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-1", "peer"),
 				},
 			),
@@ -286,7 +287,7 @@ func (suite *controllerSuite) TestControllerWithSamenessGroups() {
 		expectedComputedExportedService = constructComputedExportedServices(
 			constructComputedExportedService(
 				constructSvcReference("svc1", tenancy),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-0", "peer"),
 					suite.constructConsumer("peer-1", "peer"),
 					suite.constructConsumer("part-0", "partition"),
@@ -294,7 +295,7 @@ func (suite *controllerSuite) TestControllerWithSamenessGroups() {
 			),
 			constructComputedExportedService(
 				constructSvcReference("svc2", tenancy),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-1", "peer"),
 				},
 			),
@@ -316,14 +317,14 @@ func (suite *controllerSuite) TestControllerWithSamenessGroups() {
 		expectedComputedExportedService = constructComputedExportedServices(
 			constructComputedExportedService(
 				constructSvcReference("svc0", &pbresource.Tenancy{Partition: tenancy.Partition, Namespace: "app", PeerName: resource.DefaultPeerName}),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-1", "peer"),
 					suite.constructConsumer("peer-2", "peer"),
 				},
 			),
 			constructComputedExportedService(
 				constructSvcReference("svc1", tenancy),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-0", "peer"),
 					suite.constructConsumer("peer-1", "peer"),
 					suite.constructConsumer("peer-2", "peer"),
@@ -332,7 +333,7 @@ func (suite *controllerSuite) TestControllerWithSamenessGroups() {
 			),
 			constructComputedExportedService(
 				constructSvcReference("svc2", tenancy),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-1", "peer"),
 					suite.constructConsumer("peer-2", "peer"),
 				},
@@ -347,21 +348,21 @@ func (suite *controllerSuite) TestControllerWithSamenessGroups() {
 		expectedComputedExportedService = constructComputedExportedServices(
 			constructComputedExportedService(
 				constructSvcReference("svc0", &pbresource.Tenancy{Partition: tenancy.Partition, Namespace: "app", PeerName: resource.DefaultPeerName}),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-1", "peer"),
 					suite.constructConsumer("peer-2", "peer"),
 				},
 			),
 			constructComputedExportedService(
 				constructSvcReference("svc4", &pbresource.Tenancy{Partition: tenancy.Partition, Namespace: "app", PeerName: resource.DefaultPeerName}),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-1", "peer"),
 					suite.constructConsumer("peer-2", "peer"),
 				},
 			),
 			constructComputedExportedService(
 				constructSvcReference("svc1", tenancy),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-0", "peer"),
 					suite.constructConsumer("peer-1", "peer"),
 					suite.constructConsumer("peer-2", "peer"),
@@ -370,7 +371,7 @@ func (suite *controllerSuite) TestControllerWithSamenessGroups() {
 			),
 			constructComputedExportedService(
 				constructSvcReference("svc2", tenancy),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-1", "peer"),
 					suite.constructConsumer("peer-2", "peer"),
 				},
@@ -421,21 +422,21 @@ func (suite *controllerSuite) TestControllerWithSamenessGroups() {
 		expectedComputedExportedService = constructComputedExportedServices(
 			constructComputedExportedService(
 				constructSvcReference("svc0", &pbresource.Tenancy{Partition: tenancy.Partition, Namespace: "app", PeerName: resource.DefaultPeerName}),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-1", "peer"),
 					suite.constructConsumer("peer-2", "peer"),
 				},
 			),
 			constructComputedExportedService(
 				constructSvcReference("svc4", &pbresource.Tenancy{Partition: tenancy.Partition, Namespace: "app", PeerName: resource.DefaultPeerName}),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-1", "peer"),
 					suite.constructConsumer("peer-2", "peer"),
 				},
 			),
 			constructComputedExportedService(
 				constructSvcReference("svc1", tenancy),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-0", "peer"),
 					suite.constructConsumer("peer-1", "peer"),
 					suite.constructConsumer("peer-2", "peer"),
@@ -446,7 +447,7 @@ func (suite *controllerSuite) TestControllerWithSamenessGroups() {
 			),
 			constructComputedExportedService(
 				constructSvcReference("svc2", tenancy),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-1", "peer"),
 					suite.constructConsumer("peer-2", "peer"),
 				},
@@ -462,14 +463,14 @@ func (suite *controllerSuite) TestControllerWithSamenessGroups() {
 		expectedComputedExportedService = constructComputedExportedServices(
 			constructComputedExportedService(
 				constructSvcReference("svc0", &pbresource.Tenancy{Partition: tenancy.Partition, Namespace: "app", PeerName: resource.DefaultPeerName}),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-1", "peer"),
 					suite.constructConsumer("peer-2", "peer"),
 				},
 			),
 			constructComputedExportedService(
 				constructSvcReference("svc1", tenancy),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-0", "peer"),
 					suite.constructConsumer("peer-1", "peer"),
 					suite.constructConsumer("peer-2", "peer"),
@@ -480,7 +481,7 @@ func (suite *controllerSuite) TestControllerWithSamenessGroups() {
 			),
 			constructComputedExportedService(
 				constructSvcReference("svc2", tenancy),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-1", "peer"),
 					suite.constructConsumer("peer-2", "peer"),
 				},
@@ -503,14 +504,14 @@ func (suite *controllerSuite) TestControllerWithSamenessGroups() {
 		expectedComputedExportedService = constructComputedExportedServices(
 			constructComputedExportedService(
 				constructSvcReference("svc0", &pbresource.Tenancy{Partition: tenancy.Partition, Namespace: "app", PeerName: resource.DefaultPeerName}),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-1", "peer"),
 					suite.constructConsumer("peer-2", "peer"),
 				},
 			),
 			constructComputedExportedService(
 				constructSvcReference("svc1", tenancy),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-0", "peer"),
 					suite.constructConsumer("peer-1", "peer"),
 					suite.constructConsumer("peer-2", "peer"),
@@ -522,7 +523,7 @@ func (suite *controllerSuite) TestControllerWithSamenessGroups() {
 			),
 			constructComputedExportedService(
 				constructSvcReference("svc2", tenancy),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-1", "peer"),
 					suite.constructConsumer("peer-2", "peer"),
 				},
@@ -537,14 +538,14 @@ func (suite *controllerSuite) TestControllerWithSamenessGroups() {
 		expectedComputedExportedService = constructComputedExportedServices(
 			constructComputedExportedService(
 				constructSvcReference("svc0", &pbresource.Tenancy{Partition: tenancy.Partition, Namespace: "app", PeerName: resource.DefaultPeerName}),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-1", "peer"),
 					suite.constructConsumer("peer-2", "peer"),
 				},
 			),
 			constructComputedExportedService(
 				constructSvcReference("svc1", tenancy),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-0", "peer"),
 					suite.constructConsumer("peer-1", "peer"),
 					suite.constructConsumer("peer-2", "peer"),
@@ -553,7 +554,7 @@ func (suite *controllerSuite) TestControllerWithSamenessGroups() {
 			),
 			constructComputedExportedService(
 				constructSvcReference("svc2", tenancy),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-1", "peer"),
 					suite.constructConsumer("peer-2", "peer"),
 				},
@@ -568,14 +569,14 @@ func (suite *controllerSuite) TestControllerWithSamenessGroups() {
 		expectedComputedExportedService = constructComputedExportedServices(
 			constructComputedExportedService(
 				constructSvcReference("svc0", &pbresource.Tenancy{Partition: tenancy.Partition, Namespace: "app", PeerName: resource.DefaultPeerName}),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-1", "peer"),
 					suite.constructConsumer("peer-2", "peer"),
 				},
 			),
 			constructComputedExportedService(
 				constructSvcReference("svc1", tenancy),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-0", "peer"),
 					suite.constructConsumer("peer-1", "peer"),
 					suite.constructConsumer("peer-2", "peer"),
@@ -584,14 +585,14 @@ func (suite *controllerSuite) TestControllerWithSamenessGroups() {
 			),
 			constructComputedExportedService(
 				constructSvcReference("svc2", tenancy),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-1", "peer"),
 					suite.constructConsumer("peer-2", "peer"),
 				},
 			),
 			constructComputedExportedService(
 				constructSvcReference("svc5", tenancy),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-1", "peer"),
 					suite.constructConsumer("peer-2", "peer"),
 				},
@@ -606,7 +607,7 @@ func (suite *controllerSuite) TestControllerWithSamenessGroups() {
 		expectedComputedExportedService = constructComputedExportedServices(
 			constructComputedExportedService(
 				constructSvcReference("svc1", tenancy),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-0", "peer"),
 					suite.constructConsumer("peer-1", "peer"),
 					suite.constructConsumer("part-0", "partition"),
@@ -614,13 +615,13 @@ func (suite *controllerSuite) TestControllerWithSamenessGroups() {
 			),
 			constructComputedExportedService(
 				constructSvcReference("svc2", tenancy),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-1", "peer"),
 				},
 			),
 			constructComputedExportedService(
 				constructSvcReference("svc5", tenancy),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-1", "peer"),
 				},
 			),
@@ -633,7 +634,7 @@ func (suite *controllerSuite) TestControllerWithSamenessGroups() {
 		expectedComputedExportedService = constructComputedExportedServices(
 			constructComputedExportedService(
 				constructSvcReference("svc1", tenancy),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-0", "peer"),
 					suite.constructConsumer("part-0", "partition"),
 				},
@@ -651,7 +652,7 @@ func (suite *controllerSuite) TestControllerWithSamenessGroups() {
 		expectedComputedExportedService = constructComputedExportedServices(
 			constructComputedExportedService(
 				constructSvcReference("svc0", &pbresource.Tenancy{Partition: tenancy.Partition, Namespace: "app", PeerName: resource.DefaultPeerName}),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-1", "peer"),
 				},
 			),
@@ -664,13 +665,13 @@ func (suite *controllerSuite) TestControllerWithSamenessGroups() {
 		expectedComputedExportedService = constructComputedExportedServices(
 			constructComputedExportedService(
 				constructSvcReference("svc0", &pbresource.Tenancy{Partition: tenancy.Partition, Namespace: "app", PeerName: resource.DefaultPeerName}),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-1", "peer"),
 				},
 			),
 			constructComputedExportedService(
 				constructSvcReference("svc1", tenancy),
-				[]*pbmulticluster.ComputedExportedServicesConsumer{
+				[]*pbmulticluster.ComputedExportedServiceConsumer{
 					suite.constructConsumer("peer-0", "peer"),
 					suite.constructConsumer("part-0", "partition"),
 				},
