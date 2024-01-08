@@ -1,7 +1,7 @@
 //go:build consulent
 
 // This file tests the behaviour of the controller
-// when handling sameness groups.
+// with respect to handling sameness groups.
 
 package exportedservices
 
