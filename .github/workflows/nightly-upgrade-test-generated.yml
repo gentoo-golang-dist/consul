@@ -40,7 +40,9 @@ jobs:
     uses: ./.github/workflows/reusable-get-go-version.yml
 
   dev-build:
-    needs: [setup]
+    needs:
+      - setup
+      - get-go-version
     uses: ./.github/workflows/reusable-dev-build.yml
     with:
       runs-on: ${{ needs.setup.outputs.compute-large }}
@@ -135,6 +137,7 @@ jobs:
     runs-on: ${{ fromJSON(needs.setup.outputs.compute-large ) }}
     needs:
       - setup
+      - get-go-version
       - dev-build
     permissions:
       id-token: write # NOTE: this permission is explicitly required for Vault auth.

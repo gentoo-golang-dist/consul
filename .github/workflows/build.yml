@@ -146,6 +146,7 @@ jobs:
         env:
           PRODUCT_VERSION: ${{ needs.set-product-version.outputs.product-version }}
           PRERELEASE_VERSION: ${{ needs.set-product-version.outputs.pre-version }}
+          GO_VERSION: ${{ needs.get-go-version.outputs.go-version }}
           CGO_ENABLED: "1"
           GOLDFLAGS: "${{needs.set-product-version.outputs.shared-ldflags}}"
         uses: hashicorp/actions-go-build@v0.1.7
@@ -153,15 +154,15 @@ jobs:
           product_name: consul-enterprise
           zip_name: consul_${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
           product_version: ${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}
-          go_version: ${{ matrix.go }}
+          go_version: ${{ env.GO_VERSION }}
           os: ${{ matrix.goos }}
           arch: ${{ matrix.goarch }}
           reproducible: nope
           instructions: |-
             # Uninstall standard Go and use microsoft/go instead
             rm -rf /home/runner/actions-runner/_work/_tool/go
-            curl https://aka.ms/golang/release/latest/go${{ matrix.go }}-1.linux-amd64.tar.gz -Lo go${{ matrix.go }}-1.linux-amd64.tar.gz
-            tar -C $HOME -xf go${{ matrix.go }}-1.linux-amd64.tar.gz
+            curl https://aka.ms/golang/release/latest/go${{ env.GO_VERSION }}-1.linux-amd64.tar.gz -Lo go${{ env.GO_VERSION }}-1.linux-amd64.tar.gz
+            tar -C $HOME -xf go${{ env.GO_VERSION }}-1.linux-amd64.tar.gz
             chmod +x $HOME/go/bin
             export PATH=$HOME/go/bin:$PATH
             curl -o $TARGET_DIR/EULA.txt https://eula.hashicorp.com/EULA.txt
