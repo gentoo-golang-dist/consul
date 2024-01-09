@@ -29,15 +29,20 @@ jobs:
         name: Setup outputs
         run: ./.github/scripts/get_runner_classes.sh
 
+  get-go-version:
+    uses: ./.github/workflows/reusable-get-go-version.yml
+
   # create a development build
   dev-build:
     needs:
       - setup
+      - get-go-version
     uses: ./.github/workflows/reusable-dev-build.yml
     with:
       runs-on: ${{ needs.setup.outputs.compute-large }}
       repository-name: ${{ github.repository }}
       fips: true
+      go-version: ${{ needs.get-go-version.outputs.go-version }}
     secrets:
       elevated-github-token: ${{ secrets.ELEVATED_GITHUB_TOKEN }}
 
@@ -46,11 +51,13 @@ jobs:
   #   if: ${{ endsWith(github.repository, '-enterprise') }}
   #   needs:
   #   - setup
+  #   - get-go-version
   #   uses: ./.github/workflows/reusable-dev-build.yml
   #   with:
   #     uploaded-binary-name: 'consul-bin-arm64'
   #     runs-on: ${{ needs.setup.outputs.compute-large }}
   #     go-arch: "arm64"
+  #     go-version: ${{ needs.get-go-version.outputs.go-version }}
   #     repository-name: ${{ github.repository }}
   #     fips: true
   #   secrets:
@@ -61,6 +68,7 @@ jobs:
   #   if: ${{ endsWith(github.repository, '-enterprise') }}
   #   needs:
   #   - setup
+  #   - get-go-version
   #   - dev-build-arm64
   #   uses: ./.github/workflows/reusable-unit-split.yml
   #   with:
@@ -71,6 +79,7 @@ jobs:
   #     go-test-flags: "${{ (github.ref_name != 'main' && !startsWith(github.ref_name, 'release/')) && '-short' || '' }}"
   #     repository-name: ${{ github.repository }}
   #     go-tags: "${{ github.event.repository.name == 'consul-enterprise' && 'consulent fips' || '' }}"
+  #     go-version: ${{ needs.get-go-version.outputs.go-version }}
   #   secrets:
   #     elevated-github-token: ${{ secrets.ELEVATED_GITHUB_TOKEN }}
   #     consul-license: ${{secrets.CONSUL_LICENSE}}
@@ -80,6 +89,7 @@ jobs:
     if: ${{ endsWith(github.repository, '-enterprise') }}
     needs:
       - setup
+      - get-go-version
       - dev-build
     uses: ./.github/workflows/reusable-unit-split.yml
     with:
@@ -90,6 +100,7 @@ jobs:
       go-tags: "${{ github.event.repository.name == 'consul-enterprise' && 'consulent fips' || '' }}"
       go-experiment: 'boringcrypto'
       go-test-flags: "${{ (github.ref_name != 'main' && !startsWith(github.ref_name, 'release/')) && '-short' || '' }}"
+      go-version: ${{ needs.get-go-version.outputs.go-version }}
     permissions:
       id-token: write # NOTE: this permission is explicitly required for Vault auth.
       contents: read
@@ -101,6 +112,7 @@ jobs:
   go-test-race:
     needs:
       - setup
+      - get-go-version
       - dev-build
     uses: ./.github/workflows/reusable-unit.yml
     with:
@@ -110,6 +122,7 @@ jobs:
       runs-on: ${{ needs.setup.outputs.compute-large }}
       repository-name: ${{ github.repository }}
       go-tags: "${{ github.event.repository.name == 'consul-enterprise' && 'consulent consuldev fips' || '' }}"
+      go-version: ${{ needs.get-go-version.outputs.go-version }}
       go-experiment: 'boringcrypto'
     permissions:
       id-token: write # NOTE: this permission is explicitly required for Vault auth.
@@ -122,6 +135,7 @@ jobs:
   go-test-envoyextensions:
     needs:
       - setup
+      - get-go-version
       - dev-build
     uses: ./.github/workflows/reusable-unit.yml
     with:
@@ -129,6 +143,7 @@ jobs:
       runs-on: ${{ needs.setup.outputs.compute-large }}
       repository-name: ${{ github.repository }}
       go-tags: "${{ github.event.repository.name == 'consul-enterprise' && 'consulent fips' || '' }}"
+      go-version: ${{ needs.get-go-version.outputs.go-version }}
       go-experiment: 'boringcrypto'
     permissions:
       id-token: write # NOTE: this permission is explicitly required for Vault auth.
@@ -141,6 +156,7 @@ jobs:
   go-test-troubleshoot:
     needs:
       - setup
+      - get-go-version
       - dev-build
     uses: ./.github/workflows/reusable-unit.yml
     with:
@@ -148,6 +164,7 @@ jobs:
       runs-on: ${{ needs.setup.outputs.compute-large }}
       repository-name: ${{ github.repository }}
       go-tags: "${{ github.event.repository.name == 'consul-enterprise' && 'consulent fips' || '' }}"
+      go-version: ${{ needs.get-go-version.outputs.go-version }}
       go-experiment: 'boringcrypto'
     permissions:
       id-token: write # NOTE: this permission is explicitly required for Vault auth.
@@ -160,6 +177,7 @@ jobs:
   go-test-api-1-20:
     needs:
       - setup
+      - get-go-version
       - dev-build
     uses: ./.github/workflows/reusable-unit.yml
     with:
@@ -167,6 +185,7 @@ jobs:
       runs-on: ${{ needs.setup.outputs.compute-large }}
       repository-name: ${{ github.repository }}
       go-tags: "${{ github.event.repository.name == 'consul-enterprise' && 'consulent consuldev fips' || '' }}"
+      go-version: ${{ needs.get-go-version.outputs.go-version }}
       go-experiment: 'boringcrypto'
     permissions:
       id-token: write # NOTE: this permission is explicitly required for Vault auth.
@@ -179,6 +198,7 @@ jobs:
   go-test-sdk-1-20:
     needs:
       - setup
+      - get-go-version
       - dev-build
     uses: ./.github/workflows/reusable-unit.yml
     with:
@@ -186,6 +206,7 @@ jobs:
       runs-on: ${{ needs.setup.outputs.compute-large }}
       repository-name: ${{ github.repository }}
       go-tags: "${{ github.event.repository.name == 'consul-enterprise' && 'consulent fips' || '' }}"
+      go-version: ${{ needs.get-go-version.outputs.go-version }}
       go-experiment: 'boringcrypto'
     permissions:
       id-token: write # NOTE: this permission is explicitly required for Vault auth.
