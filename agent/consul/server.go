@@ -138,9 +138,9 @@ const (
 	// and wait for a periodic reconcile.
 	reconcileChSize = 256
 
-	LeaderTransferMinVersion = "1.6.0"
-
+	LeaderTransferMinVersion      = "1.6.0"
 	CatalogResourceExperimentName = "resource-apis"
+	V2DNSExperimentName           = "v2dns"
 	V2TenancyExperimentName       = "v2tenancy"
 )
 

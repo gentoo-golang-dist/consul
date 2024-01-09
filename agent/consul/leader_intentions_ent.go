@@ -4,8 +4,8 @@ package consul
 
 import (
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/dns"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/internal/dnsutil"
 	"github.com/hashicorp/consul/proto/private/pbnamespace"
 	"github.com/hashicorp/consul/proto/private/pbpartition"
 )
@@ -17,7 +17,7 @@ func migrateIntentionsToConfigEntries(ixns structs.Intentions) []*structs.Servic
 	for _, entry := range entries {
 		// Ensure the destination namespace is valid.
 		entryName := entry.NamespaceOrDefault()
-		if !dns.IsValidLabel(entryName) && entryName != acl.WildcardName {
+		if !dnsutil.IsValidLabel(entryName) && entryName != acl.WildcardName {
 			continue
 		}
 
@@ -25,7 +25,7 @@ func migrateIntentionsToConfigEntries(ixns structs.Intentions) []*structs.Servic
 		newSources := make([]*structs.SourceIntention, 0, len(entry.Sources))
 		for _, src := range entry.Sources {
 			srcName := src.NamespaceOrDefault()
-			if dns.IsValidLabel(srcName) || srcName == acl.WildcardName {
+			if dnsutil.IsValidLabel(srcName) || srcName == acl.WildcardName {
 				newSources = append(newSources, src)
 			}
 		}

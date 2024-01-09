@@ -7,8 +7,8 @@ import (
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/authmethod"
-	"github.com/hashicorp/consul/agent/dns"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/internal/dnsutil"
 	"github.com/hashicorp/consul/lib/template"
 )
 
@@ -104,7 +104,7 @@ func computeNamespaceRuleBindNamespace(bindNamespace string, projectedVars map[s
 		return "", false, err
 	}
 
-	valid := dns.IsValidLabel(bindNamespace)
+	valid := dnsutil.IsValidLabel(bindNamespace)
 
 	return bindNamespace, valid, nil
 }
