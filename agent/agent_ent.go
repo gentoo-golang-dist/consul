@@ -106,7 +106,8 @@ func (a *Agent) initEnterprise(consulCfg *consul.Config) error {
 		if err == nil {
 			eCfg.AuditConfig.AuditSalt = salt
 		} else {
-			a.logger.Error("Failed to generate audit log salt value; proceeding with empty salt value", "error", err)
+			a.logger.Error("Failed to generate audit log salt value", "error", err)
+			return err
 		}
 	}
 
@@ -142,7 +143,8 @@ func (a *Agent) reloadEnterprise(conf *config.RuntimeConfig) error {
 		if err == nil {
 			eConf.AuditConfig.AuditSalt = salt
 		} else {
-			a.logger.Error("Failed to generate audit log salt value; proceeding with empty salt value", "error", err)
+			a.logger.Error("Failed to generate audit log salt value", "error", err)
+			return err
 		}
 	}
 	newEventer, err := event.NewEventer(eConf)

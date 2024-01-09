@@ -20,12 +20,14 @@ func TestNewSalt(t *testing.T) {
 		name     string
 		sc       *SaltConfig
 		ac       AuditConfig
+		err      string
 		expected *Salt
 	}{
 		{
 			name: "config is nil and audit config has no salt",
 			ac:   AuditConfig{Log: logger},
 			sc:   nil,
+			err:  "audit log salt is empty",
 			expected: &Salt{
 				config: &SaltConfig{
 					HMAC: sha256.New,
@@ -50,6 +52,10 @@ func TestNewSalt(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			r, err := NewSalt(tt.sc, tt.ac)
 
+			if tt.err != "" {
+				require.Contains(t, err.Error(), tt.err)
+				return
+			}
 			require.NoError(t, err)
 			require.Equal(t, tt.expected.salt, r.salt)
 		})
