@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/dns"
+	"github.com/hashicorp/consul/internal/dnsutil"
 )
 
 func validateSourceIntentionEnterpriseMeta(entMeta, parentEntMeta *acl.EnterpriseMeta) error {
@@ -17,11 +17,11 @@ func validateSourceIntentionEnterpriseMeta(entMeta, parentEntMeta *acl.Enterpris
 		dstPartition = parentEntMeta.PartitionOrDefault()
 	)
 
-	if !dns.IsValidLabel(srcPartition) {
+	if !dnsutil.IsValidLabel(srcPartition) {
 		return fmt.Errorf("Partition: %q is not a valid source partition", srcPartition)
 	}
 
-	if !dns.IsValidLabel(dstPartition) {
+	if !dnsutil.IsValidLabel(dstPartition) {
 		return fmt.Errorf("Partition: %q is not a valid destination partition", dstPartition)
 	}
 
@@ -43,7 +43,7 @@ func validateSourceIntentionNamespace(ns string) bool {
 		return true
 	}
 
-	return dns.IsValidLabel(ns)
+	return dnsutil.IsValidLabel(ns)
 }
 
 func (s *SourceIntention) validateSamenessGroup() error {
