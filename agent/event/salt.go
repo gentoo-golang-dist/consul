@@ -6,6 +6,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"hash"
 )
 
@@ -39,7 +40,7 @@ func NewSalt(config *SaltConfig, ac AuditConfig) (*Salt, error) {
 	}
 
 	if s.salt == "" {
-		ac.Log.Warn("Audit log salt is empty but proceeding without it")
+		return nil, fmt.Errorf("audit log salt is empty")
 	}
 
 	return s, nil
