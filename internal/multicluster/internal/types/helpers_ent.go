@@ -8,9 +8,10 @@ package types
 import (
 	"fmt"
 
+	"github.com/hashicorp/go-multierror"
+
 	"github.com/hashicorp/consul/internal/resource"
 	pbmulticluster "github.com/hashicorp/consul/proto-public/pbmulticluster/v2beta1"
-	"github.com/hashicorp/go-multierror"
 )
 
 func validateExportedServicesConsumer(_ *pbmulticluster.ExportedServicesConsumer, _ int) error {
@@ -19,19 +20,19 @@ func validateExportedServicesConsumer(_ *pbmulticluster.ExportedServicesConsumer
 
 func ValidateComputedExportedServicesEnterprise(computedExportedServices *pbmulticluster.ComputedExportedServices) error {
 	var merr error
-	for indx, consumer := range computedExportedServices.GetConsumers() {
-		for _, computedExportedServiceConsumer := range consumer.GetConsumers() {
-			switch computedExportedServiceConsumer.GetConsumerTenancy().(type) {
-			case *pbmulticluster.ComputedExportedServicesConsumer_Partition:
-				if computedExportedServiceConsumer.GetPartition() == "" {
+	for indx, service := range computedExportedServices.GetServices() {
+		for _, consumer := range service.GetConsumers() {
+			switch consumer.GetTenancy().(type) {
+			case *pbmulticluster.ComputedExportedServiceConsumer_Partition:
+				if consumer.GetPartition() == "" {
 					merr = multierror.Append(merr, resource.ErrInvalidListElement{
 						Name:    "partition",
 						Index:   indx,
 						Wrapped: fmt.Errorf("can not be empty"),
 					})
 				}
-			case *pbmulticluster.ComputedExportedServicesConsumer_Peer:
-				if computedExportedServiceConsumer.GetPeer() == "" {
+			case *pbmulticluster.ComputedExportedServiceConsumer_Peer:
+				if consumer.GetPeer() == "" {
 					merr = multierror.Append(merr, resource.ErrInvalidListElement{
 						Name:    "peer",
 						Index:   indx,

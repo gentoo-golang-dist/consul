@@ -3,6 +3,7 @@
 package usage_profiles
 
 import (
+	"crypto/rand"
 	"fmt"
 	"testing"
 
@@ -67,6 +68,8 @@ func Test_Upgrade_ServiceDiscovery_Wan_Segment(t *testing.T) {
 	validation := registerWorkloadToTopology(t, sp)
 	err = validation()
 	require.NoError(t, err)
+
+	// require.Equal(t, 1, 2)
 
 	cfg := sp.Config()
 	require.NoError(t, sp.Upgrade(cfg, "dc1", sprawl.UpgradeTypeStandard, utils.TargetImages(), nil))
@@ -159,8 +162,34 @@ key_prefix "" {
 		clusterTokens[cluster.Name][anonymousToken.AccessorID] = anonymousToken
 		require.NoError(t, err)
 	}
+	// KV data: 3 KV entries:  40 bytes, 400 bytes, 4k bytes
+	ClusterKVs := map[string]map[string][]byte{}
+	writeKvWithSize := func(name string, kvapi *api.KV, size int) error {
+		key := fmt.Sprintf("key-size-%d", size)
+		ClusterKVs[name][key] = make([]byte, size)
+		_, err := rand.Read(ClusterKVs[name][key])
+		if err != nil {
+			return fmt.Errorf("failed to generate random bytes: %w", err)
+		}
+		_, err = kvapi.Put(&api.KVPair{Key: key, Value: ClusterKVs[name][key]}, &api.WriteOptions{})
+		if err != nil {
+			return fmt.Errorf("failed to write KV: %w", err)
+		}
+		return nil
+	}
+	for _, cluster := range sp.Config().Clusters {
+		ClusterKVs[cluster.Name] = map[string][]byte{}
+		client, err := sp.APIClientForCluster(cluster.Name, "")
+		require.NoError(t, err)
+		err = writeKvWithSize(cluster.Name, client.KV(), 40)
+		require.NoError(t, err)
+		err = writeKvWithSize(cluster.Name, client.KV(), 400)
+		require.NoError(t, err)
+		err = writeKvWithSize(cluster.Name, client.KV(), 4000)
+		require.NoError(t, err)
+	}
 
-	// TODO: KV data, service discovery data
+	// TODO: service discovery data
 
 	// construct a validation func to be called after upgrade
 	validationFunc := func() error {
@@ -200,6 +229,19 @@ key_prefix "" {
 			}
 		}
 
+		// Make sure KV can be retrieved from all clusters
+		for _, cluster := range sp.Config().Clusters {
+			client, err := sp.APIClientForCluster(cluster.Name, "")
+			require.NoError(t, err)
+			kvapi := client.KV()
+			require.NoError(t, err)
+
+			for key, value := range ClusterKVs[cluster.Name] {
+				data, _, err := kvapi.Get(key, &api.QueryOptions{})
+				require.NoError(t, err)
+				require.True(t, cmp.Equal(data.Value, value))
+			}
+		}
 		return nil
 	}
 

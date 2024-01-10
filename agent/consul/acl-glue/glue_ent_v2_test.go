@@ -53,11 +53,11 @@ func TestExportsForPartitionV2(t *testing.T) {
 			name:      "exports in this partition",
 			partition: "foo",
 			computedExportedServices: &pbmulticluster.ComputedExportedServices{
-				Consumers: []*pbmulticluster.ComputedExportedService{
+				Services: []*pbmulticluster.ComputedExportedService{
 					{
-						Consumers: []*pbmulticluster.ComputedExportedServicesConsumer{
+						Consumers: []*pbmulticluster.ComputedExportedServiceConsumer{
 							{
-								ConsumerTenancy: &pbmulticluster.ComputedExportedServicesConsumer_Partition{
+								Tenancy: &pbmulticluster.ComputedExportedServiceConsumer_Partition{
 									Partition: "bar",
 								},
 							},
@@ -85,11 +85,11 @@ func TestExportsForPartitionV2(t *testing.T) {
 			name:      "exports in this partition with namespaces",
 			partition: "foo",
 			computedExportedServices: &pbmulticluster.ComputedExportedServices{
-				Consumers: []*pbmulticluster.ComputedExportedService{
+				Services: []*pbmulticluster.ComputedExportedService{
 					{
-						Consumers: []*pbmulticluster.ComputedExportedServicesConsumer{
+						Consumers: []*pbmulticluster.ComputedExportedServiceConsumer{
 							{
-								ConsumerTenancy: &pbmulticluster.ComputedExportedServicesConsumer_Partition{
+								Tenancy: &pbmulticluster.ComputedExportedServiceConsumer_Partition{
 									Partition: "bar",
 								},
 							},
@@ -117,21 +117,21 @@ func TestExportsForPartitionV2(t *testing.T) {
 			name:      "exports in this partition with multiple namespaces",
 			partition: "foo",
 			computedExportedServices: &pbmulticluster.ComputedExportedServices{
-				Consumers: []*pbmulticluster.ComputedExportedService{
+				Services: []*pbmulticluster.ComputedExportedService{
 					{
-						Consumers: []*pbmulticluster.ComputedExportedServicesConsumer{
+						Consumers: []*pbmulticluster.ComputedExportedServiceConsumer{
 							{
-								ConsumerTenancy: &pbmulticluster.ComputedExportedServicesConsumer_Partition{
+								Tenancy: &pbmulticluster.ComputedExportedServiceConsumer_Partition{
 									Partition: "bar",
 								},
 							},
 							{
-								ConsumerTenancy: &pbmulticluster.ComputedExportedServicesConsumer_Partition{
+								Tenancy: &pbmulticluster.ComputedExportedServiceConsumer_Partition{
 									Partition: "baz",
 								},
 							},
 							{
-								ConsumerTenancy: &pbmulticluster.ComputedExportedServicesConsumer_Partition{
+								Tenancy: &pbmulticluster.ComputedExportedServiceConsumer_Partition{
 									Partition: "jar",
 								},
 							},
@@ -146,19 +146,19 @@ func TestExportsForPartitionV2(t *testing.T) {
 						},
 					},
 					{
-						Consumers: []*pbmulticluster.ComputedExportedServicesConsumer{
+						Consumers: []*pbmulticluster.ComputedExportedServiceConsumer{
 							{
-								ConsumerTenancy: &pbmulticluster.ComputedExportedServicesConsumer_Partition{
+								Tenancy: &pbmulticluster.ComputedExportedServiceConsumer_Partition{
 									Partition: "bar",
 								},
 							},
 							{
-								ConsumerTenancy: &pbmulticluster.ComputedExportedServicesConsumer_Partition{
+								Tenancy: &pbmulticluster.ComputedExportedServiceConsumer_Partition{
 									Partition: "baz",
 								},
 							},
 							{
-								ConsumerTenancy: &pbmulticluster.ComputedExportedServicesConsumer_Partition{
+								Tenancy: &pbmulticluster.ComputedExportedServiceConsumer_Partition{
 									Partition: "jar",
 								},
 							},
@@ -173,14 +173,14 @@ func TestExportsForPartitionV2(t *testing.T) {
 						},
 					},
 					{
-						Consumers: []*pbmulticluster.ComputedExportedServicesConsumer{
+						Consumers: []*pbmulticluster.ComputedExportedServiceConsumer{
 							{
-								ConsumerTenancy: &pbmulticluster.ComputedExportedServicesConsumer_Partition{
+								Tenancy: &pbmulticluster.ComputedExportedServiceConsumer_Partition{
 									Partition: "bar",
 								},
 							},
 							{
-								ConsumerTenancy: &pbmulticluster.ComputedExportedServicesConsumer_Partition{
+								Tenancy: &pbmulticluster.ComputedExportedServiceConsumer_Partition{
 									Partition: "baz",
 								},
 							},
