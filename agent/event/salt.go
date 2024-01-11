@@ -26,6 +26,10 @@ type SaltConfig struct {
 
 // NewSalt creates a new salt based on the configuration
 func NewSalt(config *SaltConfig, ac AuditConfig) (*Salt, error) {
+	if ac.Enabled == false {
+		return nil, fmt.Errorf("audit log is disabled")
+	}
+
 	// Setup the configuration
 	if config == nil {
 		config = &SaltConfig{

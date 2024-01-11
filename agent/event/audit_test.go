@@ -173,7 +173,7 @@ func fileHasCorrectMode(r *retry.R, path string, mode fs.FileMode) {
 }
 
 func TestBuildRequestBody(t *testing.T) {
-	ac := AuditConfig{AuditSalt: testAuditSalt}
+	ac := AuditConfig{Enabled: true, AuditSalt: testAuditSalt}
 	aclPolicy := structs.ACLPolicy{
 		Name:        "test",
 		Description: "test token",
@@ -258,7 +258,7 @@ func TestBuildRequestBody(t *testing.T) {
 
 func TestRedactslice(t *testing.T) {
 	logger := hclog.NewInterceptLogger(nil)
-	ac := AuditConfig{AuditSalt: testAuditSalt, Log: logger}
+	ac := AuditConfig{Enabled: true, AuditSalt: testAuditSalt, Log: logger}
 	tests := []struct {
 		name     string
 		endpoint string

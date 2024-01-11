@@ -247,7 +247,10 @@ func (a *Agent) WriteEvent(eventType string, payload interface{}) {
 }
 
 func (a *Agent) getAuditHash(s string) (string, error) {
-	return event.HMACIdentifiedValue(s, a.eventer.AuditConfig)
+	a.eventerLock.RLock()
+	s, err := event.HMACIdentifiedValue(s, a.eventer.AuditConfig)
+	a.eventerLock.RUnlock()
+	return s, err
 }
 
 // TODO: enrich RPC logs with more info after stress testing
