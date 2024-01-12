@@ -41,3 +41,4 @@ func (c {{.CloningClientTypeName}}) Is{{.CloningClientTypeName}}() bool {
 
 {{ range $method := .ServerStreamMethods }}
 {{ template "server-stream-method.tmpl" $method }}
+{{- end}}
