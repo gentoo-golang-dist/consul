@@ -7,4 +7,4 @@ func (c {{.CloningClientTypeName}}) {{.Method.GoName}}(ctx context.Context, in*{
    }
    
    return proto.Clone(out).(*{{.Method.Output.GoIdent.GoName}}), nil
-}
+
