@@ -66,7 +66,11 @@ type EnterpriseACLResolverDelegate interface {
 func serverPartitionInfo(s *Server) acl.ExportFetcher {
 	if s.useV2Resources {
 		return aclglue.V2ServerExportFetcher(func() pbresource.ResourceServiceClient {
-			return s.insecureResourceServiceClient
+			// The exports fetcher does not modify the data returned through the client
+			// nor does it perform any writes. Therefore using the unsafe gRPC channel
+			// variant is okay. If the exports fetcher ever changes to mutate the returned
+			// data then we should switch this over to using the memory safe variant.
+			return pbresource.NewResourceServiceClient(s.insecureUnsafeGRPCChan)
 		})
 	}
 	return aclglue.ServerExportFetcher(func() *state.Store {

@@ -5,13 +5,14 @@ package consul
 import (
 	"context"
 	"fmt"
+	"sort"
+	"strings"
+	"time"
+
 	"github.com/hashicorp/consul/internal/protoutil"
 	"github.com/hashicorp/consul/internal/resource"
 	"github.com/hashicorp/consul/proto-public/pbresource"
 	"google.golang.org/protobuf/proto"
-	"sort"
-	"strings"
-	"time"
 
 	"github.com/hashicorp/go-multierror"
 	"github.com/hashicorp/serf/serf"
@@ -1140,7 +1141,9 @@ func (s *Server) deleteAllV2ResourcesInScope(ctx context.Context, limiter *rate.
 				Namespace: entMeta.NamespaceOrEmpty(),
 				PeerName:  "local",
 			}}
-		list, err := s.insecureResourceServiceClient.List(ctx, listReq)
+
+		client := pbresource.NewResourceServiceClient(s.insecureSafeGRPCChan)
+		list, err := client.List(ctx, listReq)
 		if err != nil {
 			return err
 		}
@@ -1148,7 +1151,7 @@ func (s *Server) deleteAllV2ResourcesInScope(ctx context.Context, limiter *rate.
 			req := &pbresource.DeleteRequest{
 				Id: rs.Id,
 			}
-			_, err := s.insecureResourceServiceClient.Delete(ctx, req)
+			_, err := client.Delete(ctx, req)
 			if err != nil {
 				mErr = multierror.Append(mErr, err)
 			}

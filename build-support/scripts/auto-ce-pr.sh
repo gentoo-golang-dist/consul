@@ -65,22 +65,30 @@ function shouldProcess {
    local fname="$1"
    local extension="${fname##*\.}"
    
-   if test "go" == "${extension}"
-   then 
-      return 0
-   elif test "proto" == "${extension}"
-   then
-      return 0
-   elif grep -q -c "test/integration/connect/envoy/" <<< "${fname}"
-   then
-      return 0
-   elif grep -q -c "website/" <<< "${fname}"
-   then
-      return 0
-   elif grep -q -c "ui-v2/" <<< "${fname}"
-   then
-      return 0
-   fi
+   case "${fname}" in
+      *.go | *.proto )
+         return 0
+         ;;
+      *buf.gen.yaml )
+         return 0
+         ;;
+      *website/* )
+         return 0
+         ;;
+      *ui-v2/* )
+         return 0
+         ;;
+      *.grpcmocks.yaml )
+         return 0
+         ;;
+      *build-support/scripts/devtools.sh )
+         return 0
+         ;;
+      # All protobuf files and protoc generators need to be in CE
+      *internal/tools/protoc-gen* )
+         return 0
+         ;;
+   esac
    
    err "File: ${fname} differs but is not Go or website source - will not process"
    return 1
