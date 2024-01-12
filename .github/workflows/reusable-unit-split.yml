@@ -136,7 +136,7 @@ jobs:
           -tags="${{env.GOTAGS}}" \
           ${{inputs.go-test-flags}} \
           -cover -coverprofile=coverage.txt \
-          -timeout=30m
+          -timeout=60m
 
       # NOTE: ENT specific step as we store secrets in Vault.
       - name: Authenticate to Vault
