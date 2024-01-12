@@ -6,8 +6,9 @@ import (
 	"os"
 	"testing"
 
-	"github.com/hashicorp/consul/agent/consul/reporting"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/agent/consul/reporting"
 )
 
 func TestBuilder_validateEnterpriseConfigKeys(t *testing.T) {
@@ -227,6 +228,9 @@ func TestBuilder_BuildEnterpriseRuntimeConfig_Reporting(t *testing.T) {
 		require.NoError(t, err)
 
 		t.Run(name, func(t *testing.T) {
+			t.Cleanup(func() {
+				os.Unsetenv(reporting.OptOutLicenseReportingEnvVar)
+			})
 			require.NoError(t, os.Setenv(reporting.OptOutLicenseReportingEnvVar, tcase.envVar))
 			err = b.BuildEnterpriseRuntimeConfig(tcase.input, tcase.config)
 			require.NoError(t, err)
