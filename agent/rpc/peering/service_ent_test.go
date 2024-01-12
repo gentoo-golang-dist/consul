@@ -48,6 +48,7 @@ func TestPeeringService_Read_Partition(t *testing.T) {
 		PeerCAPems:          nil,
 		PeerServerName:      "test",
 		PeerServerAddresses: []string{"addr1"},
+		StreamStatus:        &pbpeering.StreamStatus{},
 	}
 	require.NoError(t, s.Server.FSM().State().PeeringWrite(10, &pbpeering.PeeringWriteRequest{Peering: p}))
 	p1 := &pbpeering.Peering{
@@ -58,6 +59,7 @@ func TestPeeringService_Read_Partition(t *testing.T) {
 		PeerCAPems:          nil,
 		PeerServerName:      "test",
 		PeerServerAddresses: []string{"addr1"},
+		StreamStatus:        &pbpeering.StreamStatus{},
 	}
 	require.NoError(t, s.Server.FSM().State().PeeringWrite(11, &pbpeering.PeeringWriteRequest{Peering: p1}))
 
@@ -119,6 +121,7 @@ func TestPeeringService_List_Partition(t *testing.T) {
 		PeerCAPems:          nil,
 		PeerServerName:      "test",
 		PeerServerAddresses: []string{"addr1"},
+		StreamStatus:        &pbpeering.StreamStatus{},
 	}
 	require.NoError(t, s.Server.FSM().State().PeeringWrite(10, &pbpeering.PeeringWriteRequest{Peering: p}))
 	p1 := &pbpeering.Peering{
@@ -129,6 +132,7 @@ func TestPeeringService_List_Partition(t *testing.T) {
 		PeerCAPems:          nil,
 		PeerServerName:      "test",
 		PeerServerAddresses: []string{"addr1"},
+		StreamStatus:        &pbpeering.StreamStatus{},
 	}
 	require.NoError(t, s.Server.FSM().State().PeeringWrite(11, &pbpeering.PeeringWriteRequest{Peering: p1}))
 
@@ -222,6 +226,7 @@ func TestPeeringService_List_AclFilteredPartitions(t *testing.T) {
 		PeerCAPems:          nil,
 		PeerServerName:      "test",
 		PeerServerAddresses: []string{"addr1"},
+		StreamStatus:        &pbpeering.StreamStatus{},
 	}
 	require.NoError(t, s.Server.FSM().State().PeeringWrite(10, &pbpeering.PeeringWriteRequest{Peering: p}))
 	p1 := &pbpeering.Peering{
@@ -232,6 +237,7 @@ func TestPeeringService_List_AclFilteredPartitions(t *testing.T) {
 		PeerCAPems:          nil,
 		PeerServerName:      "test",
 		PeerServerAddresses: []string{"addr1"},
+		StreamStatus:        &pbpeering.StreamStatus{},
 	}
 	require.NoError(t, s.Server.FSM().State().PeeringWrite(11, &pbpeering.PeeringWriteRequest{Peering: p1}))
 

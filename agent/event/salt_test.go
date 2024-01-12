@@ -25,7 +25,7 @@ func TestNewSalt(t *testing.T) {
 	}{
 		{
 			name: "config is nil and audit config has no salt",
-			ac:   AuditConfig{Log: logger},
+			ac:   AuditConfig{Enabled: true, Log: logger},
 			sc:   nil,
 			err:  "audit log salt is empty",
 			expected: &Salt{
@@ -36,7 +36,7 @@ func TestNewSalt(t *testing.T) {
 		},
 		{
 			name: "config is nil and audit config has salt",
-			ac:   AuditConfig{AuditSalt: key, Log: logger},
+			ac:   AuditConfig{Enabled: true, AuditSalt: key, Log: logger},
 			sc:   nil,
 			expected: &Salt{
 				config: &SaltConfig{
@@ -64,6 +64,7 @@ func TestNewSalt(t *testing.T) {
 
 func TestHMACIdentifiedValue(t *testing.T) {
 	ac := AuditConfig{
+		Enabled:   true,
 		AuditSalt: key,
 	}
 	t.Run("ensure HMAC value is returned with appropriate event type", func(t *testing.T) {
