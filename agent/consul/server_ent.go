@@ -22,6 +22,7 @@ import (
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib"
+	"github.com/hashicorp/consul/logging"
 	"github.com/hashicorp/consul/proto/private/pbpartition"
 )
 
@@ -48,11 +49,21 @@ func (s *Server) RunRateLimiterController(ctx context.Context) error {
 		s.publisher, logger, s.incomingRPCLimiter).Run(ctx)
 }
 
-func (s *Server) registerEnterpriseGRPCServices(deps Deps, srv *grpc.Server) {
-	pbpartition.RegisterPartitionServiceServer(srv, &partition.Service{
+func (s *Server) setupEnterpriseGRPCServices(config *Config, deps Deps) error {
+	return s.registerPartitionServer(config, deps, s.internalGRPCHandler)
+}
+
+func (s *Server) registerPartitionServer(config *Config, deps Deps, registrars ...grpc.ServiceRegistrar) error {
+	srv := &partition.Service{
 		Backend: s.partitionBackend,
-		Logger:  deps.Logger.Named("grpc-api.partition"),
-	})
+		Logger:  s.loggers.Named(logging.GRPCAPI).Named(logging.Partition),
+	}
+
+	for _, reg := range registrars {
+		pbpartition.RegisterPartitionServiceServer(reg, srv)
+	}
+
+	return nil
 }
 
 func (s *Server) enterpriseValidateJoinWAN() error {

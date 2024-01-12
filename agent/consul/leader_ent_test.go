@@ -221,7 +221,7 @@ func TestServer_InitTenancy(t *testing.T) {
 		Name:    resource.DefaultPartitionName,
 	}
 
-	ap, err := s.resourceServiceServer.Backend.Read(context.Background(), storage.StrongConsistency, apID)
+	ap, err := s.storageBackend.Read(context.Background(), storage.StrongConsistency, apID)
 	require.NoError(t, err)
 	require.Equal(t, resource.DefaultPartitionName, ap.Id.Name)
 
@@ -231,16 +231,16 @@ func TestServer_InitTenancy(t *testing.T) {
 		Name:    resource.DefaultNamespaceName,
 	}
 
-	ns, err := s.resourceServiceServer.Backend.Read(context.Background(), storage.StrongConsistency, nsID)
+	ns, err := s.storageBackend.Read(context.Background(), storage.StrongConsistency, nsID)
 	require.NoError(t, err)
 	require.Equal(t, resource.DefaultNamespaceName, ns.Id.Name)
 
 	// explicitly call initiTenancy to verify we do not re-create
-	err = s.initTenancy(context.Background(), s.resourceServiceServer.Backend)
+	err = s.initTenancy(context.Background(), s.storageBackend)
 	require.NoError(t, err)
 
 	// read partition again
-	storedAP, err := s.resourceServiceServer.Backend.Read(context.Background(), storage.StrongConsistency, apID)
+	storedAP, err := s.storageBackend.Read(context.Background(), storage.StrongConsistency, apID)
 	require.NoError(t, err)
 
 	require.Equal(t, ap.Id.Uid, storedAP.Id.Uid)
@@ -248,7 +248,7 @@ func TestServer_InitTenancy(t *testing.T) {
 	require.Equal(t, ap.Version, storedAP.Version)
 
 	// read namespace again
-	storedNS, err := s.resourceServiceServer.Backend.Read(context.Background(), storage.StrongConsistency, nsID)
+	storedNS, err := s.storageBackend.Read(context.Background(), storage.StrongConsistency, nsID)
 	require.NoError(t, err)
 
 	require.Equal(t, ns.Id.Uid, storedNS.Id.Uid)
