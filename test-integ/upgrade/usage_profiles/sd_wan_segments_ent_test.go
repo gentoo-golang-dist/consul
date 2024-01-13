@@ -1,0 +1,416 @@
+//go:build consulent
+
+package usage_profiles
+
+import (
+	"crypto/rand"
+	"fmt"
+	"os"
+	"testing"
+
+	"github.com/google/go-cmp/cmp"
+	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/test-integ/topoutil"
+	"github.com/hashicorp/consul/test/integration/consul-container/libs/utils"
+	"github.com/hashicorp/consul/testing/deployer/sprawl"
+	"github.com/hashicorp/consul/testing/deployer/sprawl/sprawltest"
+	"github.com/hashicorp/consul/testing/deployer/topology"
+)
+
+const (
+	// The long term support version
+	ltsVersion = "1.15.7"
+
+	globalManagmentPolicyID  = "00000000-0000-0000-0000-000000000001"
+	anonymousTokenAccessorID = "00000000-0000-0000-0000-000000000002"
+)
+
+// Test_Upgrade_ServiceDiscovery_Wan_Segment test upgrade from a source version
+// to a specified long term support version
+// Clusters:
+//   - 3 network segments (default, alpha, beta), 3 client agents per segments
+//   - each cluster is federated with the other two through network area
+//
+// Workload: service discovery (no mesh) (TODO)
+func Test_Upgrade_ServiceDiscovery_Wan_Segment(t *testing.T) {
+	utils.LatestVersion = "1.10.8"
+	utils.TargetVersion = ltsVersion
+
+	dc1, err := createClusterTopology("dc1")
+	require.NoError(t, err)
+	t.Log("Created topology:", dc1.Name, "enterprise:", utils.IsEnterprise())
+
+	dc2, err := createClusterTopology("dc2")
+	require.NoError(t, err)
+	t.Log("Created topology:", dc2.Name, "enterprise:", utils.IsEnterprise())
+
+	toplogyConfig := &topology.Config{
+		Networks: []*topology.Network{
+			{Name: "wan", Type: "wan"},
+			{Name: dc1.Name},
+			{Name: dc2.Name},
+		},
+		Clusters: []*topology.Cluster{dc1, dc2},
+		NetworkAreas: []*topology.NetworkArea{
+			// dc1 and dc2 are federated through network area
+			{
+				Primary: topology.PeerCluster{
+					Name: dc1.Name,
+				},
+				Secondary: topology.PeerCluster{
+					Name: dc2.Name,
+				},
+			},
+		},
+	}
+	sp := sprawltest.Launch(t, toplogyConfig)
+
+	validation := registerWorkloadToTopology(t, sp)
+	err = validation()
+	require.NoError(t, err)
+
+	cfg := sp.Config()
+	require.NoError(t, sp.Upgrade(cfg, "dc1", sprawl.UpgradeTypeStandard, utils.TargetImages(), nil))
+	require.NoError(t, sp.Upgrade(cfg, "dc2", sprawl.UpgradeTypeStandard, utils.TargetImages(), nil))
+	t.Log("Finished standard upgrade ...")
+
+	// Post upgrade validation
+	err = validation()
+	require.NoError(t, err)
+}
+
+// registerWorkloadToTopology register workload to the topology
+// and return a validation function
+//
+// Workload:
+// - node level health check on every nodes in the cluster
+// - ACL tokens
+// - KV data (TODO)
+func registerWorkloadToTopology(t *testing.T, sp *sprawl.Sprawl) func() error {
+	// Register workload
+	asserter := topoutil.NewAsserter(sp)
+
+	// Register node level health check on every nodes in the cluster
+	nodeCheckName := "node_script_health_check"
+	nodeScriptHealthCheck := api.AgentCheckRegistration{
+		Name: nodeCheckName,
+		AgentServiceCheck: api.AgentServiceCheck{
+			Name:     "Always passing",
+			Args:     []string{"/bin/sh", "-c", "exit 0"},
+			Interval: "10s",
+		},
+	}
+
+	for _, cluster := range sp.Config().Clusters {
+		for _, node := range cluster.Nodes {
+			consulCli, err := sp.APIClientForNode(cluster.Name, node.ID(), "")
+			require.NoError(t, err)
+
+			agent := consulCli.Agent()
+			err = agent.CheckRegister(&nodeScriptHealthCheck)
+			require.NoError(t, err)
+		}
+	}
+
+	// Register ACL tokens for reading/modifying KV and service data
+	customPolicyRule := `
+key_prefix "" {
+	policy = "write"
+}
+agent_prefix "" {
+	policy = "write"
+}
+node_prefix "" {
+	policy = "write"
+}
+service_prefix "" {
+	policy = "write"
+}
+`
+	// Store all the tokens pre-upgrade in clusterTokens for post-upgrade validation
+	clusterTokens := map[string]map[string]*api.ACLToken{}
+	const customTokenName = "custom-token"
+	for _, cluster := range sp.Config().Clusters {
+		client, err := sp.APIClientForCluster(cluster.Name, "")
+		require.NoError(t, err)
+		acl := client.ACL()
+		policy, _, err := acl.PolicyCreate(
+			&api.ACLPolicy{
+				Name:  "KV-read-write-policy",
+				Rules: customPolicyRule,
+			},
+			&api.WriteOptions{},
+		)
+		require.NoError(t, err)
+
+		token := &api.ACLToken{
+			Description: "KV read/write token",
+			Policies:    []*api.ACLTokenPolicyLink{{ID: policy.ID}},
+		}
+		token, _, err = acl.TokenCreate(token, &api.WriteOptions{})
+		require.NoError(t, err)
+
+		clusterTokens[cluster.Name] = map[string]*api.ACLToken{
+			customTokenName: token,
+		}
+
+		// retrieve the bootstrap token and there must be only one
+		tokenFilter := api.ACLTokenFilterOptions{
+			Policy: globalManagmentPolicyID,
+		}
+		tokenEntries, _, err := acl.TokenListFiltered(tokenFilter, &api.QueryOptions{})
+		require.NoError(t, err)
+		require.Equal(t, 1, len(tokenEntries))
+		bootstrapToken, _, err := acl.TokenRead(tokenEntries[0].AccessorID, &api.QueryOptions{})
+		require.NoError(t, err)
+		require.NotEmpty(t, bootstrapToken)
+		clusterTokens[cluster.Name][bootstrapToken.AccessorID] = bootstrapToken
+
+		// retrieve the anonymous token and there must be only one
+		anonymousToken, _, err := acl.TokenRead(anonymousTokenAccessorID, &api.QueryOptions{})
+		clusterTokens[cluster.Name][anonymousToken.AccessorID] = anonymousToken
+		require.NoError(t, err)
+	}
+	// KV data: 3 KV entries:  40 bytes, 400 bytes, 4k bytes
+	ClusterKVs := map[string]map[string][]byte{}
+	writeKvWithSize := func(name string, kvapi *api.KV, size int) error {
+		key := fmt.Sprintf("key-size-%d", size)
+		ClusterKVs[name][key] = make([]byte, size)
+		_, err := rand.Read(ClusterKVs[name][key])
+		if err != nil {
+			return fmt.Errorf("failed to generate random bytes: %w", err)
+		}
+		_, err = kvapi.Put(&api.KVPair{Key: key, Value: ClusterKVs[name][key]}, &api.WriteOptions{})
+		if err != nil {
+			return fmt.Errorf("failed to write KV: %w", err)
+		}
+		return nil
+	}
+	for _, cluster := range sp.Config().Clusters {
+		ClusterKVs[cluster.Name] = map[string][]byte{}
+		client, err := sp.APIClientForCluster(cluster.Name, clusterTokens[cluster.Name][customTokenName].SecretID)
+		require.NoError(t, err)
+		err = writeKvWithSize(cluster.Name, client.KV(), 40)
+		require.NoError(t, err)
+		err = writeKvWithSize(cluster.Name, client.KV(), 400)
+		require.NoError(t, err)
+		err = writeKvWithSize(cluster.Name, client.KV(), 4000)
+		require.NoError(t, err)
+	}
+
+	// Create service discovery data in each cluster
+	const (
+		// defined in ./testdata/service-5a.json
+		service5aName = "shared-msp-fleetwide-layer-health"
+		// defined in ./testdata/service-5b.json
+		service5bName = "shared-msp-base-health"
+		// 2 instances of each service
+		instancesPerService = 2
+	)
+	clusterServices := map[string]map[string][]*api.ServiceEntry{}
+	registerServiceAtNode := func(cluster *topology.Cluster, node *topology.Node, serviceDefinitionFilePath string) {
+		nodeAddr, err := sp.LocalAddressForNode(cluster.Name, node.ID())
+		require.NoError(t, err)
+		clusterhttpClient, err := sp.HTTPClientForCluster(cluster.Name)
+		require.NoError(t, err)
+
+		dat, err := os.ReadFile(serviceDefinitionFilePath)
+		require.NoError(t, err)
+		// Register the service with http request rather than using API client
+		// since API client is based on the current main version instead of the version
+		// upgrade from
+		err = topoutil.RequestRegisterService(clusterhttpClient, fmt.Sprintf("http://%s:8500", nodeAddr),
+			string(dat), clusterTokens[cluster.Name][customTokenName].SecretID)
+		require.NoError(t, err)
+	}
+	for _, cluster := range sp.Config().Clusters {
+		// 2 instances of service service-5a: one in segment alpha, one in default segment
+		node := cluster.FirstClient("alpha")
+		require.NotNil(t, node)
+		registerServiceAtNode(cluster, node, "./testdata/service-5a.json")
+
+		node = cluster.FirstClient("")
+		require.NotNil(t, node)
+		registerServiceAtNode(cluster, node, "./testdata/service-5a.json")
+
+		// 2 instances of service service-5b: one in segment beta, one in default segment
+		node = cluster.FirstClient("beta")
+		require.NotNil(t, node)
+		registerServiceAtNode(cluster, node, "./testdata/service-5b.json")
+		node = cluster.FirstClient("")
+		require.NotNil(t, node)
+		registerServiceAtNode(cluster, node, "./testdata/service-5b.json")
+
+		// store the service entries for post-upgrade validation
+		clusterServices[cluster.Name] = map[string][]*api.ServiceEntry{}
+		clusterServices[cluster.Name][service5aName] = asserter.HealthServiceEntries(t, cluster.Name, service5aName, false, &api.QueryOptions{}, instancesPerService)
+		clusterServices[cluster.Name][service5bName] = asserter.HealthServiceEntries(t, cluster.Name, service5bName, false, &api.QueryOptions{}, instancesPerService)
+
+	}
+
+	// construct a validation func to be called after upgrade
+	validationFunc := func() error {
+		// Make sure node checks can be retrieved from all nodes
+		for _, cluster := range sp.Config().Clusters {
+			for _, node := range cluster.Nodes {
+				consulCli, err := sp.APIClientForNode(cluster.Name, node.ID(), "")
+				require.NoError(t, err)
+
+				agent := consulCli.Agent()
+				checks, err := agent.Checks()
+				require.NoError(t, err)
+				require.NotEmpty(t, checks)
+
+				checkFound := false
+				for _, check := range checks {
+					if check.Name == nodeCheckName {
+						checkFound = true
+					}
+				}
+				if !checkFound {
+					return fmt.Errorf("node check %s not found at node %s", nodeCheckName, node.ID())
+				}
+			}
+		}
+
+		// Make sure tokens can be retrieved from all clusters
+		for _, cluster := range sp.Config().Clusters {
+			tokens := clusterTokens[cluster.Name]
+			for _, token := range tokens {
+				asserter.TokenExist(t, cluster.Name, token)
+			}
+		}
+
+		// Make sure KV can be retrieved from all clusters
+		for _, cluster := range sp.Config().Clusters {
+			client, err := sp.APIClientForCluster(cluster.Name, "")
+			require.NoError(t, err)
+			kvapi := client.KV()
+			require.NoError(t, err)
+
+			for key, value := range ClusterKVs[cluster.Name] {
+				data, _, err := kvapi.Get(key, &api.QueryOptions{})
+				require.NoError(t, err)
+				require.True(t, cmp.Equal(data.Value, value))
+			}
+		}
+
+		// Make sure services can be retrieved from all clusters and unchanged
+		for _, cluster := range sp.Config().Clusters {
+			for serviceName, serviceEntries := range clusterServices[cluster.Name] {
+				gotServiceEntries := asserter.HealthServiceEntries(t, cluster.Name, serviceName, false, &api.QueryOptions{}, instancesPerService)
+				// TODO: compare the service entries using cmp.Equal
+				require.Equal(t, len(serviceEntries), len(gotServiceEntries))
+				require.Equal(t, len(serviceEntries[0].Checks), len(gotServiceEntries[0].Checks))
+			}
+		}
+		return nil
+	}
+
+	return validationFunc
+}
+
+func createClusterTopology(dcName string) (*topology.Cluster, error) {
+	serverExtraConfig := `
+dns_config {
+	allow_stale = true
+	enable_truncate = true
+	only_passing = true
+	node_ttl = "60s"
+	service_ttl {
+		"*" = "15s"
+	}
+	enable_additional_node_meta_txt = false
+}
+limits {
+	rpc_rate                  = 1000
+	rpc_max_burst             = 3000
+	http_max_conns_per_client = 1000
+}
+
+enable_script_checks       = true
+enable_local_script_checks = true
+disable_remote_exec        = true
+disable_update_check       = true
+`
+	clu := &topology.Cluster{
+		Name:   dcName,
+		Images: utils.LatestImages(),
+		Nodes: []*topology.Node{
+			{
+				Kind: topology.NodeKindServer,
+				Name: fmt.Sprintf("%s-server1", dcName),
+				Addresses: []*topology.Address{
+					{Network: dcName},
+					{Network: "wan"},
+				},
+				ExtraConfig: serverExtraConfig,
+			},
+		},
+		DisableGossipEncryption: true,
+		Enterprise:              utils.IsEnterprise(),
+		Segments: map[string]int{
+			"alpha": 8303,
+			"beta":  8304,
+		},
+	}
+
+	clientAgentsPerSegment := 3
+	// Create 3 client agents in default segment
+	nodes := createClientAgentNodes(clientAgentsPerSegment, dcName, nil)
+	clu.Nodes = append(clu.Nodes, nodes...)
+
+	// Create 3 client agents in segment alpha
+	nodes = createClientAgentNodes(clientAgentsPerSegment, dcName, &topology.NetworkSegment{
+		Name: "alpha",
+		Port: 8303,
+	})
+	clu.Nodes = append(clu.Nodes, nodes...)
+
+	// Create 3 client agents in segment beta
+	nodes = createClientAgentNodes(clientAgentsPerSegment, dcName, &topology.NetworkSegment{
+		Name: "beta",
+		Port: 8304,
+	})
+	clu.Nodes = append(clu.Nodes, nodes...)
+
+	return clu, nil
+}
+
+// createClientAgentNodes create nodes in the given dc and segment
+// if segment is nil, the client is added to the default segment
+func createClientAgentNodes(count int, dcName string, segment *topology.NetworkSegment) []*topology.Node {
+	nodes := []*topology.Node{}
+
+	clientExtraConfig := `
+enable_script_checks       = true
+enable_local_script_checks = true
+disable_remote_exec        = true
+disable_update_check       = true
+`
+
+	namePrefix := fmt.Sprintf("%s", dcName)
+	if segment != nil {
+		namePrefix = fmt.Sprintf("%s-%s", namePrefix, segment.Name)
+	}
+
+	for i := 1; i <= count; i++ {
+		node := &topology.Node{
+			Name:        fmt.Sprintf("%s-client%d", namePrefix, i),
+			Kind:        topology.NodeKindClient,
+			ExtraConfig: clientExtraConfig,
+		}
+		if segment != nil {
+			node.Segment = &topology.NetworkSegment{
+				Name: segment.Name,
+				Port: segment.Port,
+			}
+		}
+
+		nodes = append(nodes, node)
+	}
+
+	return nodes
+}
