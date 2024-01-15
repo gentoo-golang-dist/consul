@@ -4,6 +4,7 @@ package expander_ent
 
 import (
 	"context"
+	"sort"
 
 	"github.com/hashicorp/consul/internal/controller"
 	expanderTypes "github.com/hashicorp/consul/internal/multicluster/internal/controllers/exportedservices/expander/types"
@@ -72,6 +73,10 @@ func (sg *SamenessGroupExpander) Expand(
 	for parition := range partitionMap {
 		expandedConsumers.Partitions = append(expandedConsumers.Partitions, parition)
 	}
+
+	sort.Strings(expandedConsumers.MissingSamenessGroups)
+	sort.Strings(expandedConsumers.Partitions)
+	sort.Strings(expandedConsumers.Peers)
 
 	return expandedConsumers, nil
 }
