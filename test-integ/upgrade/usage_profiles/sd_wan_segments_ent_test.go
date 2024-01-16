@@ -202,52 +202,72 @@ service_prefix "" {
 
 	// Create service discovery data in each cluster
 	const (
-		// defined in ./testdata/service-5a.json
-		service5aName = "shared-msp-fleetwide-layer-health"
-		// defined in ./testdata/service-5b.json
-		service5bName = "shared-msp-base-health"
 		// 2 instances of each service
 		instancesPerService = 2
 	)
+
+	// expectedServiceInstances points to the service definition file path and
+	// the expected number of instances and checks
+	expectedServiceInstances := map[string]struct {
+		serviceDefinitionFilePath string
+		expectedInstances         int
+		expectedChecks            int
+	}{
+		"shared-msp-fleetwide-layer-health": {
+			serviceDefinitionFilePath: "./testdata/service-5a.json",
+			expectedInstances:         instancesPerService,
+			expectedChecks:            12,
+		},
+		"shared-msp-base-health": {
+			serviceDefinitionFilePath: "./testdata/service-5b.json",
+			expectedInstances:         instancesPerService,
+			expectedChecks:            16,
+		},
+		"envoy-control-srv-c200": {
+			serviceDefinitionFilePath: "./testdata/service-5d.json",
+			expectedInstances:         instancesPerService,
+			expectedChecks:            3,
+		},
+		"log-collector-tcp-check": {
+			serviceDefinitionFilePath: "./testdata/service-5e.json",
+			expectedInstances:         instancesPerService,
+			expectedChecks:            3,
+		},
+	}
+
 	clusterServices := map[string]map[string][]*api.ServiceEntry{}
-	registerServiceAtNode := func(cluster *topology.Cluster, node *topology.Node, serviceDefinitionFilePath string) {
+	registerServiceAtNode := func(cluster *topology.Cluster, node *topology.Node, serviceDefinition string) {
 		nodeAddr, err := sp.LocalAddressForNode(cluster.Name, node.ID())
 		require.NoError(t, err)
 		clusterhttpClient, err := sp.HTTPClientForCluster(cluster.Name)
 		require.NoError(t, err)
 
-		dat, err := os.ReadFile(serviceDefinitionFilePath)
-		require.NoError(t, err)
 		// Register the service with http request rather than using API client
 		// since API client is based on the current main version instead of the version
 		// upgrade from
 		err = topoutil.RequestRegisterService(clusterhttpClient, fmt.Sprintf("http://%s:8500", nodeAddr),
-			string(dat), clusterTokens[cluster.Name][customTokenName].SecretID)
+			serviceDefinition, clusterTokens[cluster.Name][customTokenName].SecretID)
 		require.NoError(t, err)
 	}
 	for _, cluster := range sp.Config().Clusters {
-		// 2 instances of service service-5a: one in segment alpha, one in default segment
-		node := cluster.FirstClient("alpha")
-		require.NotNil(t, node)
-		registerServiceAtNode(cluster, node, "./testdata/service-5a.json")
-
-		node = cluster.FirstClient("")
-		require.NotNil(t, node)
-		registerServiceAtNode(cluster, node, "./testdata/service-5a.json")
-
-		// 2 instances of service service-5b: one in segment beta, one in default segment
-		node = cluster.FirstClient("beta")
-		require.NotNil(t, node)
-		registerServiceAtNode(cluster, node, "./testdata/service-5b.json")
-		node = cluster.FirstClient("")
-		require.NotNil(t, node)
-		registerServiceAtNode(cluster, node, "./testdata/service-5b.json")
-
-		// store the service entries for post-upgrade validation
 		clusterServices[cluster.Name] = map[string][]*api.ServiceEntry{}
-		clusterServices[cluster.Name][service5aName] = asserter.HealthServiceEntries(t, cluster.Name, service5aName, false, &api.QueryOptions{}, instancesPerService)
-		clusterServices[cluster.Name][service5bName] = asserter.HealthServiceEntries(t, cluster.Name, service5bName, false, &api.QueryOptions{}, instancesPerService)
+		for serviceName, service := range expectedServiceInstances {
+			dat, err := os.ReadFile(service.serviceDefinitionFilePath)
+			require.NoError(t, err)
 
+			// Register 2 instances of each service: one in segment alpha, one in segment beta
+			node := cluster.FirstClient("alpha")
+			require.NotNil(t, node)
+			registerServiceAtNode(cluster, node, string(dat))
+
+			node = cluster.FirstClient("beta")
+			require.NotNil(t, node)
+			registerServiceAtNode(cluster, node, string(dat))
+
+			// store the service entries for post-upgrade validation
+			clusterServices[cluster.Name][serviceName] = asserter.HealthServiceEntries(t, cluster.Name, serviceName, false, &api.QueryOptions{}, service.expectedInstances)
+			require.Equal(t, service.expectedChecks, len(clusterServices[cluster.Name][serviceName][0].Checks))
+		}
 	}
 
 	// construct a validation func to be called after upgrade
