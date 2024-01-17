@@ -122,7 +122,7 @@ func (suite *expanderSuite) TestExpand_MultipleSamenessGroupConsumersGetExpanded
 	require.NoError(suite.T(), err)
 
 	require.True(suite.T(), reflect.DeepEqual([]string{"peer-1", "peer-3", "peer-4"}, expandedConsumers.Peers))
-	require.True(suite.T(), reflect.DeepEqual([]string{"part-1", "part-2", "foobar"}, expandedConsumers.Partitions))
+	require.True(suite.T(), reflect.DeepEqual([]string{"foobar", "part-1", "part-2"}, expandedConsumers.Partitions))
 	require.Len(suite.T(), expandedConsumers.MissingSamenessGroups, 0)
 }
 
