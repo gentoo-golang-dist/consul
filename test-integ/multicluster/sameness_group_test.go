@@ -49,7 +49,7 @@ func TestSamenessGroup(t *testing.T) {
 	}
 }
 
-// createResources created the following resource in the given partition
+// createResources creates the following resource in the given partition
 // 1. static-server and static-client services
 // 2. Sameness group resource which includes the partitions : default, ap1, ap2
 // 3. Exported Services resource which exports the static-server service to the created sameness group
@@ -165,7 +165,7 @@ func createSamenessGroupResource(t *testing.T, resourceServiceClient *tenancy.Cl
 	}
 	sg = sprawltest.MustSetResourceData(t, sg, samenessGroup)
 
-	return WriteResource(t, resourceServiceClient, sg)
+	return writeResource(t, resourceServiceClient, sg)
 }
 
 func createExportedServicesResource(t *testing.T, resourceServiceClient *tenancy.Client, apName string, exportedServices *pbmulticluster.ExportedServices) *pbresource.Resource {
@@ -178,10 +178,10 @@ func createExportedServicesResource(t *testing.T, resourceServiceClient *tenancy
 	}
 	es = sprawltest.MustSetResourceData(t, es, exportedServices)
 
-	return WriteResource(t, resourceServiceClient, es)
+	return writeResource(t, resourceServiceClient, es)
 }
 
-func createPartition(t *testing.T, resourceServiceClient *tenancy.Client, apName string) *pbresource.Resource {
+func createPartition(t *testing.T, resourceServiceClient *tenancy.Client, apName string) {
 	partition := &pbresource.Resource{
 		Id: &pbresource.ID{
 			Name:    apName,
@@ -190,7 +190,7 @@ func createPartition(t *testing.T, resourceServiceClient *tenancy.Client, apName
 		},
 	}
 
-	return WriteResource(t, resourceServiceClient, partition)
+	writeResource(t, resourceServiceClient, partition)
 }
 
 func createService(t *testing.T, resourceServiceClient *tenancy.Client, svcName string, ap string, ns string) *pbresource.Resource {
@@ -206,10 +206,10 @@ func createService(t *testing.T, resourceServiceClient *tenancy.Client, svcName 
 		Ports:     []*pbcatalog.ServicePort{},
 	})
 
-	return WriteResource(t, resourceServiceClient, service)
+	return writeResource(t, resourceServiceClient, service)
 }
 
-func WriteResource(t *testing.T, resourceServiceClient *tenancy.Client, res *pbresource.Resource) *pbresource.Resource {
+func writeResource(t *testing.T, resourceServiceClient *tenancy.Client, res *pbresource.Resource) *pbresource.Resource {
 	rsp, err := resourceServiceClient.Write(context.Background(), &pbresource.WriteRequest{Resource: res})
 	require.NoError(t, err)
 
