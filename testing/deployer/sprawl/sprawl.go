@@ -246,6 +246,13 @@ func (s *Sprawl) Relaunch(
 	return s.RelaunchWithPhase(cfg, LaunchPhaseRegular)
 }
 
+// Upgrade upgrades the cluster to the targetImages version
+// Parameters:
+// - clusterName: the cluster to upgrade
+// - upgradeType: the type of upgrade, standard or autopilot
+// - targetImages: the target version to upgrade to
+// - newServersInTopology: the number of new servers to add to the topology for autopilot upgrade only
+// - validationFunc: the validation function to run during upgrade
 func (s *Sprawl) Upgrade(
 	cfg *topology.Config,
 	clusterName string,
