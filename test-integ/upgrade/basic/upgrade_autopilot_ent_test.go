@@ -87,7 +87,7 @@ func Test_Upgrade_Autopilot_Basic_Agentless(t *testing.T) {
 
 	t.Log("Start autopilot upgrade ...")
 	cfg = sp.Config()
-	require.NoError(t, sp.Upgrade(cfg, "dc1", sprawl.UpgradeTypeAutopilot, topology.Images{}, []int{6, 7, 8}))
+	require.NoError(t, sp.Upgrade(cfg, "dc1", sprawl.UpgradeTypeAutopilot, topology.Images{}, []int{6, 7, 8}, nil))
 	t.Log("Finished autopilot upgrade ...")
 	// verify data is not lost
 	data, err := ct.Sprawl.GetKV("dc1", "key-0", &api.QueryOptions{})

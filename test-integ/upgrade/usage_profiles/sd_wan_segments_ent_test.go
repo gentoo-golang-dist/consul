@@ -72,8 +72,8 @@ func Test_Upgrade_ServiceDiscovery_Wan_Segment(t *testing.T) {
 	require.NoError(t, err)
 
 	cfg := sp.Config()
-	require.NoError(t, sp.Upgrade(cfg, "dc1", sprawl.UpgradeTypeStandard, utils.TargetImages(), nil))
-	require.NoError(t, sp.Upgrade(cfg, "dc2", sprawl.UpgradeTypeStandard, utils.TargetImages(), nil))
+	require.NoError(t, sp.Upgrade(cfg, "dc1", sprawl.UpgradeTypeStandard, utils.TargetImages(), nil, validation))
+	require.NoError(t, sp.Upgrade(cfg, "dc2", sprawl.UpgradeTypeStandard, utils.TargetImages(), nil, validation))
 	t.Log("Finished standard upgrade ...")
 
 	// Post upgrade validation
