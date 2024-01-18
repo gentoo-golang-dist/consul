@@ -3,16 +3,17 @@
 package multicluster
 
 import (
-	"context"
 	"fmt"
+	"strings"
 	"testing"
 
+	pbauth "github.com/hashicorp/consul/proto-public/pbauth/v2beta1"
 	pbcatalog "github.com/hashicorp/consul/proto-public/pbcatalog/v2beta1"
 	pbmulticluster "github.com/hashicorp/consul/proto-public/pbmulticluster/v2beta1"
 	"github.com/hashicorp/consul/proto-public/pbresource"
-	pbtenancy "github.com/hashicorp/consul/proto-public/pbtenancy/v2beta1"
 	"github.com/hashicorp/consul/test-integ/tenancy"
 	"github.com/hashicorp/consul/test-integ/topoutil"
+	libassert "github.com/hashicorp/consul/test/integration/consul-container/libs/assert"
 	"github.com/hashicorp/consul/test/integration/consul-container/libs/utils"
 	"github.com/hashicorp/consul/testing/deployer/sprawl/sprawltest"
 	"github.com/hashicorp/consul/testing/deployer/topology"
@@ -20,101 +21,267 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-const (
-	ap1Partition = "ap1"
-	ap2Partition = "ap2"
-)
-
 func TestSamenessGroup(t *testing.T) {
 	t.Parallel()
 
-	cfg := newConfig(t)
+	tenancies := []*pbresource.Tenancy{
+		{
+			Partition: "ap1",
+			Namespace: "default",
+		},
+		{
+			Partition: "ap2",
+			Namespace: "default",
+		},
+		{
+			Partition: "default",
+			Namespace: "default",
+		},
+	}
+
+	cfg := testSamenessGroupCreator{
+		tenancies: tenancies,
+	}.NewConfig(t)
+
 	sp := sprawltest.Launch(t, cfg)
 	cluster := sp.Topology().Clusters["cluster1"]
 	client := tenancy.NewClient(sp.ResourceServiceClientForCluster(cluster.Name))
 
-	createPartition(t, client, ap1Partition)
-	createPartition(t, client, ap2Partition)
-
-	partitions := []string{ap1Partition, ap2Partition, tenancy.DefaultPartitionName}
-
-	// Create the resources in each partition
-	for _, partition := range partitions {
-		createResources(t, client, partition, partitions)
+	// Assert that ComputedExportedServicesResource is created in each partition
+	for _, tenancy := range tenancies {
+		assertComputedExportedServicesResource(t, client, tenancy, tenancies)
 	}
 
-	// Assert that ComputedExportedServicesResource is created in each partition
-	for _, partition := range partitions {
-		assertComputedExportedServicesResource(t, client, partition, partitions)
+	ships := sp.Topology().ComputeRelationships()
+	asserter := topoutil.NewAsserter(sp)
+	t.Log(topology.RenderRelationships(ships))
+
+	// Make sure things are in v2.
+	for _, tenancy := range tenancies {
+		for _, name := range []string{
+			"static-server",
+			"static-client",
+		} {
+			libassert.CatalogV2ServiceHasEndpointCount(t, client, name, tenancy, 1)
+		}
+	}
+
+	// Check relationships
+	for _, ship := range ships {
+		t.Run("relationship: "+ship.String(), func(t *testing.T) {
+			var (
+				wrk  = ship.Caller
+				dest = ship.Destination
+			)
+
+			clusterPrefix := clusterPrefix(dest.PortName, dest.ID, dest.Cluster)
+			asserter.DestinationEndpointStatus(t, wrk, clusterPrefix+".", "HEALTHY", 1)
+			if dest.LocalPort > 0 {
+				asserter.HTTPServiceEchoes(t, wrk, dest.LocalPort, "")
+			}
+			asserter.FortioFetch2FortioName(t, wrk, dest, cluster.Name, dest.ID)
+		})
 	}
 }
 
-// createResources creates the following resource in the given partition
-// 1. static-server and static-client services
-// 2. Sameness group resource which includes the partitions : default, ap1, ap2
-// 3. Exported Services resource which exports the static-server service to the created sameness group
-func createResources(t *testing.T, client *tenancy.Client, ap string, partitions []string) {
-	// Create services
-	staticServer := createService(t, client, "static-server", ap, tenancy.DefaultNamespaceName)
-	createService(t, client, "static-client", ap, tenancy.DefaultNamespaceName)
+type testSamenessGroupCreator struct {
+	tenancies []*pbresource.Tenancy
+}
 
-	// Create Sameness group
-	sg := &pbmulticluster.SamenessGroup{
-		Members: []*pbmulticluster.SamenessGroupMember{
-			{
-				Member: &pbmulticluster.SamenessGroupMember_Partition{
-					Partition: ap,
+func (c testSamenessGroupCreator) NewConfig(t *testing.T) *topology.Config {
+	const clusterName = "cluster1"
+	servers := topoutil.NewTopologyServerSet(clusterName+"-server", 3, []string{clusterName}, nil)
+
+	cluster := &topology.Cluster{
+		Enterprise: utils.IsEnterprise(),
+		Name:       clusterName,
+		Nodes:      servers,
+		EnableV2:   true,
+	}
+
+	lastNode := 0
+	nodeName := func() string {
+		lastNode++
+		return fmt.Sprintf("%s-box%d", clusterName, lastNode)
+	}
+
+	for i := range c.tenancies {
+		c.topologyConfigAddNodes(t, cluster, nodeName, c.tenancies[i])
+		c.topologyConfigAddInitialResources(t, cluster, nodeName, c.tenancies[i])
+	}
+
+	return &topology.Config{
+		Images:   utils.TargetImages(),
+		Networks: []*topology.Network{{Name: clusterName}},
+		Clusters: []*topology.Cluster{cluster},
+	}
+}
+
+func (c testSamenessGroupCreator) topologyConfigAddNodes(
+	t *testing.T,
+	cluster *topology.Cluster,
+	nodeName func() string,
+	tenancy *pbresource.Tenancy,
+) {
+	clusterName := cluster.Name
+	newID := func(name string, tenancy *pbresource.Tenancy) topology.ID {
+		return topology.ID{
+			Partition: tenancy.Partition,
+			Namespace: tenancy.Namespace,
+			Name:      name,
+		}
+	}
+
+	serverNode := &topology.Node{
+		Kind:      topology.NodeKindDataplane,
+		Version:   topology.NodeVersionV2,
+		Partition: tenancy.Partition,
+		Name:      nodeName(),
+		Workloads: []*topology.Workload{
+			topoutil.NewFortioWorkloadWithDefaults(
+				clusterName,
+				newID("static-server", tenancy),
+				topology.NodeVersionV2,
+				nil,
+			),
+		},
+	}
+
+	var destination []*topology.Destination
+	for i, ten := range c.tenancies {
+		destination = append(destination, &topology.Destination{
+			ID:           newID("static-server", ten),
+			PortName:     "http",
+			LocalAddress: "0.0.0.0", // needed for an assertion
+			LocalPort:    5000 + i,
+		})
+		destination = append(destination, &topology.Destination{
+			ID:           newID("static-server", ten),
+			PortName:     "http2",
+			LocalAddress: "0.0.0.0", // needed for an assertion
+			LocalPort:    6000 + i,
+		})
+	}
+
+	clientNode := &topology.Node{
+		Kind:      topology.NodeKindDataplane,
+		Version:   topology.NodeVersionV2,
+		Partition: tenancy.Partition,
+		Name:      nodeName(),
+		Workloads: []*topology.Workload{
+			topoutil.NewFortioWorkloadWithDefaults(
+				clusterName,
+				newID("static-client", tenancy),
+				topology.NodeVersionV2,
+				func(wrk *topology.Workload) {
+					wrk.Destinations = destination
 				},
-			},
-		}}
+			),
+		},
+	}
 
-	for _, partition := range partitions {
-		if partition != ap {
-			sg.Members = append(sg.Members, &pbmulticluster.SamenessGroupMember{
+	cluster.Nodes = append(cluster.Nodes,
+		clientNode,
+		serverNode,
+	)
+}
+
+func (c testSamenessGroupCreator) topologyConfigAddInitialResources(
+	t *testing.T,
+	cluster *topology.Cluster,
+	nodeName func() string,
+	tenancy *pbresource.Tenancy,
+) {
+	// Add sameness group
+	members := []*pbmulticluster.SamenessGroupMember{
+		{
+			Member: &pbmulticluster.SamenessGroupMember_Partition{
+				Partition: tenancy.Partition,
+			},
+		},
+	}
+	for _, ten := range c.tenancies {
+		if ten.Partition != tenancy.Partition {
+			members = append(members, &pbmulticluster.SamenessGroupMember{
 				Member: &pbmulticluster.SamenessGroupMember_Partition{
-					Partition: partition,
+					Partition: ten.Partition,
 				},
 			})
 		}
 	}
 
-	sgResource := createSamenessGroupResource(t, client, ap, sg)
+	samenessGroup := sprawltest.MustSetResourceData(t, &pbresource.Resource{
+		Id: &pbresource.ID{
+			Name:    "samenessgroup",
+			Type:    pbmulticluster.SamenessGroupType,
+			Tenancy: &pbresource.Tenancy{Partition: tenancy.Partition},
+		},
+	}, &pbmulticluster.SamenessGroup{
+		Members: members,
+	})
 
-	// Create exported services resource
+	// Add exported services resource
 	consumers := []*pbmulticluster.ExportedServicesConsumer{
 		{
 			ConsumerTenancy: &pbmulticluster.ExportedServicesConsumer_SamenessGroup{
-				SamenessGroup: sgResource.Id.Name,
+				SamenessGroup: "samenessgroup",
 			},
 		},
 	}
-	es := &pbmulticluster.ExportedServices{
-		Services:  []string{staticServer.Id.Name},
+	exportedServices := sprawltest.MustSetResourceData(t, &pbresource.Resource{
+		Id: &pbresource.ID{
+			Name:    "exportedservices",
+			Type:    pbmulticluster.ExportedServicesType,
+			Tenancy: &pbresource.Tenancy{Partition: tenancy.Partition},
+		},
+	}, &pbmulticluster.ExportedServices{
+		Services:  []string{"static-server"},
 		Consumers: consumers,
+	})
+
+	// Add traffic permissions
+	// TODO: Updated this to use sameness group when traffic permissions support sameness groups
+	var sources []*pbauth.Source
+	for _, ten := range c.tenancies {
+		sources = append(sources, &pbauth.Source{
+			IdentityName: "static-client",
+			Namespace:    ten.Namespace,
+			Partition:    ten.Partition,
+		})
 	}
 
-	createExportedServicesResource(t, client, ap, es)
+	trafficPerms := sprawltest.MustSetResourceData(t, &pbresource.Resource{
+		Id: &pbresource.ID{
+			Type:    pbauth.TrafficPermissionsType,
+			Name:    "static-server-perms",
+			Tenancy: tenancy,
+		},
+	}, &pbauth.TrafficPermissions{
+		Destination: &pbauth.Destination{
+			IdentityName: "static-server",
+		},
+		Action: pbauth.Action_ACTION_ALLOW,
+		Permissions: []*pbauth.Permission{{
+			Sources: sources,
+		}},
+	})
+
+	cluster.InitialResources = append(cluster.InitialResources,
+		samenessGroup,
+		exportedServices,
+		trafficPerms,
+	)
 }
 
 // assertComputedExportedServicesResource asserts whether the computedExportedServices was created properly
-func assertComputedExportedServicesResource(t *testing.T, client *tenancy.Client, ap string, partitions []string) {
-	ces := client.WaitForResourceExists(t, &pbresource.ID{
-		Name:    "global",
-		Type:    pbmulticluster.ComputedExportedServicesType,
-		Tenancy: &pbresource.Tenancy{Partition: ap},
-	})
-
-	var computedExportedServices pbmulticluster.ComputedExportedServices
-	err := ces.Data.UnmarshalTo(&computedExportedServices)
-	require.NoError(t, err)
+func assertComputedExportedServicesResource(t *testing.T, client *tenancy.Client, tenancy *pbresource.Tenancy, tenancies []*pbresource.Tenancy) {
 
 	expectedConsumers := []*pbmulticluster.ComputedExportedServiceConsumer{}
-
-	for _, partition := range partitions {
-		if partition != ap {
+	for _, ten := range tenancies {
+		if ten.Partition != tenancy.Partition {
 			expectedConsumers = append(expectedConsumers, &pbmulticluster.ComputedExportedServiceConsumer{
 				Tenancy: &pbmulticluster.ComputedExportedServiceConsumer_Partition{
-					Partition: partition,
+					Partition: ten.Partition,
 				},
 			})
 		}
@@ -125,7 +292,7 @@ func assertComputedExportedServicesResource(t *testing.T, client *tenancy.Client
 			{
 				TargetRef: &pbresource.Reference{
 					Type:    pbcatalog.ServiceType,
-					Tenancy: &pbresource.Tenancy{Partition: ap, Namespace: tenancy.DefaultNamespaceName, PeerName: tenancy.DefaultPeerName},
+					Tenancy: &pbresource.Tenancy{Partition: tenancy.Partition, Namespace: "default", PeerName: "local"},
 					Name:    "static-server",
 				},
 				Consumers: expectedConsumers,
@@ -133,85 +300,22 @@ func assertComputedExportedServicesResource(t *testing.T, client *tenancy.Client
 		},
 	}
 
+	var computedExportedServices pbmulticluster.ComputedExportedServices
+	ces := client.WaitForResourceExists(t, &pbresource.ID{
+		Name:    "global",
+		Type:    pbmulticluster.ComputedExportedServicesType,
+		Tenancy: &pbresource.Tenancy{Partition: tenancy.Partition},
+	})
+	err := ces.Data.UnmarshalTo(&computedExportedServices)
+	require.NoError(t, err)
+
 	require.True(t, proto.Equal(expectedComputedExportedServices, &computedExportedServices))
 }
 
-func newConfig(t *testing.T) *topology.Config {
-	const clusterName = "cluster1"
-	servers := topoutil.NewTopologyServerSet(clusterName+"-server", 3, []string{clusterName}, nil)
-
-	cluster := &topology.Cluster{
-		Enterprise:      utils.IsEnterprise(),
-		Name:            clusterName,
-		Nodes:           servers,
-		EnableV2:        true,
-		EnableV2Tenancy: true,
+func clusterPrefix(port string, svcID topology.ID, cluster string) string {
+	if svcID.PartitionOrDefault() == "default" {
+		return strings.Join([]string{port, svcID.Name, svcID.Namespace, cluster, "internal"}, ".")
+	} else {
+		return strings.Join([]string{port, svcID.Name, svcID.Namespace, svcID.Partition, cluster, "internal-v1"}, ".")
 	}
-
-	return &topology.Config{
-		Images:   utils.TargetImages(),
-		Networks: []*topology.Network{{Name: clusterName}},
-		Clusters: []*topology.Cluster{cluster},
-	}
-}
-
-func createSamenessGroupResource(t *testing.T, resourceServiceClient *tenancy.Client, apName string, samenessGroup *pbmulticluster.SamenessGroup) *pbresource.Resource {
-	sg := &pbresource.Resource{
-		Id: &pbresource.ID{
-			Name:    fmt.Sprintf(`samenessgroup-%s`, apName),
-			Type:    pbmulticluster.SamenessGroupType,
-			Tenancy: &pbresource.Tenancy{Partition: apName},
-		},
-	}
-	sg = sprawltest.MustSetResourceData(t, sg, samenessGroup)
-
-	return writeResource(t, resourceServiceClient, sg)
-}
-
-func createExportedServicesResource(t *testing.T, resourceServiceClient *tenancy.Client, apName string, exportedServices *pbmulticluster.ExportedServices) *pbresource.Resource {
-	es := &pbresource.Resource{
-		Id: &pbresource.ID{
-			Name:    fmt.Sprintf(`exportedservices-%s`, apName),
-			Type:    pbmulticluster.ExportedServicesType,
-			Tenancy: &pbresource.Tenancy{Partition: apName},
-		},
-	}
-	es = sprawltest.MustSetResourceData(t, es, exportedServices)
-
-	return writeResource(t, resourceServiceClient, es)
-}
-
-func createPartition(t *testing.T, resourceServiceClient *tenancy.Client, apName string) {
-	partition := &pbresource.Resource{
-		Id: &pbresource.ID{
-			Name:    apName,
-			Type:    pbtenancy.PartitionType,
-			Tenancy: &pbresource.Tenancy{},
-		},
-	}
-
-	writeResource(t, resourceServiceClient, partition)
-}
-
-func createService(t *testing.T, resourceServiceClient *tenancy.Client, svcName string, ap string, ns string) *pbresource.Resource {
-	service := &pbresource.Resource{
-		Id: &pbresource.ID{
-			Name:    svcName,
-			Type:    pbcatalog.ServiceType,
-			Tenancy: &pbresource.Tenancy{Partition: ap, Namespace: ns},
-		},
-	}
-	service = sprawltest.MustSetResourceData(t, service, &pbcatalog.Service{
-		Workloads: &pbcatalog.WorkloadSelector{},
-		Ports:     []*pbcatalog.ServicePort{},
-	})
-
-	return writeResource(t, resourceServiceClient, service)
-}
-
-func writeResource(t *testing.T, resourceServiceClient *tenancy.Client, res *pbresource.Resource) *pbresource.Resource {
-	rsp, err := resourceServiceClient.Write(context.Background(), &pbresource.WriteRequest{Resource: res})
-	require.NoError(t, err)
-
-	return resourceServiceClient.WaitForResourceExists(t, rsp.Resource.Id)
 }
