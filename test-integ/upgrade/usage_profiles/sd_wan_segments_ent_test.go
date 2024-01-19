@@ -5,12 +5,14 @@ package usage_profiles
 import (
 	"crypto/rand"
 	"fmt"
+	"os"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/test-integ/topoutil"
 	"github.com/hashicorp/consul/test/integration/consul-container/libs/utils"
 	"github.com/hashicorp/consul/testing/deployer/sprawl"
 	"github.com/hashicorp/consul/testing/deployer/sprawl/sprawltest"
@@ -69,11 +71,9 @@ func Test_Upgrade_ServiceDiscovery_Wan_Segment(t *testing.T) {
 	err = validation()
 	require.NoError(t, err)
 
-	// require.Equal(t, 1, 2)
-
 	cfg := sp.Config()
-	require.NoError(t, sp.Upgrade(cfg, "dc1", sprawl.UpgradeTypeStandard, utils.TargetImages(), nil))
-	require.NoError(t, sp.Upgrade(cfg, "dc2", sprawl.UpgradeTypeStandard, utils.TargetImages(), nil))
+	require.NoError(t, sp.Upgrade(cfg, "dc1", sprawl.UpgradeTypeStandard, utils.TargetImages(), nil, validation))
+	require.NoError(t, sp.Upgrade(cfg, "dc2", sprawl.UpgradeTypeStandard, utils.TargetImages(), nil, validation))
 	t.Log("Finished standard upgrade ...")
 
 	// Post upgrade validation
@@ -90,6 +90,7 @@ func Test_Upgrade_ServiceDiscovery_Wan_Segment(t *testing.T) {
 // - KV data (TODO)
 func registerWorkloadToTopology(t *testing.T, sp *sprawl.Sprawl) func() error {
 	// Register workload
+	asserter := topoutil.NewAsserter(sp)
 
 	// Register node level health check on every nodes in the cluster
 	nodeCheckName := "node_script_health_check"
@@ -113,14 +114,24 @@ func registerWorkloadToTopology(t *testing.T, sp *sprawl.Sprawl) func() error {
 		}
 	}
 
-	// Register ACL tokens for reading/modifying KV data
-	policyRule := `
+	// Register ACL tokens for reading/modifying KV and service data
+	customPolicyRule := `
 key_prefix "" {
+	policy = "write"
+}
+agent_prefix "" {
+	policy = "write"
+}
+node_prefix "" {
+	policy = "write"
+}
+service_prefix "" {
 	policy = "write"
 }
 `
 	// Store all the tokens pre-upgrade in clusterTokens for post-upgrade validation
 	clusterTokens := map[string]map[string]*api.ACLToken{}
+	const customTokenName = "custom-token"
 	for _, cluster := range sp.Config().Clusters {
 		client, err := sp.APIClientForCluster(cluster.Name, "")
 		require.NoError(t, err)
@@ -128,7 +139,7 @@ key_prefix "" {
 		policy, _, err := acl.PolicyCreate(
 			&api.ACLPolicy{
 				Name:  "KV-read-write-policy",
-				Rules: policyRule,
+				Rules: customPolicyRule,
 			},
 			&api.WriteOptions{},
 		)
@@ -142,7 +153,7 @@ key_prefix "" {
 		require.NoError(t, err)
 
 		clusterTokens[cluster.Name] = map[string]*api.ACLToken{
-			token.AccessorID: token,
+			customTokenName: token,
 		}
 
 		// retrieve the bootstrap token and there must be only one
@@ -179,7 +190,7 @@ key_prefix "" {
 	}
 	for _, cluster := range sp.Config().Clusters {
 		ClusterKVs[cluster.Name] = map[string][]byte{}
-		client, err := sp.APIClientForCluster(cluster.Name, "")
+		client, err := sp.APIClientForCluster(cluster.Name, clusterTokens[cluster.Name][customTokenName].SecretID)
 		require.NoError(t, err)
 		err = writeKvWithSize(cluster.Name, client.KV(), 40)
 		require.NoError(t, err)
@@ -189,7 +200,75 @@ key_prefix "" {
 		require.NoError(t, err)
 	}
 
-	// TODO: service discovery data
+	// Create service discovery data in each cluster
+	const (
+		// 2 instances of each service
+		instancesPerService = 2
+	)
+
+	// expectedServiceInstances points to the service definition file path and
+	// the expected number of instances and checks
+	expectedServiceInstances := map[string]struct {
+		serviceDefinitionFilePath string
+		expectedInstances         int
+		expectedChecks            int
+	}{
+		"shared-msp-fleetwide-layer-health": {
+			serviceDefinitionFilePath: "./testdata/service-5a.json",
+			expectedInstances:         instancesPerService,
+			expectedChecks:            12,
+		},
+		"shared-msp-base-health": {
+			serviceDefinitionFilePath: "./testdata/service-5b.json",
+			expectedInstances:         instancesPerService,
+			expectedChecks:            16,
+		},
+		"envoy-control-srv-c200": {
+			serviceDefinitionFilePath: "./testdata/service-5d.json",
+			expectedInstances:         instancesPerService,
+			expectedChecks:            3,
+		},
+		"log-collector-tcp-check": {
+			serviceDefinitionFilePath: "./testdata/service-5e.json",
+			expectedInstances:         instancesPerService,
+			expectedChecks:            3,
+		},
+	}
+
+	clusterServices := map[string]map[string][]*api.ServiceEntry{}
+	registerServiceAtNode := func(cluster *topology.Cluster, node *topology.Node, serviceDefinition string) {
+		nodeAddr, err := sp.LocalAddressForNode(cluster.Name, node.ID())
+		require.NoError(t, err)
+		clusterhttpClient, err := sp.HTTPClientForCluster(cluster.Name)
+		require.NoError(t, err)
+
+		// Register the service with http request rather than using API client
+		// since API client is based on the current main version instead of the version
+		// upgrade from
+		err = topoutil.RequestRegisterService(clusterhttpClient, fmt.Sprintf("http://%s:8500", nodeAddr),
+			serviceDefinition, clusterTokens[cluster.Name][customTokenName].SecretID)
+		require.NoError(t, err)
+	}
+	for _, cluster := range sp.Config().Clusters {
+		clusterServices[cluster.Name] = map[string][]*api.ServiceEntry{}
+		for serviceName, service := range expectedServiceInstances {
+			dat, err := os.ReadFile(service.serviceDefinitionFilePath)
+			require.NoError(t, err)
+
+			// Register 2 instances of each service: one in segment alpha, one in segment beta
+			node := cluster.FirstClient("alpha")
+			require.NotNil(t, node)
+			registerServiceAtNode(cluster, node, string(dat))
+
+			node = cluster.FirstClient("beta")
+			require.NotNil(t, node)
+			registerServiceAtNode(cluster, node, string(dat))
+
+			// store the service entries for post-upgrade validation
+			clusterServices[cluster.Name][serviceName] = asserter.HealthServiceEntries(t, cluster.Name, serviceName, false, &api.QueryOptions{}, service.expectedInstances)
+			require.Equal(t, service.expectedChecks, len(clusterServices[cluster.Name][serviceName][0].Checks))
+		}
+	}
 
 	// construct a validation func to be called after upgrade
 	validationFunc := func() error {
@@ -219,13 +298,8 @@ key_prefix "" {
 		// Make sure tokens can be retrieved from all clusters
 		for _, cluster := range sp.Config().Clusters {
 			tokens := clusterTokens[cluster.Name]
-			client, err := sp.APIClientForCluster(cluster.Name, "")
-			require.NoError(t, err)
-			acl := client.ACL()
 			for _, token := range tokens {
-				retrievedToken, _, err := acl.TokenRead(token.AccessorID, &api.QueryOptions{})
-				require.NoError(t, err)
-				require.True(t, cmp.Equal(token, retrievedToken))
+				asserter.TokenExist(t, cluster.Name, token)
 			}
 		}
 
@@ -240,6 +314,16 @@ key_prefix "" {
 				data, _, err := kvapi.Get(key, &api.QueryOptions{})
 				require.NoError(t, err)
 				require.True(t, cmp.Equal(data.Value, value))
+			}
+		}
+
+		// Make sure services can be retrieved from all clusters and unchanged
+		for _, cluster := range sp.Config().Clusters {
+			for serviceName, serviceEntries := range clusterServices[cluster.Name] {
+				gotServiceEntries := asserter.HealthServiceEntries(t, cluster.Name, serviceName, false, &api.QueryOptions{}, instancesPerService)
+				// TODO: compare the service entries using cmp.Equal
+				require.Equal(t, len(serviceEntries), len(gotServiceEntries))
+				require.Equal(t, len(serviceEntries[0].Checks), len(gotServiceEntries[0].Checks))
 			}
 		}
 		return nil

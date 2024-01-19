@@ -6,6 +6,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"hash"
 )
 
@@ -25,6 +26,10 @@ type SaltConfig struct {
 
 // NewSalt creates a new salt based on the configuration
 func NewSalt(config *SaltConfig, ac AuditConfig) (*Salt, error) {
+	if ac.Enabled == false {
+		return nil, fmt.Errorf("audit log is disabled")
+	}
+
 	// Setup the configuration
 	if config == nil {
 		config = &SaltConfig{
@@ -39,7 +44,7 @@ func NewSalt(config *SaltConfig, ac AuditConfig) (*Salt, error) {
 	}
 
 	if s.salt == "" {
-		ac.Log.Warn("Audit log salt is empty but proceeding without it")
+		return nil, fmt.Errorf("audit log salt is empty")
 	}
 
 	return s, nil

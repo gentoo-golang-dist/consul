@@ -106,7 +106,8 @@ func (a *Agent) initEnterprise(consulCfg *consul.Config) error {
 		if err == nil {
 			eCfg.AuditConfig.AuditSalt = salt
 		} else {
-			a.logger.Error("Failed to generate audit log salt value; proceeding with empty salt value", "error", err)
+			a.logger.Error("Failed to generate audit log salt value", "error", err)
+			return err
 		}
 	}
 
@@ -142,7 +143,8 @@ func (a *Agent) reloadEnterprise(conf *config.RuntimeConfig) error {
 		if err == nil {
 			eConf.AuditConfig.AuditSalt = salt
 		} else {
-			a.logger.Error("Failed to generate audit log salt value; proceeding with empty salt value", "error", err)
+			a.logger.Error("Failed to generate audit log salt value", "error", err)
+			return err
 		}
 	}
 	newEventer, err := event.NewEventer(eConf)
@@ -245,7 +247,10 @@ func (a *Agent) WriteEvent(eventType string, payload interface{}) {
 }
 
 func (a *Agent) getAuditHash(s string) (string, error) {
-	return event.HMACIdentifiedValue(s, a.eventer.AuditConfig)
+	a.eventerLock.RLock()
+	s, err := event.HMACIdentifiedValue(s, a.eventer.AuditConfig)
+	a.eventerLock.RUnlock()
+	return s, err
 }
 
 // TODO: enrich RPC logs with more info after stress testing

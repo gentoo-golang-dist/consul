@@ -46,6 +46,9 @@ func (f *v2ExportFetcher) ExportsForPartition(partition string) acl.ExportedServ
 		return acl.ExportedServices{}
 	}
 
+	// Note that res should be considered immutable. If we eventually need mutability in this method
+	// then we should construct the v2ExportFetcher with a different clientFn which will return
+	// a ResourceServiceClient that clones the underlying resources for us.
 	res, err := resource.GetDecodedResource[*multicluster.ComputedExportedServices](context.Background(), f.clientFn(), computedExportedServicesId)
 	if err != nil || res == nil {
 		return acl.ExportedServices{}

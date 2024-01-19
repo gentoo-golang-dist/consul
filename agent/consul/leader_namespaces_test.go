@@ -708,11 +708,12 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 	})
 	require.NoError(t, err)
 
+	s1Client := pbresource.NewResourceServiceClient(s1.insecureSafeGRPCChan)
 	svcName := "test-service"
-	resourceID := upsertTestResources(t, s1.insecureResourceServiceClient, svcName, "default", "foo")
+	resourceID := upsertTestResources(t, s1Client, svcName, "default", "foo")
 
 	nodeName := "test-node"
-	nodeID := upsertTestResourcePartitionScope(t, s1.insecureResourceServiceClient, nodeName, "part1", "")
+	nodeID := upsertTestResourcePartitionScope(t, s1Client, nodeName, "part1", "")
 
 	err = upsertTestService(codec, TestDefaultInitialManagementToken, "dc1", svcName, svcNode, "default", func(s *structs.NodeService) {
 		s.EnterpriseMeta.Namespace = "foo"
@@ -820,7 +821,7 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 		require.NotEmpty(t, rcoord)
 
 		// ensure resource is deleted
-		rtest.NewClient(s1.insecureResourceServiceClient).RequireResourceNotFound(t, resourceID)
+		rtest.NewClient(s1Client).RequireResourceNotFound(t, resourceID)
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Namespace.Delete", &deleteRequest, &ignored))
 	})
 
@@ -914,7 +915,7 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 		require.Empty(t, rcoord)
 
 		// ensure resource is deleted
-		rtest.NewClient(s1.insecureResourceServiceClient).RequireResourceNotFound(t, nodeID)
+		rtest.NewClient(s1Client).RequireResourceNotFound(t, nodeID)
 	})
 
 	testutil.RunStep(t, "verify that we actually cleaned up all of the parts of memdb that we expected", func(t *testing.T) {

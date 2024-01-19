@@ -9,7 +9,7 @@ import (
 
 	"github.com/hashicorp/hcl"
 
-	"github.com/hashicorp/consul/agent/dns"
+	"github.com/hashicorp/consul/internal/dnsutil"
 	"github.com/hashicorp/consul/sentinel"
 )
 
@@ -103,7 +103,7 @@ func (p *NamespaceRule) Validate(conf *Config, partialNamespaceName bool) error 
 			return fmt.Errorf("Invalid Namespace name prefix %q", p.Namespace)
 		}
 	} else {
-		if !dns.IsValidLabel(p.Namespace) {
+		if !dnsutil.IsValidLabel(p.Namespace) {
 			return fmt.Errorf("Invalid Namespace name %q is not a valid DNS hostname", p.Namespace)
 		}
 	}
@@ -182,7 +182,7 @@ func (p *PartitionRule) Validate(conf *Config, partialPartitionName bool) error 
 			return fmt.Errorf("Invalid Partition name prefix %q", p.Partition)
 		}
 	} else {
-		if !dns.IsValidLabel(p.Partition) {
+		if !dnsutil.IsValidLabel(p.Partition) {
 			return fmt.Errorf("Invalid Partition name %q is not a valid DNS hostname", p.Partition)
 		}
 	}
