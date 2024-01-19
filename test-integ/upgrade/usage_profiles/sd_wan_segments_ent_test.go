@@ -393,6 +393,24 @@ disable_update_check       = true
 				},
 				ExtraConfig: serverExtraConfig,
 			},
+			{
+				Kind: topology.NodeKindServer,
+				Name: fmt.Sprintf("%s-server2", dcName),
+				Addresses: []*topology.Address{
+					{Network: dcName},
+					{Network: "wan"},
+				},
+				ExtraConfig: serverExtraConfig,
+			},
+			{
+				Kind: topology.NodeKindServer,
+				Name: fmt.Sprintf("%s-server3", dcName),
+				Addresses: []*topology.Address{
+					{Network: dcName},
+					{Network: "wan"},
+				},
+				ExtraConfig: serverExtraConfig,
+			},
 		},
 		DisableGossipEncryption: true,
 		Enterprise:              utils.IsEnterprise(),
