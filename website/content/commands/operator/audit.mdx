@@ -1,0 +1,65 @@
+---
+layout: commands
+page_title: 'Commands: Operator Audit'
+description: >
+  Use the operator audit command to interact with Consul's audit logging subsystem. It can be used to
+  calculate the audit log hash of a given string. 
+---
+
+# Consul operator audit
+
+command: `consul operator audit`
+
+<EnterpriseAlert />
+
+This command is supported in Consul Enterprise v1.16.0+.
+
+```text
+Usage: consul operator audit <subcommand> [options]
+
+The Audit operator command is used to interact with Consul's Audit logging subsystem. The
+  command can be used to calculate the audit log hash of a given string.
+
+Subcommands:
+    hash    Computes the audit hash of a string
+```
+
+## hash
+
+Corresponding HTTP API endpoint: [\[POST\] /v1/operator/audit-hash](/consul/api-docs/operator/audit#audit-hash)
+
+This command retrieves or compares the input value's computed audit log hash.
+
+The table below shows this command's [required ACLs](/consul/api-docs/api-structure#authentication).
+
+| ACL Required     |
+| ---------------- |
+| `operator:read`  |
+
+## Usage
+
+Usage: `consul operator audit hash [options]`
+
+The following example output shows the hash of a provided input:
+
+```text
+hmac_sha256:37ed9ed...
+```
+
+The following example output shows the response when `hash-to-match` is specified.
+
+```text
+Match
+```
+
+### Command options
+
+- `-input=<value>` - Specifies the input string to hash. This is required.
+
+- `-hash-to-match=<value>` If specified, Consul prints `Match` if the returned hash value matches the computed hash of the input value. If the values do not match, Consul prints `No match` to the terminal. Use the following format: hmac_sha256:xxxx. This is optional.
+
+#### API Options
+
+@include 'http_api_options_client.mdx'
+
+@include 'http_api_options_server.mdx'

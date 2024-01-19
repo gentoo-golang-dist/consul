@@ -20,7 +20,6 @@ import (
 func TestController(t *testing.T) {
 	// This test's purpose is to exercise the controller in a halfway realistic
 	// way, verifying the event triggers work in the live code.
-
 	clientRaw := controllertest.NewControllerTestBuilder().
 		WithTenancies(resourcetest.TestTenancies()...).
 		WithResourceRegisterFns(types.Register).

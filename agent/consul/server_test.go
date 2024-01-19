@@ -52,6 +52,7 @@ import (
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/tlsutil"
 	"github.com/hashicorp/consul/types"
+	"github.com/hashicorp/consul/version/versiontest"
 )
 
 const (
@@ -2294,6 +2295,12 @@ func TestServer_ControllerDependencies(t *testing.T) {
 
 	waitForLeaderEstablishment(t, s1)
 	actual := fmt.Sprintf("```mermaid\n%s\n```", s1.controllerManager.CalculateDependencies(s1.registry.Types()).ToMermaid())
-	expected := goldenMarkdown(t, "v2-resource-dependencies", actual)
+	markdownFileName := "v2-resource-dependencies"
+	if versiontest.IsEnterprise() {
+		markdownFileName += "-enterprise"
+	}
+
+	expected := goldenMarkdown(t, markdownFileName, actual)
+
 	require.Equal(t, expected, actual)
 }
