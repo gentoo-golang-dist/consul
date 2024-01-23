@@ -3,9 +3,13 @@
 package state
 
 import (
+	"sort"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/configentry"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/private/pbcommon"
+	"github.com/hashicorp/consul/proto/private/pbconfigentry"
 	"github.com/hashicorp/go-memdb"
 )
 
@@ -96,4 +100,39 @@ func (s *Store) GetSimplifiedExportedServices(ws memdb.WatchSet, entMeta acl.Ent
 	tx := s.db.Txn(false)
 	defer tx.Abort()
 	return getSimplifiedExportedServices(tx, ws, nil, entMeta)
+}
+
+func prepareExportedServicesResponse(exportedServices []structs.ExportedService, entMeta *acl.EnterpriseMeta) []*pbconfigentry.ResolvedExportedService {
+	resp := make([]*pbconfigentry.ResolvedExportedService, len(exportedServices))
+
+	for idx, exportedService := range exportedServices {
+		consumerPeers := []string{}
+		consumerPartitions := []string{}
+
+		for _, consumer := range exportedService.Consumers {
+			if consumer.Peer != "" {
+				consumerPeers = append(consumerPeers, consumer.Peer)
+			}
+
+			if consumer.Partition != "" {
+				consumerPartitions = append(consumerPartitions, consumer.Partition)
+			}
+		}
+
+		sort.Strings(consumerPeers)
+		sort.Strings(consumerPartitions)
+
+		svcEntMeta := acl.NewEnterpriseMetaWithPartition(entMeta.PartitionOrDefault(), exportedService.Namespace)
+
+		resp[idx] = &pbconfigentry.ResolvedExportedService{
+			Service:        exportedService.Name,
+			EnterpriseMeta: pbcommon.NewEnterpriseMetaFromStructs(svcEntMeta),
+			Consumers: &pbconfigentry.Consumers{
+				Peers:      consumerPeers,
+				Partitions: consumerPartitions,
+			},
+		}
+	}
+
+	return resp
 }

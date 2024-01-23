@@ -46,18 +46,39 @@ func Test_Upgrade_ServiceDiscovery_Wan_Segment(t *testing.T) {
 	require.NoError(t, err)
 	t.Log("Created topology:", dc2.Name, "enterprise:", utils.IsEnterprise())
 
+	dc3, err := createClusterTopology("dc3")
+	require.NoError(t, err)
+	t.Log("Created topology:", dc3.Name, "enterprise:", utils.IsEnterprise())
+
 	toplogyConfig := &topology.Config{
 		Networks: []*topology.Network{
 			{Name: "wan", Type: "wan"},
 			{Name: dc1.Name},
 			{Name: dc2.Name},
+			{Name: dc3.Name},
 		},
-		Clusters: []*topology.Cluster{dc1, dc2},
+		Clusters: []*topology.Cluster{dc1, dc2, dc3},
 		NetworkAreas: []*topology.NetworkArea{
 			// dc1 and dc2 are federated through network area
 			{
 				Primary: topology.PeerCluster{
 					Name: dc1.Name,
+				},
+				Secondary: topology.PeerCluster{
+					Name: dc2.Name,
+				},
+			},
+			{
+				Primary: topology.PeerCluster{
+					Name: dc1.Name,
+				},
+				Secondary: topology.PeerCluster{
+					Name: dc3.Name,
+				},
+			},
+			{
+				Primary: topology.PeerCluster{
+					Name: dc3.Name,
 				},
 				Secondary: topology.PeerCluster{
 					Name: dc2.Name,
@@ -74,6 +95,8 @@ func Test_Upgrade_ServiceDiscovery_Wan_Segment(t *testing.T) {
 	cfg := sp.Config()
 	require.NoError(t, sp.Upgrade(cfg, "dc1", sprawl.UpgradeTypeStandard, utils.TargetImages(), nil, validation))
 	require.NoError(t, sp.Upgrade(cfg, "dc2", sprawl.UpgradeTypeStandard, utils.TargetImages(), nil, validation))
+	require.NoError(t, sp.Upgrade(cfg, "dc3", sprawl.UpgradeTypeStandard, utils.TargetImages(), nil, validation))
+
 	t.Log("Finished standard upgrade ...")
 
 	// Post upgrade validation
@@ -265,8 +288,7 @@ service_prefix "" {
 			registerServiceAtNode(cluster, node, string(dat))
 
 			// store the service entries for post-upgrade validation
-			clusterServices[cluster.Name][serviceName] = asserter.HealthServiceEntries(t, cluster.Name, serviceName, false, &api.QueryOptions{}, service.expectedInstances)
-			require.Equal(t, service.expectedChecks, len(clusterServices[cluster.Name][serviceName][0].Checks))
+			clusterServices[cluster.Name][serviceName] = asserter.HealthServiceEntries(t, cluster.Name, node, serviceName, false, &api.QueryOptions{}, service.expectedInstances, service.expectedChecks)
 		}
 	}
 
@@ -298,32 +320,35 @@ service_prefix "" {
 		// Make sure tokens can be retrieved from all clusters
 		for _, cluster := range sp.Config().Clusters {
 			tokens := clusterTokens[cluster.Name]
-			for _, token := range tokens {
-				asserter.TokenExist(t, cluster.Name, token)
+			for _, node := range cluster.Nodes {
+				for _, token := range tokens {
+					asserter.TokenExist(t, cluster.Name, node, token)
+				}
 			}
 		}
 
 		// Make sure KV can be retrieved from all clusters
 		for _, cluster := range sp.Config().Clusters {
-			client, err := sp.APIClientForCluster(cluster.Name, "")
-			require.NoError(t, err)
-			kvapi := client.KV()
-			require.NoError(t, err)
-
-			for key, value := range ClusterKVs[cluster.Name] {
-				data, _, err := kvapi.Get(key, &api.QueryOptions{})
+			for _, node := range cluster.Nodes {
+				client, err := sp.APIClientForNode(cluster.Name, node.ID(), "")
 				require.NoError(t, err)
-				require.True(t, cmp.Equal(data.Value, value))
+				kvapi := client.KV()
+				require.NoError(t, err)
+
+				for key, value := range ClusterKVs[cluster.Name] {
+					data, _, err := kvapi.Get(key, &api.QueryOptions{})
+					require.NoError(t, err)
+					require.True(t, cmp.Equal(data.Value, value))
+				}
 			}
 		}
 
 		// Make sure services can be retrieved from all clusters and unchanged
 		for _, cluster := range sp.Config().Clusters {
-			for serviceName, serviceEntries := range clusterServices[cluster.Name] {
-				gotServiceEntries := asserter.HealthServiceEntries(t, cluster.Name, serviceName, false, &api.QueryOptions{}, instancesPerService)
-				// TODO: compare the service entries using cmp.Equal
-				require.Equal(t, len(serviceEntries), len(gotServiceEntries))
-				require.Equal(t, len(serviceEntries[0].Checks), len(gotServiceEntries[0].Checks))
+			for _, node := range cluster.Nodes {
+				for serviceName, serviceEntries := range clusterServices[cluster.Name] {
+					asserter.HealthServiceEntries(t, cluster.Name, node, serviceName, false, &api.QueryOptions{}, instancesPerService, len(serviceEntries[0].Checks))
+				}
 			}
 		}
 		return nil
@@ -362,6 +387,24 @@ disable_update_check       = true
 			{
 				Kind: topology.NodeKindServer,
 				Name: fmt.Sprintf("%s-server1", dcName),
+				Addresses: []*topology.Address{
+					{Network: dcName},
+					{Network: "wan"},
+				},
+				ExtraConfig: serverExtraConfig,
+			},
+			{
+				Kind: topology.NodeKindServer,
+				Name: fmt.Sprintf("%s-server2", dcName),
+				Addresses: []*topology.Address{
+					{Network: dcName},
+					{Network: "wan"},
+				},
+				ExtraConfig: serverExtraConfig,
+			},
+			{
+				Kind: topology.NodeKindServer,
+				Name: fmt.Sprintf("%s-server3", dcName),
 				Addresses: []*topology.Address{
 					{Network: dcName},
 					{Network: "wan"},
