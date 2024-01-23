@@ -1,0 +1,438 @@
+//go:build consulent
+
+package expander_ent
+
+import (
+	"context"
+	"fmt"
+	"github.com/stretchr/testify/require"
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+
+	svctest "github.com/hashicorp/consul/agent/grpc-external/services/resource/testing"
+	"github.com/hashicorp/consul/internal/auth/internal/types"
+	"github.com/hashicorp/consul/internal/catalog"
+	"github.com/hashicorp/consul/internal/controller"
+	"github.com/hashicorp/consul/internal/multicluster"
+	"github.com/hashicorp/consul/internal/resource"
+	rtest "github.com/hashicorp/consul/internal/resource/resourcetest"
+	pbauth "github.com/hashicorp/consul/proto-public/pbauth/v2beta1"
+	pbmulticluster "github.com/hashicorp/consul/proto-public/pbmulticluster/v2beta1"
+	"github.com/hashicorp/consul/proto-public/pbresource"
+	"github.com/hashicorp/consul/proto/private/prototest"
+	"github.com/hashicorp/consul/sdk/testutil"
+)
+
+type expanderSuite struct {
+	suite.Suite
+	ctx       context.Context
+	client    *rtest.Client
+	rt        controller.Runtime
+	tenancies []*pbresource.Tenancy
+
+	samenessGroupExpander *SamenessGroupExpander
+}
+
+func (suite *expanderSuite) SetupTest() {
+	suite.ctx = testutil.TestContext(suite.T())
+	suite.tenancies = rtest.TestTenancies()
+	client := svctest.NewResourceServiceBuilder().
+		WithRegisterFns(types.Register, catalog.RegisterTypes, multicluster.RegisterTypes).
+		WithTenancies(suite.tenancies...).
+		WithTenancies(rtest.Tenancy("foobar.default")).
+		Run(suite.T())
+
+	suite.samenessGroupExpander = New()
+
+	suite.client = rtest.NewClient(client)
+	suite.rt = controller.Runtime{
+		Client: suite.client,
+		Logger: testutil.Logger(suite.T()),
+	}
+}
+
+func TestExpander(t *testing.T) {
+	suite.Run(t, new(expanderSuite))
+}
+
+func (suite *expanderSuite) TestExpand_NoSamenessGroupPresent() {
+	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
+		req := controller.Request{
+			ID: &pbresource.ID{
+				Tenancy: tenancy,
+			},
+		}
+		tp1 := &pbauth.TrafficPermissions{
+			Action: pbauth.Action_ACTION_ALLOW,
+			Permissions: []*pbauth.Permission{
+				{
+					Sources: []*pbauth.Source{
+						{
+							Peer: "peer1",
+						},
+						{
+							IdentityName: "id1",
+						},
+						{
+							Namespace: "ns1",
+						},
+					},
+				},
+			},
+		}
+		original := tp1.DeepCopy()
+		sgMap, err := suite.samenessGroupExpander.List(suite.ctx, suite.rt, req)
+
+		require.NoError(suite.T(), err)
+
+		suite.samenessGroupExpander.Expand(tp1, sgMap)
+
+		prototest.AssertDeepEqual(suite.T(), tp1, original)
+	})
+}
+
+func (suite *expanderSuite) TestExpand_SamenessGroupPresent() {
+	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
+		req := controller.Request{
+			ID: &pbresource.ID{
+				Tenancy: tenancy,
+			},
+		}
+		samenessGroupData := &pbmulticluster.SamenessGroup{
+			Members: []*pbmulticluster.SamenessGroupMember{
+				{
+					Member: &pbmulticluster.SamenessGroupMember_Peer{
+						Peer: "peer3",
+					},
+				},
+				{
+					Member: &pbmulticluster.SamenessGroupMember_Partition{
+						Partition: tenancy.Partition,
+					},
+				},
+			},
+		}
+		suite.writeSamenessGroup("sg1", tenancy, samenessGroupData)
+		samenessGroupData2 := &pbmulticluster.SamenessGroup{
+			Members: []*pbmulticluster.SamenessGroupMember{
+				{
+					Member: &pbmulticluster.SamenessGroupMember_Peer{
+						Peer: "peer4",
+					},
+				},
+				{
+					Member: &pbmulticluster.SamenessGroupMember_Partition{
+						Partition: tenancy.Partition,
+					},
+				},
+			},
+		}
+		suite.writeSamenessGroup("sg2", tenancy, samenessGroupData2)
+
+		tp1 := &pbauth.TrafficPermissions{
+			Action: pbauth.Action_ACTION_ALLOW,
+			Permissions: []*pbauth.Permission{
+				{
+					Sources: []*pbauth.Source{
+						{
+							IdentityName: "id1",
+						},
+						{
+							Namespace: "ns1",
+						},
+						{
+							Partition: "part1",
+						},
+						{
+							Peer: "peer1",
+						},
+						{
+							SamenessGroup: "sg1",
+						},
+						{
+							Exclude: []*pbauth.ExcludeSource{
+								{
+									IdentityName: "idne1",
+								},
+								{
+									Namespace: "ns1",
+								},
+								{
+									Partition: "parte1",
+								},
+								{
+									Peer: "per1",
+								},
+								{
+									SamenessGroup: "sg1",
+								},
+							},
+						},
+					},
+				},
+			},
+		}
+
+		tp2 := &pbauth.TrafficPermissions{
+			Action: pbauth.Action_ACTION_DENY,
+			Permissions: []*pbauth.Permission{
+				{
+					Sources: []*pbauth.Source{
+						{
+							IdentityName: "id2",
+						},
+						{
+							Namespace: "ns2",
+						},
+						{
+							Partition: "part2",
+						},
+						{
+							Peer: "peer2",
+						},
+						{
+							SamenessGroup: "sg2",
+						},
+						{
+							Exclude: []*pbauth.ExcludeSource{
+								{
+									IdentityName: "idne2",
+								},
+								{
+									Namespace: "ns2",
+								},
+								{
+									Partition: "parte2",
+								},
+								{
+									Peer: "per2",
+								},
+								{
+									SamenessGroup: "sg2",
+								},
+							},
+						},
+					},
+				},
+			},
+		}
+
+		expectedtp1 := &pbauth.TrafficPermissions{
+			Action: pbauth.Action_ACTION_ALLOW,
+			Permissions: []*pbauth.Permission{
+				{
+					Sources: []*pbauth.Source{
+						{
+							IdentityName: "id1",
+						},
+						{
+							Namespace: "ns1",
+						},
+						{
+							Partition: "part1",
+						},
+						{
+							Peer: "peer1",
+						},
+						{
+							Partition: tenancy.Partition,
+							Peer:      resource.DefaultPeerName,
+						},
+						{
+							Peer: "peer3",
+						},
+						{
+							Exclude: []*pbauth.ExcludeSource{
+								{
+									IdentityName: "idne1",
+								},
+								{
+									Namespace: "ns1",
+								},
+								{
+									Partition: "parte1",
+								},
+								{
+									Peer: "per1",
+								},
+								{
+									Partition: tenancy.Partition,
+								},
+								{
+									Peer: "peer3",
+								},
+							},
+						},
+					},
+				},
+			},
+		}
+
+		expectedtp2 := &pbauth.TrafficPermissions{
+			Action: pbauth.Action_ACTION_DENY,
+			Permissions: []*pbauth.Permission{
+				{
+					Sources: []*pbauth.Source{
+						{
+							IdentityName: "id2",
+						},
+						{
+							Namespace: "ns2",
+						},
+						{
+							Partition: "part2",
+						},
+						{
+							Peer: "peer2",
+						},
+						{
+							Partition: tenancy.Partition,
+							Peer:      resource.DefaultPeerName,
+						},
+						{
+							Peer: "peer4",
+						},
+						{
+							Exclude: []*pbauth.ExcludeSource{
+								{
+									IdentityName: "idne2",
+								},
+								{
+									Namespace: "ns2",
+								},
+								{
+									Partition: "parte2",
+								},
+								{
+									Peer: "per2",
+								},
+								{
+									Partition: tenancy.Partition,
+								},
+								{
+									Peer: "peer4",
+								},
+							},
+						},
+					},
+				},
+			},
+		}
+
+		sgMap, err := suite.samenessGroupExpander.List(suite.ctx, suite.rt, req)
+
+		require.NoError(suite.T(), err)
+
+		missingSgs := suite.samenessGroupExpander.Expand(tp1, sgMap)
+		require.NoError(suite.T(), err)
+		require.Equal(suite.T(), len(missingSgs), 0)
+
+		prototest.AssertDeepEqual(suite.T(), tp1, expectedtp1)
+
+		missingSgs = suite.samenessGroupExpander.Expand(tp2, sgMap)
+		require.Equal(suite.T(), len(missingSgs), 0)
+		require.NoError(suite.T(), err)
+
+		prototest.AssertDeepEqual(suite.T(), tp2, expectedtp2)
+	})
+}
+
+func (suite *expanderSuite) TestExpand_SamenessGroupMissing() {
+	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
+		req := controller.Request{
+			ID: &pbresource.ID{
+				Tenancy: tenancy,
+			},
+		}
+
+		tp1 := &pbauth.TrafficPermissions{
+			Action: pbauth.Action_ACTION_ALLOW,
+			Permissions: []*pbauth.Permission{
+				{
+					Sources: []*pbauth.Source{
+						{
+							Peer: "peer1",
+						},
+						{
+							SamenessGroup: "sg1",
+						},
+					},
+				},
+			},
+		}
+
+		tp2 := &pbauth.TrafficPermissions{
+			Action: pbauth.Action_ACTION_DENY,
+			Permissions: []*pbauth.Permission{
+				{
+					Sources: []*pbauth.Source{
+						{
+							Peer: "peer2",
+						},
+						{
+							SamenessGroup: "sg2",
+						},
+					},
+				},
+			},
+		}
+		expectedTp1 := &pbauth.TrafficPermissions{
+			Action: pbauth.Action_ACTION_ALLOW,
+			Permissions: []*pbauth.Permission{
+				{
+					Sources: []*pbauth.Source{
+						{
+							Peer: "peer1",
+						},
+					},
+				},
+			},
+		}
+
+		expectedTp2 := &pbauth.TrafficPermissions{
+			Action: pbauth.Action_ACTION_DENY,
+			Permissions: []*pbauth.Permission{
+				{
+					Sources: []*pbauth.Source{
+						{
+							Peer: "peer2",
+						},
+					},
+				},
+			},
+		}
+		sgMap, err := suite.samenessGroupExpander.List(suite.ctx, suite.rt, req)
+
+		require.NoError(suite.T(), err)
+
+		missingSgs := suite.samenessGroupExpander.Expand(tp1, sgMap)
+		require.NoError(suite.T(), err)
+		prototest.AssertDeepEqual(suite.T(), expectedTp1, tp1)
+		require.Equal(suite.T(), missingSgs, []string{"sg1"})
+
+		missingSgs = suite.samenessGroupExpander.Expand(tp2, sgMap)
+		require.NoError(suite.T(), err)
+		prototest.AssertDeepEqual(suite.T(), expectedTp2, tp2)
+		require.Equal(suite.T(), missingSgs, []string{"sg2"})
+	})
+}
+
+func (suite *expanderSuite) runTestCaseWithTenancies(testFunc func(*pbresource.Tenancy)) {
+	for _, tenancy := range suite.tenancies {
+		suite.Run(suite.appendTenancyInfo(tenancy), func() {
+			testFunc(tenancy)
+		})
+	}
+}
+
+func (suite *expanderSuite) appendTenancyInfo(tenancy *pbresource.Tenancy) string {
+	return fmt.Sprintf("%s_Namespace_%s_Partition", tenancy.Namespace, tenancy.Partition)
+}
+
+func (suite *expanderSuite) writeSamenessGroup(name string, tenancy *pbresource.Tenancy, data *pbmulticluster.SamenessGroup) {
+	rtest.Resource(pbmulticluster.SamenessGroupType, name).
+		WithData(suite.T(), data).
+		WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition}).
+		Write(suite.T(), suite.client)
+}
