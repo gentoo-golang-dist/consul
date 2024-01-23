@@ -5,8 +5,10 @@ package builder
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/types/known/durationpb"
 
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/envoyextensions/xdscommon"
@@ -34,7 +36,7 @@ func (suite *proxyStateTemplateBuilderSuite) TestProxyStateTemplateBuilder_Build
 			"without address ports": suite.workloadWithOutAddressPorts,
 		} {
 			testutil.RunStep(suite.T(), name, func(t *testing.T) {
-				builder := NewProxyStateTemplateBuilder(workload, suite.exportedServicesPartitionData, logger, f, dc, trustDomain)
+				builder := NewProxyStateTemplateBuilder(workload, suite.exportedServicesPartitionData.Data.Services, logger, f, dc, trustDomain)
 				expectedProxyStateTemplate := &pbmesh.ProxyStateTemplate{
 					ProxyState: &pbmesh.ProxyState{
 						Identity: &pbresource.Reference{
@@ -60,7 +62,7 @@ func (suite *proxyStateTemplateBuilderSuite) TestProxyStateTemplateBuilder_Build
 										L4: &pbproxystate.L4Destination{
 											Destination: &pbproxystate.L4Destination_Cluster{
 												Cluster: &pbproxystate.DestinationCluster{
-													Name: "",
+													Name: nullRouteClusterName,
 												},
 											},
 											StatPrefix: "prefix",
@@ -104,6 +106,21 @@ func (suite *proxyStateTemplateBuilderSuite) TestProxyStateTemplateBuilder_Build
 							},
 						},
 						Clusters: map[string]*pbproxystate.Cluster{
+							nullRouteClusterName: {
+								Name: nullRouteClusterName,
+								Group: &pbproxystate.Cluster_EndpointGroup{
+									EndpointGroup: &pbproxystate.EndpointGroup{
+										Group: &pbproxystate.EndpointGroup_Static{
+											Static: &pbproxystate.StaticEndpointGroup{
+												Config: &pbproxystate.StaticEndpointGroupConfig{
+													ConnectTimeout: durationpb.New(10 * time.Second),
+												},
+											},
+										},
+									},
+								},
+								Protocol: pbproxystate.Protocol_PROTOCOL_TCP,
+							},
 							fmt.Sprintf("mesh.%s", connect.ServiceSNI("api-1", "", tenancy.Namespace, tenancy.Partition, dc, "trustDomain")): {
 								Name: fmt.Sprintf("mesh.%s", connect.ServiceSNI("api-1", "", tenancy.Namespace, tenancy.Partition, dc, "trustDomain")),
 								Group: &pbproxystate.Cluster_EndpointGroup{
