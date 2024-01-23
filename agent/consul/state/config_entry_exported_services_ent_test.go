@@ -7,7 +7,10 @@ import (
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/private/pbcommon"
+	"github.com/hashicorp/consul/proto/private/pbconfigentry"
 	"github.com/hashicorp/consul/proto/private/pbpartition"
+	"github.com/hashicorp/go-memdb"
 	"github.com/stretchr/testify/require"
 )
 
@@ -207,4 +210,289 @@ func TestStore_Enterprise_GetSimplifiedServiceExports(t *testing.T) {
 			require.Equal(t, tc.expectIdx, idx)
 		})
 	}
+}
+
+func TestStore_prepareExportedServicesResponse(t *testing.T) {
+
+	exportedServices := []structs.ExportedService{
+		{
+			Name:      "db",
+			Namespace: "ns1",
+			Consumers: []structs.ServiceConsumer{
+				{
+					Peer: "west",
+				},
+				{
+					Peer: "east",
+				},
+				{
+					Partition: "part1",
+				},
+				{
+					Partition: "part2",
+				},
+			},
+		},
+		{
+			Name:      "web",
+			Namespace: "default",
+			Consumers: []structs.ServiceConsumer{
+				{
+					Peer: "peer-a",
+				},
+				{
+					Peer: "peer-b",
+				},
+			},
+		},
+		{
+			Name:      "backend",
+			Namespace: "ns",
+			Consumers: []structs.ServiceConsumer{
+				{
+					Partition: "part1",
+				},
+			},
+		},
+	}
+
+	resp := prepareExportedServicesResponse(exportedServices, acl.DefaultEnterpriseMeta())
+
+	expected := []*pbconfigentry.ResolvedExportedService{
+		{
+			Service: "db",
+			EnterpriseMeta: &pbcommon.EnterpriseMeta{
+				Partition: "default",
+				Namespace: "ns1",
+			},
+			Consumers: &pbconfigentry.Consumers{
+				Peers:      []string{"east", "west"},
+				Partitions: []string{"part1", "part2"},
+			},
+		},
+		{
+			Service: "web",
+			EnterpriseMeta: &pbcommon.EnterpriseMeta{
+				Partition: "default",
+				Namespace: "default",
+			},
+			Consumers: &pbconfigentry.Consumers{
+				Peers:      []string{"peer-a", "peer-b"},
+				Partitions: []string{},
+			},
+		},
+		{
+			Service: "backend",
+			EnterpriseMeta: &pbcommon.EnterpriseMeta{
+				Partition: "default",
+				Namespace: "ns",
+			},
+			Consumers: &pbconfigentry.Consumers{
+				Peers:      []string{},
+				Partitions: []string{"part1"},
+			},
+		},
+	}
+
+	require.Equal(t, expected, resp)
+}
+
+func TestStore_ResolvedExportingServices(t *testing.T) {
+	s := NewStateStore(nil)
+	var c indexCounter
+
+	{
+		require.NoError(t, s.EnsureNode(c.Next(), &structs.Node{
+			Node: "foo", Address: "127.0.0.1",
+		}))
+
+		require.NoError(t, s.EnsureService(c.Next(), "foo", &structs.NodeService{
+			ID: "db", Service: "db", Port: 5000,
+		}))
+
+		require.NoError(t, s.EnsureService(c.Next(), "foo", &structs.NodeService{
+			ID: "cache", Service: "cache", Port: 5000, EnterpriseMeta: acl.EnterpriseMeta{Partition: "default", Namespace: "ns1"},
+		}))
+
+		entry := &structs.ExportedServicesConfigEntry{
+			Name: "default",
+			Services: []structs.ExportedService{
+				{
+					Name: "db",
+					Consumers: []structs.ServiceConsumer{
+						{
+							Peer: "east",
+						},
+						{
+							Peer: "west",
+						},
+						{
+							Partition: "part1",
+						},
+					},
+				},
+				{
+					Name:      "cache",
+					Namespace: "ns1",
+					Consumers: []structs.ServiceConsumer{
+						{
+							Peer: "east",
+						},
+						{
+							Partition: "part1",
+						},
+						{
+							Partition: "part2",
+						},
+					},
+				},
+			},
+		}
+		err := s.EnsureConfigEntry(c.Next(), entry)
+		require.NoError(t, err)
+
+		// Adding services to check wildcard config later on
+
+		require.NoError(t, s.EnsureService(c.Next(), "foo", &structs.NodeService{
+			ID: "frontend", Service: "frontend", Port: 5000,
+		}))
+
+		require.NoError(t, s.EnsureService(c.Next(), "foo", &structs.NodeService{
+			ID: "backend", Service: "backend", Port: 5000,
+		}))
+
+		// The consul service should never be exported.
+		require.NoError(t, s.EnsureService(c.Next(), "foo", &structs.NodeService{
+			ID: structs.ConsulServiceID, Service: structs.ConsulServiceName, Port: 8000,
+		}))
+
+	}
+
+	type testCase struct {
+		expect []*pbconfigentry.ResolvedExportedService
+		idx    uint64
+	}
+
+	run := func(t *testing.T, tc testCase) {
+		ws := memdb.NewWatchSet()
+		defaultMeta := structs.DefaultEnterpriseMetaInDefaultPartition()
+		idx, services, err := s.ResolvedExportedServices(ws, defaultMeta)
+		require.NoError(t, err)
+		require.Equal(t, tc.idx, idx)
+		require.Equal(t, tc.expect, services)
+	}
+
+	t.Run("only exported services are included", func(t *testing.T) {
+		tc := testCase{
+			expect: []*pbconfigentry.ResolvedExportedService{
+				{
+					Service: "cache",
+					EnterpriseMeta: &pbcommon.EnterpriseMeta{
+						Partition: "default",
+						Namespace: "ns1",
+					},
+					Consumers: &pbconfigentry.Consumers{
+						Peers:      []string{"east"},
+						Partitions: []string{"part1", "part2"},
+					},
+				},
+				{
+					Service: "db",
+					EnterpriseMeta: &pbcommon.EnterpriseMeta{
+						Partition: "default",
+						Namespace: "default",
+					},
+					Consumers: &pbconfigentry.Consumers{
+						Peers:      []string{"east", "west"},
+						Partitions: []string{"part1"},
+					},
+				},
+			},
+			idx: 4,
+		}
+
+		run(t, tc)
+	})
+
+	t.Run("wild card includes all services", func(t *testing.T) {
+		entry := &structs.ExportedServicesConfigEntry{
+			Name: "default",
+			Services: []structs.ExportedService{
+				{
+					Name:      "*",
+					Namespace: "*",
+					Consumers: []structs.ServiceConsumer{
+						{Peer: "west"},
+						{Partition: "part1"},
+					},
+				},
+			},
+		}
+
+		err := s.EnsureConfigEntry(c.Next(), entry)
+		require.NoError(t, err)
+
+		tc := testCase{
+			expect: []*pbconfigentry.ResolvedExportedService{
+				{
+					Service: "backend",
+					EnterpriseMeta: &pbcommon.EnterpriseMeta{
+						Partition: "default",
+						Namespace: "default",
+					},
+					Consumers: &pbconfigentry.Consumers{
+						Peers:      []string{"west"},
+						Partitions: []string{"part1"},
+					},
+				},
+				{
+					Service: "cache",
+					EnterpriseMeta: &pbcommon.EnterpriseMeta{
+						Partition: "default",
+						Namespace: "ns1",
+					},
+					Consumers: &pbconfigentry.Consumers{
+						Peers:      []string{"west"},
+						Partitions: []string{"part1"},
+					},
+				},
+				{
+					Service: "db",
+					EnterpriseMeta: &pbcommon.EnterpriseMeta{
+						Partition: "default",
+						Namespace: "default",
+					},
+					Consumers: &pbconfigentry.Consumers{
+						Peers:      []string{"west"},
+						Partitions: []string{"part1"},
+					},
+				},
+				{
+					Service: "frontend",
+					EnterpriseMeta: &pbcommon.EnterpriseMeta{
+						Partition: "default",
+						Namespace: "default",
+					},
+					Consumers: &pbconfigentry.Consumers{
+						Peers:      []string{"west"},
+						Partitions: []string{"part1"},
+					},
+				},
+			},
+			idx: c.Last(),
+		}
+
+		run(t, tc)
+	})
+
+	t.Run("deleting the config entry clears the services", func(t *testing.T) {
+		defaultMeta := structs.DefaultEnterpriseMetaInDefaultPartition()
+		err := s.DeleteConfigEntry(c.Next(), structs.ExportedServices, "default", nil)
+		require.NoError(t, err)
+
+		idx, result, err := s.ResolvedExportedServices(nil, defaultMeta)
+		require.NoError(t, err)
+		require.Equal(t, c.Last(), idx)
+		require.Nil(t, result)
+	})
 }

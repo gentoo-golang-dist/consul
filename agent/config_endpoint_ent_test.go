@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/private/pbpartition"
 
 	"github.com/hashicorp/consul/agent/structs"
@@ -664,4 +665,245 @@ func TestConfig_Apply_Enterprise(t *testing.T) {
 		}
 		require.Equal(t, expectSources, value.Sources)
 	}
+}
+
+func TestConfig_Exported_Services_Enterprise(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	t.Parallel()
+	a := NewTestAgent(t, "")
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
+	defer a.Shutdown()
+
+	// Create partitions part1, part2
+	partitionWriteReq := pbpartition.PartitionWriteRequest{
+		Partition: &pbpartition.Partition{
+			Name: "part1",
+		},
+	}
+	a.rpcClientPartitions.Write(context.Background(), &partitionWriteReq)
+
+	partitionWriteReq.Partition.Name = "part2"
+	a.rpcClientPartitions.Write(context.Background(), &partitionWriteReq)
+
+	{
+		// Register exported services in default partition
+		args := &structs.ExportedServicesConfigEntry{
+			Name: "default",
+			Services: []structs.ExportedService{
+				{
+					Name: "api",
+					Consumers: []structs.ServiceConsumer{
+						{
+							Peer: "east",
+						},
+						{
+							Peer: "west",
+						},
+						{
+							Partition: "part1",
+						},
+						{
+							Partition: "part2",
+						},
+					},
+				},
+				{
+					Name: "db",
+					Consumers: []structs.ServiceConsumer{
+						{
+							Peer: "east",
+						},
+						{
+							Partition: "part1",
+						},
+					},
+				},
+				{
+					Name: "frontend",
+					Consumers: []structs.ServiceConsumer{
+						{
+							Peer: "east",
+						},
+					},
+				},
+				{
+					Name: "backend",
+					Consumers: []structs.ServiceConsumer{
+						{
+							Partition: "part1",
+						},
+					},
+				},
+			},
+		}
+		req := structs.ConfigEntryRequest{
+			Datacenter: "dc1",
+			Entry:      args,
+		}
+		var configOutput bool
+		require.NoError(t, a.RPC(context.Background(), "ConfigEntry.Apply", &req, &configOutput))
+		require.True(t, configOutput)
+
+		// Register exported services in part1 partition
+		args = &structs.ExportedServicesConfigEntry{
+			Name: "part1",
+			Services: []structs.ExportedService{
+				{
+					Name: "api",
+					Consumers: []structs.ServiceConsumer{
+						{
+							Peer: "east",
+						},
+						{
+							Peer: "west",
+						},
+						{
+							Partition: "part2",
+						},
+						{
+							Partition: "default",
+						},
+					},
+				},
+				{
+					Name: "db",
+					Consumers: []structs.ServiceConsumer{
+						{
+							Peer: "east",
+						},
+						{
+							Partition: "part2",
+						},
+					},
+				},
+				{
+					Name: "frontend",
+					Consumers: []structs.ServiceConsumer{
+						{
+							Peer: "east",
+						},
+					},
+				},
+				{
+					Name: "backend",
+					Consumers: []structs.ServiceConsumer{
+						{
+							Partition: "part2",
+						},
+					},
+				},
+			},
+		}
+		req = structs.ConfigEntryRequest{
+			Datacenter: "dc1",
+			Entry:      args,
+		}
+		require.NoError(t, a.RPC(context.Background(), "ConfigEntry.Apply", &req, &configOutput))
+		require.True(t, configOutput)
+	}
+
+	t.Run("exported services default partition", func(t *testing.T) {
+		req, _ := http.NewRequest("GET", "/v1/exported-services", nil)
+		resp := httptest.NewRecorder()
+		raw, err := a.srv.ExportedServices(resp, req)
+		require.NoError(t, err)
+		require.Equal(t, http.StatusOK, resp.Code)
+
+		services, ok := raw.([]api.ResolvedExportedService)
+		require.True(t, ok)
+		require.Len(t, services, 4)
+		assertIndex(t, resp)
+
+		expected := []api.ResolvedExportedService{
+			{
+				Service:   "api",
+				Partition: "default",
+				Namespace: "default",
+				Consumers: api.ResolvedConsumers{
+					Peers:      []string{"east", "west"},
+					Partitions: []string{"part1", "part2"},
+				},
+			},
+			{
+				Service:   "backend",
+				Partition: "default",
+				Namespace: "default",
+				Consumers: api.ResolvedConsumers{
+					Partitions: []string{"part1"},
+				},
+			},
+			{
+				Service:   "db",
+				Partition: "default",
+				Namespace: "default",
+				Consumers: api.ResolvedConsumers{
+					Peers:      []string{"east"},
+					Partitions: []string{"part1"},
+				},
+			},
+			{
+				Service:   "frontend",
+				Partition: "default",
+				Namespace: "default",
+				Consumers: api.ResolvedConsumers{
+					Peers: []string{"east"},
+				},
+			},
+		}
+		require.Equal(t, expected, services)
+	})
+
+	t.Run("exported services part1 partition", func(t *testing.T) {
+		req, _ := http.NewRequest("GET", "/v1/exported-services?partition=part1", nil)
+		resp := httptest.NewRecorder()
+		raw, err := a.srv.ExportedServices(resp, req)
+		require.NoError(t, err)
+		require.Equal(t, http.StatusOK, resp.Code)
+
+		services, ok := raw.([]api.ResolvedExportedService)
+		require.True(t, ok)
+		require.Len(t, services, 4)
+		assertIndex(t, resp)
+
+		expected := []api.ResolvedExportedService{
+			{
+				Service:   "api",
+				Partition: "part1",
+				Namespace: "default",
+				Consumers: api.ResolvedConsumers{
+					Peers:      []string{"east", "west"},
+					Partitions: []string{"default", "part2"},
+				},
+			},
+			{
+				Service:   "backend",
+				Partition: "part1",
+				Namespace: "default",
+				Consumers: api.ResolvedConsumers{
+					Partitions: []string{"part2"},
+				},
+			},
+			{
+				Service:   "db",
+				Partition: "part1",
+				Namespace: "default",
+				Consumers: api.ResolvedConsumers{
+					Peers:      []string{"east"},
+					Partitions: []string{"part2"},
+				},
+			},
+			{
+				Service:   "frontend",
+				Partition: "part1",
+				Namespace: "default",
+				Consumers: api.ResolvedConsumers{
+					Peers: []string{"east"},
+				},
+			},
+		}
+		require.Equal(t, expected, services)
+	})
 }
