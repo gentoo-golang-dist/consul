@@ -106,7 +106,7 @@ func TestTrafficPermission_TCP_DefaultDenyEnt(t *testing.T) {
 	runTrafficPermissionsTests(t, true, cases)
 }
 
-func TestTrafficPermission_TCP_DefaultAllow(t *testing.T) {
+func TestTrafficPermission_TCP_DefaultAllowEnt(t *testing.T) {
 	cases := map[string]trafficPermissionsCase{
 		"empty deny denies everything": {
 			tp1: &pbauth.TrafficPermissions{
