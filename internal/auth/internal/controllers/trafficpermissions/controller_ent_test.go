@@ -3,6 +3,8 @@
 package trafficpermissions
 
 import (
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/internal/controller"
 	"github.com/hashicorp/consul/internal/resource"
 	"github.com/hashicorp/consul/internal/resource/resourcetest"
