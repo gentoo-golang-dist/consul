@@ -21,6 +21,21 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
+// TestSamenessGroup sets up the following:
+//
+// - 1 cluster (no peering / no wanfed)
+// - 3 servers in that cluster
+// - v2 arch is activated
+// - for each tenancy, only using v2 constructs:
+//   - a static-server
+//   - a static-client with one explicit destination to a single port service
+//   - a sameness group having all the partitions
+//   - a exported services resource which uses sameness group
+//   - a traffic permissions controller which uses the sameness group
+//
+// Assertions:
+//   - ComputedExportedServices is asserted whether the sameness group is expanded to consumers
+//   - The sprawltest relationsips are asserted to ensure that samness group works with traffic permissions
 func TestSamenessGroup(t *testing.T) {
 	t.Parallel()
 
@@ -155,12 +170,6 @@ func (c testSamenessGroupCreator) topologyConfigAddNodes(
 			LocalAddress: "0.0.0.0", // needed for an assertion
 			LocalPort:    5000 + i,
 		})
-		destination = append(destination, &topology.Destination{
-			ID:           newID("static-server", ten),
-			PortName:     "http2",
-			LocalAddress: "0.0.0.0", // needed for an assertion
-			LocalPort:    6000 + i,
-		})
 	}
 
 	clientNode := &topology.Node{
@@ -240,14 +249,11 @@ func (c testSamenessGroupCreator) topologyConfigAddInitialResources(
 	})
 
 	// Add traffic permissions
-	// TODO: Updated this to use sameness group when traffic permissions support sameness groups
-	var sources []*pbauth.Source
-	for _, ten := range c.tenancies {
-		sources = append(sources, &pbauth.Source{
-			IdentityName: "static-client",
-			Namespace:    ten.Namespace,
-			Partition:    ten.Partition,
-		})
+	sources := []*pbauth.Source{
+		{
+			IdentityName:  "static-client",
+			SamenessGroup: samenessGroup.Id.Name,
+		},
 	}
 
 	trafficPerms := sprawltest.MustSetResourceData(t, &pbresource.Resource{
@@ -273,7 +279,8 @@ func (c testSamenessGroupCreator) topologyConfigAddInitialResources(
 	)
 }
 
-// assertComputedExportedServicesResource asserts whether the computedExportedServices was created properly
+// assertComputedExportedServicesResource asserts whether the computedExportedServices has the
+// sameness group expanded to consumers
 func assertComputedExportedServicesResource(t *testing.T, client *tenancy.Client, tenancy *pbresource.Tenancy, tenancies []*pbresource.Tenancy) {
 
 	expectedConsumers := []*pbmulticluster.ComputedExportedServiceConsumer{}
