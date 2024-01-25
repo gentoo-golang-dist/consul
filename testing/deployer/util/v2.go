@@ -6,6 +6,7 @@ package util
 import (
 	"fmt"
 
+	pbmulticluster "github.com/hashicorp/consul/proto-public/pbmulticluster/v2beta1"
 	"github.com/hashicorp/consul/proto-public/pbresource"
 )
 
@@ -78,4 +79,14 @@ func EqualType(a, b *pbresource.Type) bool {
 	return a.Group == b.Group &&
 		a.GroupVersion == b.GroupVersion &&
 		a.Kind == b.Kind
+}
+
+func IsTypePartitionScoped(typ *pbresource.Type) bool {
+
+	switch typ.Kind {
+	case pbmulticluster.SamenessGroupType.Kind:
+		return true
+	}
+
+	return false
 }
