@@ -2,8 +2,11 @@
 flowchart TD
   auth/v2beta1/computedtrafficpermissions --> auth/v2beta1/trafficpermissions
   auth/v2beta1/computedtrafficpermissions --> auth/v2beta1/workloadidentity
-  catalog/v2beta1/computedfailoverpolicy
-  catalog/v2beta1/failoverpolicy --> catalog/v2beta1/service
+  auth/v2beta1/computedtrafficpermissions --> multicluster/v2beta1/samenessgroup
+  catalog/v2beta1/computedfailoverpolicy --> catalog/v2beta1/failoverpolicy
+  catalog/v2beta1/computedfailoverpolicy --> catalog/v2beta1/service
+  catalog/v2beta1/computedfailoverpolicy --> multicluster/v2beta1/samenessgroup
+  catalog/v2beta1/failoverpolicy
   catalog/v2beta1/healthstatus
   catalog/v2beta1/node --> catalog/v2beta1/nodehealthstatus
   catalog/v2beta1/nodehealthstatus
