@@ -198,7 +198,6 @@ func (c testSamenessGroupCreator) topologyConfigAddNodes(
 func (c testSamenessGroupCreator) topologyConfigAddInitialResources(
 	t *testing.T,
 	cluster *topology.Cluster,
-	nodeName func() string,
 	tenancy *pbresource.Tenancy,
 ) {
 	// Add sameness group
