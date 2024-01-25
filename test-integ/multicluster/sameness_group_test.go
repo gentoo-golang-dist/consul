@@ -122,7 +122,7 @@ func (c testSamenessGroupCreator) NewConfig(t *testing.T) *topology.Config {
 
 	for i := range c.tenancies {
 		c.topologyConfigAddNodes(t, cluster, nodeName, c.tenancies[i])
-		c.topologyConfigAddInitialResources(t, cluster, nodeName, c.tenancies[i])
+		c.topologyConfigAddInitialResources(t, cluster, c.tenancies[i])
 	}
 
 	return &topology.Config{
