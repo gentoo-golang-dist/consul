@@ -71,10 +71,16 @@ type Context struct {
 	DefaultLocality  *structs.Locality
 }
 
+// SamenessGroup is used to filter catalog data based on sameness group.
+type SamenessGroup struct {
+	Name           string
+	EnterpriseMeta acl.EnterpriseMeta
+}
+
 // QueryTenancy is used to filter catalog data based on tenancy.
 type QueryTenancy struct {
 	EnterpriseMeta acl.EnterpriseMeta
-	SamenessGroup  string
+	SamenessGroup  *SamenessGroup
 	Peer           string
 	Datacenter     string
 }
@@ -107,11 +113,11 @@ const (
 // It is the responsibility of the DNS encoder to know what to do with
 // each Result, based on the query type.
 type Result struct {
-	Address  string     // A/AAAA/CNAME records - could be used in the Extra section. CNAME is required to handle hostname addresses in workloads & nodes.
-	Weight   uint32     // SRV queries
-	Port     uint32     // SRV queries
-	Metadata []string   // Used to collect metadata into TXT Records
-	Type     ResultType // Used to reconstruct the fqdn name of the resource
+	Address  string            // A/AAAA/CNAME records - could be used in the Extra section. CNAME is required to handle hostname addresses in workloads & nodes.
+	Weight   uint32            // SRV queries
+	Port     uint32            // SRV queries
+	Metadata map[string]string // Used to collect metadata into TXT Records
+	Type     ResultType        // Used to reconstruct the fqdn name of the resource
 
 	// Used in SRV & PTR queries to point at an A/AAAA Record.
 	Target string
@@ -176,6 +182,7 @@ func NewQueryProcessor(dataFetcher CatalogDataFetcher) *QueryProcessor {
 	}
 }
 
+// QueryByName is used to look up a service, node, workload, or query.
 func (p *QueryProcessor) QueryByName(query *Query, ctx Context) ([]*Result, error) {
 	switch query.QueryType {
 	case QueryTypeNode:

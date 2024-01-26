@@ -37,7 +37,7 @@ func getBuildQueryFromDNSMessageTestCases() []testCaseBuildQueryFromDNSMessage {
 					Tag:      "",
 					Tenancy: discovery.QueryTenancy{
 						EnterpriseMeta: acl.EnterpriseMeta{},
-						SamenessGroup:  "",
+						SamenessGroup:  nil,
 						Peer:           "consul",
 						Datacenter:     "",
 					},
@@ -67,7 +67,7 @@ func getBuildQueryFromDNSMessageTestCases() []testCaseBuildQueryFromDNSMessage {
 					Tag:      "",
 					Tenancy: discovery.QueryTenancy{
 						EnterpriseMeta: acl.EnterpriseMeta{},
-						SamenessGroup:  "",
+						SamenessGroup:  nil,
 						Peer:           "consul", // this gets set in the query building after ParseLocality processes.
 						Datacenter:     "",
 					},
