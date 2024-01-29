@@ -1055,7 +1055,7 @@ func makeTXTRecord(name string, result *discovery.Result, ttl uint32) []dns.RR {
 	return extra
 }
 
-// getAddressAndTargetFromCheckServiceNode returns the address and target for a given CheckServiceNode
+// getAddressAndTargetFromCheckServiceNode returns the address and target for a given discovery.Result
 func getAddressAndTargetFromDiscoveryResult(result *discovery.Result, domain string) (*dnsAddress, *dnsAddress) {
 	target := newDNSAddress(result.Target)
 	if !target.IsEmptyString() && !target.IsInternalFQDNOrIP(domain) {
