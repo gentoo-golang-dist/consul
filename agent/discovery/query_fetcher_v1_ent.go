@@ -12,18 +12,17 @@ import (
 )
 
 // fetchServiceFromSamenessGroup fetches a service from a sameness group.
-func (f *V1DataFetcher) fetchServiceFromSamenessGroup(ctx Context, req *QueryPayload) ([]*Result, error) {
+func (f *V1DataFetcher) fetchServiceFromSamenessGroup(ctx Context, req *QueryPayload, cfg *v1DataFetcherDynamicConfig) ([]*Result, error) {
 	f.logger.Debug(fmt.Sprintf("fetchServiceFromSamenessGroup - req: %+v", req))
 	if req.Tenancy.SamenessGroup == nil {
 		return nil, errors.New("sameness groups must be provided for service lookups")
 	}
 
-	queryLocalities, err := f.fetchSamenessGroupQueryLocalities(req.Tenancy.SamenessGroup, ctx)
+	queryLocalities, err := f.fetchSamenessGroupQueryLocalities(req.Tenancy.SamenessGroup, ctx, cfg)
 	if err != nil {
 		return nil, err
 	}
 
-	cfg := f.dynamicConfig.Load().(*v1DataFetcherDynamicConfig)
 	// Loop over the localities and return as soon as a lookup is successful
 	for _, locality := range queryLocalities {
 		tenancy, err := GetQueryTenancyBasedOnLocality(locality, cfg.datacenter)
@@ -38,7 +37,7 @@ func (f *V1DataFetcher) fetchServiceFromSamenessGroup(ctx Context, req *QueryPay
 			Tenancy:         tenancy,
 			DisableFailover: req.DisableFailover,
 		}
-		results, err := f.fetchServiceBasedOnTenancy(ctx, requestBasedOnLocality)
+		results, err := f.fetchServiceBasedOnTenancy(ctx, requestBasedOnLocality, cfg)
 		if err != nil {
 			return nil, err
 		}
@@ -52,9 +51,8 @@ func (f *V1DataFetcher) fetchServiceFromSamenessGroup(ctx Context, req *QueryPay
 }
 
 // fetchSamenessGroupQueryLocalities returns the localities for a sameness group.
-func (f *V1DataFetcher) fetchSamenessGroupQueryLocalities(samenessGroup *SamenessGroup, ctx Context) ([]QueryLocality, error) {
+func (f *V1DataFetcher) fetchSamenessGroupQueryLocalities(samenessGroup *SamenessGroup, ctx Context, cfg *v1DataFetcherDynamicConfig) ([]QueryLocality, error) {
 	f.logger.Debug(fmt.Sprintf("fetchSamenessGroupQueryLocalities - samenessGroup: %+v", samenessGroup))
-	cfg := f.dynamicConfig.Load().(*v1DataFetcherDynamicConfig)
 	// The ap is used for retrieving the sameness group and also used
 	// in subsequent dns lookups
 	req := &structs.ConfigEntryQuery{

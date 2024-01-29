@@ -128,7 +128,7 @@ func (f *V1DataFetcher) FetchNodes(ctx Context, req *QueryPayload) ([]*Result, e
 		Address:  node.Address,
 		Type:     ResultTypeNode,
 		Metadata: node.Meta,
-		Target: node.Node
+		Target:   node.Node,
 	})
 
 	return results, nil
@@ -137,8 +137,9 @@ func (f *V1DataFetcher) FetchNodes(ctx Context, req *QueryPayload) ([]*Result, e
 // FetchEndpoints fetches records for A/AAAA/CNAME or SRV requests for services
 func (f *V1DataFetcher) FetchEndpoints(ctx Context, req *QueryPayload, lookupType LookupType) ([]*Result, error) {
 	f.logger.Debug(fmt.Sprintf("FetchEndpoints - req: %+v / lookupType: %+v", req, lookupType))
+	cfg := f.dynamicConfig.Load().(*v1DataFetcherDynamicConfig)
 	if lookupType == LookupTypeService {
-		return f.fetchService(ctx, req)
+		return f.fetchService(ctx, req, cfg)
 	}
 
 	return nil, errors.New(fmt.Sprintf("unsupported lookup type: %s", lookupType))
@@ -293,61 +294,39 @@ RPC:
 	return &out, nil
 }
 
-func (f *V1DataFetcher) fetchService(ctx Context, req *QueryPayload) ([]*Result, error) {
+func (f *V1DataFetcher) fetchService(ctx Context, req *QueryPayload, cfg *v1DataFetcherDynamicConfig) ([]*Result, error) {
 	f.logger.Debug("fetchService", "req", req)
 	if req.Tenancy.SamenessGroup == nil {
-		return f.fetchServiceBasedOnTenancy(ctx, req)
+		return f.fetchServiceBasedOnTenancy(ctx, req, cfg)
 	}
 
-	return f.fetchServiceFromSamenessGroup(ctx, req)
+	return f.fetchServiceFromSamenessGroup(ctx, req, cfg)
 }
 
 // fetchServiceBasedOnTenancy is used to look up a service in the Consul catalog based on its tenancy or default tenancy.
-func (f *V1DataFetcher) fetchServiceBasedOnTenancy(ctx Context, req *QueryPayload) ([]*Result, error) {
+func (f *V1DataFetcher) fetchServiceBasedOnTenancy(ctx Context, req *QueryPayload, cfg *v1DataFetcherDynamicConfig) ([]*Result, error) {
 	f.logger.Debug(fmt.Sprintf("fetchServiceBasedOnTenancy - req: %+v", req))
 	if req.Tenancy.SamenessGroup != nil {
 		return nil, errors.New("sameness groups are not allowed for service lookups based on tenancy")
 	}
 
-	type serviceLookup struct {
-		PeerName          string
-		Datacenter        string
-		Service           string
-		Tag               string
-		MaxRecursionLevel int
-		Connect           bool
-		Ingress           bool
-		acl.EnterpriseMeta
-	}
-
-	cfg := f.dynamicConfig.Load().(*v1DataFetcherDynamicConfig)
-	// Loop over the localities and return as soon as a lookup is successful
-	lookup := serviceLookup{
-		Datacenter: req.Tenancy.Datacenter,
-		PeerName:   req.Tenancy.Peer,
-		Connect:    false,
-		Ingress:    false,
-		//MaxRecursionLevel: maxRecursionLevel,
-		EnterpriseMeta: req.Tenancy.EnterpriseMeta,
-		Service:        req.Name,
-	}
-	// Only one of dc or peer can be used.
-	if lookup.PeerName != "" {
-		lookup.Datacenter = ""
+	datacenter := req.Tenancy.Datacenter
+	if req.Tenancy.Peer != "" {
+		datacenter = ""
 	}
 
 	serviceTags := []string{}
-	if lookup.Tag != "" {
-		serviceTags = []string{lookup.Tag}
+	if req.Tag != "" {
+		serviceTags = []string{req.Tag}
 	}
 	args := structs.ServiceSpecificRequest{
-		PeerName:    lookup.PeerName,
-		Connect:     lookup.Connect,
-		Ingress:     lookup.Ingress,
-		Datacenter:  lookup.Datacenter,
-		ServiceName: lookup.Service,
+		PeerName:    req.Tenancy.Peer,
+		Connect:     false,
+		Ingress:     false,
+		Datacenter:  datacenter,
+		ServiceName: req.Name,
 		ServiceTags: serviceTags,
-		TagFilter:   lookup.Tag != "",
+		TagFilter:   req.Tag != "",
 		QueryOptions: structs.QueryOptions{
 			Token:            ctx.Token,
 			AllowStale:       cfg.allowStale,
@@ -355,7 +334,7 @@ func (f *V1DataFetcher) fetchServiceBasedOnTenancy(ctx Context, req *QueryPayloa
 			UseCache:         cfg.useCache,
 			MaxStaleDuration: cfg.maxStale,
 		},
-		EnterpriseMeta: lookup.EnterpriseMeta,
+		EnterpriseMeta: req.Tenancy.EnterpriseMeta,
 	}
 
 	out, _, err := f.rpcFuncForServiceNodes(context.TODO(), args)
@@ -374,8 +353,7 @@ func (f *V1DataFetcher) fetchServiceBasedOnTenancy(ctx Context, req *QueryPayloa
 
 	// If we have no nodes, return not found!
 	if len(out.Nodes) == 0 {
-		// TODO (v2-dns): revisit this and fix the error being served
-		return nil, errors.New("no nodes found")
+		return nil, ErrNoData
 	}
 
 	// Perform a random shuffle

@@ -57,17 +57,8 @@ func getQueryNameAndTagFromParts(queryType discovery.QueryType, queryParts []str
 			name := queryParts[0][1:]
 			// _name._tag.service.consul
 			return name, tag
-		} else {
-			// Consul 0.3 and prior format for SRV queries
-			// Support "." in the label, re-join all the parts
-			tag := ""
-			if n >= 2 {
-				tag = strings.Join(queryParts[:n-1], ".")
-			}
-
-			name := queryParts[n-1]
-			return name, tag
 		}
+		return queryParts[len(queryParts)-1], ""
 	}
 	return queryParts[len(queryParts)-1], ""
 }

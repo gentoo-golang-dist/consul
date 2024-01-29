@@ -11,10 +11,10 @@ import (
 )
 
 // fetchServiceFromSamenessGroup fetches a service from a sameness group.
-func (f *V1DataFetcher) fetchServiceFromSamenessGroup(ctx Context, req *QueryPayload) ([]*Result, error) {
+func (f *V1DataFetcher) fetchServiceFromSamenessGroup(ctx Context, req *QueryPayload, cfg *v1DataFetcherDynamicConfig) ([]*Result, error) {
 	f.logger.Debug(fmt.Sprintf("fetchServiceFromSamenessGroup - req: %+v", req))
 	if req.Tenancy.SamenessGroup == nil {
 		return nil, errors.New("sameness groups must be provided for service lookups")
 	}
-	return f.fetchServiceBasedOnTenancy(ctx, req)
+	return f.fetchServiceBasedOnTenancy(ctx, req, cfg)
 }
