@@ -41,6 +41,8 @@ var (
 	errInvalidQuestion = fmt.Errorf("invalid question")
 	errNameNotFound    = fmt.Errorf("name not found")
 	errRecursionFailed = fmt.Errorf("recursion failed")
+
+	trailingSpacesRE = regexp.MustCompile(" +$")
 )
 
 // TODO (v2-dns): metrics
@@ -233,9 +235,8 @@ func getTTLForResult(name string, query *discovery.Query, cfg *RouterDynamicConf
 		ttl, ok := cfg.GetTTLForService(name)
 		if ok {
 			return uint32(ttl / time.Second)
-		} else {
-			return uint32(cfg.NodeTTL / time.Second)
 		}
+		fallthrough
 	default:
 		return uint32(cfg.NodeTTL / time.Second)
 	}
@@ -767,7 +768,7 @@ func (r *Router) getAnswerExtraAndNs(result *discovery.Result, req *dns.Msg, req
 		fqdn := canonicalNameForResult(result, domain)
 		extraRecord := makeIPBasedRecord(fqdn, address, ttl) // TODO (v2-dns): this is not sufficient, because recursion and CNAMES are supported
 
-		answer = append(ns, makeNSRecord(domain, fqdn, ttl))
+		answer = append(answer, makeNSRecord(domain, fqdn, ttl))
 		extra = append(extra, extraRecord)
 	case qType == dns.TypeSOA:
 		// TODO (v2-dns): fqdn in V1 has the datacenter included, this would need to be added to discovery.Result
@@ -1017,7 +1018,6 @@ func encodeKVasRFC1464(key, value string) (txt string) {
 	key = leadingSpacesRE.ReplaceAllString(key, strings.Repeat("` ", numLeadingSpaces))
 
 	// Backquote the trailing spaces
-	trailingSpacesRE := regexp.MustCompile(" +$")
 	numTrailingSpaces := len(trailingSpacesRE.FindString(key))
 	key = trailingSpacesRE.ReplaceAllString(key, strings.Repeat("` ", numTrailingSpaces))
 
