@@ -121,13 +121,14 @@ func (f *V1DataFetcher) FetchNodes(ctx Context, req *QueryPayload) ([]*Result, e
 		return nil, errors.New("no nodes found")
 	}
 
-	results := make([]*Result, 0)
+	results := make([]*Result, 0, 1)
 	node := out.NodeServices.Node
 
 	results = append(results, &Result{
 		Address:  node.Address,
-		Type:     ResultTypeService,
+		Type:     ResultTypeNode,
 		Metadata: node.Meta,
+		Target: node.Node
 	})
 
 	return results, nil
@@ -379,7 +380,7 @@ func (f *V1DataFetcher) fetchServiceBasedOnTenancy(ctx Context, req *QueryPayloa
 
 	// Perform a random shuffle
 	out.Nodes.Shuffle()
-	results := make([]*Result, 0)
+	results := make([]*Result, 0, len(out.Nodes))
 	for _, node := range out.Nodes {
 		target := node.Service.Address
 		resultType := ResultTypeService
@@ -420,7 +421,7 @@ func findWeight(node structs.CheckServiceNode) int {
 		weightPassing = node.Service.Weights.Passing
 		weightWarning = node.Service.Weights.Warning
 	}
-	serviceChecks := make(api.HealthChecks, 0)
+	serviceChecks := make(api.HealthChecks, 0, len(node.Checks))
 	for _, c := range node.Checks {
 		if c.ServiceName == node.Service.Service || c.ServiceName == "" {
 			healthCheck := &api.HealthCheck{

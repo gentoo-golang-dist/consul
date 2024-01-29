@@ -182,7 +182,7 @@ func NewQueryProcessor(dataFetcher CatalogDataFetcher) *QueryProcessor {
 	}
 }
 
-// QueryByName is used to look up a service, node, workload, or query.
+// QueryByName is used to look up a service, node, workload, or prepared query.
 func (p *QueryProcessor) QueryByName(query *Query, ctx Context) ([]*Result, error) {
 	switch query.QueryType {
 	case QueryTypeNode:
