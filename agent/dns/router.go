@@ -214,7 +214,7 @@ func (r *Router) handleRequestRecursively(req *dns.Msg, reqCtx discovery.Context
 
 	// This needs the question information because it affects the serialization format.
 	// e.g., the Consul service has the same "results" for both NS and A/AAAA queries, but the serialization differs.
-	resp, err := r.serializeQueryResults(req, reqCtx, query, results, configCtx, responseDomain, maxRecursionLevel)
+	resp, err := r.serializeQueryResults(req, reqCtx, query, results, configCtx, responseDomain, remoteAddress, maxRecursionLevel)
 	if err != nil {
 		r.logger.Error("error serializing DNS results", "error", err)
 		return createServerFailureResponse(req, configCtx, false)
@@ -367,8 +367,8 @@ func parseRequestType(req *dns.Msg) requestType {
 
 // serializeQueryResults converts a discovery.Result into a DNS message.
 func (r *Router) serializeQueryResults(req *dns.Msg, reqCtx discovery.Context,
-	query *discovery.Query, results []*discovery.Result, cfg *RouterDynamicConfig, responseDomain string,
-	maxRecursionLevel int) (*dns.Msg, error) {
+	query *discovery.Query, results []*discovery.Result, cfg *RouterDynamicConfig,
+	responseDomain string, remoteAddress net.Addr, maxRecursionLevel int) (*dns.Msg, error) {
 	resp := new(dns.Msg)
 	resp.SetReply(req)
 	resp.Compress = !cfg.DisableCompression
@@ -383,21 +383,21 @@ func (r *Router) serializeQueryResults(req *dns.Msg, reqCtx discovery.Context,
 	case qType == dns.TypeSOA:
 		resp.Answer = append(resp.Answer, makeSOARecord(responseDomain, cfg))
 		for _, result := range results {
-			ans, ex, ns := r.getAnswerExtraAndNs(result, req, reqCtx, query, responseDomain, maxRecursionLevel)
+			ans, ex, ns := r.getAnswerExtraAndNs(result, req, reqCtx, query, responseDomain, remoteAddress, maxRecursionLevel)
 			resp.Answer = append(resp.Answer, ans...)
 			resp.Extra = append(resp.Extra, ex...)
 			resp.Ns = append(resp.Ns, ns...)
 		}
 	case qType == dns.TypeSRV, reqType == requestTypeAddress:
 		for _, result := range results {
-			ans, ex, ns := r.getAnswerExtraAndNs(result, req, reqCtx, query, responseDomain, maxRecursionLevel)
+			ans, ex, ns := r.getAnswerExtraAndNs(result, req, reqCtx, query, responseDomain, remoteAddress, maxRecursionLevel)
 			resp.Answer = append(resp.Answer, ans...)
 			resp.Extra = append(resp.Extra, ex...)
 			resp.Ns = append(resp.Ns, ns...)
 		}
 	default:
 		// default will send it to where it does some de-duping while it calls getAnswerExtraAndNs and recurses.
-		r.appendResultsToDNSResponse(req, reqCtx, query, resp, results, cfg, responseDomain, maxRecursionLevel)
+		r.appendResultsToDNSResponse(req, reqCtx, query, resp, results, cfg, responseDomain, remoteAddress, maxRecursionLevel)
 	}
 
 	return resp, nil
@@ -407,7 +407,7 @@ func (r *Router) serializeQueryResults(req *dns.Msg, reqCtx discovery.Context,
 // appends them to the dns response.
 func (r *Router) appendResultsToDNSResponse(req *dns.Msg, reqCtx discovery.Context,
 	query *discovery.Query, resp *dns.Msg, results []*discovery.Result, cfg *RouterDynamicConfig,
-	responseDomain string, maxRecursionLevel int) {
+	responseDomain string, remoteAddress net.Addr, maxRecursionLevel int) {
 
 	// Always add the SOA record if requested.
 	if req.Question[0].Qtype == dns.TypeSOA {
@@ -421,7 +421,7 @@ func (r *Router) appendResultsToDNSResponse(req *dns.Msg, reqCtx discovery.Conte
 	for _, result := range results {
 		// Add the node record
 		had_answer := false
-		ans, extra, _ := r.getAnswerExtraAndNs(result, req, reqCtx, query, responseDomain, maxRecursionLevel)
+		ans, extra, _ := r.getAnswerExtraAndNs(result, req, reqCtx, query, responseDomain, remoteAddress, maxRecursionLevel)
 		resp.Extra = append(resp.Extra, extra...)
 
 		if len(ans) == 0 {
@@ -471,7 +471,8 @@ func (r *Router) defaultAgentDNSRequestContext() discovery.Context {
 }
 
 // resolveCNAME is used to recursively resolve CNAME records
-func (r *Router) resolveCNAME(cfg *RouterDynamicConfig, name string, reqCtx discovery.Context, maxRecursionLevel int) []dns.RR {
+func (r *Router) resolveCNAME(cfg *RouterDynamicConfig, name string, reqCtx discovery.Context,
+	remoteAddress net.Addr, maxRecursionLevel int) []dns.RR {
 	// If the CNAME record points to a Consul address, resolve it internally
 	// Convert query to lowercase because DNS is case insensitive; d.domain and
 	// d.altDomain are already converted
@@ -500,25 +501,11 @@ func (r *Router) resolveCNAME(cfg *RouterDynamicConfig, name string, reqCtx disc
 	m.SetQuestion(name, dns.TypeA)
 
 	// Make a DNS lookup request
-	c := &dns.Client{Net: "udp", Timeout: cfg.RecursorTimeout}
-	var recursorResponse *dns.Msg
-	var rtt time.Duration
-	var err error
-	for _, idx := range cfg.RecursorStrategy.Indexes(len(cfg.Recursors)) {
-		recursor := cfg.Recursors[idx]
-		recursorResponse, rtt, err = c.Exchange(m, recursor)
-		if err == nil {
-			r.logger.Debug("cname recurse RTT for name",
-				"name", name,
-				"rtt", rtt,
-			)
-			return recursorResponse.Answer
-		}
-		r.logger.Error("cname recurse failed for name",
-			"name", name,
-			"error", err,
-		)
+	recursorResponse, err := r.recursor.handle(m, cfg, remoteAddress)
+	if err == nil {
+		return recursorResponse.Answer
 	}
+
 	r.logger.Error("all resolvers failed for name", "name", name)
 	return nil
 }
@@ -754,7 +741,7 @@ func buildAddressResults(req *dns.Msg) ([]*discovery.Result, error) {
 
 // getAnswerAndExtra creates the dns answer and extra from discovery results.
 func (r *Router) getAnswerExtraAndNs(result *discovery.Result, req *dns.Msg, reqCtx discovery.Context,
-	query *discovery.Query, domain string, maxRecursionLevel int) (answer []dns.RR, extra []dns.RR, ns []dns.RR) {
+	query *discovery.Query, domain string, remoteAddress net.Addr, maxRecursionLevel int) (answer []dns.RR, extra []dns.RR, ns []dns.RR) {
 	address, target := getAddressAndTargetFromDiscoveryResult(result, r.domain)
 	qName := req.Question[0].Name
 	ttlLookupName := qName
@@ -792,7 +779,8 @@ func (r *Router) getAnswerExtraAndNs(result *discovery.Result, req *dns.Msg, req
 		extra = append(extra, extraRecord)
 	case qType == dns.TypeSRV:
 		// We put A/AAAA/CNAME records in the additional section for SRV requests
-		a, e := r.getAnswerExtrasForAddressAndTarget(address, target, req, reqCtx, result, ttl, maxRecursionLevel)
+		a, e := r.getAnswerExtrasForAddressAndTarget(address, target, req, reqCtx,
+			result, ttl, remoteAddress, maxRecursionLevel)
 		answer = append(answer, a...)
 		extra = append(extra, e...)
 
@@ -801,7 +789,8 @@ func (r *Router) getAnswerExtraAndNs(result *discovery.Result, req *dns.Msg, req
 			extra = append(extra, makeTXTRecord(target.FQDN(), result, ttl)...)
 		}
 	default:
-		a, e := r.getAnswerExtrasForAddressAndTarget(address, target, req, reqCtx, result, ttl, maxRecursionLevel)
+		a, e := r.getAnswerExtrasForAddressAndTarget(address, target, req, reqCtx,
+			result, ttl, remoteAddress, maxRecursionLevel)
 		answer = append(answer, a...)
 		extra = append(extra, e...)
 	}
@@ -810,21 +799,25 @@ func (r *Router) getAnswerExtraAndNs(result *discovery.Result, req *dns.Msg, req
 
 // getAnswerExtrasForAddressAndTarget creates the dns answer and extra from address and target dnsAddress pairs.
 func (r *Router) getAnswerExtrasForAddressAndTarget(address *dnsAddress, target *dnsAddress, req *dns.Msg,
-	reqCtx discovery.Context, result *discovery.Result, ttl uint32, maxRecursionLevel int) (answer []dns.RR, extra []dns.RR) {
+	reqCtx discovery.Context, result *discovery.Result, ttl uint32, remoteAddress net.Addr,
+	maxRecursionLevel int) (answer []dns.RR, extra []dns.RR) {
 	qName := req.Question[0].Name
 	reqType := parseRequestType(req)
 
+	cfg := r.dynamicConfig.Load().(*RouterDynamicConfig)
 	switch {
 
 	// There is no target and the address is a FQDN (external service)
 	case address.IsFQDN():
-		a, e := r.makeRecordFromFQDN(address.FQDN(), result, req, reqCtx, r.dynamicConfig.Load().(*RouterDynamicConfig), ttl, maxRecursionLevel)
+		a, e := r.makeRecordFromFQDN(address.FQDN(), result, req, reqCtx,
+			cfg, ttl, remoteAddress, maxRecursionLevel)
 		answer = append(a, answer...)
 		extra = append(e, extra...)
 
 	// The target is a FQDN (internal or external service name)
 	case result.Type != discovery.ResultTypeNode && target.IsFQDN():
-		a, e := r.makeRecordFromFQDN(target.FQDN(), result, req, reqCtx, r.dynamicConfig.Load().(*RouterDynamicConfig), ttl, maxRecursionLevel)
+		a, e := r.makeRecordFromFQDN(target.FQDN(), result, req, reqCtx,
+			cfg, ttl, remoteAddress, maxRecursionLevel)
 		answer = append(answer, a...)
 		extra = append(extra, e...)
 
@@ -854,7 +847,7 @@ func (r *Router) getAnswerExtrasForAddressAndTarget(address *dnsAddress, target 
 
 	// The target is a FQDN (internal or external service name)
 	default:
-		a, e := r.makeRecordFromFQDN(target.FQDN(), result, req, reqCtx, r.dynamicConfig.Load().(*RouterDynamicConfig), ttl, maxRecursionLevel)
+		a, e := r.makeRecordFromFQDN(target.FQDN(), result, req, reqCtx, cfg, ttl, remoteAddress, maxRecursionLevel)
 		answer = append(a, answer...)
 		extra = append(e, extra...)
 	}
@@ -946,11 +939,11 @@ func makeIPBasedRecord(name string, addr *dnsAddress, ttl uint32) dns.RR {
 
 func (r *Router) makeRecordFromFQDN(fqdn string, result *discovery.Result,
 	req *dns.Msg, reqCtx discovery.Context, cfg *RouterDynamicConfig, ttl uint32,
-	maxRecursionLevel int) ([]dns.RR, []dns.RR) {
+	remoteAddress net.Addr, maxRecursionLevel int) ([]dns.RR, []dns.RR) {
 	edns := req.IsEdns0() != nil
 	q := req.Question[0]
 
-	more := r.resolveCNAME(cfg, dns.Fqdn(fqdn), reqCtx, maxRecursionLevel)
+	more := r.resolveCNAME(cfg, dns.Fqdn(fqdn), reqCtx, remoteAddress, maxRecursionLevel)
 	var additional []dns.RR
 	extra := 0
 MORE_REC:
