@@ -90,7 +90,7 @@ func (ts *testSuite) TestController_HappyPath() {
 
 	// Add a partition scoped tenant to the partition
 	rl1 := rtest.Resource(demo.TypeV1RecordLabel, "rl1").
-		WithTenancy(&pbresource.Tenancy{Partition: ap1.Id.Name, PeerName: resource.DefaultPeerName}).
+		WithTenancy(&pbresource.Tenancy{Partition: ap1.Id.Name}).
 		WithData(ts.T(), &pbdemo.RecordLabel{Name: "rl1"}).
 		Write(ts.T(), ts.client)
 
@@ -120,13 +120,13 @@ func (ts *testSuite) TestController_DeleteBlockedByTenantsWithFinalizers() {
 
 	// Add rl1 to partition
 	_ = rtest.Resource(demo.TypeV1RecordLabel, "rl1").
-		WithTenancy(&pbresource.Tenancy{Partition: ap1.Id.Name, PeerName: resource.DefaultPeerName}).
+		WithTenancy(&pbresource.Tenancy{Partition: ap1.Id.Name}).
 		WithData(ts.T(), &pbdemo.RecordLabel{Name: "rl1"}).
 		Write(ts.T(), ts.client)
 
 	// Add rl2 to partition with a finalizer so that is blocks partition deletion.
 	rl2 := rtest.Resource(demo.TypeV1RecordLabel, "rl2").
-		WithTenancy(&pbresource.Tenancy{Partition: ap1.Id.Name, PeerName: resource.DefaultPeerName}).
+		WithTenancy(&pbresource.Tenancy{Partition: ap1.Id.Name}).
 		WithData(ts.T(), &pbdemo.RecordLabel{Name: "rl2"}).
 		WithMeta(resource.FinalizerKey, "finalizer2").
 		Write(ts.T(), ts.client)

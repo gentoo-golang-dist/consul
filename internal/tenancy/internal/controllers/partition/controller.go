@@ -91,8 +91,6 @@ func ensureHasDefaultNamespace(ctx context.Context, rt controller.Runtime, res *
 			Type: pbtenancy.NamespaceType,
 			Tenancy: &pbresource.Tenancy{
 				Partition: res.Id.Name,
-				// TODO: Remove when peer tenancy introduced
-				PeerName: resource.DefaultPeerName,
 			},
 		},
 	})
@@ -125,8 +123,6 @@ func ensureHasDefaultNamespace(ctx context.Context, rt controller.Runtime, res *
 				Type: pbtenancy.NamespaceType,
 				Tenancy: &pbresource.Tenancy{
 					Partition: res.Id.Name,
-					// TODO(spatel): Remove once peer tenancy sorted
-					PeerName: resource.DefaultPeerName,
 				},
 			},
 			Data: nsData,
@@ -143,7 +139,6 @@ func ensureHasDefaultNamespace(ctx context.Context, rt controller.Runtime, res *
 func ensureDeleted(ctx context.Context, rt controller.Runtime, registry resource.Registry, res *pbresource.Resource) error {
 	tenancy := &pbresource.Tenancy{
 		Partition: res.Id.Name,
-		PeerName:  resource.DefaultPeerName,
 	}
 	// Delete partition scoped tenants
 	if err := common.EnsureTenantsDeleted(ctx, rt, registry, res, resource.ScopePartition, tenancy); err != nil {
