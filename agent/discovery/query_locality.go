@@ -56,6 +56,6 @@ func GetQueryTenancyBasedOnLocality(locality QueryLocality, defaultDatacenter st
 		// within a DC, therefore their uniqueness is not guaranteed globally.
 		Peer:          locality.Peer,
 		Datacenter:    datacenter,
-		SamenessGroup: nil, // this should be nil since the single locality was directly used to configure tenancy.
+		SamenessGroup: "", // this should be nil since the single locality was directly used to configure tenancy.
 	}, nil
 }

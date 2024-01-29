@@ -32,11 +32,9 @@ func getQueryTenancyForService(querySuffixes []string,
 	// and returning with the first response.  The tenancy will be set with
 	// each locality.
 	return discovery.QueryTenancy{
-		SamenessGroup: &discovery.SamenessGroup{
-			Name: qs.SamenessGroup,
-			EnterpriseMeta: acl.EnterpriseMeta{
-				Partition: qs.Partition,
-			},
+		EnterpriseMeta: acl.EnterpriseMeta{
+			Partition: qs.Partition,
 		},
+		SamenessGroup: qs.SamenessGroup,
 	}, nil
 }

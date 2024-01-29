@@ -71,16 +71,10 @@ type Context struct {
 	DefaultLocality  *structs.Locality
 }
 
-// SamenessGroup is used to filter catalog data based on sameness group.
-type SamenessGroup struct {
-	Name           string
-	EnterpriseMeta acl.EnterpriseMeta
-}
-
 // QueryTenancy is used to filter catalog data based on tenancy.
 type QueryTenancy struct {
 	EnterpriseMeta acl.EnterpriseMeta
-	SamenessGroup  *SamenessGroup
+	SamenessGroup  string
 	Peer           string
 	Datacenter     string
 }

@@ -34,7 +34,7 @@ func getBuildQueryFromDNSMessageTestCases() []testCaseBuildQueryFromDNSMessage {
 					Tag:      "",
 					Tenancy: discovery.QueryTenancy{
 						EnterpriseMeta: acl.EnterpriseMeta{},
-						SamenessGroup:  nil,
+						SamenessGroup:  "",
 						Peer:           "consul",
 						Datacenter:     "",
 					},
@@ -66,7 +66,7 @@ func getBuildQueryFromDNSMessageTestCases() []testCaseBuildQueryFromDNSMessage {
 						EnterpriseMeta: acl.EnterpriseMeta{
 							Namespace: "frontend",
 						},
-						SamenessGroup: nil,
+						SamenessGroup: "",
 						Peer:          "consul",
 						Datacenter:    "",
 					},

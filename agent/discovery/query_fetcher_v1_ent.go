@@ -14,11 +14,11 @@ import (
 // fetchServiceFromSamenessGroup fetches a service from a sameness group.
 func (f *V1DataFetcher) fetchServiceFromSamenessGroup(ctx Context, req *QueryPayload, cfg *v1DataFetcherDynamicConfig) ([]*Result, error) {
 	f.logger.Debug(fmt.Sprintf("fetchServiceFromSamenessGroup - req: %+v", req))
-	if req.Tenancy.SamenessGroup == nil {
+	if req.Tenancy.SamenessGroup == "" {
 		return nil, errors.New("sameness groups must be provided for service lookups")
 	}
 
-	queryLocalities, err := f.fetchSamenessGroupQueryLocalities(req.Tenancy.SamenessGroup, ctx, cfg)
+	queryLocalities, err := f.fetchSamenessGroupQueryLocalities(req.Tenancy.SamenessGroup, req.Tenancy.EnterpriseMeta, ctx, cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -51,15 +51,15 @@ func (f *V1DataFetcher) fetchServiceFromSamenessGroup(ctx Context, req *QueryPay
 }
 
 // fetchSamenessGroupQueryLocalities returns the localities for a sameness group.
-func (f *V1DataFetcher) fetchSamenessGroupQueryLocalities(samenessGroup *SamenessGroup, ctx Context, cfg *v1DataFetcherDynamicConfig) ([]QueryLocality, error) {
+func (f *V1DataFetcher) fetchSamenessGroupQueryLocalities(samenessGroup string, enterpriseMeta acl.EnterpriseMeta, ctx Context, cfg *v1DataFetcherDynamicConfig) ([]QueryLocality, error) {
 	f.logger.Debug(fmt.Sprintf("fetchSamenessGroupQueryLocalities - samenessGroup: %+v", samenessGroup))
 	// The ap is used for retrieving the sameness group and also used
 	// in subsequent dns lookups
 	req := &structs.ConfigEntryQuery{
 		Kind: structs.SamenessGroup,
-		Name: samenessGroup.Name,
+		Name: samenessGroup,
 		EnterpriseMeta: acl.EnterpriseMeta{
-			Partition: samenessGroup.EnterpriseMeta.Partition,
+			Partition: enterpriseMeta.Partition,
 		},
 		QueryOptions: structs.QueryOptions{
 			Token:            ctx.Token,
@@ -75,7 +75,7 @@ func (f *V1DataFetcher) fetchSamenessGroupQueryLocalities(samenessGroup *Samenes
 	}
 	labelGroups := make([][]string, 0)
 	for _, sgm := range sg.AllMembers() {
-		labelGroups = append(labelGroups, samenessGroupMemberToLocality(sgm, samenessGroup.EnterpriseMeta.Namespace, samenessGroup.EnterpriseMeta.Partition))
+		labelGroups = append(labelGroups, samenessGroupMemberToLocality(sgm, enterpriseMeta.Namespace, enterpriseMeta.Partition))
 	}
 
 	//Loop through the groups of labels and parse the respective localities
