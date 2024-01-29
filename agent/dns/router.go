@@ -383,14 +383,14 @@ func (r *Router) serializeQueryResults(req *dns.Msg, reqCtx discovery.Context,
 	case qType == dns.TypeSOA:
 		resp.Answer = append(resp.Answer, makeSOARecord(responseDomain, cfg))
 		for _, result := range results {
-			ans, ex, ns := r.getAnswerExtraAndNs(result, req, reqCtx, query, responseDomain, remoteAddress, maxRecursionLevel)
+			ans, ex, ns := r.getAnswerExtraAndNs(result, req, reqCtx, query, cfg, responseDomain, remoteAddress, maxRecursionLevel)
 			resp.Answer = append(resp.Answer, ans...)
 			resp.Extra = append(resp.Extra, ex...)
 			resp.Ns = append(resp.Ns, ns...)
 		}
 	case qType == dns.TypeSRV, reqType == requestTypeAddress:
 		for _, result := range results {
-			ans, ex, ns := r.getAnswerExtraAndNs(result, req, reqCtx, query, responseDomain, remoteAddress, maxRecursionLevel)
+			ans, ex, ns := r.getAnswerExtraAndNs(result, req, reqCtx, query, cfg, responseDomain, remoteAddress, maxRecursionLevel)
 			resp.Answer = append(resp.Answer, ans...)
 			resp.Extra = append(resp.Extra, ex...)
 			resp.Ns = append(resp.Ns, ns...)
@@ -421,7 +421,7 @@ func (r *Router) appendResultsToDNSResponse(req *dns.Msg, reqCtx discovery.Conte
 	for _, result := range results {
 		// Add the node record
 		had_answer := false
-		ans, extra, _ := r.getAnswerExtraAndNs(result, req, reqCtx, query, responseDomain, remoteAddress, maxRecursionLevel)
+		ans, extra, _ := r.getAnswerExtraAndNs(result, req, reqCtx, query, cfg, responseDomain, remoteAddress, maxRecursionLevel)
 		resp.Extra = append(resp.Extra, extra...)
 
 		if len(ans) == 0 {
@@ -492,7 +492,7 @@ func (r *Router) resolveCNAME(cfg *RouterDynamicConfig, name string, reqCtx disc
 	}
 
 	// Do nothing if we don't have a recursor
-	if len(cfg.Recursors) == 0 {
+	if !canRecurse(cfg) {
 		return nil
 	}
 
@@ -741,14 +741,14 @@ func buildAddressResults(req *dns.Msg) ([]*discovery.Result, error) {
 
 // getAnswerAndExtra creates the dns answer and extra from discovery results.
 func (r *Router) getAnswerExtraAndNs(result *discovery.Result, req *dns.Msg, reqCtx discovery.Context,
-	query *discovery.Query, domain string, remoteAddress net.Addr, maxRecursionLevel int) (answer []dns.RR, extra []dns.RR, ns []dns.RR) {
+	query *discovery.Query, cfg *RouterDynamicConfig, domain string, remoteAddress net.Addr, maxRecursionLevel int) (answer []dns.RR, extra []dns.RR, ns []dns.RR) {
 	address, target := getAddressAndTargetFromDiscoveryResult(result, r.domain)
 	qName := req.Question[0].Name
 	ttlLookupName := qName
 	if query != nil {
 		ttlLookupName = query.QueryPayload.Name
 	}
-	ttl := getTTLForResult(ttlLookupName, query, r.dynamicConfig.Load().(*RouterDynamicConfig))
+	ttl := getTTLForResult(ttlLookupName, query, cfg)
 	qType := req.Question[0].Qtype
 
 	// TODO (v2-dns): skip records that refer to a workload/node that don't have a valid DNS name.
