@@ -1117,6 +1117,7 @@ func (a *Agent) listenAndServeV2DNS() error {
 	} else {
 		a.catalogDataFetcher = discovery.NewV1DataFetcher(a.config,
 			a.AgentEnterpriseMeta(),
+			a.cache.Get,
 			a.RPC,
 			a.rpcClientHealth.ServiceNodes,
 			a.rpcClientConfigEntry.GetSamenessGroup,

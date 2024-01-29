@@ -40,8 +40,6 @@ type v1DataFetcherDynamicConfig struct {
 	useCache            bool
 	cacheMaxAge         time.Duration
 	onlyPassing         bool
-	domain              string
-	altDomain           string
 	enterpriseDNSConfig EnterpriseDNSConfig
 }
 
@@ -62,6 +60,7 @@ type V1DataFetcher struct {
 // NewV1DataFetcher creates a new V1 data fetcher.
 func NewV1DataFetcher(config *config.RuntimeConfig,
 	entMeta *acl.EnterpriseMeta,
+	getFromCacheFunc func(ctx context.Context, t string, r cache.Request) (interface{}, cache.ResultMeta, error),
 	rpcFunc func(ctx context.Context, method string, args interface{}, reply interface{}) error,
 	rpcFuncForServiceNodes func(ctx context.Context, req structs.ServiceSpecificRequest) (structs.IndexedCheckServiceNodes, cache.ResultMeta, error),
 	rpcFuncForSamenessGroup func(ctx context.Context, req *structs.ConfigEntryQuery) (structs.SamenessGroupConfigEntry, cache.ResultMeta, error),
@@ -69,6 +68,7 @@ func NewV1DataFetcher(config *config.RuntimeConfig,
 	logger hclog.Logger) *V1DataFetcher {
 	f := &V1DataFetcher{
 		defaultEnterpriseMeta:    *entMeta,
+		getFromCacheFunc:         getFromCacheFunc,
 		rpcFunc:                  rpcFunc,
 		rpcFuncForServiceNodes:   rpcFuncForServiceNodes,
 		rpcFuncForSamenessGroup:  rpcFuncForSamenessGroup,
@@ -89,8 +89,6 @@ func (f *V1DataFetcher) LoadConfig(config *config.RuntimeConfig) {
 		onlyPassing:         config.DNSOnlyPassing,
 		enterpriseDNSConfig: GetEnterpriseDNSConfig(config),
 		datacenter:          config.Datacenter,
-		domain:              config.DNSDomain,
-		altDomain:           config.DNSAltDomain,
 		// TODO (v2-dns): make this work
 		//defaultEntMeta:      config.EnterpriseRuntimeConfig.DefaultEntMeta,
 	}
