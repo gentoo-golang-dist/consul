@@ -96,7 +96,6 @@ func TestResourceApplyCommand_StdIn(t *testing.T) {
 			Tenancy {
 			  Partition = "default"
 			  Namespace = "default"
-			  PeerName = "local"
 			}
 		  }
 		  
@@ -146,8 +145,7 @@ func TestResourceApplyCommand_StdIn(t *testing.T) {
 				"name": "korn",
 				"tenancy": {
 					"partition": "default",
-					"namespace": "default",
-					"peerName": "local"
+					"namespace": "default"
 				},
 				"type": {
 					"group": "demo",
@@ -173,8 +171,8 @@ func TestResourceApplyCommand_StdIn(t *testing.T) {
 		}
 
 		code := c.Run(args)
-		require.Equal(t, 0, code)
 		require.Empty(t, ui.ErrorWriter.String())
+		require.Equal(t, 0, code)
 		// Todo: make up the read result check after finishing the read command
 		//expected := readResource(t, a, []string{"demo.v2.Artist", "korn"})
 		require.Contains(t, ui.OutputWriter.String(), "demo.v2.Artist 'korn' created.")

@@ -51,7 +51,6 @@ func TestController_WithSamenessGroup(t *testing.T) {
 					WithTenancy(&pbresource.Tenancy{
 						Partition: partition,
 						Namespace: tenancy.Namespace,
-						PeerName:  resource.DefaultPeerName,
 					}).
 					Write(t, client)
 				return resource.Reference(api.Id, "")
@@ -65,7 +64,6 @@ func TestController_WithSamenessGroup(t *testing.T) {
 				WithTenancy(&pbresource.Tenancy{
 					Partition: "part-1",
 					Namespace: tenancy.Namespace,
-					PeerName:  resource.DefaultPeerName,
 				}).
 				ID()
 			apiAP1Ref := resource.Reference(apiAP1ID, "")

@@ -28,7 +28,6 @@ func (sgE *SamenessGroupExpander) List(ctx context.Context, rt controller.Runtim
 	samenessGroups, err := resource.ListDecodedResource[*pbmulticluster.SamenessGroup](ctx, rt.Client, &pbresource.ListRequest{
 		Tenancy: &pbresource.Tenancy{
 			Partition: req.ID.Tenancy.Partition,
-			PeerName:  resource.DefaultPeerName,
 		},
 		Type: pbmulticluster.SamenessGroupType,
 	})
