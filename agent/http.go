@@ -146,6 +146,57 @@ func (s *HTTPHandlers) ReloadConfig(newCfg *config.RuntimeConfig) error {
 	return nil
 }
 
+type newResponseWriter struct {
+	responseWriters []http.ResponseWriter
+}
+
+func (s *newResponseWriter) AddResponseWriter(w http.ResponseWriter) {
+	s.responseWriters = append(s.responseWriters, w)
+}
+
+func (s *newResponseWriter) WriteHeader(code int) {
+	for _, w := range s.responseWriters {
+		w.WriteHeader(code)
+	}
+}
+
+func (s *newResponseWriter) Write(b []byte) (int, error) {
+	for _, w := range s.responseWriters {
+		w.Write(b)
+	}
+	return len(b), nil
+}
+
+func (s *newResponseWriter) Header() http.Header {
+	return s.responseWriters[0].Header()
+}
+
+type DummyResponseWriter struct {
+	data   []byte
+	header map[string][]string
+}
+
+func (s *DummyResponseWriter) WriteHeader(code int) {
+	s.header["status"] = []string{strconv.Itoa(code)}
+}
+
+func (s *DummyResponseWriter) Write(b []byte) (int, error) {
+	s.data = append(s.data, b...)
+	return 0, nil
+}
+
+func (s *DummyResponseWriter) ToString() string {
+	return string(s.data)
+}
+
+func (s *DummyResponseWriter) ToByte() []byte {
+	return s.data
+}
+
+func (s *DummyResponseWriter) Header() http.Header {
+	return s.header
+}
+
 // handler is used to initialize the Handler. In agent code we only ever call
 // this once during agent initialization so it was always intended as a single
 // pass init method. However many test rely on it as a cheaper way to get a
@@ -186,9 +237,28 @@ func (s *HTTPHandlers) handler() http.Handler {
 		path_label := strings.Replace(pattern[1:], "/", "_", -1)
 
 		// Register the wrapper.
-		wrapper := func(resp http.ResponseWriter, req *http.Request) {
+		wrapper := func(gw http.ResponseWriter, req *http.Request) {
+			auditWriter := &DummyResponseWriter{
+				header: make(map[string][]string),
+			}
+
+			responseWriters := &newResponseWriter{}
+			responseWriters.AddResponseWriter(gw)
+			responseWriters.AddResponseWriter(auditWriter)
+
 			start := time.Now()
-			handler(resp, req)
+			handler(responseWriters, req)
+
+			processAuditResponse := func(b []byte, responseCode int) {
+				// Audit the request
+				req := s.auditReq(req)
+				s.auditResp(req, responseCode, b)
+			}
+
+			// Audit the request
+			httpStatusCode := auditWriter.Header().Get("status")
+			intHttpStatusCode, _ := strconv.Atoi(httpStatusCode[:])
+			processAuditResponse(auditWriter.ToByte(), intHttpStatusCode)
 
 			labels := []metrics.Label{{Name: "method", Value: req.Method}, {Name: "path", Value: path_label}}
 			metrics.MeasureSinceWithLabels([]string{"api", "http"}, start, labels)
