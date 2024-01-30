@@ -88,12 +88,10 @@ func (suite *expanderSuite) Test_ComputeFailoverDestinationsFromSamenessGroup() 
 		expectedSvcPart := resource.Reference(rtest.Resource(pbcatalog.ServiceType, fp.Id.Name).WithTenancy(&pbresource.Tenancy{
 			Partition: "part-1",
 			Namespace: tenancy.Namespace,
-			PeerName:  resource.DefaultPeerName,
 		}).ID(), "")
 		expectedSvcPeer := resource.Reference(rtest.Resource(pbcatalog.ServiceType, fp.Id.Name).WithTenancy(&pbresource.Tenancy{
 			Partition: tenancy.Partition,
 			Namespace: tenancy.Namespace,
-			PeerName:  "peer-1",
 		}).ID(), "")
 		expectedDests := []*pbcatalog.FailoverDestination{
 			{

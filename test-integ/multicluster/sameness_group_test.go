@@ -298,7 +298,7 @@ func assertComputedExportedServicesResource(t *testing.T, client *tenancy.Client
 			{
 				TargetRef: &pbresource.Reference{
 					Type:    pbcatalog.ServiceType,
-					Tenancy: &pbresource.Tenancy{Partition: tenancy.Partition, Namespace: "default", PeerName: "local"},
+					Tenancy: &pbresource.Tenancy{Partition: tenancy.Partition, Namespace: "default"},
 					Name:    "static-server",
 				},
 				Consumers: expectedConsumers,

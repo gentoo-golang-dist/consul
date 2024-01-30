@@ -955,7 +955,7 @@ func upsertTestResources(t *testing.T, client pbresource.ResourceServiceClient, 
 		WithData(t, &pbcatalog.Service{
 			Ports: []*pbcatalog.ServicePort{{TargetPort: "http", Protocol: pbcatalog.Protocol_PROTOCOL_HTTP}},
 		}).
-		WithTenancy(&pbresource.Tenancy{Partition: ap, Namespace: ns, PeerName: "local"}).
+		WithTenancy(&pbresource.Tenancy{Partition: ap, Namespace: ns}).
 		Write(t, c)
 	return write.Id
 }
@@ -967,7 +967,7 @@ func upsertTestResourcePartitionScope(t *testing.T, client pbresource.ResourceSe
 		WithData(t, &pbdemov1.RecordLabel{
 			Name: "label1",
 		}).
-		WithTenancy(&pbresource.Tenancy{Partition: ap, Namespace: ns, PeerName: "local"})
+		WithTenancy(&pbresource.Tenancy{Partition: ap, Namespace: ns})
 	write := res.
 		Write(t, c)
 	return write.Id

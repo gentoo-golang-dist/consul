@@ -45,11 +45,14 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 				},
 				{
 					Partition: tenancy.Partition,
-					Peer:      tenancy.PeerName,
+					// TODO(peering/v2) revisit peer name
+					// Peer: tenancy.PeerName,
+					Peer: resource.DefaultPeerName,
 				},
 				{
 					Partition: "partition1",
-					Peer:      tenancy.PeerName,
+					// TODO(peering/v2) revisit this peer setting
+					Peer: resource.DefaultPeerName,
 				},
 				{
 					Partition: tenancy.Partition,
@@ -78,7 +81,7 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 		}
 		samenessGrpRes1 := resourcetest.Resource(pbmulticluster.SamenessGroupType, "sg1").
 			WithData(suite.T(), samenessGroupData).
-			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition, PeerName: resource.DefaultPeerName}).
+			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition}).
 			Write(suite.T(), suite.client)
 
 		tp1 := rtest.Resource(pbauth.TrafficPermissionsType, "tp1").WithData(suite.T(), &pbauth.TrafficPermissions{
@@ -149,7 +152,7 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 		}
 		samenessGrpRes2 := resourcetest.Resource(pbmulticluster.SamenessGroupType, "sg2").
 			WithData(suite.T(), samenessGroup2Data).
-			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition, PeerName: resource.DefaultPeerName}).
+			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition}).
 			Write(suite.T(), suite.client)
 
 		tp2 := rtest.Resource(pbauth.TrafficPermissionsType, "tp2").WithData(suite.T(), &pbauth.TrafficPermissions{
@@ -214,12 +217,12 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 
 		resourcetest.Resource(pbmulticluster.SamenessGroupType, "sg1").
 			WithData(suite.T(), samenessGroupData1New).
-			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition, PeerName: resource.DefaultPeerName}).
+			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition}).
 			Write(suite.T(), suite.client)
 
 		resourcetest.Resource(pbmulticluster.SamenessGroupType, "sg2").
 			WithData(suite.T(), samenessGroupData2New).
-			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition, PeerName: resource.DefaultPeerName}).
+			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition}).
 			Write(suite.T(), suite.client)
 
 		modifiedP1 = &pbauth.Permission{
@@ -230,11 +233,15 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 				},
 				{
 					Partition: tenancy.Partition,
-					Peer:      tenancy.PeerName,
+					// TODO(peering/v2) revisit peer name
+					// Peer:      tenancy.PeerName,
+					Peer: resource.DefaultPeerName,
 				},
 				{
 					Partition: "partition3",
-					Peer:      tenancy.PeerName,
+					// TODO(peering/v2) revisit peer name
+					// Peer:      tenancy.PeerName,
+					Peer: resource.DefaultPeerName,
 				},
 				{
 					Partition: tenancy.Partition,
@@ -320,7 +327,7 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 		//Creating Sameness Groups again
 		resourcetest.Resource(pbmulticluster.SamenessGroupType, "sg1").
 			WithData(suite.T(), samenessGroupData).
-			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition, PeerName: resource.DefaultPeerName}).
+			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition}).
 			Write(suite.T(), suite.client)
 
 		ctp = suite.client.WaitForReconciliation(suite.T(), resource.ReplaceType(pbauth.ComputedTrafficPermissionsType, id), StatusKey)
@@ -334,11 +341,15 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 				},
 				{
 					Partition: tenancy.Partition,
-					Peer:      tenancy.PeerName,
+					// TODO(peering/v2) revisit peer name
+					// Peer:      tenancy.PeerName,
+					Peer: resource.DefaultPeerName,
 				},
 				{
 					Partition: "partition1",
-					Peer:      tenancy.PeerName,
+					// TODO(peering/v2) revisit peer name
+					// Peer:      tenancy.PeerName,
+					Peer: resource.DefaultPeerName,
 				},
 				{
 					Partition: tenancy.Partition,
@@ -357,7 +368,7 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 
 		resourcetest.Resource(pbmulticluster.SamenessGroupType, "sg2").
 			WithData(suite.T(), samenessGroup2Data).
-			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition, PeerName: resource.DefaultPeerName}).
+			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition}).
 			Write(suite.T(), suite.client)
 
 		modifiedP2 = &pbauth.Permission{
