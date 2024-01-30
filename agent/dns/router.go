@@ -861,7 +861,7 @@ func (r *Router) getAnswerExtrasForAddressAndTarget(address *dnsAddress, target 
 			if !target.IsInternalFQDN(r.domain) && !target.IsExternalFQDN(r.domain) {
 				name = canonicalNameForResult(result, r.domain)
 			} else if target.IsInternalFQDN(r.domain) {
-				answer = append(answer, makeCNAMERecord(qName, canonicalNameForResult(result, r.domain), result, ttl))
+				answer = append(answer, makeCNAMERecord(qName, canonicalNameForResult(result, r.domain), ttl))
 			}
 			a, e = getAnswerExtrasForIP(name, address, req.Question[0], reqType,
 				result, ttl)
@@ -1007,7 +1007,7 @@ MORE_REC:
 	}
 
 	answers := []dns.RR{
-		makeCNAMERecord(q.Name, result.Target, result, ttl),
+		makeCNAMERecord(q.Name, result.Target, ttl),
 	}
 	answers = append(answers, additional...)
 
@@ -1015,7 +1015,7 @@ MORE_REC:
 }
 
 // makeCNAMERecord returns a CNAME record for the given name and target.
-func makeCNAMERecord(name string, target string, result *discovery.Result, ttl uint32) *dns.CNAME {
+func makeCNAMERecord(name string, target string, ttl uint32) *dns.CNAME {
 	return &dns.CNAME{
 		Hdr: dns.RR_Header{
 			Name:   name,
