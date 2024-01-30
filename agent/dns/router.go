@@ -197,7 +197,7 @@ func (r *Router) handleRequestRecursively(req *dns.Msg, reqCtx discovery.Context
 
 	// Need to pass the question name to properly support recursion and the
 	// trimming of the domain suffixes.
-	qName := strings.ToLower(dns.Fqdn(req.Question[0].Name))
+	qName := dns.CanonicalName(req.Question[0].Name)
 	if maxRecursionLevel < maxRecursionLevelDefault {
 		// Get the QName without the domain suffix
 		qName = r.trimDomain(qName)
@@ -232,7 +232,8 @@ func (r *Router) handleRequestRecursively(req *dns.Msg, reqCtx discovery.Context
 	return resp
 }
 
-func (r *Router) trimDomain(query string) string {
+// trimDomain trims the domain from the question name.
+func (r *Router) trimDomain(questionName string) string {
 	longer := r.domain
 	shorter := r.altDomain
 
@@ -240,10 +241,10 @@ func (r *Router) trimDomain(query string) string {
 		longer, shorter = shorter, longer
 	}
 
-	if strings.HasSuffix(query, "."+strings.TrimLeft(longer, ".")) {
-		return strings.TrimSuffix(query, longer)
+	if strings.HasSuffix(questionName, "."+strings.TrimLeft(longer, ".")) {
+		return strings.TrimSuffix(questionName, longer)
 	}
-	return strings.TrimSuffix(query, shorter)
+	return strings.TrimSuffix(questionName, shorter)
 }
 
 // getTTLForResult returns the TTL for a given result.
@@ -843,14 +844,14 @@ func (r *Router) getAnswerExtrasForAddressAndTarget(address *dnsAddress, target 
 		answer = append(a, answer...)
 		extra = append(e, extra...)
 
-	// There is no target and the address is a FQDN (external service)
+	// Address is a FQDN and requires a CNAME lookup.
 	case address.IsFQDN():
 		a, e := r.makeRecordFromFQDN(address.FQDN(), result, req, reqCtx,
 			cfg, ttl, remoteAddress, maxRecursionLevel)
 		answer = append(a, answer...)
 		extra = append(e, extra...)
 
-	// FQDN that point to IP
+	// Target is FQDN that point to IP
 	case target.IsFQDN() && address.IsIP():
 		var a, e []dns.RR
 		if result.Type == discovery.ResultTypeNode {

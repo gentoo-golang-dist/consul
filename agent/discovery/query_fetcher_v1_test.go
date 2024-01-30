@@ -119,3 +119,90 @@ func Test_FetchVirtualIP(t *testing.T) {
 		})
 	}
 }
+
+// Test_getAddressTargetAndResultType tests the getAddressTargetAndResultType function
+// with various scenarios of node and service configuration.
+func Test_getAddressTargetAndResultType(t *testing.T) {
+	type testCase struct {
+		name            string
+		csn             structs.CheckServiceNode
+		expectedAddress string
+		expectedTarget  string
+		expectedType    ResultType
+	}
+	tests := []testCase{
+		{
+			name: "when service address is IPv4, result type is service, address is service address and target is service name",
+			csn: structs.CheckServiceNode{
+				Node: &structs.Node{
+					Address: "node address",
+					Node:    "node name",
+				},
+				Service: &structs.NodeService{
+					Address: "127.0.0.1",
+					Service: "service name",
+				},
+			},
+			expectedAddress: "127.0.0.1",
+			expectedTarget:  "service name",
+			expectedType:    ResultTypeService,
+		},
+		{
+			name: "when service address is IPv6, result type is service, address is service address and target is service name",
+			csn: structs.CheckServiceNode{
+				Node: &structs.Node{
+					Address: "node address",
+					Node:    "node name",
+				},
+				Service: &structs.NodeService{
+					Address: "2001:db8:1:2:cafe::1337",
+					Service: "service name",
+				},
+			},
+			expectedAddress: "2001:db8:1:2:cafe::1337",
+			expectedTarget:  "service name",
+			expectedType:    ResultTypeService,
+		},
+		{
+			name: "when service address is not IP but is not empty, result type is node, address is node address, and target is service address",
+			csn: structs.CheckServiceNode{
+				Node: &structs.Node{
+					Address: "node address",
+					Node:    "node name",
+				},
+				Service: &structs.NodeService{
+					Address: "foo",
+					Service: "service name",
+				},
+			},
+			expectedAddress: "node address",
+			expectedTarget:  "foo",
+			expectedType:    ResultTypeNode,
+		},
+		{
+			name: "when service address is empty, result type is node, address is node address, and target is node name",
+			csn: structs.CheckServiceNode{
+				Node: &structs.Node{
+					Address: "node address",
+					Node:    "node name",
+				},
+				Service: &structs.NodeService{
+					Address: "",
+					Service: "service name",
+				},
+			},
+			expectedAddress: "node address",
+			expectedTarget:  "node name",
+			expectedType:    ResultTypeNode,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			address, target, resultType := getAddressTargetAndResultType(tc.csn)
+			require.Equal(t, tc.expectedAddress, address)
+			require.Equal(t, tc.expectedTarget, target)
+			require.Equal(t, tc.expectedType, resultType)
+		})
+	}
+}

@@ -381,6 +381,7 @@ func (f *V1DataFetcher) fetchServiceBasedOnTenancy(ctx Context, req *QueryPayloa
 	return results, nil
 }
 
+// getAddressTargetAndResultType returns the address, target and result type for a check service node.
 func getAddressTargetAndResultType(node structs.CheckServiceNode) (string, string, ResultType) {
 	// Set address and target
 	// if service address is present, set target and address based on service.
@@ -393,15 +394,20 @@ func getAddressTargetAndResultType(node structs.CheckServiceNode) (string, strin
 	if addressIP == nil {
 		resultType = ResultTypeNode
 		if node.Service.Address != "" {
+			// cases where service address is foo or foo.node.consul
+			// For usage in DNS, these discovery results necessitate a CNAME record.
+			// These cases can be inferred from the discovery result when Type is Node and
+			// target is not an IP.
 			target = node.Service.Address
 		} else {
+			// cases where service address is empty and the service is bound to
+			// node with an address.  These do not require a CNAME record in.
+			// For usage in DNS, these discovery results do not require a CNAME record.
+			// These cases can be inferred from the discovery result when Type is Node and
+			// target is not an IP.
 			target = node.Node.Node
 		}
 		address = node.Node.Address
-	} else if node.Service.Address == "" {
-		resultType = ResultTypeNode
-		address = node.Node.Address
-		target = node.Node.Node
 	}
 	return address, target, resultType
 }
