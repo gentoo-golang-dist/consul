@@ -107,14 +107,14 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 					IdentityName: "foo",
 					Namespace:    "default",
 					Partition:    "default",
-					Peer:         "local",
+					Peer:         resource.DefaultPeerName,
 				}},
 		}
 		tp1 := rtest.Resource(pbauth.TrafficPermissionsType, "tp1").WithData(suite.T(), &pbauth.TrafficPermissions{
 			Destination: &pbauth.Destination{
 				IdentityName: "wi1",
 			},
-			Action:      pbauth.Action_ACTION_DENY,
+			Action:      pbauth.Action_ACTION_ALLOW,
 			Permissions: []*pbauth.Permission{p1},
 		}).
 			WithTenancy(tenancy).
@@ -131,7 +131,7 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 					IdentityName: "wi2",
 					Namespace:    "default",
 					Partition:    "default",
-					Peer:         "local",
+					Peer:         resource.DefaultPeerName,
 				}},
 		}
 		tp2 := rtest.Resource(pbauth.TrafficPermissionsType, "tp2").WithData(suite.T(), &pbauth.TrafficPermissions{
@@ -154,7 +154,7 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 
 		// Ensure that the CTP was created
 		ctp := suite.client.RequireResourceExists(suite.T(), id)
-		suite.requireCTP(ctp, []*pbauth.Permission{p2}, []*pbauth.Permission{p1})
+		suite.requireCTP(ctp, []*pbauth.Permission{p1, p2}, []*pbauth.Permission{})
 		rtest.RequireOwner(suite.T(), ctp, wi.Id, true)
 	})
 }
@@ -167,14 +167,14 @@ func (suite *controllerSuite) TestReconcile_WorkloadIdentityDelete_ReferencingTr
 					IdentityName: "foo",
 					Namespace:    "default",
 					Partition:    "default",
-					Peer:         "local",
+					Peer:         resource.DefaultPeerName,
 				}},
 		}
 		tp1 := rtest.Resource(pbauth.TrafficPermissionsType, "tp1").WithData(suite.T(), &pbauth.TrafficPermissions{
 			Destination: &pbauth.Destination{
 				IdentityName: "wi1",
 			},
-			Action:      pbauth.Action_ACTION_DENY,
+			Action:      pbauth.Action_ACTION_ALLOW,
 			Permissions: []*pbauth.Permission{p1},
 		}).
 			WithTenancy(tenancy).
@@ -192,7 +192,7 @@ func (suite *controllerSuite) TestReconcile_WorkloadIdentityDelete_ReferencingTr
 					IdentityName: "wi2",
 					Namespace:    "default",
 					Partition:    "default",
-					Peer:         "local",
+					Peer:         resource.DefaultPeerName,
 				}},
 		}
 		tp2 := rtest.Resource(pbauth.TrafficPermissionsType, "tp2").WithData(suite.T(), &pbauth.TrafficPermissions{
@@ -263,14 +263,14 @@ func (suite *controllerSuite) TestReconcile_TrafficPermissionsCreate_Destination
 					IdentityName: "foo",
 					Namespace:    "default",
 					Partition:    "default",
-					Peer:         "local",
+					Peer:         resource.DefaultPeerName,
 				}},
 		}
 		tp1 := rtest.Resource(pbauth.TrafficPermissionsType, "tp1").WithTenancy(tenancy).WithData(suite.T(), &pbauth.TrafficPermissions{
 			Destination: &pbauth.Destination{
 				IdentityName: "wi1",
 			},
-			Action:      pbauth.Action_ACTION_DENY,
+			Action:      pbauth.Action_ACTION_ALLOW,
 			Permissions: []*pbauth.Permission{p1},
 		}).Write(suite.T(), suite.client)
 		suite.requireTrafficPermissionsTracking(tp1, id)
@@ -281,7 +281,7 @@ func (suite *controllerSuite) TestReconcile_TrafficPermissionsCreate_Destination
 					IdentityName: "wi2",
 					Namespace:    "default",
 					Partition:    "default",
-					Peer:         "local",
+					Peer:         resource.DefaultPeerName,
 				}},
 		}
 		tp2 := rtest.Resource(pbauth.TrafficPermissionsType, "tp2").WithTenancy(tenancy).WithData(suite.T(), &pbauth.TrafficPermissions{
@@ -298,7 +298,7 @@ func (suite *controllerSuite) TestReconcile_TrafficPermissionsCreate_Destination
 
 		// Ensure that the CTP was updated
 		ctpResource = suite.client.RequireResourceExists(suite.T(), id)
-		suite.requireCTP(ctpResource, []*pbauth.Permission{p2}, []*pbauth.Permission{p1})
+		suite.requireCTP(ctpResource, []*pbauth.Permission{p1, p2}, []*pbauth.Permission{})
 		rtest.RequireOwner(suite.T(), ctpResource, wi.Id, true)
 		assertCTPDefaultStatus(suite.T(), ctpResource, false)
 
@@ -309,14 +309,14 @@ func (suite *controllerSuite) TestReconcile_TrafficPermissionsCreate_Destination
 					IdentityName: "wi3",
 					Namespace:    "default",
 					Partition:    "default",
-					Peer:         "local",
+					Peer:         resource.DefaultPeerName,
 				}},
 		}
 		tp3 := rtest.Resource(pbauth.TrafficPermissionsType, "tp3").WithTenancy(tenancy).WithData(suite.T(), &pbauth.TrafficPermissions{
 			Destination: &pbauth.Destination{
 				IdentityName: "wi1",
 			},
-			Action:      pbauth.Action_ACTION_DENY,
+			Action:      pbauth.Action_ACTION_ALLOW,
 			Permissions: []*pbauth.Permission{p3},
 		}).Write(suite.T(), suite.client)
 		suite.requireTrafficPermissionsTracking(tp3, id)
@@ -326,7 +326,7 @@ func (suite *controllerSuite) TestReconcile_TrafficPermissionsCreate_Destination
 
 		// Ensure that the CTP was updated
 		ctpResource = suite.client.RequireResourceExists(suite.T(), id)
-		suite.requireCTP(ctpResource, []*pbauth.Permission{p2}, []*pbauth.Permission{p1, p3})
+		suite.requireCTP(ctpResource, []*pbauth.Permission{p1, p2, p3}, []*pbauth.Permission{})
 		rtest.RequireOwner(suite.T(), ctpResource, wi.Id, true)
 		assertCTPDefaultStatus(suite.T(), ctpResource, false)
 
@@ -361,14 +361,14 @@ func (suite *controllerSuite) TestReconcile_TrafficPermissionsDelete_Destination
 					IdentityName: "foo",
 					Namespace:    "default",
 					Partition:    "default",
-					Peer:         "local",
+					Peer:         resource.DefaultPeerName,
 				}},
 		}
 		tp1 := rtest.Resource(pbauth.TrafficPermissionsType, "tp1").WithData(suite.T(), &pbauth.TrafficPermissions{
 			Destination: &pbauth.Destination{
 				IdentityName: "wi1",
 			},
-			Action:      pbauth.Action_ACTION_DENY,
+			Action:      pbauth.Action_ACTION_ALLOW,
 			Permissions: []*pbauth.Permission{p1},
 		}).
 			WithTenancy(tenancy).
@@ -380,7 +380,7 @@ func (suite *controllerSuite) TestReconcile_TrafficPermissionsDelete_Destination
 					IdentityName: "wi2",
 					Namespace:    "default",
 					Partition:    "default",
-					Peer:         "local",
+					Peer:         resource.DefaultPeerName,
 				}},
 		}
 		tp2 := rtest.Resource(pbauth.TrafficPermissionsType, "tp2").WithData(suite.T(), &pbauth.TrafficPermissions{
@@ -398,7 +398,7 @@ func (suite *controllerSuite) TestReconcile_TrafficPermissionsDelete_Destination
 		require.NoError(suite.T(), err)
 
 		ctp := suite.client.RequireResourceExists(suite.T(), id)
-		suite.requireCTP(ctp, []*pbauth.Permission{p2}, []*pbauth.Permission{p1})
+		suite.requireCTP(ctp, []*pbauth.Permission{p1, p2}, []*pbauth.Permission{})
 		rtest.RequireOwner(suite.T(), ctp, wi.Id, true)
 
 		// Delete TP2
@@ -409,7 +409,7 @@ func (suite *controllerSuite) TestReconcile_TrafficPermissionsDelete_Destination
 
 		// Ensure that the CTP was updated
 		ctp = suite.client.RequireResourceExists(suite.T(), id)
-		suite.requireCTP(ctp, []*pbauth.Permission{}, []*pbauth.Permission{p1})
+		suite.requireCTP(ctp, []*pbauth.Permission{p1}, []*pbauth.Permission{})
 
 		// Ensure TP2 is untracked
 		newTps := suite.mapper.GetTrafficPermissionsForCTP(ctp.Id)
@@ -427,14 +427,14 @@ func (suite *controllerSuite) TestReconcile_TrafficPermissionsDelete_Destination
 					IdentityName: "foo",
 					Namespace:    "default",
 					Partition:    "default",
-					Peer:         "local",
+					Peer:         resource.DefaultPeerName,
 				}},
 		}
 		tp1 := rtest.Resource(pbauth.TrafficPermissionsType, "tp1").WithData(suite.T(), &pbauth.TrafficPermissions{
 			Destination: &pbauth.Destination{
 				IdentityName: "wi1",
 			},
-			Action:      pbauth.Action_ACTION_DENY,
+			Action:      pbauth.Action_ACTION_ALLOW,
 			Permissions: []*pbauth.Permission{p1},
 		}).
 			WithTenancy(tenancy).
@@ -451,7 +451,7 @@ func (suite *controllerSuite) TestReconcile_TrafficPermissionsDelete_Destination
 					IdentityName: "wi2",
 					Namespace:    "default",
 					Partition:    "default",
-					Peer:         "local",
+					Peer:         resource.DefaultPeerName,
 				}},
 		}
 		tp2 := rtest.Resource(pbauth.TrafficPermissionsType, "tp2").WithData(suite.T(), &pbauth.TrafficPermissions{
@@ -506,7 +506,7 @@ func (suite *controllerSuite) TestControllerBasic() {
 				IdentityName: "wi2",
 				Namespace:    "default",
 				Partition:    "default",
-				Peer:         "local",
+				Peer:         resource.DefaultPeerName,
 			}},
 			DestinationRules: nil,
 		}
@@ -532,7 +532,7 @@ func (suite *controllerSuite) TestControllerBasic() {
 				IdentityName: "wi1",
 				Namespace:    "default",
 				Partition:    "default",
-				Peer:         "local",
+				Peer:         resource.DefaultPeerName,
 			}},
 			DestinationRules: nil,
 		}
@@ -637,7 +637,7 @@ func (suite *controllerSuite) TestControllerBasicWithMultipleTenancyLevels() {
 			IdentityName: "wi2",
 			Namespace:    "bar",
 			Partition:    "foo",
-			Peer:         "local",
+			Peer:         resource.DefaultPeerName,
 		}},
 		DestinationRules: nil,
 	}
@@ -663,7 +663,7 @@ func (suite *controllerSuite) TestControllerBasicWithMultipleTenancyLevels() {
 			IdentityName: "wi2",
 			Namespace:    "default",
 			Partition:    "default",
-			Peer:         "local",
+			Peer:         resource.DefaultPeerName,
 		}},
 		DestinationRules: nil,
 	}
@@ -732,7 +732,7 @@ func (suite *controllerSuite) TestControllerMultipleTrafficPermissions() {
 				IdentityName: "wi2",
 				Namespace:    tenancy.Namespace,
 				Partition:    tenancy.Partition,
-				Peer:         "local",
+				Peer:         resource.DefaultPeerName,
 			}},
 			DestinationRules: nil,
 		}
@@ -750,7 +750,7 @@ func (suite *controllerSuite) TestControllerMultipleTrafficPermissions() {
 				IdentityName: "wi3",
 				Namespace:    tenancy.Namespace,
 				Partition:    tenancy.Partition,
-				Peer:         "local",
+				Peer:         resource.DefaultPeerName,
 			}},
 			DestinationRules: nil,
 		}
@@ -780,7 +780,7 @@ func (suite *controllerSuite) TestControllerMultipleTrafficPermissions() {
 				IdentityName: "wi4",
 				Namespace:    tenancy.Namespace,
 				Partition:    tenancy.Partition,
-				Peer:         "local",
+				Peer:         resource.DefaultPeerName,
 			}},
 			DestinationRules: nil,
 		}

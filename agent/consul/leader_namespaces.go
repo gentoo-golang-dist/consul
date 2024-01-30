@@ -9,25 +9,23 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hashicorp/consul/internal/protoutil"
-	"github.com/hashicorp/consul/internal/resource"
-	"github.com/hashicorp/consul/proto-public/pbresource"
 	"google.golang.org/protobuf/proto"
-
-	"github.com/hashicorp/go-multierror"
-	"github.com/hashicorp/serf/serf"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/hashicorp/consul-licensing/license"
-
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/internal/protoutil"
+	"github.com/hashicorp/consul/internal/resource"
 	"github.com/hashicorp/consul/logging"
+	"github.com/hashicorp/consul/proto-public/pbresource"
 	"github.com/hashicorp/consul/proto/private/pbcommon"
 	"github.com/hashicorp/consul/proto/private/pbnamespace"
 	"github.com/hashicorp/consul/proto/private/pbpartition"
+	"github.com/hashicorp/go-multierror"
+	"github.com/hashicorp/serf/serf"
 
 	memdb "github.com/hashicorp/go-memdb"
 	"golang.org/x/time/rate"
@@ -1139,7 +1137,6 @@ func (s *Server) deleteAllV2ResourcesInScope(ctx context.Context, limiter *rate.
 			Tenancy: &pbresource.Tenancy{
 				Partition: entMeta.PartitionOrDefault(),
 				Namespace: entMeta.NamespaceOrEmpty(),
-				PeerName:  "local",
 			}}
 
 		client := pbresource.NewResourceServiceClient(s.insecureSafeGRPCChan)

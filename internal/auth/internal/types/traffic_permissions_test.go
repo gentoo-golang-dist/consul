@@ -52,7 +52,7 @@ func TestValidateTrafficPermissions(t *testing.T) {
 				Action:      pbauth.Action_ACTION_UNSPECIFIED,
 				Permissions: nil,
 			},
-			expectErr: `invalid "data.action" field: action must be either allow or deny`,
+			expectErr: `invalid "data.action" field`,
 		},
 		"invalid-action": {
 			tp: &pbauth.TrafficPermissions{
@@ -62,7 +62,7 @@ func TestValidateTrafficPermissions(t *testing.T) {
 				Action:      pbauth.Action(50),
 				Permissions: nil,
 			},
-			expectErr: `invalid "data.action" field: action must be either allow or deny`,
+			expectErr: `invalid "data.action" field`,
 		},
 		"no-destination": {
 			tp: &pbauth.TrafficPermissions{
@@ -91,76 +91,6 @@ func TestValidateTrafficPermissions(t *testing.T) {
 				},
 			},
 			expectErr: `invalid element at index 0 of list "permissions": invalid element at index 0 of list "sources": invalid element at index 0 of list "source": permissions sources may not specify partitions, peers, and sameness_groups together`,
-		},
-		// TODO: remove when L7 traffic permissions are implemented
-		"l7-fields-path": {
-			tp: &pbauth.TrafficPermissions{
-				Destination: &pbauth.Destination{
-					IdentityName: "w1",
-				},
-				Action: pbauth.Action_ACTION_ALLOW,
-				Permissions: []*pbauth.Permission{
-					{
-						Sources: []*pbauth.Source{
-							{
-								Partition: "ap1",
-							},
-						},
-						DestinationRules: []*pbauth.DestinationRule{
-							{
-								PathExact: "wi2",
-							},
-						},
-					},
-				},
-			},
-			expectErr: `invalid element at index 0 of list "permissions": invalid element at index 0 of list "destination_rules": invalid element at index 0 of list "destination_rule": traffic permissions with L7 rules are not yet supported`,
-		},
-		"l7-fields-methods": {
-			tp: &pbauth.TrafficPermissions{
-				Destination: &pbauth.Destination{
-					IdentityName: "w1",
-				},
-				Action: pbauth.Action_ACTION_ALLOW,
-				Permissions: []*pbauth.Permission{
-					{
-						Sources: []*pbauth.Source{
-							{
-								Partition: "ap1",
-							},
-						},
-						DestinationRules: []*pbauth.DestinationRule{
-							{
-								Methods: []string{"PUT"},
-							},
-						},
-					},
-				},
-			},
-			expectErr: `invalid element at index 0 of list "permissions": invalid element at index 0 of list "destination_rules": invalid element at index 0 of list "destination_rule": traffic permissions with L7 rules are not yet supported`,
-		},
-		"l7-fields-header": {
-			tp: &pbauth.TrafficPermissions{
-				Destination: &pbauth.Destination{
-					IdentityName: "w1",
-				},
-				Action: pbauth.Action_ACTION_ALLOW,
-				Permissions: []*pbauth.Permission{
-					{
-						Sources: []*pbauth.Source{
-							{
-								Partition: "ap1",
-							},
-						},
-						DestinationRules: []*pbauth.DestinationRule{
-							{
-								Header: &pbauth.DestinationRuleHeader{Name: "foo"},
-							},
-						},
-					},
-				},
-			},
-			expectErr: `invalid element at index 0 of list "permissions": invalid element at index 0 of list "destination_rules": invalid element at index 0 of list "destination_rule": traffic permissions with L7 rules are not yet supported`,
 		},
 		"source-has-same-tenancy-as-tp": {
 			id: &pbresource.ID{
@@ -624,7 +554,8 @@ func TestMutateTrafficPermissions(t *testing.T) {
 								IdentityName: "i1",
 								Namespace:    "ns1",
 								Partition:    "ap1",
-								Peer:         "local",
+								// TODO(peering/v2) revisit peer defaulting
+								// Peer:         "local",
 							},
 							{
 								IdentityName: "i1",
@@ -691,7 +622,8 @@ func TestMutateTrafficPermissions(t *testing.T) {
 										IdentityName: "i1",
 										Namespace:    "ns1",
 										Partition:    "ap1",
-										Peer:         "local",
+										// TODO(peering/v2) revisit peer defaulting
+										// Peer:         "local",
 									},
 									{
 										IdentityName: "i1",
@@ -710,7 +642,6 @@ func TestMutateTrafficPermissions(t *testing.T) {
 			policyTenancy: &pbresource.Tenancy{
 				Partition: "ap1",
 				Namespace: "ns3",
-				PeerName:  "local",
 			},
 			tp: &pbauth.TrafficPermissions{
 				Permissions: []*pbauth.Permission{
@@ -765,7 +696,8 @@ func TestMutateTrafficPermissions(t *testing.T) {
 								IdentityName: "i1",
 								Namespace:    "ns1",
 								Partition:    "ap5",
-								Peer:         "local",
+								// TODO(peering/v2) revisit to figure out defaulting
+								// Peer:         "local",
 							},
 							{
 								IdentityName: "i1",
@@ -794,7 +726,6 @@ func TestMutateTrafficPermissions(t *testing.T) {
 			policyTenancy: &pbresource.Tenancy{
 				Partition: "ap1",
 				Namespace: "ns3",
-				PeerName:  "local",
 			},
 			tp: &pbauth.TrafficPermissions{
 				Permissions: []*pbauth.Permission{
@@ -853,7 +784,8 @@ func TestMutateTrafficPermissions(t *testing.T) {
 										IdentityName: "i1",
 										Namespace:    "ns1",
 										Partition:    "ap5",
-										Peer:         "local",
+										// TODO(peering/v2) revisit peer defaulting
+										// Peer:         "local",
 									},
 									{
 										IdentityName: "i1",

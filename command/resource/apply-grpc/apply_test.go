@@ -94,9 +94,8 @@ func TestResourceApplyCommand_StdIn(t *testing.T) {
 			Type = gvk("demo.v2.Artist")
 			Name = "korn"
 			Tenancy {
-			  Namespace = "default"
 			  Partition = "default"
-			  PeerName = "local"
+			  Namespace = "default"
 			}
 		  }
 		  
@@ -145,9 +144,8 @@ func TestResourceApplyCommand_StdIn(t *testing.T) {
 			"id": {
 				"name": "korn",
 				"tenancy": {
-					"namespace": "default",
 					"partition": "default",
-					"peerName": "local"
+					"namespace": "default"
 				},
 				"type": {
 					"group": "demo",
@@ -173,8 +171,8 @@ func TestResourceApplyCommand_StdIn(t *testing.T) {
 		}
 
 		code := c.Run(args)
-		require.Equal(t, 0, code)
 		require.Empty(t, ui.ErrorWriter.String())
+		require.Equal(t, 0, code)
 		// Todo: make up the read result check after finishing the read command
 		//expected := readResource(t, a, []string{"demo.v2.Artist", "korn"})
 		require.Contains(t, ui.OutputWriter.String(), "demo.v2.Artist 'korn' created.")

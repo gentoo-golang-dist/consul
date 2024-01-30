@@ -3,6 +3,8 @@
 package trafficpermissions
 
 import (
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/internal/controller"
 	"github.com/hashicorp/consul/internal/resource"
 	"github.com/hashicorp/consul/internal/resource/resourcetest"
@@ -43,11 +45,14 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 				},
 				{
 					Partition: tenancy.Partition,
-					Peer:      tenancy.PeerName,
+					// TODO(peering/v2) revisit peer name
+					// Peer: tenancy.PeerName,
+					Peer: resource.DefaultPeerName,
 				},
 				{
 					Partition: "partition1",
-					Peer:      tenancy.PeerName,
+					// TODO(peering/v2) revisit this peer setting
+					Peer: resource.DefaultPeerName,
 				},
 				{
 					Partition: tenancy.Partition,
@@ -76,7 +81,7 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 		}
 		samenessGrpRes1 := resourcetest.Resource(pbmulticluster.SamenessGroupType, "sg1").
 			WithData(suite.T(), samenessGroupData).
-			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition, PeerName: resource.DefaultPeerName}).
+			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition}).
 			Write(suite.T(), suite.client)
 
 		tp1 := rtest.Resource(pbauth.TrafficPermissionsType, "tp1").WithData(suite.T(), &pbauth.TrafficPermissions{
@@ -147,7 +152,7 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 		}
 		samenessGrpRes2 := resourcetest.Resource(pbmulticluster.SamenessGroupType, "sg2").
 			WithData(suite.T(), samenessGroup2Data).
-			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition, PeerName: resource.DefaultPeerName}).
+			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition}).
 			Write(suite.T(), suite.client)
 
 		tp2 := rtest.Resource(pbauth.TrafficPermissionsType, "tp2").WithData(suite.T(), &pbauth.TrafficPermissions{
@@ -212,12 +217,12 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 
 		resourcetest.Resource(pbmulticluster.SamenessGroupType, "sg1").
 			WithData(suite.T(), samenessGroupData1New).
-			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition, PeerName: resource.DefaultPeerName}).
+			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition}).
 			Write(suite.T(), suite.client)
 
 		resourcetest.Resource(pbmulticluster.SamenessGroupType, "sg2").
 			WithData(suite.T(), samenessGroupData2New).
-			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition, PeerName: resource.DefaultPeerName}).
+			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition}).
 			Write(suite.T(), suite.client)
 
 		modifiedP1 = &pbauth.Permission{
@@ -228,11 +233,15 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 				},
 				{
 					Partition: tenancy.Partition,
-					Peer:      tenancy.PeerName,
+					// TODO(peering/v2) revisit peer name
+					// Peer:      tenancy.PeerName,
+					Peer: resource.DefaultPeerName,
 				},
 				{
 					Partition: "partition3",
-					Peer:      tenancy.PeerName,
+					// TODO(peering/v2) revisit peer name
+					// Peer:      tenancy.PeerName,
+					Peer: resource.DefaultPeerName,
 				},
 				{
 					Partition: tenancy.Partition,
@@ -318,7 +327,7 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 		//Creating Sameness Groups again
 		resourcetest.Resource(pbmulticluster.SamenessGroupType, "sg1").
 			WithData(suite.T(), samenessGroupData).
-			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition, PeerName: resource.DefaultPeerName}).
+			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition}).
 			Write(suite.T(), suite.client)
 
 		ctp = suite.client.WaitForReconciliation(suite.T(), resource.ReplaceType(pbauth.ComputedTrafficPermissionsType, id), StatusKey)
@@ -332,11 +341,15 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 				},
 				{
 					Partition: tenancy.Partition,
-					Peer:      tenancy.PeerName,
+					// TODO(peering/v2) revisit peer name
+					// Peer:      tenancy.PeerName,
+					Peer: resource.DefaultPeerName,
 				},
 				{
 					Partition: "partition1",
-					Peer:      tenancy.PeerName,
+					// TODO(peering/v2) revisit peer name
+					// Peer:      tenancy.PeerName,
+					Peer: resource.DefaultPeerName,
 				},
 				{
 					Partition: tenancy.Partition,
@@ -355,7 +368,7 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 
 		resourcetest.Resource(pbmulticluster.SamenessGroupType, "sg2").
 			WithData(suite.T(), samenessGroup2Data).
-			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition, PeerName: resource.DefaultPeerName}).
+			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition}).
 			Write(suite.T(), suite.client)
 
 		modifiedP2 = &pbauth.Permission{
@@ -389,5 +402,342 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 
 		tp2 = suite.client.WaitForNewVersion(suite.T(), tp2.Id, tp2.Version)
 		rtest.RequireStatusCondition(suite.T(), tp2, StatusKey, ConditionComputedTrafficPermission())
+	})
+}
+
+func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissionsExistEnt() {
+	// create dead-end traffic permissions
+	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
+		p1 := &pbauth.Permission{
+			Sources: []*pbauth.Source{
+				{
+					IdentityName: "foo",
+					Namespace:    "default",
+					Partition:    "default",
+					Peer:         "local",
+				}},
+		}
+		tp1 := rtest.Resource(pbauth.TrafficPermissionsType, "tp1").WithData(suite.T(), &pbauth.TrafficPermissions{
+			Destination: &pbauth.Destination{
+				IdentityName: "wi1",
+			},
+			Action:      pbauth.Action_ACTION_DENY,
+			Permissions: []*pbauth.Permission{p1},
+		}).
+			WithTenancy(tenancy).
+			Write(suite.T(), suite.client)
+		wi1ID := &pbresource.ID{
+			Name:    "wi1",
+			Type:    pbauth.ComputedTrafficPermissionsType,
+			Tenancy: tp1.Id.Tenancy,
+		}
+		suite.requireTrafficPermissionsTracking(tp1, wi1ID)
+		p2 := &pbauth.Permission{
+			Sources: []*pbauth.Source{
+				{
+					IdentityName: "wi2",
+					Namespace:    "default",
+					Partition:    "default",
+					Peer:         "local",
+				}},
+		}
+		tp2 := rtest.Resource(pbauth.TrafficPermissionsType, "tp2").WithData(suite.T(), &pbauth.TrafficPermissions{
+			Destination: &pbauth.Destination{
+				IdentityName: "wi1",
+			},
+			Action:      pbauth.Action_ACTION_ALLOW,
+			Permissions: []*pbauth.Permission{p2},
+		}).
+			WithTenancy(tenancy).
+			Write(suite.T(), suite.client)
+		suite.requireTrafficPermissionsTracking(tp2, wi1ID)
+		// create the workload identity that they reference
+		wi := rtest.Resource(pbauth.WorkloadIdentityType, "wi1").WithTenancy(tenancy).Write(suite.T(), suite.client)
+		id := rtest.Resource(pbauth.ComputedTrafficPermissionsType, wi.Id.Name).WithTenancy(tenancy).WithOwner(wi.Id).ID()
+		err := suite.reconciler.Reconcile(suite.ctx, suite.rt, controller.Request{ID: id})
+		require.NoError(suite.T(), err)
+
+		// Ensure that the CTP was created
+		ctp := suite.client.RequireResourceExists(suite.T(), id)
+		suite.requireCTP(ctp, []*pbauth.Permission{p2}, []*pbauth.Permission{p1})
+		rtest.RequireOwner(suite.T(), ctp, wi.Id, true)
+	})
+}
+
+func (suite *controllerSuite) TestReconcile_WorkloadIdentityDelete_ReferencingTrafficPermissionsExistEnt() {
+	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
+		p1 := &pbauth.Permission{
+			Sources: []*pbauth.Source{
+				{
+					IdentityName: "foo",
+					Namespace:    "default",
+					Partition:    "default",
+					Peer:         "local",
+				}},
+		}
+		tp1 := rtest.Resource(pbauth.TrafficPermissionsType, "tp1").WithData(suite.T(), &pbauth.TrafficPermissions{
+			Destination: &pbauth.Destination{
+				IdentityName: "wi1",
+			},
+			Action:      pbauth.Action_ACTION_DENY,
+			Permissions: []*pbauth.Permission{p1},
+		}).
+			WithTenancy(tenancy).
+			Write(suite.T(), suite.client)
+		wi1ID := &pbresource.ID{
+			Name:    "wi1",
+			Type:    pbauth.ComputedTrafficPermissionsType,
+			Tenancy: tp1.Id.Tenancy,
+		}
+		suite.requireTrafficPermissionsTracking(tp1, wi1ID)
+		p2 := &pbauth.Permission{
+			Sources: []*pbauth.Source{
+				{
+					IdentityName: "wi2",
+					Namespace:    "default",
+					Partition:    "default",
+					Peer:         "local",
+				}},
+		}
+		tp2 := rtest.Resource(pbauth.TrafficPermissionsType, "tp2").WithData(suite.T(), &pbauth.TrafficPermissions{
+			Destination: &pbauth.Destination{
+				IdentityName: "wi1",
+			},
+			Action:      pbauth.Action_ACTION_ALLOW,
+			Permissions: []*pbauth.Permission{p2},
+		}).
+			WithTenancy(tenancy).
+			Write(suite.T(), suite.client)
+		suite.requireTrafficPermissionsTracking(tp2, wi1ID)
+		// create the workload identity that they reference
+		wi := rtest.Resource(pbauth.WorkloadIdentityType, "wi1").WithTenancy(tenancy).Write(suite.T(), suite.client)
+		id := rtest.Resource(pbauth.ComputedTrafficPermissionsType, wi.Id.Name).WithTenancy(tenancy).WithOwner(wi.Id).ID()
+		err := suite.reconciler.Reconcile(suite.ctx, suite.rt, controller.Request{ID: id})
+		require.NoError(suite.T(), err)
+		// delete the workload identity
+		suite.client.MustDelete(suite.T(), wi.Id)
+		// re-reconcile: should untrack the CTP
+		err = suite.reconciler.Reconcile(suite.ctx, suite.rt, controller.Request{ID: id})
+		require.NoError(suite.T(), err)
+	})
+}
+
+func (suite *controllerSuite) TestReconcile_TrafficPermissionsCreate_DestinationWorkloadIdentityExistsEnt() {
+	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
+		// create the workload identity to be referenced
+		wi := rtest.Resource(pbauth.WorkloadIdentityType, "wi1").WithTenancy(tenancy).Write(suite.T(), suite.client)
+		id := rtest.Resource(pbauth.ComputedTrafficPermissionsType, wi.Id.Name).WithTenancy(tenancy).WithOwner(wi.Id).ID()
+		err := suite.reconciler.Reconcile(suite.ctx, suite.rt, controller.Request{ID: id})
+		require.NoError(suite.T(), err)
+		ctpResource := suite.client.RequireResourceExists(suite.T(), id)
+		assertCTPDefaultStatus(suite.T(), ctpResource, true)
+		// create traffic permissions
+		p1 := &pbauth.Permission{
+			Sources: []*pbauth.Source{
+				{
+					IdentityName: "foo",
+					Namespace:    "default",
+					Partition:    "default",
+					Peer:         "local",
+				}},
+		}
+		tp1 := rtest.Resource(pbauth.TrafficPermissionsType, "tp1").WithTenancy(tenancy).WithData(suite.T(), &pbauth.TrafficPermissions{
+			Destination: &pbauth.Destination{
+				IdentityName: "wi1",
+			},
+			Action:      pbauth.Action_ACTION_DENY,
+			Permissions: []*pbauth.Permission{p1},
+		}).Write(suite.T(), suite.client)
+		suite.requireTrafficPermissionsTracking(tp1, id)
+		p2 := &pbauth.Permission{
+			Sources: []*pbauth.Source{
+				{
+					IdentityName: "wi2",
+					Namespace:    "default",
+					Partition:    "default",
+					Peer:         "local",
+				}},
+		}
+		tp2 := rtest.Resource(pbauth.TrafficPermissionsType, "tp2").WithTenancy(tenancy).WithData(suite.T(), &pbauth.TrafficPermissions{
+			Destination: &pbauth.Destination{
+				IdentityName: "wi1",
+			},
+			Action:      pbauth.Action_ACTION_ALLOW,
+			Permissions: []*pbauth.Permission{p2},
+		}).Write(suite.T(), suite.client)
+		suite.requireTrafficPermissionsTracking(tp2, id)
+		err = suite.reconciler.Reconcile(suite.ctx, suite.rt, controller.Request{ID: id})
+		require.NoError(suite.T(), err)
+
+		// Ensure that the CTP was updated
+		ctpResource = suite.client.RequireResourceExists(suite.T(), id)
+		suite.requireCTP(ctpResource, []*pbauth.Permission{p2}, []*pbauth.Permission{p1})
+		rtest.RequireOwner(suite.T(), ctpResource, wi.Id, true)
+		assertCTPDefaultStatus(suite.T(), ctpResource, false)
+
+		// Add another TP
+		p3 := &pbauth.Permission{
+			Sources: []*pbauth.Source{
+				{
+					IdentityName: "wi3",
+					Namespace:    "default",
+					Partition:    "default",
+					Peer:         "local",
+				}},
+		}
+		tp3 := rtest.Resource(pbauth.TrafficPermissionsType, "tp3").WithTenancy(tenancy).WithData(suite.T(), &pbauth.TrafficPermissions{
+			Destination: &pbauth.Destination{
+				IdentityName: "wi1",
+			},
+			Action:      pbauth.Action_ACTION_DENY,
+			Permissions: []*pbauth.Permission{p3},
+		}).Write(suite.T(), suite.client)
+		suite.requireTrafficPermissionsTracking(tp3, id)
+		err = suite.reconciler.Reconcile(suite.ctx, suite.rt, controller.Request{ID: id})
+		require.NoError(suite.T(), err)
+
+		// Ensure that the CTP was updated
+		ctpResource = suite.client.RequireResourceExists(suite.T(), id)
+		suite.requireCTP(ctpResource, []*pbauth.Permission{p2}, []*pbauth.Permission{p1, p3})
+		rtest.RequireOwner(suite.T(), ctpResource, wi.Id, true)
+		assertCTPDefaultStatus(suite.T(), ctpResource, false)
+
+		// Delete the traffic permissions without updating the caches. Ensure is default is right even when the caches contain stale data.
+		suite.client.MustDelete(suite.T(), tp1.Id)
+		suite.client.MustDelete(suite.T(), tp2.Id)
+		suite.client.MustDelete(suite.T(), tp3.Id)
+		err = suite.reconciler.Reconcile(suite.ctx, suite.rt, controller.Request{ID: id})
+		require.NoError(suite.T(), err)
+		ctpResource = suite.client.RequireResourceExists(suite.T(), id)
+		suite.requireCTP(ctpResource, []*pbauth.Permission{}, []*pbauth.Permission{})
+		rtest.RequireOwner(suite.T(), ctpResource, wi.Id, true)
+		assertCTPDefaultStatus(suite.T(), ctpResource, true)
+	})
+}
+
+func (suite *controllerSuite) TestReconcile_TrafficPermissionsDelete_DestinationWorkloadIdentityExistsEnt() {
+	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
+		// create the workload identity to be referenced
+		wi := rtest.Resource(pbauth.WorkloadIdentityType, "wi1").WithTenancy(tenancy).Write(suite.T(), suite.client)
+		id := rtest.Resource(pbauth.ComputedTrafficPermissionsType, wi.Id.Name).WithTenancy(tenancy).WithOwner(wi.Id).ID()
+		err := suite.reconciler.Reconcile(suite.ctx, suite.rt, controller.Request{ID: id})
+		require.NoError(suite.T(), err)
+		// create traffic permissions
+		p1 := &pbauth.Permission{
+			Sources: []*pbauth.Source{
+				{
+					IdentityName: "foo",
+					Namespace:    "default",
+					Partition:    "default",
+					Peer:         "local",
+				}},
+		}
+		tp1 := rtest.Resource(pbauth.TrafficPermissionsType, "tp1").WithData(suite.T(), &pbauth.TrafficPermissions{
+			Destination: &pbauth.Destination{
+				IdentityName: "wi1",
+			},
+			Action:      pbauth.Action_ACTION_DENY,
+			Permissions: []*pbauth.Permission{p1},
+		}).
+			WithTenancy(tenancy).
+			Write(suite.T(), suite.client)
+		suite.requireTrafficPermissionsTracking(tp1, id)
+		p2 := &pbauth.Permission{
+			Sources: []*pbauth.Source{
+				{
+					IdentityName: "wi2",
+					Namespace:    "default",
+					Partition:    "default",
+					Peer:         "local",
+				}},
+		}
+		tp2 := rtest.Resource(pbauth.TrafficPermissionsType, "tp2").WithData(suite.T(), &pbauth.TrafficPermissions{
+			Destination: &pbauth.Destination{
+				IdentityName: "wi1",
+			},
+			Action:      pbauth.Action_ACTION_ALLOW,
+			Permissions: []*pbauth.Permission{p2},
+		}).
+			WithTenancy(tenancy).
+			Write(suite.T(), suite.client)
+		suite.requireTrafficPermissionsTracking(tp2, id)
+		err = suite.reconciler.Reconcile(suite.ctx, suite.rt, controller.Request{ID: id})
+		require.NoError(suite.T(), err)
+
+		ctp := suite.client.RequireResourceExists(suite.T(), id)
+		suite.requireCTP(ctp, []*pbauth.Permission{p2}, []*pbauth.Permission{p1})
+		rtest.RequireOwner(suite.T(), ctp, wi.Id, true)
+
+		// Delete TP2
+		suite.client.MustDelete(suite.T(), tp2.Id)
+		err = suite.reconciler.Reconcile(suite.ctx, suite.rt, controller.Request{ID: id})
+		require.NoError(suite.T(), err)
+
+		// Ensure that the CTP was updated
+		ctp = suite.client.RequireResourceExists(suite.T(), id)
+		suite.requireCTP(ctp, []*pbauth.Permission{}, []*pbauth.Permission{p1})
+
+		// Ensure TP2 is untracked
+		newTps := suite.mapper.GetTrafficPermissionsForCTP(ctp.Id)
+		require.Len(suite.T(), newTps, 1)
+		require.Equal(suite.T(), newTps[0].Name, tp1.Id.Name)
+	})
+}
+
+func (suite *controllerSuite) TestReconcile_TrafficPermissionsDelete_DestinationWorkloadIdentityDoesNotExistEnt() {
+	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
+		// create traffic permissions
+		p1 := &pbauth.Permission{
+			Sources: []*pbauth.Source{
+				{
+					IdentityName: "foo",
+					Namespace:    "default",
+					Partition:    "default",
+					Peer:         "local",
+				}},
+		}
+		tp1 := rtest.Resource(pbauth.TrafficPermissionsType, "tp1").WithData(suite.T(), &pbauth.TrafficPermissions{
+			Destination: &pbauth.Destination{
+				IdentityName: "wi1",
+			},
+			Action:      pbauth.Action_ACTION_DENY,
+			Permissions: []*pbauth.Permission{p1},
+		}).
+			WithTenancy(tenancy).
+			Write(suite.T(), suite.client)
+		wi1ID := &pbresource.ID{
+			Name:    "wi1",
+			Type:    pbauth.ComputedTrafficPermissionsType,
+			Tenancy: tp1.Id.Tenancy,
+		}
+		suite.requireTrafficPermissionsTracking(tp1, wi1ID)
+		p2 := &pbauth.Permission{
+			Sources: []*pbauth.Source{
+				{
+					IdentityName: "wi2",
+					Namespace:    "default",
+					Partition:    "default",
+					Peer:         "local",
+				}},
+		}
+		tp2 := rtest.Resource(pbauth.TrafficPermissionsType, "tp2").WithData(suite.T(), &pbauth.TrafficPermissions{
+			Destination: &pbauth.Destination{
+				IdentityName: "wi1",
+			},
+			Action:      pbauth.Action_ACTION_ALLOW,
+			Permissions: []*pbauth.Permission{p2},
+		}).
+			WithTenancy(tenancy).
+			Write(suite.T(), suite.client)
+		suite.requireTrafficPermissionsTracking(tp2, wi1ID)
+		// Delete TP2
+		suite.client.MustDelete(suite.T(), tp2.Id)
+		// Ensure that no CTPs exist
+		rsp, err := suite.client.List(suite.ctx, &pbresource.ListRequest{
+			Type:    pbauth.ComputedTrafficPermissionsType,
+			Tenancy: resource.DefaultNamespacedTenancy(),
+		})
+		require.NoError(suite.T(), err)
+		require.Empty(suite.T(), rsp.Resources)
 	})
 }

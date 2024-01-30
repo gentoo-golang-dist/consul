@@ -98,9 +98,8 @@ func (c *cmd) Run(args []string) int {
 			return 1
 		}
 		resourceTenancy = &pbresource.Tenancy{
-			Namespace: c.resourceFlags.Namespace(),
 			Partition: c.resourceFlags.Partition(),
-			PeerName:  c.resourceFlags.Peername(),
+			Namespace: c.resourceFlags.Namespace(),
 		}
 	}
 
@@ -164,8 +163,8 @@ ID {
 	Type = gvk("catalog.v2beta1.Service")
 	Name = "card-processor"
 	Tenancy {
-		Namespace = "payments"
 		Partition = "billing"
+		Namespace = "payments"
 		PeerName = "eu"
 	}
 }

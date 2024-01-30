@@ -6,8 +6,9 @@
 package discoverychain
 
 import (
-	"github.com/hashicorp/consul/acl"
 	"testing"
+
+	"github.com/hashicorp/consul/acl"
 
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/stretchr/testify/require"
@@ -329,7 +330,7 @@ func TestGatewayChainSynthesizer_Synthesize_Ent(t *testing.T) {
 
 			require.NoError(t, err)
 			require.ElementsMatch(t, tc.expectedIngressServices, ingressServices)
-			require.Equal(t, tc.expectedDiscoveryChains, discoveryChains)
+			require.ElementsMatch(t, tc.expectedDiscoveryChains, discoveryChains)
 		})
 	}
 }
