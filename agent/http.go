@@ -247,26 +247,28 @@ func (s *HTTPHandlers) handler() http.Handler {
 
 		// Register the wrapper.
 		wrapper := func(gw http.ResponseWriter, req *http.Request) {
-			auditWriter := &ByteResponseWriter{
-				header: make(map[string][]string),
-			}
-
-			responseWriters := &ResponseWriters{}
-			responseWriters.AddResponseWriter(gw)
-			responseWriters.AddResponseWriter(auditWriter)
 
 			start := time.Now()
-			
-			// Audit the request
-			auditReq := s.auditReq(req)
 
-			// write the response
-			handler(responseWriters, req)
+			if s.canUseAuditLogging() {
+				auditWriter := &ByteResponseWriter{
+					header: make(map[string][]string),
+				}
+				responseWriters := &ResponseWriters{}
+				responseWriters.AddResponseWriter(gw)
+				responseWriters.AddResponseWriter(auditWriter)
+				// Audit the request
+				auditReq := s.auditReq(req)
+				// write the response
+				handler(responseWriters, req)
 
-			// Audit the request
-			responseCodeStringArr := auditWriter.Header()[HttpStatusKey]
-			responseCode, _ := strconv.Atoi(responseCodeStringArr[0])
-			s.auditResp(auditReq, responseCode, auditWriter.ToByte())
+				// Audit the request
+				responseCodeStringArr := auditWriter.Header()[HttpStatusKey]
+				responseCode, _ := strconv.Atoi(responseCodeStringArr[0])
+				s.auditResp(auditReq, responseCode, auditWriter.ToByte())
+			} else {
+				handler(gw, req)
+			}
 
 			labels := []metrics.Label{{Name: "method", Value: req.Method}, {Name: "path", Value: path_label}}
 			metrics.MeasureSinceWithLabels([]string{"api", "http"}, start, labels)
@@ -391,7 +393,6 @@ func (s *HTTPHandlers) handler() http.Handler {
 		h = mux
 	}
 
-	h = s.enterpriseHandler(h)
 	h = withRemoteAddrHandler(h)
 	s.h = &wrappedMux{
 		mux:     mux,

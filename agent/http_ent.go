@@ -83,30 +83,6 @@ func (e *EnterpriseResponseWriter) Flush() {
 	flusher.Flush()
 }
 
-// enterpriseHandler adds enterprise-only functionality to the set of http handlers
-func (s *HTTPHandlers) enterpriseHandler(next http.Handler) http.Handler {
-	if !s.canUseAuditLogging() {
-		return next
-	}
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Audit the request
-		// req := s.auditReq(r)
-		processAuditResponse := func(b []byte, responseCode int) {
-			// s.auditResp(req, responseCode, b)
-			// do nothing for now
-		}
-
-		// Build an EnterpriseResponseWriter to store the status code of each response
-		entWriter := EnterpriseResponseWriter{
-			httpCode: 200,
-			writer:   w,
-			onWrite:  processAuditResponse,
-		}
-		// Pass through to our original handler
-		next.ServeHTTP(&entWriter, r)
-	})
-}
-
 // canUseAuditLogging checks the agent's config and license backend, returning true if auditing is enabled and the agent
 // has a valid license.
 func (s *HTTPHandlers) canUseAuditLogging() bool {
