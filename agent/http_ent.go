@@ -90,9 +90,10 @@ func (s *HTTPHandlers) enterpriseHandler(next http.Handler) http.Handler {
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Audit the request
-		req := s.auditReq(r)
+		// req := s.auditReq(r)
 		processAuditResponse := func(b []byte, responseCode int) {
-			s.auditResp(req, responseCode, b)
+			// s.auditResp(req, responseCode, b)
+			// do nothing for now
 		}
 
 		// Build an EnterpriseResponseWriter to store the status code of each response
