@@ -21,7 +21,7 @@ import (
 	"github.com/hashicorp/consul/sdk/testutil"
 )
 
-// Test_FetchService tests the FetchService method in scenarios where the RPC
+// Test_FetchVirtualIP tests the FetchVirtualIP method in scenarios where the RPC
 // call succeeds and fails.
 func Test_FetchVirtualIP(t *testing.T) {
 	// set these to confirm that RPC call does not use them for this particular RPC
@@ -120,89 +120,192 @@ func Test_FetchVirtualIP(t *testing.T) {
 	}
 }
 
-// Test_getAddressTargetAndResultType tests the getAddressTargetAndResultType function
-// with various scenarios of node and service configuration.
-func Test_getAddressTargetAndResultType(t *testing.T) {
-	type testCase struct {
-		name            string
-		csn             structs.CheckServiceNode
-		expectedAddress string
-		expectedTarget  string
-		expectedType    ResultType
+// Test_FetchEndpoints tests the FetchEndpoints method in scenarios where the RPC
+// call succeeds and fails.
+func Test_FetchEndpoints(t *testing.T) {
+	// set these to confirm that RPC call does not use them for this particular RPC
+	rc := &config.RuntimeConfig{
+		DNSAllowStale:  true,
+		DNSMaxStale:    100,
+		DNSUseCache:    true,
+		DNSCacheMaxAge: 100,
 	}
-	tests := []testCase{
+	tests := []struct {
+		name                   string
+		queryPayload           *QueryPayload
+		context                Context
+		rpcFuncForServiceNodes func(ctx context.Context, req structs.ServiceSpecificRequest) (structs.IndexedCheckServiceNodes, cache.ResultMeta, error)
+		expectedResults        []*Result
+		expectedErr            error
+	}{
 		{
 			name: "when service address is IPv4, result type is service, address is service address and target is service name",
-			csn: structs.CheckServiceNode{
-				Node: &structs.Node{
-					Address: "node address",
-					Node:    "node name",
-				},
-				Service: &structs.NodeService{
-					Address: "127.0.0.1",
-					Service: "service name",
+			queryPayload: &QueryPayload{
+				Name: "service-name",
+				Tenancy: QueryTenancy{
+					EnterpriseMeta: defaultEntMeta,
 				},
 			},
-			expectedAddress: "127.0.0.1",
-			expectedTarget:  "service name",
-			expectedType:    ResultTypeService,
+			rpcFuncForServiceNodes: func(ctx context.Context, req structs.ServiceSpecificRequest) (structs.IndexedCheckServiceNodes, cache.ResultMeta, error) {
+				return structs.IndexedCheckServiceNodes{
+					Nodes: []structs.CheckServiceNode{
+						{
+							Node: &structs.Node{
+								Address: "node-address",
+								Node:    "node-name",
+							},
+							Service: &structs.NodeService{
+								Address: "127.0.0.1",
+								Service: "service-name",
+							},
+						},
+					},
+				}, cache.ResultMeta{}, nil
+			},
+			context: Context{
+				Token: "test-token",
+			},
+			expectedResults: []*Result{
+				{
+					Address: "127.0.0.1",
+					Target:  "service-name",
+					Type:    ResultTypeService,
+					Weight:  1,
+				},
+			},
+			expectedErr: nil,
 		},
 		{
 			name: "when service address is IPv6, result type is service, address is service address and target is service name",
-			csn: structs.CheckServiceNode{
-				Node: &structs.Node{
-					Address: "node address",
-					Node:    "node name",
-				},
-				Service: &structs.NodeService{
-					Address: "2001:db8:1:2:cafe::1337",
-					Service: "service name",
+			queryPayload: &QueryPayload{
+				Name: "service-name",
+				Tenancy: QueryTenancy{
+					EnterpriseMeta: defaultEntMeta,
 				},
 			},
-			expectedAddress: "2001:db8:1:2:cafe::1337",
-			expectedTarget:  "service name",
-			expectedType:    ResultTypeService,
+			rpcFuncForServiceNodes: func(ctx context.Context, req structs.ServiceSpecificRequest) (structs.IndexedCheckServiceNodes, cache.ResultMeta, error) {
+				return structs.IndexedCheckServiceNodes{
+					Nodes: []structs.CheckServiceNode{
+						{
+							Node: &structs.Node{
+								Address: "node-address",
+								Node:    "node-name",
+							},
+							Service: &structs.NodeService{
+								Address: "2001:db8:1:2:cafe::1337",
+								Service: "service-name",
+							},
+						},
+					},
+				}, cache.ResultMeta{}, nil
+			},
+			context: Context{
+				Token: "test-token",
+			},
+			expectedResults: []*Result{
+				{
+					Address: "2001:db8:1:2:cafe::1337",
+					Target:  "service-name",
+					Type:    ResultTypeService,
+					Weight:  1,
+				},
+			},
+			expectedErr: nil,
 		},
 		{
 			name: "when service address is not IP but is not empty, result type is node, address is node address, and target is service address",
-			csn: structs.CheckServiceNode{
-				Node: &structs.Node{
-					Address: "node address",
-					Node:    "node name",
-				},
-				Service: &structs.NodeService{
-					Address: "foo",
-					Service: "service name",
+			queryPayload: &QueryPayload{
+				Name: "service-name",
+				Tenancy: QueryTenancy{
+					EnterpriseMeta: defaultEntMeta,
 				},
 			},
-			expectedAddress: "node address",
-			expectedTarget:  "foo",
-			expectedType:    ResultTypeNode,
+			rpcFuncForServiceNodes: func(ctx context.Context, req structs.ServiceSpecificRequest) (structs.IndexedCheckServiceNodes, cache.ResultMeta, error) {
+				return structs.IndexedCheckServiceNodes{
+					Nodes: []structs.CheckServiceNode{
+						{
+							Node: &structs.Node{
+								Address: "node-address",
+								Node:    "node-name",
+							},
+							Service: &structs.NodeService{
+								Address: "foo",
+								Service: "service-name",
+							},
+						},
+					},
+				}, cache.ResultMeta{}, nil
+			},
+			context: Context{
+				Token: "test-token",
+			},
+			expectedResults: []*Result{
+				{
+					Address: "node-address",
+					Target:  "foo",
+					Type:    ResultTypeNode,
+					Weight:  1,
+				},
+			},
+			expectedErr: nil,
 		},
 		{
 			name: "when service address is empty, result type is node, address is node address, and target is node name",
-			csn: structs.CheckServiceNode{
-				Node: &structs.Node{
-					Address: "node address",
-					Node:    "node name",
-				},
-				Service: &structs.NodeService{
-					Address: "",
-					Service: "service name",
+			queryPayload: &QueryPayload{
+				Name: "service-name",
+				Tenancy: QueryTenancy{
+					EnterpriseMeta: defaultEntMeta,
 				},
 			},
-			expectedAddress: "node address",
-			expectedTarget:  "node name",
-			expectedType:    ResultTypeNode,
+			rpcFuncForServiceNodes: func(ctx context.Context, req structs.ServiceSpecificRequest) (structs.IndexedCheckServiceNodes, cache.ResultMeta, error) {
+				return structs.IndexedCheckServiceNodes{
+					Nodes: []structs.CheckServiceNode{
+						{
+							Node: &structs.Node{
+								Address: "node-address",
+								Node:    "node-name",
+							},
+							Service: &structs.NodeService{
+								Address: "",
+								Service: "service-name",
+							},
+						},
+					},
+				}, cache.ResultMeta{}, nil
+			},
+			context: Context{
+				Token: "test-token",
+			},
+			expectedResults: []*Result{
+				{
+					Address: "node-address",
+					Target:  "node-name",
+					Type:    ResultTypeNode,
+					Weight:  1,
+				},
+			},
+			expectedErr: nil,
 		},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			address, target, resultType := getAddressTargetAndResultType(tc.csn)
-			require.Equal(t, tc.expectedAddress, address)
-			require.Equal(t, tc.expectedTarget, target)
-			require.Equal(t, tc.expectedType, resultType)
+			logger := testutil.Logger(t)
+			mockRPC := cachetype.NewMockRPC(t)
+			// TODO (v2-dns): mock these properly
+			translateServicePortFunc := func(dc string, port int, taggedAddresses map[string]structs.ServiceAddress) int { return 0 }
+			rpcFuncForSamenessGroup := func(ctx context.Context, req *structs.ConfigEntryQuery) (structs.SamenessGroupConfigEntry, cache.ResultMeta, error) {
+				return structs.SamenessGroupConfigEntry{}, cache.ResultMeta{}, nil
+			}
+			getFromCacheFunc := func(ctx context.Context, t string, r cache.Request) (interface{}, cache.ResultMeta, error) {
+				return nil, cache.ResultMeta{}, nil
+			}
+
+			df := NewV1DataFetcher(rc, acl.DefaultEnterpriseMeta(), getFromCacheFunc, mockRPC.RPC, tc.rpcFuncForServiceNodes, rpcFuncForSamenessGroup, translateServicePortFunc, logger)
+
+			results, err := df.FetchEndpoints(tc.context, tc.queryPayload, LookupTypeService)
+			require.Equal(t, tc.expectedErr, err)
+			require.Equal(t, tc.expectedResults, results)
 		})
 	}
 }
