@@ -14,6 +14,11 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 )
 
+// canUseAuditLogging returns false for CE
+func (s *HTTPHandlers) canUseAuditLogging() bool {
+	return false
+}
+
 func (s *HTTPHandlers) parseEntMeta(req *http.Request, entMeta *acl.EnterpriseMeta) error {
 	if headerNS := req.Header.Get("X-Consul-Namespace"); headerNS != "" {
 		return HTTPError{
