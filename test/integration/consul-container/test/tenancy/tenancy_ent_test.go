@@ -27,7 +27,6 @@ import (
 var nonDefaultTenancy = &pbresource.Tenancy{
 	Namespace: "ns1",
 	Partition: "ap1",
-	PeerName:  "local",
 }
 
 // bootstrapACL is a helper function for configuring the required ACL policies needed to run a tenancy test.

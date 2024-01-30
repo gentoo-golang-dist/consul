@@ -207,8 +207,7 @@
     "name": "test-identity",
     "tenancy": {
       "namespace": "bar",
-      "partition": "foo",
-      "peerName": "local"
+      "partition": "foo"
     },
     "type": {
       "group": "auth",
@@ -229,7 +228,7 @@
         "host": "1.1.1.1",
         "port": 1234
       },
-      "name": "foo/local/bar/api-1:tcp:1.1.1.1:1234",
+      "name": "foo/bar/api-1:tcp:1.1.1.1:1234",
       "routers": [
         {
           "l4": {
@@ -256,7 +255,7 @@
     },
     {
       "direction": "DIRECTION_OUTBOUND",
-      "name": "foo/local/bar/api-2:tcp:/path/to/socket",
+      "name": "foo/bar/api-2:tcp:/path/to/socket",
       "routers": [
         {
           "l4": {
@@ -278,12 +277,12 @@
         "host": "1.1.1.1",
         "port": 1234
       },
-      "name": "foo/local/bar/api-1:http:1.1.1.1:1234",
+      "name": "foo/bar/api-1:http:1.1.1.1:1234",
       "routers": [
         {
           "l7": {
             "route": {
-              "name": "foo/local/bar/api-1:http:1.1.1.1:1234"
+              "name": "foo/bar/api-1:http:1.1.1.1:1234"
             },
             "statPrefix": "upstream.http.api-1.bar.foo.dc1"
           }
@@ -292,13 +291,13 @@
     }
   ],
   "routes": {
-    "foo/local/bar/api-1:http:1.1.1.1:1234": {
+    "foo/bar/api-1:http:1.1.1.1:1234": {
       "virtualHosts": [
         {
           "domains": [
             "*"
           ],
-          "name": "foo/local/bar/api-1:http:1.1.1.1:1234",
+          "name": "foo/bar/api-1:http:1.1.1.1:1234",
           "routeRules": [
             {
               "destination": {

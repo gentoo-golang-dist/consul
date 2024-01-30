@@ -24,7 +24,7 @@ func (sgE *SamenessGroupExpander) ComputeFailoverDestinationsFromSamenessGroup(r
 	sg, err := cache.GetDecoded[*pbmulticluster.SamenessGroup](rt.Cache, pbmulticluster.SamenessGroupType, "id", &pbresource.Reference{
 		Name:    sgName,
 		Type:    pbmulticluster.SamenessGroupType,
-		Tenancy: &pbresource.Tenancy{Partition: id.Tenancy.Partition, PeerName: resource.DefaultPeerName},
+		Tenancy: &pbresource.Tenancy{Partition: id.Tenancy.Partition},
 	})
 	if err != nil {
 		rt.Logger.Error("error retrieving Sameness Groups from cache", "error", err)
@@ -69,7 +69,6 @@ func computeDestinationRefsFromSamenessGroup(sg *pbmulticluster.SamenessGroup, f
 			Type: pbcatalog.ServiceType,
 			Tenancy: &pbresource.Tenancy{
 				Namespace: fpID.GetTenancy().GetNamespace(),
-				PeerName:  "local",
 			},
 			Name: fpID.Name,
 		}
@@ -78,7 +77,6 @@ func computeDestinationRefsFromSamenessGroup(sg *pbmulticluster.SamenessGroup, f
 			ref.Tenancy.Partition = m.Partition
 		case *pbmulticluster.SamenessGroupMember_Peer:
 			ref.Tenancy.Partition = fpID.Tenancy.Partition
-			ref.Tenancy.PeerName = m.Peer
 		}
 		out = append(out, ref)
 	}

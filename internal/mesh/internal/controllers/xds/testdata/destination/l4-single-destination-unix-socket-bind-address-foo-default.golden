@@ -46,8 +46,7 @@
     "name": "test-identity",
     "tenancy": {
       "namespace": "default",
-      "partition": "foo",
-      "peerName": "local"
+      "partition": "foo"
     },
     "type": {
       "group": "auth",
@@ -64,7 +63,7 @@
   "listeners": [
     {
       "direction": "DIRECTION_OUTBOUND",
-      "name": "foo/local/default/api-2:tcp:/path/to/socket",
+      "name": "foo/default/api-2:tcp:/path/to/socket",
       "routers": [
         {
           "l4": {
