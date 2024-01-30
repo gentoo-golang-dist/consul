@@ -263,7 +263,7 @@ func (s *HTTPHandlers) handler() http.Handler {
 				handler(responseWriters, req)
 
 				// Audit the request
-				responseCodeStringArr := auditWriter.Header()[HttpStatusKey]
+				responseCodeStringArr := auditWriter.Header()[http.CanonicalHeaderKey(HttpStatusKey)]
 				responseCode, _ := strconv.Atoi(responseCodeStringArr[0])
 				s.auditResp(auditReq, responseCode, auditWriter.ToByte())
 			} else {
