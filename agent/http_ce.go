@@ -19,6 +19,14 @@ func (s *HTTPHandlers) canUseAuditLogging() bool {
 	return false
 }
 
+func (s *HTTPHandlers) auditResp(_ interface{}, _ int, _ []byte) {
+	// no-op for CE
+}
+
+func (s *HTTPHandlers) auditReq(req *http.Request) interface{} {
+	return req
+}
+
 func (s *HTTPHandlers) parseEntMeta(req *http.Request, entMeta *acl.EnterpriseMeta) error {
 	if headerNS := req.Header.Get("X-Consul-Namespace"); headerNS != "" {
 		return HTTPError{
