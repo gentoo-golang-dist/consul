@@ -10,7 +10,6 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/discovery"
 )
 
@@ -164,10 +163,8 @@ func getAdditionalTestCases(t *testing.T) []HandleTestCase {
 						Target:  "foo",
 						Tenancy: discovery.ResultTenancy{
 							Datacenter: "dc2",
-							EnterpriseMeta: acl.EnterpriseMeta{
-								Namespace: "bar",
-								Partition: "baz",
-							},
+							Namespace:  "bar",
+							Partition:  "baz",
 						},
 					},
 				}
