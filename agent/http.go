@@ -180,8 +180,11 @@ type ByteResponseWriter struct {
 }
 
 func (s *ByteResponseWriter) WriteHeader(code int) {
-	fmt.Println("superman", code)
-	s.header["status"] = []string{strconv.Itoa(code)}
+	if _, ok := s.header["status"]; ok {
+		s.header["status"] = append(s.header["status"], strconv.Itoa(code))
+	} else {
+		s.header["status"] = []string{strconv.Itoa(code)}
+	}
 }
 
 func (s *ByteResponseWriter) Write(b []byte) (int, error) {
@@ -259,9 +262,8 @@ func (s *HTTPHandlers) handler() http.Handler {
 			handler(responseWriters, req)
 
 			// Audit the request
-			responseCodeS := auditWriter.Header().Get("status")
-			fmt.Println("batman", responseCodeS)
-			responseCode, _ := strconv.Atoi(responseCodeS[:])
+			responseCodeS := auditWriter.Header()["status"]
+			responseCode, _ := strconv.Atoi(responseCodeS[0])
 			s.auditResp(auditReq, responseCode, auditWriter.ToByte())
 
 			labels := []metrics.Label{{Name: "method", Value: req.Method}, {Name: "path", Value: path_label}}
