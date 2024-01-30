@@ -146,54 +146,58 @@ func (s *HTTPHandlers) ReloadConfig(newCfg *config.RuntimeConfig) error {
 	return nil
 }
 
-type newResponseWriter struct {
+// A new container for the request and response writer which is writer itself. This implements the http.ResponseWriter interface.
+type ResponseWriters struct {
 	responseWriters []http.ResponseWriter
 }
 
-func (s *newResponseWriter) AddResponseWriter(w http.ResponseWriter) {
+func (s *ResponseWriters) AddResponseWriter(w http.ResponseWriter) {
 	s.responseWriters = append(s.responseWriters, w)
 }
 
-func (s *newResponseWriter) WriteHeader(code int) {
+func (s *ResponseWriters) WriteHeader(code int) {
 	for _, w := range s.responseWriters {
 		w.WriteHeader(code)
 	}
 }
 
-func (s *newResponseWriter) Write(b []byte) (int, error) {
+func (s *ResponseWriters) Write(b []byte) (int, error) {
 	for _, w := range s.responseWriters {
 		w.Write(b)
 	}
 	return len(b), nil
 }
 
-func (s *newResponseWriter) Header() http.Header {
+// This will write only to the first writer in the list
+func (s *ResponseWriters) Header() http.Header {
 	return s.responseWriters[0].Header()
 }
 
-type DummyResponseWriter struct {
+// A writer which facilaitates the byte aggregation of the response.
+type ByteResponseWriter struct {
 	data   []byte
 	header map[string][]string
 }
 
-func (s *DummyResponseWriter) WriteHeader(code int) {
+func (s *ByteResponseWriter) WriteHeader(code int) {
+	fmt.Println("superman", code)
 	s.header["status"] = []string{strconv.Itoa(code)}
 }
 
-func (s *DummyResponseWriter) Write(b []byte) (int, error) {
+func (s *ByteResponseWriter) Write(b []byte) (int, error) {
 	s.data = append(s.data, b...)
 	return 0, nil
 }
 
-func (s *DummyResponseWriter) ToString() string {
+func (s *ByteResponseWriter) ToString() string {
 	return string(s.data)
 }
 
-func (s *DummyResponseWriter) ToByte() []byte {
+func (s *ByteResponseWriter) ToByte() []byte {
 	return s.data
 }
 
-func (s *DummyResponseWriter) Header() http.Header {
+func (s *ByteResponseWriter) Header() http.Header {
 	return s.header
 }
 
@@ -238,27 +242,27 @@ func (s *HTTPHandlers) handler() http.Handler {
 
 		// Register the wrapper.
 		wrapper := func(gw http.ResponseWriter, req *http.Request) {
-			auditWriter := &DummyResponseWriter{
+			auditWriter := &ByteResponseWriter{
 				header: make(map[string][]string),
 			}
 
-			responseWriters := &newResponseWriter{}
+			responseWriters := &ResponseWriters{}
 			responseWriters.AddResponseWriter(gw)
 			responseWriters.AddResponseWriter(auditWriter)
 
 			start := time.Now()
+			
+			// Audit the request
+			auditReq := s.auditReq(req)
+
+			// write the response
 			handler(responseWriters, req)
 
-			processAuditResponse := func(b []byte, responseCode int) {
-				// Audit the request
-				req := s.auditReq(req)
-				s.auditResp(req, responseCode, b)
-			}
-
 			// Audit the request
-			httpStatusCode := auditWriter.Header().Get("status")
-			intHttpStatusCode, _ := strconv.Atoi(httpStatusCode[:])
-			processAuditResponse(auditWriter.ToByte(), intHttpStatusCode)
+			responseCodeS := auditWriter.Header().Get("status")
+			fmt.Println("batman", responseCodeS)
+			responseCode, _ := strconv.Atoi(responseCodeS[:])
+			s.auditResp(auditReq, responseCode, auditWriter.ToByte())
 
 			labels := []metrics.Label{{Name: "method", Value: req.Method}, {Name: "path", Value: path_label}}
 			metrics.MeasureSinceWithLabels([]string{"api", "http"}, start, labels)
