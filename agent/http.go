@@ -42,6 +42,8 @@ import (
 	"github.com/hashicorp/consul/proto/private/pbcommon"
 )
 
+const HttpStatusKey = "status"
+
 var HTTPSummaries = []prometheus.SummaryDefinition{
 	{
 		Name: []string{"api", "http"},
@@ -180,10 +182,10 @@ type ByteResponseWriter struct {
 }
 
 func (s *ByteResponseWriter) WriteHeader(code int) {
-	if _, ok := s.header["status"]; ok {
-		s.header["status"] = append(s.header["status"], strconv.Itoa(code))
+	if _, ok := s.header[HttpStatusKey]; ok {
+		s.header[HttpStatusKey] = append(s.header[HttpStatusKey], strconv.Itoa(code))
 	} else {
-		s.header["status"] = []string{strconv.Itoa(code)}
+		s.header[HttpStatusKey] = []string{strconv.Itoa(code)}
 	}
 }
 
@@ -262,8 +264,8 @@ func (s *HTTPHandlers) handler() http.Handler {
 			handler(responseWriters, req)
 
 			// Audit the request
-			responseCodeS := auditWriter.Header()["status"]
-			responseCode, _ := strconv.Atoi(responseCodeS[0])
+			responseCodeStringArr := auditWriter.Header()[HttpStatusKey]
+			responseCode, _ := strconv.Atoi(responseCodeStringArr[0])
 			s.auditResp(auditReq, responseCode, auditWriter.ToByte())
 
 			labels := []metrics.Label{{Name: "method", Value: req.Method}, {Name: "path", Value: path_label}}
