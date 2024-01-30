@@ -1,4 +1,4 @@
-//go:build !consulent
+//go:build consulent
 
 // This file tests the behaviour of the controller
 // when handling sameness groups.
