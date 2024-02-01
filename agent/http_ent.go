@@ -31,6 +31,9 @@ var (
 		"X-Forwarded-Host",
 		"X-Forwarded-Proto",
 	}
+	// Compile-check that we meet the interface for ResponseWriter
+	_ http.ResponseWriter = &ResponseWriters{}
+	_ http.ResponseWriter = &EnterpriseResponseWriter{}
 )
 
 type ResponseWriters struct {
