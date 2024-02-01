@@ -87,7 +87,6 @@ func (e *EnterpriseResponseWriter) Flush() {
 }
 
 func (e *EnterpriseResponseWriter) WriteHeader(statusCode int) {
-	fmt.Printf("heman", statusCode)
 	if e.httpCode == 0 {
 		e.httpCode = statusCode
 	}
