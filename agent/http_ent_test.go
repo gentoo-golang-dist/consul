@@ -352,9 +352,9 @@ func TestHTTPHandlers_GetAuditAuth(t *testing.T) {
 	}
 }
 
-// Test that ResponseWriter correctly implements the http.Flusher interface.
+// Test that CompositeResponseWriter correctly implements the http.Flusher interface.
 // This is used by some endpoints like /agent/monitor to stream data to clients.
-func TestResponseWriters(t *testing.T) {
+func TestCompositeResponseWriter(t *testing.T) {
 	mockResp := mockResponseWriter{}
 	var writer http.ResponseWriter = &CompositeResponseWriter{
 		responseWriters: []http.ResponseWriter{&mockResp},
