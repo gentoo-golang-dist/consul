@@ -187,7 +187,6 @@ func (s *HTTPHandlers) handler() http.Handler {
 
 		// Register the wrapper.
 		wrapper := func(resp http.ResponseWriter, req *http.Request) {
-
 			start := time.Now()
 
 			s.enterpriseRequest(resp, req, handler)
