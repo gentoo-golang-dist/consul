@@ -356,7 +356,7 @@ func TestHTTPHandlers_GetAuditAuth(t *testing.T) {
 // This is used by some endpoints like /agent/monitor to stream data to clients.
 func TestResponseWriters(t *testing.T) {
 	mockResp := mockResponseWriter{}
-	var writer http.ResponseWriter = &ResponseWriters{
+	var writer http.ResponseWriter = &CompositeResponseWriter{
 		responseWriters: []http.ResponseWriter{&mockResp},
 	}
 

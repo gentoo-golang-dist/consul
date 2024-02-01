@@ -32,25 +32,25 @@ var (
 		"X-Forwarded-Proto",
 	}
 	// Compile-check that we meet the interface for ResponseWriter
-	_ http.ResponseWriter = &ResponseWriters{}
+	_ http.ResponseWriter = &CompositeResponseWriter{}
 	_ http.ResponseWriter = &EnterpriseResponseWriter{}
 )
 
-type ResponseWriters struct {
+type CompositeResponseWriter struct {
 	responseWriters []http.ResponseWriter
 }
 
-func (s *ResponseWriters) AddResponseWriter(w http.ResponseWriter) {
+func (s *CompositeResponseWriter) AddResponseWriter(w http.ResponseWriter) {
 	s.responseWriters = append(s.responseWriters, w)
 }
 
-func (s *ResponseWriters) WriteHeader(code int) {
+func (s *CompositeResponseWriter) WriteHeader(code int) {
 	for _, w := range s.responseWriters {
 		w.WriteHeader(code)
 	}
 }
 
-func (s *ResponseWriters) Flush() {
+func (s *CompositeResponseWriter) Flush() {
 	for _, w := range s.responseWriters {
 		flusher, ok := w.(http.Flusher)
 		if !ok {
@@ -60,7 +60,7 @@ func (s *ResponseWriters) Flush() {
 	}
 }
 
-func (s *ResponseWriters) Write(b []byte) (int, error) {
+func (s *CompositeResponseWriter) Write(b []byte) (int, error) {
 	for _, w := range s.responseWriters {
 		code, err := w.Write(b)
 		if err != nil {
@@ -71,7 +71,7 @@ func (s *ResponseWriters) Write(b []byte) (int, error) {
 }
 
 // This will write only to the first writer in the list
-func (s *ResponseWriters) Header() http.Header {
+func (s *CompositeResponseWriter) Header() http.Header {
 	return s.responseWriters[0].Header()
 }
 
@@ -112,22 +112,22 @@ func (e *EnterpriseResponseWriter) Header() http.Header {
 func (s *HTTPHandlers) enterpriseRequest(w http.ResponseWriter, req *http.Request, handler func(http.ResponseWriter, *http.Request)) {
 	if s.canUseAuditLogging() {
 
-		auditWriter := &EnterpriseResponseWriter{
+		enterpriseResponseWriter := &EnterpriseResponseWriter{
 			header: make(map[string][]string),
 		}
 
-		responseWriters := &ResponseWriters{}
-		responseWriters.AddResponseWriter(w)
-		responseWriters.AddResponseWriter(auditWriter)
+		compositeResponseWriter := &CompositeResponseWriter{}
+		compositeResponseWriter.AddResponseWriter(w)
+		compositeResponseWriter.AddResponseWriter(enterpriseResponseWriter)
 
 		// Audit the request
 		auditReq := s.auditReq(req)
 
 		// write the response
-		auditWriter.AddWriteHandler(func(b []byte, statusCode int) {
+		enterpriseResponseWriter.AddWriteHandler(func(b []byte, statusCode int) {
 			s.auditResp(auditReq, statusCode, b)
 		})
-		handler(responseWriters, req)
+		handler(compositeResponseWriter, req)
 	} else {
 		handler(w, req)
 	}
