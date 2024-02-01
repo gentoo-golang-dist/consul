@@ -31,8 +31,6 @@ var (
 		"X-Forwarded-Host",
 		"X-Forwarded-Proto",
 	}
-
-	// Compile-check that we meet the interface for ResponseWriter
 )
 
 type ResponseWriters struct {
