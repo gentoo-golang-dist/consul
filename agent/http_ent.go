@@ -8,7 +8,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"runtime/debug"
 	"strconv"
 	"strings"
 	"time"
@@ -111,21 +110,22 @@ func (e *EnterpriseResponseWriter) Header() http.Header {
 
 func (s *HTTPHandlers) enterpriseRequest(w http.ResponseWriter, req *http.Request, handler func(http.ResponseWriter, *http.Request)) {
 	if s.canUseAuditLogging() {
+
 		auditWriter := &EnterpriseResponseWriter{
 			header: make(map[string][]string),
 		}
+
 		responseWriters := &ResponseWriters{}
 		responseWriters.AddResponseWriter(w)
 		responseWriters.AddResponseWriter(auditWriter)
+
 		// Audit the request
 		auditReq := s.auditReq(req)
-		// write the response
 
+		// write the response
 		auditWriter.AddWriteHandler(func(b []byte, statusCode int) {
-			debug.PrintStack()
 			s.auditResp(auditReq, statusCode, b)
 		})
-
 		handler(responseWriters, req)
 	} else {
 		handler(w, req)
