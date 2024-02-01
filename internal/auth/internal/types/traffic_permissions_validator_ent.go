@@ -13,9 +13,9 @@ var v validator = &enterpriseActionValidator{}
 
 type enterpriseActionValidator struct{}
 
-func (e *enterpriseActionValidator) ValidateAction(res *DecodedTrafficPermissions) error {
+func (e *enterpriseActionValidator) ValidateAction(data interface{ GetAction() pbauth.Action }) error {
 	// enumcover:pbauth.Action
-	switch res.Data.Action {
+	switch data.GetAction() {
 	case pbauth.Action_ACTION_ALLOW:
 	case pbauth.Action_ACTION_DENY:
 	case pbauth.Action_ACTION_UNSPECIFIED:

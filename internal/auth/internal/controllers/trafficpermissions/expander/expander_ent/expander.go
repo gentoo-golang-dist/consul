@@ -6,6 +6,7 @@ import (
 	"context"
 	"sort"
 
+	"github.com/hashicorp/consul/internal/auth/internal/types"
 	"github.com/hashicorp/consul/internal/controller"
 	"github.com/hashicorp/consul/internal/resource"
 	pbauth "github.com/hashicorp/consul/proto-public/pbauth/v2beta1"
@@ -51,14 +52,14 @@ func (sgE *SamenessGroupExpander) List(ctx context.Context, rt controller.Runtim
 }
 
 // Expand - Expands SamenessGroups Members and returns missing SamenessGroups
-func (sgE *SamenessGroupExpander) Expand(tp *pbauth.TrafficPermissions,
+func (sgE *SamenessGroupExpander) Expand(xtp types.XTrafficPermissions,
 	samenessGroupNameToMemberMap map[string][]*pbmulticluster.SamenessGroupMember) []string {
 
-	if !tp.HasReferencedSamenessGroups() {
+	if !HasReferencedSamenessGroups(xtp) {
 		return nil
 	}
 
-	missingSamenessGroups := expandSamenessGroups(tp, samenessGroupNameToMemberMap)
+	missingSamenessGroups := expandSamenessGroups(xtp, samenessGroupNameToMemberMap)
 	if len(missingSamenessGroups) > 0 {
 		sort.Strings(missingSamenessGroups)
 		return missingSamenessGroups
@@ -67,11 +68,11 @@ func (sgE *SamenessGroupExpander) Expand(tp *pbauth.TrafficPermissions,
 	return nil
 }
 
-func expandSamenessGroups(permissions *pbauth.TrafficPermissions,
+func expandSamenessGroups(permissions types.XTrafficPermissions,
 	samenessGroupNameToMemberMap map[string][]*pbmulticluster.SamenessGroupMember) []string {
 
 	missingSamenessGroups := make(map[string]struct{})
-	for _, permission := range permissions.Permissions {
+	for _, permission := range permissions.GetPermissions() {
 		modifyPermissionAndUpdateMissingSgMap(permission, samenessGroupNameToMemberMap, missingSamenessGroups)
 	}
 
@@ -164,4 +165,15 @@ func modifyPermissionAndUpdateMissingSgMap(permission *pbauth.Permission,
 		}
 	}
 	permission.Sources = newSources
+}
+
+func HasReferencedSamenessGroups(xtp types.XTrafficPermissions) bool {
+	for _, dp := range xtp.GetPermissions() {
+		for _, source := range dp.Sources {
+			if source.SamenessGroup != "" {
+				return true
+			}
+		}
+	}
+	return false
 }

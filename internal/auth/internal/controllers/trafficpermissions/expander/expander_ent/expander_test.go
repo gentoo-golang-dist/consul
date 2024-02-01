@@ -5,9 +5,9 @@ package expander_ent
 import (
 	"context"
 	"fmt"
-	"github.com/stretchr/testify/require"
 	"testing"
 
+	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
 	svctest "github.com/hashicorp/consul/agent/grpc-external/services/resource/testing"
@@ -435,4 +435,44 @@ func (suite *expanderSuite) writeSamenessGroup(name string, tenancy *pbresource.
 		WithData(suite.T(), data).
 		WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition}).
 		Write(suite.T(), suite.client)
+}
+
+func TestHasReferencedSamenessGroups(t *testing.T) {
+	type testCase struct {
+		tp       *pbauth.TrafficPermissions
+		expected bool
+	}
+	testCases := []*testCase{
+		{
+			tp: &pbauth.TrafficPermissions{
+				Permissions: []*pbauth.Permission{
+					{
+						Sources: []*pbauth.Source{
+							{
+								SamenessGroup: "sg1",
+							},
+						},
+					},
+				},
+			},
+			expected: true,
+		},
+		{
+			tp: &pbauth.TrafficPermissions{
+				Permissions: []*pbauth.Permission{
+					{
+						Sources: []*pbauth.Source{
+							{
+								Peer: "peer",
+							},
+						},
+					},
+				},
+			},
+			expected: false,
+		},
+	}
+	for _, tc := range testCases {
+		require.Equal(t, HasReferencedSamenessGroups(tc.tp), tc.expected)
+	}
 }
