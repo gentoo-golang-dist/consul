@@ -42,8 +42,6 @@ import (
 	"github.com/hashicorp/consul/proto/private/pbcommon"
 )
 
-const HttpStatusKey = "status"
-
 var HTTPSummaries = []prometheus.SummaryDefinition{
 	{
 		Name: []string{"api", "http"},
@@ -148,64 +146,6 @@ func (s *HTTPHandlers) ReloadConfig(newCfg *config.RuntimeConfig) error {
 	return nil
 }
 
-// A new container for the request and response writer which is writer itself. This implements the http.ResponseWriter interface.
-type ResponseWriters struct {
-	responseWriters []http.ResponseWriter
-}
-
-func (s *ResponseWriters) AddResponseWriter(w http.ResponseWriter) {
-	s.responseWriters = append(s.responseWriters, w)
-}
-
-func (s *ResponseWriters) WriteHeader(code int) {
-	for _, w := range s.responseWriters {
-		w.WriteHeader(code)
-	}
-}
-
-func (s *ResponseWriters) Write(b []byte) (int, error) {
-	for _, w := range s.responseWriters {
-		w.Write(b)
-	}
-	return len(b), nil
-}
-
-// This will write only to the first writer in the list
-func (s *ResponseWriters) Header() http.Header {
-	return s.responseWriters[0].Header()
-}
-
-// A writer which facilaitates the byte aggregation of the response.
-type ByteResponseWriter struct {
-	data   []byte
-	header map[string][]string
-}
-
-func (s *ByteResponseWriter) WriteHeader(code int) {
-	if _, ok := s.header[HttpStatusKey]; ok {
-		s.header[HttpStatusKey] = append(s.header[HttpStatusKey], strconv.Itoa(code))
-	} else {
-		s.header[HttpStatusKey] = []string{strconv.Itoa(code)}
-	}
-}
-
-func (s *ByteResponseWriter) Write(b []byte) (int, error) {
-	s.data = append(s.data, b...)
-	return 0, nil
-}
-
-func (s *ByteResponseWriter) ToString() string {
-	return string(s.data)
-}
-
-func (s *ByteResponseWriter) ToByte() []byte {
-	return s.data
-}
-
-func (s *ByteResponseWriter) Header() http.Header {
-	return s.header
-}
-
 // handler is used to initialize the Handler. In agent code we only ever call
 // this once during agent initialization so it was always intended as a single
 // pass init method. However many test rely on it as a cheaper way to get a
@@ -246,32 +186,11 @@ func (s *HTTPHandlers) handler() http.Handler {
 		path_label := strings.Replace(pattern[1:], "/", "_", -1)
 
 		// Register the wrapper.
-		wrapper := func(gw http.ResponseWriter, req *http.Request) {
+		wrapper := func(resp http.ResponseWriter, req *http.Request) {
 
 			start := time.Now()
 
-			if s.canUseAuditLogging() {
-				auditWriter := &ByteResponseWriter{
-					header: make(map[string][]string),
-				}
-				responseWriters := &ResponseWriters{}
-				responseWriters.AddResponseWriter(gw)
-				responseWriters.AddResponseWriter(auditWriter)
-				// Audit the request
-				auditReq := s.auditReq(req)
-				// write the response
-				handler(responseWriters, req)
-
-				// Audit the request
-				responseCodeStringArr, ok := auditWriter.Header()[http.CanonicalHeaderKey(HttpStatusKey)]
-				responseCode := 200
-				if ok && len(responseCodeStringArr) > 0 {
-					responseCode, _ = strconv.Atoi(responseCodeStringArr[0])
-				}
-				s.auditResp(auditReq, responseCode, auditWriter.ToByte())
-			} else {
-				handler(gw, req)
-			}
+			s.enterpriseRequest(resp, req, handler)
 
 			labels := []metrics.Label{{Name: "method", Value: req.Method}, {Name: "path", Value: path_label}}
 			metrics.MeasureSinceWithLabels([]string{"api", "http"}, start, labels)

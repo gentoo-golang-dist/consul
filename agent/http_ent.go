@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"time"
@@ -33,54 +34,103 @@ var (
 	}
 
 	// Compile-check that we meet the interface for ResponseWriter
-	_ http.ResponseWriter = &EnterpriseResponseWriter{}
 )
 
-// EnterpriseResponseWriter wraps the ResponseWriter so we can store the status code the response and make it available
-// within the enterpriseHandler.
+type ResponseWriters struct {
+	responseWriters []http.ResponseWriter
+}
+
+func (s *ResponseWriters) AddResponseWriter(w http.ResponseWriter) {
+	s.responseWriters = append(s.responseWriters, w)
+}
+
+func (s *ResponseWriters) WriteHeader(code int) {
+	for _, w := range s.responseWriters {
+		w.WriteHeader(code)
+	}
+}
+
+func (s *ResponseWriters) Flush() {
+	for _, w := range s.responseWriters {
+		flusher, ok := w.(http.Flusher)
+		if !ok {
+			return
+		}
+		flusher.Flush()
+	}
+}
+
+func (s *ResponseWriters) Write(b []byte) (int, error) {
+	for _, w := range s.responseWriters {
+		code, err := w.Write(b)
+		if err != nil {
+			return code, err
+		}
+	}
+	return len(b), nil
+}
+
+// This will write only to the first writer in the list
+func (s *ResponseWriters) Header() http.Header {
+	return s.responseWriters[0].Header()
+}
+
+// A writer which facilaitates the byte aggregation of the response.
 type EnterpriseResponseWriter struct {
-	httpCode int
-	writer   http.ResponseWriter
-	// used as a callback to ensure response body is audit logged
-	onWrite func(b []byte, code int)
+	header       map[string][]string
+	httpCode     int
+	writeHandler func(b []byte, statusCode int)
 }
 
-// Header passes through to our default ResponseWriter.
-func (e *EnterpriseResponseWriter) Header() http.Header {
-	return e.writer.Header()
+func (e *EnterpriseResponseWriter) Flush() {
+	//no-op
 }
 
-// Write checks that we have a response code, then passes the passes through to our default ResponseWriter.
+func (e *EnterpriseResponseWriter) WriteHeader(statusCode int) {
+	fmt.Printf("heman", statusCode)
+	if e.httpCode == 0 {
+		e.httpCode = statusCode
+	}
+	return
+}
+
 func (e *EnterpriseResponseWriter) Write(b []byte) (int, error) {
 	if e.httpCode == 0 {
 		e.httpCode = 200
 	}
-
-	if e.onWrite != nil {
-		// Use a closure since e.httpCode which may have changed after Write
-		defer func() {
-			e.onWrite(b, e.httpCode)
-		}()
-	}
-	return e.writer.Write(b)
+	e.writeHandler(b, e.httpCode)
+	return 0, nil
 }
 
-// WriteHeader stores the status code resulting from the response so that we can use it after the result has been sent
-// to the requesting client.
-func (e *EnterpriseResponseWriter) WriteHeader(statusCode int) {
-	e.httpCode = statusCode
-	e.writer.WriteHeader(statusCode)
-	return
+func (e *EnterpriseResponseWriter) AddWriteHandler(handlerFunc func(b []byte, statusCode int)) {
+	e.writeHandler = handlerFunc
 }
 
-// Flush implements the http.Flusher interface.
-func (e *EnterpriseResponseWriter) Flush() {
-	flusher, ok := e.writer.(http.Flusher)
-	if !ok {
-		return
-	}
+func (e *EnterpriseResponseWriter) Header() http.Header {
+	return e.header
+}
 
-	flusher.Flush()
+func (s *HTTPHandlers) enterpriseRequest(w http.ResponseWriter, req *http.Request, handler func(http.ResponseWriter, *http.Request)) {
+	if s.canUseAuditLogging() {
+		auditWriter := &EnterpriseResponseWriter{
+			header: make(map[string][]string),
+		}
+		responseWriters := &ResponseWriters{}
+		responseWriters.AddResponseWriter(w)
+		responseWriters.AddResponseWriter(auditWriter)
+		// Audit the request
+		auditReq := s.auditReq(req)
+		// write the response
+
+		auditWriter.AddWriteHandler(func(b []byte, statusCode int) {
+			debug.PrintStack()
+			s.auditResp(auditReq, statusCode, b)
+		})
+
+		handler(responseWriters, req)
+	} else {
+		handler(w, req)
+	}
 }
 
 // canUseAuditLogging checks the agent's config and license backend, returning true if auditing is enabled and the agent
