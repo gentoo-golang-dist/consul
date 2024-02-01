@@ -351,3 +351,38 @@ func TestHTTPHandlers_GetAuditAuth(t *testing.T) {
 		})
 	}
 }
+
+// Test that ResponseWriter correctly implements the http.Flusher interface.
+// This is used by some endpoints like /agent/monitor to stream data to clients.
+func TestResponseWriter(t *testing.T) {
+	mockResp := mockResponseWriter{}
+	var writer http.ResponseWriter = &ResponseWriters{
+		responseWriters: []http.ResponseWriter{&mockResp},
+	}
+
+	flusher, ok := writer.(http.Flusher)
+	require.True(t, ok, "does implement http.Flusher interface")
+	flusher.Flush()
+	require.True(t, mockResp.flushCalled, "underlying Flush() method wasn't called")
+}
+
+type mockResponseWriter struct {
+	// flushCalled will be set to true if the Flush() method is called.
+	flushCalled bool
+}
+
+func (t *mockResponseWriter) Flush() {
+	t.flushCalled = true
+}
+
+func (t *mockResponseWriter) Header() http.Header {
+	return http.Header{}
+}
+
+func (t *mockResponseWriter) Write([]byte) (int, error) {
+	return 0, nil
+}
+
+func (t *mockResponseWriter) WriteHeader(statusCode int) {
+	return
+}
