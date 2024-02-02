@@ -115,7 +115,7 @@ type Result struct {
 	Tenancy ResultTenancy
 }
 
-// TODO (v2-dns): bad name.  change it.
+// Location is used to represent a service, node, or workload.
 type Location struct {
 	Name    string
 	Address string

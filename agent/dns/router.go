@@ -954,9 +954,6 @@ func getAnswerExtrasForIP(name string, addr *dnsAddress, question dns.Question,
 	// and stripped off the domain suffix.
 	recHdrName := question.Name
 	if qType == dns.TypeSRV {
-		//if result.Type == discovery.ResultTypeNode {
-		//	recHdrName = encodeIPAsFqdn(recHdrName, result, addr.IP(), responseDomain)
-		//} else {
 		nameSplit := strings.Split(name, ".")
 		if len(nameSplit) > 1 && nameSplit[1] == addrLabel {
 			recHdrName = name
@@ -964,7 +961,6 @@ func getAnswerExtrasForIP(name string, addr *dnsAddress, question dns.Question,
 			recHdrName = name
 		}
 		name = question.Name
-		//}
 	}
 
 	record := makeIPBasedRecord(recHdrName, addr, ttl)
