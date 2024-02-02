@@ -1,3 +1,0 @@
-```release-note:bug
-audit-log: fix audit log encoding issue because of gzip handler.
-```
