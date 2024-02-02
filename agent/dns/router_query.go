@@ -177,15 +177,3 @@ func getQueryTypeFromLabels(label string) discovery.QueryType {
 		return discovery.QueryTypeInvalid
 	}
 }
-
-// parsePort looks through the query parts for a named port label.
-// It assumes the only valid input format is["<portName>", "port", "<targetName>"].
-// The other expected formats are ["<targetName>"] and ["<tag>", "<targetName>"].
-// It is expected that the queryProcessor validates if the label is allowed for the query type.
-func parsePort(parts []string) string {
-	// The minimum number of parts would be
-	if len(parts) != 3 || parts[1] != "port" {
-		return ""
-	}
-	return parts[0]
-}
