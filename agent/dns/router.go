@@ -826,14 +826,21 @@ func (r *Router) getAnswerExtraAndNs(result *discovery.Result, req *dns.Msg, req
 	switch {
 	// PTR requests are first since they are a special case of domain overriding question type
 	case parseRequestType(req) == requestTypeIP:
+		ptrTarget := ""
+		if result.Type == discovery.ResultTypeNode {
+			ptrTarget = result.Node.Name
+		} else if result.Type == discovery.ResultTypeService {
+			ptrTarget = result.Service.Name
+		}
+
 		ptr := &dns.PTR{
 			Hdr: dns.RR_Header{Name: qName, Rrtype: dns.TypePTR, Class: dns.ClassINET, Ttl: 0},
-			Ptr: canonicalNameForResult(result.Type, result.Service.Address, domain, result.Tenancy, result.PortName),
+			Ptr: canonicalNameForResult(result.Type, ptrTarget, domain, result.Tenancy, result.PortName),
 		}
 		answer = append(answer, ptr)
 	case qType == dns.TypeNS:
 		// TODO (v2-dns): fqdn in V1 has the datacenter included, this would need to be added to discovery.Result
-		fqdn := canonicalNameForResult(result.Type, result.Service.Address, domain, result.Tenancy, result.PortName)
+		fqdn := canonicalNameForResult(result.Type, serviceAddress.String(), domain, result.Tenancy, result.PortName)
 		extraRecord := makeIPBasedRecord(fqdn, nodeAddress, ttl) // TODO (v2-dns): this is not sufficient, because recursion and CNAMES are supported
 
 		answer = append(answer, makeNSRecord(domain, fqdn, ttl))
@@ -841,7 +848,7 @@ func (r *Router) getAnswerExtraAndNs(result *discovery.Result, req *dns.Msg, req
 	case qType == dns.TypeSOA:
 		// TODO (v2-dns): fqdn in V1 has the datacenter included, this would need to be added to discovery.Result
 		// to be returned in the result.
-		fqdn := canonicalNameForResult(result.Type, result.Service.Address, domain, result.Tenancy, result.PortName)
+		fqdn := canonicalNameForResult(result.Type, serviceAddress.String(), domain, result.Tenancy, result.PortName)
 		extraRecord := makeIPBasedRecord(fqdn, nodeAddress, ttl) // TODO (v2-dns): this is not sufficient, because recursion and CNAMES are supported
 
 		ns = append(ns, makeNSRecord(domain, fqdn, ttl))
@@ -1088,8 +1095,10 @@ MORE_REC:
 	}
 
 	address := ""
-	if result.Service != nil {
+	if result.Service != nil && result.Service.Address != "" {
 		address = result.Service.Address
+	} else if result.Node != nil {
+		address = result.Node.Address
 	}
 
 	answers := []dns.RR{

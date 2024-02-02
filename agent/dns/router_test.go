@@ -1111,7 +1111,7 @@ func Test_HandleRequest(t *testing.T) {
 			configureDataFetcher: func(fetcher discovery.CatalogDataFetcher) {
 				results := []*discovery.Result{
 					{
-						Node:    &discovery.Location{Name: "2001:db8::567:89ab", Address: "1.2.3.4"},
+						Node:    &discovery.Location{Name: "foo", Address: "2001:db8::567:89ab"},
 						Service: &discovery.Location{Name: "web", Address: "foo"},
 						Type:    discovery.ResultTypeNode,
 						Tenancy: discovery.ResultTenancy{
