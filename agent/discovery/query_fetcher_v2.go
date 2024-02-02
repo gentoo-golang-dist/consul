@@ -126,13 +126,13 @@ func (f *V2DataFetcher) FetchWorkload(reqContext Context, req *QueryPayload) (*R
 	result := &Result{
 		Node: &Location{
 			Address: address,
+			Name:    response.GetResource().GetId().GetName(),
 		},
 		Type: ResultTypeWorkload,
 		Tenancy: ResultTenancy{
 			Namespace: tenancy.GetNamespace(),
 			Partition: tenancy.GetPartition(),
 		},
-		Service: &Location{Name: response.GetResource().GetId().GetName()},
 	}
 
 	if req.PortName == "" {
