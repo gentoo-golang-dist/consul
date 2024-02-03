@@ -670,7 +670,7 @@ func TestDNS_ConnectServiceLookup(t *testing.T) {
 
 	//t.Parallel()
 
-	for name, experimentsHCL := range getVersionHCL(false) {
+	for name, experimentsHCL := range getVersionHCL(true) {
 		t.Run(name, func(t *testing.T) {
 			a := NewTestAgent(t, experimentsHCL)
 			defer a.Shutdown()
