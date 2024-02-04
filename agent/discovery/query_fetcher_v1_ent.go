@@ -11,6 +11,25 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 )
 
+func (f *V1DataFetcher) NormalizeRequest(req *QueryPayload) {
+	// If we do not have an explicit partition in the request, we use the agent's
+	if req.Tenancy.Partition == "" {
+		req.Tenancy.Partition = f.defaultEnterpriseMeta.Partition
+	}
+}
+
+func validateEnterpriseTenancy(_ QueryTenancy) error {
+	// all tenancy fields are valid for enterprise
+	return nil
+}
+
+func queryTenancyToEntMeta(tenancy QueryTenancy) acl.EnterpriseMeta {
+	return acl.EnterpriseMeta{
+		Namespace: acl.NamespaceOrDefault(tenancy.Namespace),
+		Partition: acl.PartitionOrDefault(tenancy.Partition),
+	}
+}
+
 // fetchServiceFromSamenessGroup fetches a service from a sameness group.
 func (f *V1DataFetcher) fetchServiceFromSamenessGroup(ctx Context, req *QueryPayload, cfg *v1DataFetcherDynamicConfig) ([]*Result, error) {
 	f.logger.Debug(fmt.Sprintf("fetchServiceFromSamenessGroup - req: %+v", req))
@@ -18,24 +37,22 @@ func (f *V1DataFetcher) fetchServiceFromSamenessGroup(ctx Context, req *QueryPay
 		return nil, errors.New("sameness groups must be provided for service lookups")
 	}
 
-	queryLocalities, err := f.fetchSamenessGroupQueryLocalities(req.Tenancy.SamenessGroup, req.Tenancy.EnterpriseMeta, ctx, cfg)
+	reqEntMeta := queryTenancyToEntMeta(req.Tenancy)
+	queryTenancies, err := f.fetchSamenessGroupTenancies(req.Tenancy.SamenessGroup, reqEntMeta, ctx, cfg)
 	if err != nil {
 		return nil, err
 	}
 
 	// Loop over the localities and return as soon as a lookup is successful
-	for _, locality := range queryLocalities {
-		tenancy, err := GetQueryTenancyBasedOnLocality(locality, cfg.datacenter)
-		if err != nil {
-			return nil, err
-		}
+	for _, tenancy := range queryTenancies {
+		// TODO: this is where the effective datacenter comes
 		requestBasedOnLocality := &QueryPayload{
-			Name:            req.Name,
-			PortName:        req.PortName,
-			Tag:             req.Tag,
-			RemoteAddr:      req.RemoteAddr,
-			Tenancy:         tenancy,
-			DisableFailover: req.DisableFailover,
+			Name:           req.Name,
+			PortName:       req.PortName,
+			Tag:            req.Tag,
+			RemoteAddr:     req.RemoteAddr,
+			Tenancy:        tenancy,
+			EnableFailover: req.EnableFailover,
 		}
 		results, err := f.fetchServiceBasedOnTenancy(ctx, requestBasedOnLocality, cfg)
 		if err != nil {
@@ -51,7 +68,7 @@ func (f *V1DataFetcher) fetchServiceFromSamenessGroup(ctx Context, req *QueryPay
 }
 
 // fetchSamenessGroupQueryLocalities returns the localities for a sameness group.
-func (f *V1DataFetcher) fetchSamenessGroupQueryLocalities(samenessGroup string, enterpriseMeta acl.EnterpriseMeta, ctx Context, cfg *v1DataFetcherDynamicConfig) ([]QueryLocality, error) {
+func (f *V1DataFetcher) fetchSamenessGroupTenancies(samenessGroup string, reqEntMeta acl.EnterpriseMeta, ctx Context, cfg *v1DataFetcherDynamicConfig) ([]QueryTenancy, error) {
 	f.logger.Debug(fmt.Sprintf("fetchSamenessGroupQueryLocalities - samenessGroup: %+v", samenessGroup))
 	// The ap is used for retrieving the sameness group and also used
 	// in subsequent dns lookups
@@ -59,7 +76,7 @@ func (f *V1DataFetcher) fetchSamenessGroupQueryLocalities(samenessGroup string, 
 		Kind: structs.SamenessGroup,
 		Name: samenessGroup,
 		EnterpriseMeta: acl.EnterpriseMeta{
-			Partition: enterpriseMeta.Partition,
+			Partition: reqEntMeta.Partition,
 		},
 		QueryOptions: structs.QueryOptions{
 			Token:            ctx.Token,
@@ -73,20 +90,38 @@ func (f *V1DataFetcher) fetchSamenessGroupQueryLocalities(samenessGroup string, 
 	if err != nil {
 		return nil, err
 	}
-	labelGroups := make([][]string, 0)
+
+	samenessTenancies := make([]QueryTenancy, 0, len(sg.Members)+1) // +1 for the potential local partition
 	for _, sgm := range sg.AllMembers() {
-		labelGroups = append(labelGroups, samenessGroupMemberToLocality(sgm, enterpriseMeta.Namespace, enterpriseMeta.Partition))
+		samenessTenancies = append(samenessTenancies, samenessGroupMemberToTenancy(sgm, reqEntMeta, cfg.datacenter))
 	}
 
-	//Loop through the groups of labels and parse the respective localities
-	localities := make([]QueryLocality, 0)
-	for _, sqs := range labelGroups {
-		locality, ok := ParseLocality(sqs, cfg.defaultEntMeta, cfg.enterpriseDNSConfig)
-		if !ok {
-			return nil, errors.New("invalid locality")
-		}
-		localities = append(localities, locality)
+	return samenessTenancies, nil
+}
+
+func samenessGroupMemberToTenancy(sgm structs.SamenessGroupMember, reqEntMeta acl.EnterpriseMeta, defaultDatacenter string) QueryTenancy {
+	var result QueryTenancy
+
+	if sgm.Peer != "" {
+		result.Peer = sgm.Peer
 	}
 
-	return localities, nil
+	// If we are looking for a partition member, add that as the ap
+	// otherwise use the provided ap
+	if sgm.Partition != "" {
+		result.Partition = sgm.Partition
+	} else if reqEntMeta.Partition != "" {
+		result.Partition = reqEntMeta.Partition
+	}
+
+	if reqEntMeta.Namespace != "" {
+		result.Namespace = reqEntMeta.Namespace
+	}
+
+	// Only one of dc or peer can be used.
+	if result.Peer == "" {
+		result.Datacenter = defaultDatacenter
+	}
+
+	return result
 }
