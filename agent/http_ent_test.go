@@ -4,9 +4,6 @@ package agent
 
 import (
 	"encoding/json"
-	"github.com/NYTimes/gziphandler"
-	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/acl/resolver"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -15,6 +12,10 @@ import (
 	"testing"
 	"time"
 	"unicode"
+
+	"github.com/NYTimes/gziphandler"
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/acl/resolver"
 
 	"github.com/hashicorp/go-hclog"
 	"github.com/stretchr/testify/require"
@@ -453,13 +454,15 @@ func TestHumanReadableAuditLogs(t *testing.T) {
 	var jsonContent string
 	handler := func(w http.ResponseWriter, r *http.Request) {
 		// set status code to 429 to trigger the audit log
-		w.WriteHeader(429)
-		// write a big jsonContent response to trigger the gzip handler
+		w.WriteHeader(http.StatusTooManyRequests)
+		// write a big jsonContent response to trigger the gzip handler more than gziphandler.DefaultMinSize. i.e. 1400 bytes
+		// 14 bytes json
 		jsonElement := `{"foo": "bar"}`
 		jsonContent = "["
-		for i := 0; i < 100; i++ {
+		listSize := 100
+		for i := 0; i < listSize; i++ {
 			jsonContent = jsonContent + jsonElement
-			if i < 99 {
+			if i < (listSize-1) {
 				jsonContent = jsonContent + ","
 			}
 		}
@@ -467,11 +470,12 @@ func TestHumanReadableAuditLogs(t *testing.T) {
 		w.Write([]byte(jsonContent))
 	}
 
+	// calling the handler, which will trigger the audit log
 	handlers.enterpriseRequest(gw, r, handler)
 
 	gw.Close()
 
-	// wait for the WaitGroup to be done, or timeout
+	// sleep for a second to allow the audit log to be written
 	time.Sleep(1 * time.Second)
 
 	isASCII := func(s string) bool {
@@ -490,7 +494,7 @@ func TestHumanReadableAuditLogs(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, string(auditFileContent), string(bytesJsonContent))
 	for _, line := range string(auditFileContent) {
-		require.True(t, isASCII(string(line)))
+		require.True(t, isASCII(string(line)), "audit log shall only constain the ASCII characters")
 	}
 
 	// Checking http response should be gzipped
@@ -501,5 +505,5 @@ func TestHumanReadableAuditLogs(t *testing.T) {
 		hasOnlyASCII = hasOnlyASCII && isASCII(string(line))
 	}
 
-	require.False(t, hasOnlyASCII, "response body contains non-ASCII characters")
+	require.False(t, hasOnlyASCII, "expecting the zip encoded response for body greater than 1044 bytes")
 }

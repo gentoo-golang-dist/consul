@@ -36,20 +36,27 @@ var (
 	_ http.ResponseWriter = &EnterpriseResponseWriter{}
 )
 
+// CompositeResponseWriter is composed of the list of ResponseWriter so that the http handler and fork the write on multiple writer.
+// In this case the writes are forken to the two writers
+// 1. Zip writer, which zip encodes the payload and writes it to the http response.
+// 2. Simple audit writer, which writes the payload to the audit log as string.
 type CompositeResponseWriter struct {
 	responseWriters []http.ResponseWriter
 }
 
+// AddResponseWriter adds a new response writer to the list of writers
 func (s *CompositeResponseWriter) AddResponseWriter(w http.ResponseWriter) {
 	s.responseWriters = append(s.responseWriters, w)
 }
 
+// WriteHeader writes the header to all the writers in the list
 func (s *CompositeResponseWriter) WriteHeader(code int) {
 	for _, w := range s.responseWriters {
 		w.WriteHeader(code)
 	}
 }
 
+// Flush flushes the response to all the writers in the list
 func (s *CompositeResponseWriter) Flush() {
 	for _, w := range s.responseWriters {
 		flusher, ok := w.(http.Flusher)
@@ -60,6 +67,7 @@ func (s *CompositeResponseWriter) Flush() {
 	}
 }
 
+// Write writes the payload to all the writers in the list
 func (s *CompositeResponseWriter) Write(b []byte) (int, error) {
 	for _, w := range s.responseWriters {
 		code, err := w.Write(b)
@@ -82,10 +90,12 @@ type EnterpriseResponseWriter struct {
 	writeHandler func(b []byte, statusCode int)
 }
 
+// Flush is a no-op for this writer
 func (e *EnterpriseResponseWriter) Flush() {
 	//no-op
 }
 
+// WriteHeader writes the header to the writer
 func (e *EnterpriseResponseWriter) WriteHeader(statusCode int) {
 	if e.httpCode == 0 {
 		e.httpCode = statusCode
@@ -93,6 +103,7 @@ func (e *EnterpriseResponseWriter) WriteHeader(statusCode int) {
 	return
 }
 
+// Write writes the payload to the writer
 func (e *EnterpriseResponseWriter) Write(b []byte) (int, error) {
 	if e.httpCode == 0 {
 		e.httpCode = 200
@@ -101,14 +112,17 @@ func (e *EnterpriseResponseWriter) Write(b []byte) (int, error) {
 	return 0, nil
 }
 
-func (e *EnterpriseResponseWriter) AddWriteHandler(handlerFunc func(b []byte, statusCode int)) {
+// SetWriteListener sets the write handler for the writer
+func (e *EnterpriseResponseWriter) SetWriteListener(handlerFunc func(b []byte, statusCode int)) {
 	e.writeHandler = handlerFunc
 }
 
+// Header returns the header of the writer
 func (e *EnterpriseResponseWriter) Header() http.Header {
 	return e.header
 }
 
+// Forks the write request to the audit writer and the zip writer if auditing is enabled
 func (s *HTTPHandlers) enterpriseRequest(w http.ResponseWriter, req *http.Request, handler func(http.ResponseWriter, *http.Request)) {
 	if s.canUseAuditLogging() {
 
@@ -124,7 +138,7 @@ func (s *HTTPHandlers) enterpriseRequest(w http.ResponseWriter, req *http.Reques
 		auditReq := s.auditReq(req)
 
 		// write the response
-		enterpriseResponseWriter.AddWriteHandler(func(b []byte, statusCode int) {
+		enterpriseResponseWriter.SetWriteListener(func(b []byte, statusCode int) {
 			s.auditResp(auditReq, statusCode, b)
 		})
 		handler(compositeResponseWriter, req)
