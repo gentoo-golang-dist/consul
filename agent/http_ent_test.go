@@ -449,7 +449,7 @@ func mockLicenseManager(t *testing.T) *licensemanager.LicenseManager {
 	return mgr
 }
 
-func TestHumanReadableAuditLogs(t *testing.T) {
+func TestHTTPHandlers_AuditLogs_HumanReadable(t *testing.T) {
 	auditFile := filepath.Join(t.TempDir(), "audit.jsonContent")
 
 	logger := hclog.NewInterceptLogger(nil)
