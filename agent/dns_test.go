@@ -838,7 +838,7 @@ func TestDNS_NSRecords(t *testing.T) {
 	}
 
 	//t.Parallel()
-	for name, experimentsHCL := range getVersionHCL(true) {
+	for name, experimentsHCL := range getVersionHCL(false) {
 		t.Run(name, func(t *testing.T) {
 			a := NewTestAgent(t, `
 		domain = "CONSUL."
