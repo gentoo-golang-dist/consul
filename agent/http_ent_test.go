@@ -18,6 +18,7 @@ import (
 	"github.com/NYTimes/gziphandler"
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-licensing/v3"
+	"github.com/hashicorp/go-uuid"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/acl"
@@ -409,9 +410,12 @@ func mockLicenseManager(t *testing.T) *licensemanager.LicenseManager {
 
 	now := time.Now()
 
+	licenseId, _ := uuid.GenerateUUID()
+	customerId, _ := uuid.GenerateUUID()
+
 	withoutNamespaces := &licensing.License{
-		LicenseID:      "c1798f17-9634-481b-9d23-481fb324847c",
-		CustomerID:     "1dd456a3-30cb-4c40-9949-dd96ba568a8e",
+		LicenseID:      licenseId,
+		CustomerID:     customerId,
 		IssueTime:      now,
 		StartTime:      now,
 		ExpirationTime: now.Add(30 * time.Second),
