@@ -3,14 +3,18 @@
 package agent
 
 import (
+	"encoding/json"
+	"github.com/NYTimes/gziphandler"
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/acl/resolver"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/acl/resolver"
+	"time"
+	"unicode"
 
 	"github.com/hashicorp/go-hclog"
 	"github.com/stretchr/testify/require"
@@ -368,7 +372,12 @@ func TestCompositeResponseWriter(t *testing.T) {
 
 type mockResponseWriter struct {
 	// flushCalled will be set to true if the Flush() method is called.
-	flushCalled bool
+	flushCalled  bool
+	byteCaptured []byte
+}
+
+func (t *mockResponseWriter) ToBytes() []byte {
+	return t.byteCaptured
 }
 
 func (t *mockResponseWriter) Flush() {
@@ -379,10 +388,118 @@ func (t *mockResponseWriter) Header() http.Header {
 	return http.Header{}
 }
 
-func (t *mockResponseWriter) Write([]byte) (int, error) {
+func (t *mockResponseWriter) Write(resp []byte) (int, error) {
+	t.byteCaptured = append(t.byteCaptured, resp...)
 	return 0, nil
 }
 
 func (t *mockResponseWriter) WriteHeader(statusCode int) {
 	return
+}
+
+func TestHumanReadableAuditLogs(t *testing.T) {
+	auditFile := filepath.Join(t.TempDir(), "audit.jsonContent")
+
+	logger := hclog.NewInterceptLogger(nil)
+
+	eveCfg := event.Config{
+		Log: logger,
+		AuditConfig: event.AuditConfig{
+			Log:     logger,
+			Enabled: true,
+			Sinks: []event.AuditSink{
+				{
+					Name:              "test",
+					Type:              event.FileSink,
+					Format:            event.JSONSinkFormat,
+					Path:              auditFile,
+					DeliveryGuarantee: event.BestEffortDeliveryGuarantee,
+				},
+			},
+		},
+	}
+
+	eventer, err := event.NewEventer(eveCfg)
+	require.NoError(t, err)
+
+	m := &delegateMock{}
+	m.On("ResolveTokenAndDefaultMeta", "", (*acl.EnterpriseMeta)(nil), (*acl.AuthorizerContext)(nil)).
+		Once().
+		Return(resolver.Result{
+			ACLIdentity: structs.ACLIdentity(&structs.ACLToken{
+				AccessorID: "bbf15964-b7ad-4f81-bdfe-9765c0cf8d06",
+				SecretID:   "20a5cf51-f36e-42bf-8ff6-6157cbfd5bd1",
+			}),
+		}, nil)
+
+	// this should be enough for this tests purposes. We dont actually need
+	// a fully functioning agent.
+	handlers := HTTPHandlers{
+		agent: &Agent{
+			logger:   logger,
+			delegate: m,
+			enterpriseAgent: enterpriseAgent{
+				eventer: eventer,
+			},
+		},
+	}
+
+	w := &mockResponseWriter{}
+	r := httptest.NewRequest("GET", "/v1/operator/autopilot/health", nil)
+	gw := &gziphandler.GzipResponseWriter{
+		ResponseWriter: w,
+	}
+
+	var jsonContent string
+	handler := func(w http.ResponseWriter, r *http.Request) {
+		// set status code to 429 to trigger the audit log
+		w.WriteHeader(429)
+		// write a big jsonContent response to trigger the gzip handler
+		jsonElement := `{"foo": "bar"}`
+		jsonContent = "["
+		for i := 0; i < 100; i++ {
+			jsonContent = jsonContent + jsonElement
+			if i < 99 {
+				jsonContent = jsonContent + ","
+			}
+		}
+		jsonContent = jsonContent + "]"
+		w.Write([]byte(jsonContent))
+	}
+
+	handlers.enterpriseRequest(gw, r, handler)
+
+	gw.Close()
+
+	// wait for the WaitGroup to be done, or timeout
+	time.Sleep(1 * time.Second)
+
+	isASCII := func(s string) bool {
+		for i := 0; i < len(s); i++ {
+			if s[i] > unicode.MaxASCII {
+				return false
+			}
+		}
+		return true
+	}
+
+	// Checking audit log file
+	auditFileContent, err := os.ReadFile(auditFile)
+	require.NoError(t, err)
+	bytesJsonContent, err := json.Marshal(jsonContent)
+	require.NoError(t, err)
+	require.Contains(t, string(auditFileContent), string(bytesJsonContent))
+	for _, line := range string(auditFileContent) {
+		require.True(t, isASCII(string(line)))
+	}
+
+	// Checking http response should be gzipped
+	result := w.ToBytes()
+	var hasOnlyASCII bool
+	hasOnlyASCII = true
+	for _, line := range string(result) {
+		hasOnlyASCII = hasOnlyASCII && isASCII(string(line))
+	}
+
+	require.False(t, hasOnlyASCII, "response body contains non-ASCII characters")
 }
