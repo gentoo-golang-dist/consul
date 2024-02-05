@@ -462,7 +462,7 @@ func TestHumanReadableAuditLogs(t *testing.T) {
 		listSize := 100
 		for i := 0; i < listSize; i++ {
 			jsonContent = jsonContent + jsonElement
-			if i < (listSize-1) {
+			if i < (listSize - 1) {
 				jsonContent = jsonContent + ","
 			}
 		}
@@ -494,7 +494,7 @@ func TestHumanReadableAuditLogs(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, string(auditFileContent), string(bytesJsonContent))
 	for _, line := range string(auditFileContent) {
-		require.True(t, isASCII(string(line)), "audit log shall only constain the ASCII characters")
+		require.True(t, isASCII(string(line)), "audit log shall only contain the ASCII characters")
 	}
 
 	// Checking http response should be gzipped
