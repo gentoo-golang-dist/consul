@@ -3,6 +3,8 @@
 package agent
 
 import (
+	"crypto/ed25519"
+	"crypto/rand"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -14,13 +16,16 @@ import (
 	"unicode"
 
 	"github.com/NYTimes/gziphandler"
-	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/acl/resolver"
-
 	"github.com/hashicorp/go-hclog"
+	"github.com/hashicorp/go-licensing/v3"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/acl/resolver"
+	"github.com/hashicorp/consul/agent/config"
+	"github.com/hashicorp/consul/agent/consul"
 	"github.com/hashicorp/consul/agent/event"
+	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/agent/structs"
 )
 
@@ -398,6 +403,48 @@ func (t *mockResponseWriter) WriteHeader(statusCode int) {
 	return
 }
 
+func mockLicenseManager(t *testing.T) *licensemanager.LicenseManager {
+	publicKey, privateKey, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+
+	now := time.Now()
+
+	withoutNamespaces := &licensing.License{
+		LicenseID:      "c1798f17-9634-481b-9d23-481fb324847c",
+		CustomerID:     "1dd456a3-30cb-4c40-9949-dd96ba568a8e",
+		IssueTime:      now,
+		StartTime:      now,
+		ExpirationTime: now.Add(30 * time.Second),
+		Product:        "consul",
+		InstallationID: "*",
+		Flags: map[string]interface{}{
+			"modules": []string{
+				"global-visibility-routing-scale",
+			},
+			"features": map[string]interface{}{
+				"add": []string{
+					"Audit Logging",
+				},
+			},
+		},
+	}
+
+	withoutNamespacesSigned, err := withoutNamespaces.SignedString(privateKey)
+	require.NoError(t, err)
+
+	licenseConfig := licensemanager.LicensingConfig{
+		ExpirationCheckInterval: time.Second * 30,
+		AdditionalPublicKey:     publicKey,
+	}
+
+	mgr, err := licensemanager.New(hclog.NewNullLogger(), &licenseConfig)
+	require.NoError(t, err)
+	_, err = mgr.Configure(withoutNamespacesSigned, nil, nil)
+	require.NoError(t, err)
+
+	return mgr
+}
+
 func TestHumanReadableAuditLogs(t *testing.T) {
 	auditFile := filepath.Join(t.TempDir(), "audit.jsonContent")
 
@@ -441,6 +488,18 @@ func TestHumanReadableAuditLogs(t *testing.T) {
 			delegate: m,
 			enterpriseAgent: enterpriseAgent{
 				eventer: eventer,
+			},
+			config: &config.RuntimeConfig{
+				EnterpriseRuntimeConfig: config.EnterpriseRuntimeConfig{
+					AuditEnabled: true,
+				},
+			},
+			baseDeps: BaseDeps{
+				Deps: consul.Deps{
+					EnterpriseDeps: consul.EnterpriseDeps{
+						LicenseManager: mockLicenseManager(t),
+					},
+				},
 			},
 		},
 	}
