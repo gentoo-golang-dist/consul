@@ -5,22 +5,28 @@ package agent
 import (
 	"crypto/ed25519"
 	"crypto/rand"
-	"github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/go-licensing/v3"
-	"github.com/hashicorp/go-uuid"
-	"github.com/stretchr/testify/require"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
+	"unicode"
+
+	"github.com/NYTimes/gziphandler"
+	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/acl/resolver"
+	"github.com/hashicorp/consul/agent/config"
+	"github.com/hashicorp/consul/agent/consul"
 	"github.com/hashicorp/consul/agent/event"
 	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/go-hclog"
+	"github.com/hashicorp/go-licensing/v3"
+	"github.com/hashicorp/go-uuid"
 )
 
 func TestParseEntMeta(t *testing.T) {
@@ -411,7 +417,7 @@ func mockLicenseManager(t *testing.T) *licensemanager.LicenseManager {
 		CustomerID:     customerId,
 		IssueTime:      now,
 		StartTime:      now,
-		ExpirationTime: now.Add(30 * time.Second),
+		ExpirationTime: now.Add(30 * time.Minute),
 		Product:        "consul",
 		InstallationID: "*",
 		Flags: map[string]interface{}{
@@ -441,124 +447,124 @@ func mockLicenseManager(t *testing.T) *licensemanager.LicenseManager {
 	return mgr
 }
 
-//func TestHTTPHandlers_AuditLogs_HumanReadable(t *testing.T) {
-//	auditFile := filepath.Join(t.TempDir(), "audit.jsonContent")
-//
-//	logger := hclog.NewInterceptLogger(nil)
-//
-//	eveCfg := event.Config{
-//		Log: logger,
-//		AuditConfig: event.AuditConfig{
-//			Log:     logger,
-//			Enabled: true,
-//			Sinks: []event.AuditSink{
-//				{
-//					Name:              "test",
-//					Type:              event.FileSink,
-//					Format:            event.JSONSinkFormat,
-//					Path:              auditFile,
-//					DeliveryGuarantee: event.BestEffortDeliveryGuarantee,
-//				},
-//			},
-//		},
-//	}
-//
-//	eventer, err := event.NewEventer(eveCfg)
-//	require.NoError(t, err)
-//
-//	m := &delegateMock{}
-//	m.On("ResolveTokenAndDefaultMeta", "", (*acl.EnterpriseMeta)(nil), (*acl.AuthorizerContext)(nil)).
-//		Once().
-//		Return(resolver.Result{
-//			ACLIdentity: structs.ACLIdentity(&structs.ACLToken{
-//				AccessorID: "bbf15964-b7ad-4f81-bdfe-9765c0cf8d06",
-//				SecretID:   "20a5cf51-f36e-42bf-8ff6-6157cbfd5bd1",
-//			}),
-//		}, nil)
-//
-//	// this should be enough for this tests purposes. We dont actually need
-//	// a fully functioning agent.
-//	handlers := HTTPHandlers{
-//		agent: &Agent{
-//			logger:   logger,
-//			delegate: m,
-//			enterpriseAgent: enterpriseAgent{
-//				eventer: eventer,
-//			},
-//			config: &config.RuntimeConfig{
-//				EnterpriseRuntimeConfig: config.EnterpriseRuntimeConfig{
-//					AuditEnabled: true,
-//				},
-//			},
-//			baseDeps: BaseDeps{
-//				Deps: consul.Deps{
-//					EnterpriseDeps: consul.EnterpriseDeps{
-//						LicenseManager: mockLicenseManager(t),
-//					},
-//				},
-//			},
-//		},
-//	}
-//
-//	w := &mockResponseWriter{}
-//	r := httptest.NewRequest("GET", "/v1/operator/autopilot/health", nil)
-//	gw := &gziphandler.GzipResponseWriter{
-//		ResponseWriter: w,
-//	}
-//
-//	var jsonContent string
-//	handler := func(w http.ResponseWriter, r *http.Request) {
-//		// set status code to 429 to trigger the audit log
-//		w.WriteHeader(http.StatusTooManyRequests)
-//		// write a big jsonContent response to trigger the gzip handler more than gziphandler.DefaultMinSize. i.e. 1400 bytes
-//		// 14 bytes json
-//		jsonElement := `{"foo": "bar"}`
-//		jsonContent = "["
-//		listSize := 100
-//		for i := 0; i < listSize; i++ {
-//			jsonContent = jsonContent + jsonElement
-//			if i < (listSize - 1) {
-//				jsonContent = jsonContent + ","
-//			}
-//		}
-//		jsonContent = jsonContent + "]"
-//		w.Write([]byte(jsonContent))
-//	}
-//
-//	// calling the handler, which will trigger the audit log
-//	handlers.enterpriseRequest(gw, r, handler)
-//
-//	gw.Close()
-//
-//	// sleep for a second to allow the audit log to be written
-//	time.Sleep(1 * time.Second)
-//
-//	isASCII := func(s string) bool {
-//		for i := 0; i < len(s); i++ {
-//			if s[i] > unicode.MaxASCII {
-//				return false
-//			}
-//		}
-//		return true
-//	}
-//
-//	// Checking audit log file
-//	auditFileContent, err := os.ReadFile(auditFile)
-//	require.NoError(t, err)
-//	bytesJsonContent, err := json.Marshal(jsonContent)
-//	require.NoError(t, err)
-//	require.Contains(t, string(auditFileContent), string(bytesJsonContent))
-//	for _, line := range string(auditFileContent) {
-//		require.True(t, isASCII(string(line)), "audit log shall only contain the ASCII characters")
-//	}
-//
-//	// Checking http response should be gzipped
-//	result := w.ToBytes()
-//	var hasOnlyASCII bool
-//	hasOnlyASCII = true
-//	for _, line := range string(result) {
-//		hasOnlyASCII = hasOnlyASCII && isASCII(string(line))
-//	}
-//
-//	require.False(t, hasOnlyASCII, "expecting the zip encoded response for body greater than 1044 bytes")
-//}
+func TestHTTPHandlers_AuditLogs_HumanReadable(t *testing.T) {
+	auditFile := filepath.Join(t.TempDir(), "audit.jsonContent")
+
+	logger := hclog.NewInterceptLogger(nil)
+
+	eveCfg := event.Config{
+		Log: logger,
+		AuditConfig: event.AuditConfig{
+			Log:     logger,
+			Enabled: true,
+			Sinks: []event.AuditSink{
+				{
+					Name:              "test",
+					Type:              event.FileSink,
+					Format:            event.JSONSinkFormat,
+					Path:              auditFile,
+					DeliveryGuarantee: event.BestEffortDeliveryGuarantee,
+				},
+			},
+		},
+	}
+
+	eventer, err := event.NewEventer(eveCfg)
+	require.NoError(t, err)
+
+	m := &delegateMock{}
+	m.On("ResolveTokenAndDefaultMeta", "", (*acl.EnterpriseMeta)(nil), (*acl.AuthorizerContext)(nil)).
+		Once().
+		Return(resolver.Result{
+			ACLIdentity: structs.ACLIdentity(&structs.ACLToken{
+				AccessorID: "bbf15964-b7ad-4f81-bdfe-9765c0cf8d06",
+				SecretID:   "20a5cf51-f36e-42bf-8ff6-6157cbfd5bd1",
+			}),
+		}, nil)
+
+	// this should be enough for this tests purposes. We dont actually need
+	// a fully functioning agent.
+	handlers := HTTPHandlers{
+		agent: &Agent{
+			logger:   logger,
+			delegate: m,
+			enterpriseAgent: enterpriseAgent{
+				eventer: eventer,
+			},
+			config: &config.RuntimeConfig{
+				EnterpriseRuntimeConfig: config.EnterpriseRuntimeConfig{
+					AuditEnabled: true,
+				},
+			},
+			baseDeps: BaseDeps{
+				Deps: consul.Deps{
+					EnterpriseDeps: consul.EnterpriseDeps{
+						LicenseManager: mockLicenseManager(t),
+					},
+				},
+			},
+		},
+	}
+
+	w := &mockResponseWriter{}
+	r := httptest.NewRequest("GET", "/v1/operator/autopilot/health", nil)
+	gw := &gziphandler.GzipResponseWriter{
+		ResponseWriter: w,
+	}
+
+	var jsonContent string
+	handler := func(w http.ResponseWriter, r *http.Request) {
+		// set status code to 429 to trigger the audit log
+		w.WriteHeader(http.StatusTooManyRequests)
+		// write a big jsonContent response to trigger the gzip handler more than gziphandler.DefaultMinSize. i.e. 1400 bytes
+		// 14 bytes json
+		jsonElement := `{"foo": "bar"}`
+		jsonContent = "["
+		listSize := 100
+		for i := 0; i < listSize; i++ {
+			jsonContent = jsonContent + jsonElement
+			if i < (listSize - 1) {
+				jsonContent = jsonContent + ","
+			}
+		}
+		jsonContent = jsonContent + "]"
+		w.Write([]byte(jsonContent))
+	}
+
+	// calling the handler, which will trigger the audit log
+	handlers.enterpriseRequest(gw, r, handler)
+
+	gw.Close()
+
+	// sleep for a second to allow the audit log to be written
+	time.Sleep(1 * time.Second)
+
+	isASCII := func(s string) bool {
+		for i := 0; i < len(s); i++ {
+			if s[i] > unicode.MaxASCII {
+				return false
+			}
+		}
+		return true
+	}
+
+	// Checking audit log file
+	auditFileContent, err := os.ReadFile(auditFile)
+	require.NoError(t, err)
+	bytesJsonContent, err := json.Marshal(jsonContent)
+	require.NoError(t, err)
+	require.Contains(t, string(auditFileContent), string(bytesJsonContent))
+	for _, line := range string(auditFileContent) {
+		require.True(t, isASCII(string(line)), "audit log shall only contain the ASCII characters")
+	}
+
+	// Checking http response should be gzipped
+	result := w.ToBytes()
+	var hasOnlyASCII bool
+	hasOnlyASCII = true
+	for _, line := range string(result) {
+		hasOnlyASCII = hasOnlyASCII && isASCII(string(line))
+	}
+
+	require.False(t, hasOnlyASCII, "expecting the zip encoded response for body greater than 1044 bytes")
+}
