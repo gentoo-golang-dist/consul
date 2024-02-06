@@ -16,6 +16,9 @@ import (
 	"unicode"
 
 	"github.com/NYTimes/gziphandler"
+	"github.com/hashicorp/go-hclog"
+	"github.com/hashicorp/go-licensing/v3"
+	"github.com/hashicorp/go-uuid"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/acl"
@@ -25,9 +28,6 @@ import (
 	"github.com/hashicorp/consul/agent/event"
 	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/go-licensing/v3"
-	"github.com/hashicorp/go-uuid"
 )
 
 func TestParseEntMeta(t *testing.T) {
