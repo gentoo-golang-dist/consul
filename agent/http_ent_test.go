@@ -432,7 +432,6 @@ func mockLicenseManager(t *testing.T) *licensemanager.LicenseManager {
 			},
 		},
 	}
-
 	withoutNamespacesSigned, err := withoutNamespaces.SignedString(privateKey)
 	require.NoError(t, err)
 
