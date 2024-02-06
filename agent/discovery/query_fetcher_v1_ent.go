@@ -50,7 +50,7 @@ func (f *V1DataFetcher) fetchServiceFromSamenessGroup(ctx Context, req *QueryPay
 			Name:           req.Name,
 			PortName:       req.PortName,
 			Tag:            req.Tag,
-			RemoteAddr:     req.RemoteAddr,
+			SourceIP:       req.SourceIP,
 			Tenancy:        tenancy,
 			EnableFailover: req.EnableFailover,
 		}
