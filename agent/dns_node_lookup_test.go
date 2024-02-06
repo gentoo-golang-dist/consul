@@ -124,6 +124,7 @@ func TestDNS_NodeLookup_CaseInsensitive(t *testing.T) {
 	}
 
 	for name, experimentsHCL := range getVersionHCL(true) {
+
 		t.Run(name, func(t *testing.T) {
 			a := NewTestAgent(t, experimentsHCL)
 			defer a.Shutdown()
