@@ -25,7 +25,6 @@ func TestDNS_Enterprise_NamespacedServices(t *testing.T) {
 		t.Skip("too slow for testing.Short")
 	}
 
-	t.Parallel()
 	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
@@ -179,7 +178,6 @@ func TestDNS_Enterprise_PartitionedServices(t *testing.T) {
 		t.Skip("too slow for testing.Short")
 	}
 
-	t.Parallel()
 	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
@@ -413,8 +411,6 @@ func TestDNS_VirtualIPLookup_NondefaultPartitions(t *testing.T) {
 		t.Skip("too slow for testing.Short")
 	}
 
-	t.Parallel()
-
 	a := StartTestAgent(t, TestAgent{HCL: ``, Overrides: `peering = { test_allow_peer_registrations = true }`})
 	defer a.Shutdown()
 
@@ -549,7 +545,6 @@ func TestDNS_Enterprise_LookupNodeInOtherPartition(t *testing.T) {
 		t.Skip("too slow for testing.Short")
 	}
 
-	t.Parallel()
 	a := NewTestAgent(t, "")
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
@@ -638,8 +633,6 @@ func TestDNS_Enterprise_LookupNodeInSameNonDefaultPartition(t *testing.T) {
 		t.Skip("too slow for testing.Short")
 	}
 
-	t.Parallel()
-
 	// Create a server.
 	server := NewTestAgent(t, "")
 	defer server.Shutdown()
@@ -717,8 +710,6 @@ func TestDNS_Enterprise_SamenessLocalPartitionDefaulting(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
 	}
-
-	t.Parallel()
 
 	// Create a server.
 	server := NewTestAgent(t, "")
@@ -804,7 +795,6 @@ func TestDNS_Enterprise_NamespacedServices_PreferNamespace(t *testing.T) {
 		t.Skip("too slow for testing.Short")
 	}
 
-	t.Parallel()
 	a := NewTestAgent(t, `dns_config { prefer_namespace = true}`)
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
