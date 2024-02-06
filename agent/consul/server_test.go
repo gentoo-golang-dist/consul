@@ -51,7 +51,6 @@ import (
 	"github.com/hashicorp/consul/testrpc"
 	"github.com/hashicorp/consul/tlsutil"
 	"github.com/hashicorp/consul/types"
-	"github.com/hashicorp/consul/version/versiontest"
 )
 
 const (
@@ -2323,7 +2322,7 @@ func TestServer_ControllerDependencies(t *testing.T) {
 	// gotest.tools/v3 defines CLI flags which are incompatible wit the golden package
 	// Once we eliminate gotest.tools/v3 from usage within Consul we could uncomment this
 	// actual := fmt.Sprintf("```mermaid\n%s\n```", s1.controllerManager.CalculateDependencies(s1.registry.Types()).ToMermaid())
-  // markdownFileName := "v2-resource-dependencies"
+	// markdownFileName := "v2-resource-dependencies"
 	// if versiontest.IsEnterprise() {
 	//   markdownFileName += "-enterprise"
 	// }
