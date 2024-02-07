@@ -399,7 +399,7 @@ func (f *V1DataFetcher) ValidateRequest(_ Context, req *QueryPayload) error {
 	return validateEnterpriseTenancy(req.Tenancy)
 }
 
-// buildResultsFromNodes builds a list of results from a list of nodes.
+// buildResultsFromServiceNodes builds a list of results from a list of nodes.
 func (f *V1DataFetcher) buildResultsFromServiceNodes(nodes []structs.CheckServiceNode) []*Result {
 	results := make([]*Result, 0)
 	for _, n := range nodes {
