@@ -6,13 +6,13 @@ package controllers
 import (
 	"context"
 
-	"github.com/hashicorp/consul/internal/mesh/internal/controllers/gatewayproxy"
-	"github.com/hashicorp/consul/internal/mesh/internal/controllers/meshconfiguration"
-
 	"github.com/hashicorp/consul/agent/leafcert"
 	"github.com/hashicorp/consul/internal/controller"
+	"github.com/hashicorp/consul/internal/mesh/internal/controllers/apigateways"
 	"github.com/hashicorp/consul/internal/mesh/internal/controllers/explicitdestinations"
 	"github.com/hashicorp/consul/internal/mesh/internal/controllers/explicitdestinations/mapper"
+	"github.com/hashicorp/consul/internal/mesh/internal/controllers/gatewayproxy"
+	"github.com/hashicorp/consul/internal/mesh/internal/controllers/meshconfiguration"
 	"github.com/hashicorp/consul/internal/mesh/internal/controllers/meshgateways"
 	"github.com/hashicorp/consul/internal/mesh/internal/controllers/proxyconfiguration"
 	"github.com/hashicorp/consul/internal/mesh/internal/controllers/routes"
@@ -58,7 +58,5 @@ func Register(mgr *controller.Manager, deps Dependencies) {
 	mgr.Register(meshgateways.Controller())
 	mgr.Register(meshconfiguration.Controller())
 
-	// This controller is currently configured to watch types which aren't registered and produces infinite
-	// errors because of this. Once the watched types are in place we should uncomment this.
-	// mgr.Register(apigateways.Controller())
+	mgr.Register(apigateways.Controller())
 }
