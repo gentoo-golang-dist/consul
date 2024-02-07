@@ -21,6 +21,7 @@ import (
 	"github.com/hashicorp/consul/internal/resource"
 	"github.com/hashicorp/consul/logging"
 	"github.com/hashicorp/consul/proto-public/pbresource"
+	pbtenancy "github.com/hashicorp/consul/proto-public/pbtenancy/v2beta1"
 	"github.com/hashicorp/consul/proto/private/pbcommon"
 	"github.com/hashicorp/consul/proto/private/pbnamespace"
 	"github.com/hashicorp/consul/proto/private/pbpartition"
@@ -737,7 +738,7 @@ func (s *Server) removePartitionAndData(ctx context.Context, limiter *rate.Limit
 
 	// delete partitioned resources
 	if err := s.deleteAllV2ResourcesInScope(ctx, limiter, acl.EnterpriseMeta{Partition: partition}, resource.ScopePartition); err != nil {
-		partitionLogger.Error("Failed to remove Resources for namespace", "error", err)
+		partitionLogger.Error("Failed to remove Resources for partition", "error", err)
 		canDelete = false
 	}
 
@@ -1127,6 +1128,11 @@ func (s *Server) deleteAllV2ResourcesInScope(ctx context.Context, limiter *rate.
 		}
 		// Only delete resources that are namespace scoped
 		if r.Scope != scope {
+			continue
+		}
+
+		// Only attempt to delete v2 namespaces if the server is configured to use v2 tenancy
+		if !s.useV2Tenancy && resource.EqualType(r.Type, pbtenancy.NamespaceType) {
 			continue
 		}
 
