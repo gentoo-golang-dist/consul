@@ -4,6 +4,7 @@ package dns
 
 import (
 	"fmt"
+	"github.com/hashicorp/consul/internal/resource"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/discovery"
@@ -37,4 +38,9 @@ func canonicalNameForResult(resultType discovery.ResultType, target, domain stri
 		return fmt.Sprintf("%s.workload.%s", target, domain)
 	}
 	return ""
+}
+
+// getDefaultPartitionName returns the default partition name.
+func getDefaultPartitionName() string {
+	return resource.DefaultPartitionName
 }
