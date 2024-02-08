@@ -10,6 +10,7 @@ import (
 	rtest "github.com/hashicorp/consul/internal/resource/resourcetest"
 	pbcatalog "github.com/hashicorp/consul/proto-public/pbcatalog/v2beta1"
 	pbmulticluster "github.com/hashicorp/consul/proto-public/pbmulticluster/v2"
+	pbmulticlusterv2beta1 "github.com/hashicorp/consul/proto-public/pbmulticluster/v2beta1"
 	"github.com/hashicorp/consul/proto-public/pbresource"
 	"github.com/hashicorp/consul/proto/private/prototest"
 	"github.com/stretchr/testify/require"
@@ -21,15 +22,15 @@ func (suite *controllerSuite) TestReconcile_ComputeCES_WithSamenessGroupReferenc
 		suite.writeService("svc-1", tenancy)
 		suite.writeService("svc-2", tenancy)
 
-		samenessGroupData := &pbmulticluster.SamenessGroup{
-			Members: []*pbmulticluster.SamenessGroupMember{
+		samenessGroupData := &pbmulticlusterv2beta1.SamenessGroup{
+			Members: []*pbmulticlusterv2beta1.SamenessGroupMember{
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Partition{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Partition{
 						Partition: "part-3",
 					},
 				},
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Partition{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Partition{
 						Partition: tenancy.Partition,
 					},
 				},
@@ -48,15 +49,15 @@ func (suite *controllerSuite) TestReconcile_ComputeCES_WithSamenessGroupReferenc
 		}
 		suite.writeExportedService("exp-svc-0", tenancy, exportedSvcData)
 
-		samenessGroupData = &pbmulticluster.SamenessGroup{
-			Members: []*pbmulticluster.SamenessGroupMember{
+		samenessGroupData = &pbmulticlusterv2beta1.SamenessGroup{
+			Members: []*pbmulticlusterv2beta1.SamenessGroupMember{
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Partition{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Partition{
 						Partition: tenancy.Partition,
 					},
 				},
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Peer{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Peer{
 						Peer: "peer-n",
 					},
 				},
@@ -73,20 +74,20 @@ func (suite *controllerSuite) TestReconcile_ComputeCES_WithSamenessGroupReferenc
 		}
 		suite.writeNamespaceExportedService("nes", tenancy, nesData)
 
-		samenessGroupData = &pbmulticluster.SamenessGroup{
-			Members: []*pbmulticluster.SamenessGroupMember{
+		samenessGroupData = &pbmulticlusterv2beta1.SamenessGroup{
+			Members: []*pbmulticlusterv2beta1.SamenessGroupMember{
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Peer{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Peer{
 						Peer: "peer-m",
 					},
 				},
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Partition{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Partition{
 						Partition: tenancy.Partition,
 					},
 				},
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Partition{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Partition{
 						Partition: "part-m",
 					},
 				},
@@ -179,15 +180,15 @@ func (suite *controllerSuite) TestReconcile_ComputeCES_WithMissingSamenessGroupR
 		suite.writeService("svc-1", tenancy)
 		suite.writeService("svc-2", tenancy)
 
-		samenessGroupData := &pbmulticluster.SamenessGroup{
-			Members: []*pbmulticluster.SamenessGroupMember{
+		samenessGroupData := &pbmulticlusterv2beta1.SamenessGroup{
+			Members: []*pbmulticlusterv2beta1.SamenessGroupMember{
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Partition{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Partition{
 						Partition: "part-3",
 					},
 				},
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Partition{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Partition{
 						Partition: tenancy.Partition,
 					},
 				},
@@ -206,15 +207,15 @@ func (suite *controllerSuite) TestReconcile_ComputeCES_WithMissingSamenessGroupR
 		}
 		expSvc := suite.writeExportedService("exp-svc-0", tenancy, exportedSvcData)
 
-		samenessGroupData = &pbmulticluster.SamenessGroup{
-			Members: []*pbmulticluster.SamenessGroupMember{
+		samenessGroupData = &pbmulticlusterv2beta1.SamenessGroup{
+			Members: []*pbmulticlusterv2beta1.SamenessGroupMember{
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Partition{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Partition{
 						Partition: tenancy.Partition,
 					},
 				},
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Peer{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Peer{
 						Peer: "peer-n",
 					},
 				},
@@ -231,20 +232,20 @@ func (suite *controllerSuite) TestReconcile_ComputeCES_WithMissingSamenessGroupR
 		}
 		nes := suite.writeNamespaceExportedService("nes", tenancy, nesData)
 
-		samenessGroupData = &pbmulticluster.SamenessGroup{
-			Members: []*pbmulticluster.SamenessGroupMember{
+		samenessGroupData = &pbmulticlusterv2beta1.SamenessGroup{
+			Members: []*pbmulticlusterv2beta1.SamenessGroupMember{
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Peer{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Peer{
 						Peer: "peer-m",
 					},
 				},
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Partition{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Partition{
 						Partition: tenancy.Partition,
 					},
 				},
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Partition{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Partition{
 						Partition: "part-m",
 					},
 				},
@@ -410,15 +411,15 @@ func (suite *controllerSuite) TestReconcile_ComputeCES_WithMissingSamenessGroupR
 		suite.writeService("svc-1", tenancy)
 		suite.writeService("svc-2", tenancy)
 
-		samenessGroupData := &pbmulticluster.SamenessGroup{
-			Members: []*pbmulticluster.SamenessGroupMember{
+		samenessGroupData := &pbmulticlusterv2beta1.SamenessGroup{
+			Members: []*pbmulticlusterv2beta1.SamenessGroupMember{
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Peer{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Peer{
 						Peer: "peer-1",
 					},
 				},
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Partition{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Partition{
 						Partition: tenancy.Partition,
 					},
 				},
@@ -437,15 +438,15 @@ func (suite *controllerSuite) TestReconcile_ComputeCES_WithMissingSamenessGroupR
 		}
 		expSvc := suite.writeExportedService("exp-svc-0", tenancy, exportedSvcData)
 
-		samenessGroupData = &pbmulticluster.SamenessGroup{
-			Members: []*pbmulticluster.SamenessGroupMember{
+		samenessGroupData = &pbmulticlusterv2beta1.SamenessGroup{
+			Members: []*pbmulticlusterv2beta1.SamenessGroupMember{
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Partition{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Partition{
 						Partition: tenancy.Partition,
 					},
 				},
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Peer{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Peer{
 						Peer: "peer-2",
 					},
 				},
@@ -462,15 +463,15 @@ func (suite *controllerSuite) TestReconcile_ComputeCES_WithMissingSamenessGroupR
 		}
 		nes := suite.writeNamespaceExportedService("nes", tenancy, nesData)
 
-		samenessGroupData = &pbmulticluster.SamenessGroup{
-			Members: []*pbmulticluster.SamenessGroupMember{
+		samenessGroupData = &pbmulticlusterv2beta1.SamenessGroup{
+			Members: []*pbmulticlusterv2beta1.SamenessGroupMember{
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Partition{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Partition{
 						Partition: tenancy.Partition,
 					},
 				},
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Partition{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Partition{
 						Partition: "part-n",
 					},
 				},
@@ -791,20 +792,20 @@ func (suite *controllerSuite) TestControllerWithSamenessGroups() {
 		)
 		prototest.AssertDeepEqual(suite.T(), expectedComputedExportedService, computedCES)
 
-		samenessGroupData := &pbmulticluster.SamenessGroup{
-			Members: []*pbmulticluster.SamenessGroupMember{
+		samenessGroupData := &pbmulticlusterv2beta1.SamenessGroup{
+			Members: []*pbmulticlusterv2beta1.SamenessGroupMember{
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Peer{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Peer{
 						Peer: "peer-x",
 					},
 				},
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Partition{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Partition{
 						Partition: tenancy.Partition,
 					},
 				},
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Partition{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Partition{
 						Partition: "part-y",
 					},
 				},
@@ -908,8 +909,8 @@ func (suite *controllerSuite) TestControllerWithSamenessGroups() {
 
 		// Modify sameness group resource to add a new partition
 		// as a member
-		samenessGroupData.Members = append(samenessGroupData.Members, &pbmulticluster.SamenessGroupMember{
-			Member: &pbmulticluster.SamenessGroupMember_Partition{
+		samenessGroupData.Members = append(samenessGroupData.Members, &pbmulticlusterv2beta1.SamenessGroupMember{
+			Member: &pbmulticlusterv2beta1.SamenessGroupMember_Partition{
 				Partition: "part-z",
 			},
 		})
@@ -1148,8 +1149,8 @@ func (suite *controllerSuite) TestControllerWithSamenessGroups() {
 	})
 }
 
-func (suite *controllerSuite) writeSamenessGroup(name string, tenancy *pbresource.Tenancy, data *pbmulticluster.SamenessGroup) *pbresource.Resource {
-	return rtest.Resource(pbmulticluster.SamenessGroupType, name).
+func (suite *controllerSuite) writeSamenessGroup(name string, tenancy *pbresource.Tenancy, data *pbmulticlusterv2beta1.SamenessGroup) *pbresource.Resource {
+	return rtest.Resource(pbmulticlusterv2beta1.SamenessGroupType, name).
 		WithData(suite.T(), data).
 		WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition}).
 		Write(suite.T(), suite.client)

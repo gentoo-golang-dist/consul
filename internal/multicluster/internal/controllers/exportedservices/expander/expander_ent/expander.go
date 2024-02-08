@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/consul/internal/multicluster/internal/types"
 	"github.com/hashicorp/consul/internal/resource"
 	pbmulticluster "github.com/hashicorp/consul/proto-public/pbmulticluster/v2"
+	pbmulticlusterv2beta1 "github.com/hashicorp/consul/proto-public/pbmulticluster/v2beta1"
 	"github.com/hashicorp/consul/proto-public/pbresource"
 )
 
@@ -21,8 +22,8 @@ func New() *SamenessGroupExpander {
 }
 
 func (sg *SamenessGroupExpander) List(ctx context.Context, rt controller.Runtime, req controller.Request) ([]*types.DecodedSamenessGroup, error) {
-	return resource.ListDecodedResource[*pbmulticluster.SamenessGroup](ctx, rt.Client, &pbresource.ListRequest{
-		Type: pbmulticluster.SamenessGroupType,
+	return resource.ListDecodedResource[*pbmulticlusterv2beta1.SamenessGroup](ctx, rt.Client, &pbresource.ListRequest{
+		Type: pbmulticlusterv2beta1.SamenessGroupType,
 		Tenancy: &pbresource.Tenancy{
 			Partition: req.ID.GetTenancy().GetPartition(),
 		},
@@ -31,7 +32,7 @@ func (sg *SamenessGroupExpander) List(ctx context.Context, rt controller.Runtime
 
 func (sg *SamenessGroupExpander) Expand(
 	consumers []*pbmulticluster.ExportedServicesConsumer,
-	samenessGroupsNameToMemberMap map[string][]*pbmulticluster.SamenessGroupMember,
+	samenessGroupsNameToMemberMap map[string][]*pbmulticlusterv2beta1.SamenessGroupMember,
 ) (*expanderTypes.ExpandedConsumers, error) {
 	expandedConsumers := &expanderTypes.ExpandedConsumers{
 		Peers:      make([]string, 0),
@@ -55,9 +56,9 @@ func (sg *SamenessGroupExpander) Expand(
 
 			for _, member := range members {
 				switch member.Member.(type) {
-				case *pbmulticluster.SamenessGroupMember_Peer:
+				case *pbmulticlusterv2beta1.SamenessGroupMember_Peer:
 					peersMap[member.GetPeer()] = struct{}{}
-				case *pbmulticluster.SamenessGroupMember_Partition:
+				case *pbmulticlusterv2beta1.SamenessGroupMember_Partition:
 					partitionMap[member.GetPartition()] = struct{}{}
 				}
 			}
