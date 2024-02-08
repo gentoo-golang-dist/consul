@@ -11,11 +11,12 @@ import (
 	"strings"
 
 	"github.com/Azure/go-autorest/autorest/azure"
+	"github.com/mitchellh/cli"
+
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/command/flags"
 	"github.com/hashicorp/consul/logging"
 	"github.com/hashicorp/consul/snapshot"
-	"github.com/mitchellh/cli"
 )
 
 func New(ui cli.Ui, humanVersion string, shutdownCh <-chan struct{}) *cmd {
@@ -43,16 +44,16 @@ type cmd struct {
 	humanVersion string
 
 	// flags
-	configFiles flags.AppendSliceValue
-	cmdConfig   snapshot.HumanConfig
+	configDirsAndFiles flags.AppendSliceValue
+	cmdConfig          snapshot.HumanConfig
 }
 
 func (c *cmd) init() {
 	c.flags = flag.NewFlagSet("", flag.ContinueOnError)
 
 	// Config meta flags.
-	c.flags.Var(&c.configFiles, "config-file", "")
-	c.flags.Var(&c.configFiles, "config-dir", "")
+	c.flags.Var(&c.configDirsAndFiles, "config-file", "")
+	c.flags.Var(&c.configDirsAndFiles, "config-dir", "")
 
 	// Login flags.
 	c.flags.Var(&c.cmdConfig.Login.AuthMethod, "login-auth-method", "")
@@ -124,7 +125,7 @@ func (c *cmd) Run(args []string) int {
 
 	// Config precedence is default -> config file(s) -> CLI flags.
 	config := snapshot.DefaultConfig()
-	if err := snapshot.MergeConfigPaths(config, c.configFiles); err != nil {
+	if err := snapshot.MergeConfigPaths(config, c.configDirsAndFiles); err != nil {
 		c.UI.Error(fmt.Sprintf("Error reading config files: %v", err))
 		return 1
 	}
@@ -222,7 +223,7 @@ func (c *cmd) Run(args []string) int {
 		return 1
 	}
 
-	// Give a welcome message along with a aynopsis of the config.
+	// Give a welcome message along with a synopsis of the config.
 	c.UI.Output("Consul snapshot agent running!")
 	c.UI.Info(fmt.Sprintf("         Version: %s", c.humanVersion))
 	if config.Datacenter == "" {
