@@ -39,10 +39,6 @@ type v1DataFetcherDynamicConfig struct {
 	nodeName      string
 	nodePartition string
 
-	segmentName   string
-	nodeName      string
-	nodePartition string
-
 	// Catalog configuration
 	allowStale  bool
 	maxStale    time.Duration

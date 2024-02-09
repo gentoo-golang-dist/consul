@@ -13,8 +13,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/hashicorp/consul/acl"
-
 	"github.com/armon/go-radix"
 	"github.com/miekg/dns"
 
