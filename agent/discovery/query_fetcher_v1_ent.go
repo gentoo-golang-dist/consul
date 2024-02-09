@@ -31,7 +31,8 @@ func queryTenancyToEntMeta(tenancy QueryTenancy) acl.EnterpriseMeta {
 }
 
 // fetchServiceFromSamenessGroup fetches a service from a sameness group.
-func (f *V1DataFetcher) fetchServiceFromSamenessGroup(ctx Context, req *QueryPayload, cfg *v1DataFetcherDynamicConfig) ([]*Result, error) {
+func (f *V1DataFetcher) fetchServiceFromSamenessGroup(ctx Context, req *QueryPayload,
+	cfg *v1DataFetcherDynamicConfig, lookupType LookupType) ([]*Result, error) {
 	f.logger.Debug(fmt.Sprintf("fetchServiceFromSamenessGroup - req: %+v", req))
 	if req.Tenancy.SamenessGroup == "" {
 		return nil, errors.New("sameness groups must be provided for service lookups")
@@ -54,7 +55,8 @@ func (f *V1DataFetcher) fetchServiceFromSamenessGroup(ctx Context, req *QueryPay
 			Tenancy:        tenancy,
 			EnableFailover: req.EnableFailover,
 		}
-		results, err := f.fetchServiceBasedOnTenancy(ctx, requestBasedOnLocality, cfg)
+		results, err := f.fetchServiceBasedOnTenancy(ctx, requestBasedOnLocality,
+			cfg, lookupType)
 		if err != nil {
 			return nil, err
 		}
