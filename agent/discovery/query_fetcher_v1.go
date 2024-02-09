@@ -29,10 +29,15 @@ const (
 	staleCounterThreshold = 5 * time.Second
 )
 
+var errNameNotFound = fmt.Errorf("name not found")
+
 // v1DataFetcherDynamicConfig is used to store the dynamic configuration of the V1 data fetcher.
 type v1DataFetcherDynamicConfig struct {
 	// Default request tenancy
-	datacenter string
+	datacenter    string
+	segmentName   string
+	nodeName      string
+	nodePartition string
 
 	segmentName   string
 	nodeName      string

@@ -108,7 +108,7 @@ type Result struct {
 	Service    *Location         // The name and address of the service.
 	Node       *Location         // The name and address of the node.
 	Weight     uint32            // SRV queries
-	PortName   string            // Used to generate a fgdn when a specifc port was queried
+	PortName   string            // Used to generate a fgdn when a specific port was queried
 	PortNumber uint32            // SRV queries
 	Metadata   map[string]string // Used to collect metadata into TXT Records
 	Type       ResultType        // Used to reconstruct the fqdn name of the resource
