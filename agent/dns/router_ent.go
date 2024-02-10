@@ -24,7 +24,7 @@ func canonicalNameForResult(resultType discovery.ResultType, target, domain stri
 			return fmt.Sprintf("%s.node.%s.peer.%s.ap.%s",
 				target,
 				tenancy.PeerName,
-				acl.PartitionOrDefault(tenancy.Namespace),
+				acl.PartitionOrDefault(tenancy.Partition),
 				domain)
 		}
 		// Return a simpler format for non-peering nodes.
