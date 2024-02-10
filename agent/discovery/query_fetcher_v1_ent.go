@@ -57,6 +57,10 @@ func (f *V1DataFetcher) fetchServiceFromSamenessGroup(ctx Context, req *QueryPay
 		}
 		results, err := f.fetchServiceBasedOnTenancy(ctx, requestBasedOnLocality,
 			cfg, lookupType)
+		if errors.Is(err, ErrNotFound) {
+			// If we get no data, we continue to the next locality
+			continue
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -66,7 +70,7 @@ func (f *V1DataFetcher) fetchServiceFromSamenessGroup(ctx Context, req *QueryPay
 	}
 
 	// We've exhausted all DNS possibilities so return here
-	return nil, err
+	return nil, ErrNotFound
 }
 
 // fetchSamenessGroupQueryLocalities returns the localities for a sameness group.
