@@ -12,7 +12,6 @@ import (
 
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/internal/mesh/internal/controllers/gatewayproxy/fetcher"
-	"github.com/hashicorp/consul/internal/mesh/internal/controllers/sidecarproxy/cache"
 	"github.com/hashicorp/consul/internal/mesh/internal/types"
 	pbauth "github.com/hashicorp/consul/proto-public/pbauth/v2beta1"
 	pbcatalog "github.com/hashicorp/consul/proto-public/pbcatalog/v2beta1"
@@ -24,8 +23,7 @@ import (
 
 func (suite *proxyStateTemplateBuilderSuite) TestProxyStateTemplateBuilder_BuildForPartitionExportedServices() {
 	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
-		c := cache.New()
-		f := fetcher.New(suite.client, c)
+		f := fetcher.New(suite.client)
 		dc := "dc"
 		trustDomain := "trustDomain"
 		logger := testutil.Logger(suite.T())
