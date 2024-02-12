@@ -12,6 +12,7 @@ import (
 	pbauth "github.com/hashicorp/consul/proto-public/pbauth/v2beta1"
 	pbmulticluster "github.com/hashicorp/consul/proto-public/pbmulticluster/v2beta1"
 	"github.com/hashicorp/consul/proto-public/pbresource"
+	"github.com/hashicorp/consul/proto/private/prototest"
 	"github.com/hashicorp/consul/sdk/testutil"
 )
 
@@ -402,6 +403,185 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 
 		tp2 = suite.client.WaitForNewVersion(suite.T(), tp2.Id, tp2.Version)
 		rtest.RequireStatusCondition(suite.T(), tp2, StatusKey, ConditionComputedTrafficPermission())
+	})
+}
+
+// This test tests the behaviour of the Controller when dealing with sameness group expansion
+// which results in 0 sources
+//
+//  1. Register `workload-identity` resource.
+//  2. Create a traffic permission which has two permissions which uses non existing sameness groups.
+//  3. Asserts that computedTrafficPermissions is created with sameness group missing status.
+//  4. Add one samenss group and assert that computedTrafficPermissions is updated.
+//  5. Add other sameness group and assert that computedTrafficPermissions is updated with ComputedStatus
+func (suite *controllerSuite) TestReconcile_SamenessGroupDoesNotExist() {
+	ctrl := Controller(suite.mapper, suite.sgExpander)
+	mgr := controller.NewManager(suite.client, testutil.Logger(suite.T()))
+	mgr.Register(ctrl)
+	mgr.SetRaftLeader(true)
+	go mgr.Run(suite.ctx)
+
+	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
+		// create the workload identity for which traffic permissions will be added
+		workloadIdentity := rtest.Resource(pbauth.WorkloadIdentityType, "workload-identity").
+			WithTenancy(tenancy).
+			Write(suite.T(), suite.client)
+
+		// create traffic permissions which references empty reference groups
+		permission1 := &pbauth.Permission{
+			Sources: []*pbauth.Source{
+				{
+					SamenessGroup: "local-sameness-group",
+					IdentityName:  "workload-identity",
+				}},
+		}
+		permission2 := &pbauth.Permission{
+			Sources: []*pbauth.Source{
+				{
+					SamenessGroup: "other-sameness-group",
+					IdentityName:  "workload-identity",
+				}},
+		}
+		rtest.Resource(pbauth.TrafficPermissionsType, "traffic-permission").
+			WithData(suite.T(), &pbauth.TrafficPermissions{
+				Destination: &pbauth.Destination{
+					IdentityName: "workload-identity",
+				},
+				Action:      pbauth.Action_ACTION_ALLOW,
+				Permissions: []*pbauth.Permission{permission1, permission2},
+			}).
+			WithTenancy(tenancy).
+			Write(suite.T(), suite.client)
+
+		computedTrafficPermissionsID := rtest.Resource(pbauth.ComputedTrafficPermissionsType, workloadIdentity.Id.Name).
+			WithTenancy(tenancy).
+			WithOwner(workloadIdentity.Id).ID()
+
+		expectedComputedTrafficPermissionsData := rtest.Resource(pbauth.ComputedTrafficPermissionsType, workloadIdentity.Id.Name).
+			WithData(suite.T(), &pbauth.ComputedTrafficPermissions{
+				AllowPermissions: nil,
+			}).
+			WithTenancy(tenancy).
+			Build().Data
+
+		// Ensure that computedTrafficPermissions is created with sameness group missing status
+		computedTrafficPermissions := suite.client.WaitForReconciliation(suite.T(), resource.ReplaceType(pbauth.ComputedTrafficPermissionsType, computedTrafficPermissionsID), StatusKey)
+		rtest.RequireStatusCondition(suite.T(), computedTrafficPermissions, StatusKey, ConditionMissingSamenessGroup(tenancy.Partition, []string{"local-sameness-group", "other-sameness-group"}))
+		prototest.AssertDeepEqual(suite.T(), expectedComputedTrafficPermissionsData, computedTrafficPermissions.Data)
+
+		// Add local-sameness-group sameness group
+		samenessGroupData := &pbmulticluster.SamenessGroup{
+			Members: []*pbmulticluster.SamenessGroupMember{
+				{
+					Member: &pbmulticluster.SamenessGroupMember_Partition{
+						Partition: tenancy.Partition,
+					},
+				},
+				{
+					Member: &pbmulticluster.SamenessGroupMember_Peer{
+						Peer: "peer1",
+					},
+				},
+			},
+		}
+		resourcetest.Resource(pbmulticluster.SamenessGroupType, "local-sameness-group").
+			WithData(suite.T(), samenessGroupData).
+			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition}).
+			Write(suite.T(), suite.client)
+
+		expectedComputedTrafficPermissionsData = rtest.Resource(pbauth.ComputedTrafficPermissionsType, workloadIdentity.Id.Name).
+			WithData(suite.T(), &pbauth.ComputedTrafficPermissions{
+				AllowPermissions: []*pbauth.Permission{
+					{
+						Sources: []*pbauth.Source{
+							{
+								IdentityName: workloadIdentity.Id.Name,
+								Namespace:    tenancy.Namespace,
+								Partition:    tenancy.Partition,
+								Peer:         resource.DefaultPeerName,
+							},
+							{
+								IdentityName: workloadIdentity.Id.Name,
+								Namespace:    tenancy.Namespace,
+								Partition:    tenancy.Partition,
+								Peer:         "peer1",
+							},
+						},
+					},
+				},
+			}).
+			WithTenancy(tenancy).
+			Build().Data
+
+		// Ensure that computedTrafficPermissions was updated
+		computedTrafficPermissions = suite.client.WaitForNewVersion(suite.T(), computedTrafficPermissionsID, computedTrafficPermissions.Version)
+		rtest.RequireStatusCondition(suite.T(), computedTrafficPermissions, StatusKey, ConditionMissingSamenessGroup(tenancy.Partition, []string{"other-sameness-group"}))
+		prototest.AssertDeepEqual(suite.T(), expectedComputedTrafficPermissionsData, computedTrafficPermissions.Data)
+
+		// Add other-sameness-group sameness group
+		samenessGroupData = &pbmulticluster.SamenessGroup{
+			Members: []*pbmulticluster.SamenessGroupMember{
+				{
+					Member: &pbmulticluster.SamenessGroupMember_Partition{
+						Partition: tenancy.Partition,
+					},
+				},
+				{
+					Member: &pbmulticluster.SamenessGroupMember_Partition{
+						Partition: "partition1",
+					},
+				},
+			},
+		}
+		resourcetest.Resource(pbmulticluster.SamenessGroupType, "other-sameness-group").
+			WithData(suite.T(), samenessGroupData).
+			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition}).
+			Write(suite.T(), suite.client)
+
+		expectedComputedTrafficPermissionsData = rtest.Resource(pbauth.ComputedTrafficPermissionsType, workloadIdentity.Id.Name).
+			WithData(suite.T(), &pbauth.ComputedTrafficPermissions{
+				AllowPermissions: []*pbauth.Permission{
+					{
+						Sources: []*pbauth.Source{
+							{
+								IdentityName: workloadIdentity.Id.Name,
+								Namespace:    tenancy.Namespace,
+								Partition:    tenancy.Partition,
+								Peer:         resource.DefaultPeerName,
+							},
+							{
+								IdentityName: workloadIdentity.Id.Name,
+								Namespace:    tenancy.Namespace,
+								Partition:    tenancy.Partition,
+								Peer:         "peer1",
+							},
+						},
+					},
+					{
+						Sources: []*pbauth.Source{
+							{
+								IdentityName: workloadIdentity.Id.Name,
+								Namespace:    tenancy.Namespace,
+								Partition:    tenancy.Partition,
+								Peer:         resource.DefaultPeerName,
+							},
+							{
+								IdentityName: workloadIdentity.Id.Name,
+								Namespace:    tenancy.Namespace,
+								Partition:    "partition1",
+								Peer:         resource.DefaultPeerName,
+							},
+						},
+					},
+				},
+			}).
+			WithTenancy(tenancy).
+			Build().Data
+
+		// Ensure that computedTrafficPermissions was updated
+		computedTrafficPermissions = suite.client.WaitForNewVersion(suite.T(), computedTrafficPermissionsID, computedTrafficPermissions.Version)
+		rtest.RequireStatusCondition(suite.T(), computedTrafficPermissions, StatusKey, ConditionComputed("workload-identity", false))
+		prototest.AssertDeepEqual(suite.T(), expectedComputedTrafficPermissionsData, computedTrafficPermissions.Data)
 	})
 }
 
