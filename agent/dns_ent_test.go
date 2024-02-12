@@ -553,13 +553,12 @@ func TestDNS_VirtualIPLookup_NondefaultPartitions(t *testing.T) {
 	}
 }
 
-// TODO(v2-dns): NET-7910 - Fix ENT and CE variants of DNS v1 compatibility tests
 func TestDNS_Enterprise_LookupNodeInOtherPartition(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
 	}
 
-	for name, experimentsHCL := range getVersionHCL(false) {
+	for name, experimentsHCL := range getVersionHCL(true) {
 		t.Run(name, func(t *testing.T) {
 			a := NewTestAgent(t, experimentsHCL)
 
@@ -817,84 +816,81 @@ func TestDNS_Enterprise_SamenessLocalPartitionDefaulting(t *testing.T) {
 	}
 }
 
-// TODO(v2-dns): NET-7910 - Fix ENT and CE variants of DNS v1 compatibility tests
+// NOTE: This test is not valid for the v2 DNS implementation.
+// PreferNamespace has been deprecated since Consul 1.11
 func TestDNS_Enterprise_NamespacedServices_PreferNamespace(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
 	}
 
-	for name, experimentsHCL := range getVersionHCL(false) {
-		t.Run(name, func(t *testing.T) {
-			a := NewTestAgent(t, `dns_config { prefer_namespace = true} `+experimentsHCL)
-			defer a.Shutdown()
-			testrpc.WaitForTestAgent(t, a.RPC, "dc1")
+	a := NewTestAgent(t, `dns_config { prefer_namespace = true} `)
+	defer a.Shutdown()
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 
-			_, err := upsertTestNamespace(a.RPC, "", "dc1", "foo", nil)
-			require.NoError(t, err)
+	_, err := upsertTestNamespace(a.RPC, "", "dc1", "foo", nil)
+	require.NoError(t, err)
 
-			// Register a node with a service.
-			{
-				args := &structs.RegisterRequest{
-					Datacenter: "dc1",
-					Node:       "foo",
-					Address:    "198.18.1.1",
-					Service: &structs.NodeService{
-						Service: "db",
-						Port:    12345,
-					},
-				}
+	// Register a node with a service.
+	{
+		args := &structs.RegisterRequest{
+			Datacenter: "dc1",
+			Node:       "foo",
+			Address:    "198.18.1.1",
+			Service: &structs.NodeService{
+				Service: "db",
+				Port:    12345,
+			},
+		}
 
-				var out struct{}
-				require.NoError(t, a.RPC(context.Background(), "Catalog.Register", args, &out))
-			}
-
-			{
-				args := &structs.RegisterRequest{
-					Datacenter: "dc1",
-					Node:       "foo",
-					Address:    "198.18.1.1",
-					Service: &structs.NodeService{
-						Service:        "db",
-						Address:        "198.18.1.3",
-						Port:           54321,
-						EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
-					},
-				}
-
-				var out struct{}
-				require.NoError(t, a.RPC(context.Background(), "Catalog.Register", args, &out))
-			}
-
-			m := new(dns.Msg)
-			m.SetQuestion("db.service.foo.consul.", dns.TypeSRV)
-
-			c := new(dns.Client)
-			in, _, err := c.Exchange(m, a.DNSAddr())
-			require.NoError(t, err)
-
-			require.Len(t, in.Answer, 1)
-
-			srvRec, ok := in.Answer[0].(*dns.SRV)
-			require.True(t, ok, "Answer is not a SRV record: %T", in.Answer[0])
-			require.Equal(t, uint16(54321), srvRec.Port)
-			require.Equal(t, srvRec.Target, "c6120103.addr.dc1.consul.")
-
-			require.Len(t, in.Extra, 1)
-			aRec, ok := in.Extra[0].(*dns.A)
-			require.True(t, ok, "Extra is not an A record: %T", in.Extra[0])
-			require.Equal(t, "c6120103.addr.dc1.consul.", aRec.Hdr.Name)
-			require.Equal(t, "198.18.1.3", aRec.A.String())
-		})
+		var out struct{}
+		require.NoError(t, a.RPC(context.Background(), "Catalog.Register", args, &out))
 	}
+
+	{
+		args := &structs.RegisterRequest{
+			Datacenter: "dc1",
+			Node:       "foo",
+			Address:    "198.18.1.1",
+			Service: &structs.NodeService{
+				Service:        "db",
+				Address:        "198.18.1.3",
+				Port:           54321,
+				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo"},
+			},
+		}
+
+		var out struct{}
+		require.NoError(t, a.RPC(context.Background(), "Catalog.Register", args, &out))
+	}
+
+	m := new(dns.Msg)
+	m.SetQuestion("db.service.foo.consul.", dns.TypeSRV)
+
+	c := new(dns.Client)
+	in, _, err := c.Exchange(m, a.DNSAddr())
+	require.NoError(t, err)
+
+	require.Len(t, in.Answer, 1)
+
+	srvRec, ok := in.Answer[0].(*dns.SRV)
+	require.True(t, ok, "Answer is not a SRV record: %T", in.Answer[0])
+	require.Equal(t, uint16(54321), srvRec.Port)
+	require.Equal(t, srvRec.Target, "c6120103.addr.dc1.consul.")
+
+	require.Len(t, in.Extra, 1)
+	aRec, ok := in.Extra[0].(*dns.A)
+	require.True(t, ok, "Extra is not an A record: %T", in.Extra[0])
+	require.Equal(t, "c6120103.addr.dc1.consul.", aRec.Hdr.Name)
+	require.Equal(t, "198.18.1.3", aRec.A.String())
+
 }
 
-// TODO(v2-dns): NET-7910 - Fix ENT and CE variants of DNS v1 compatibility tests
 func TestDNS_Enterprise_PeeredServices(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
 	}
 
-	for name, experimentsHCL := range getVersionHCL(false) {
+	for name, experimentsHCL := range getVersionHCL(true) {
 		t.Run(name, func(t *testing.T) {
 			a := StartTestAgent(t, TestAgent{HCL: ``, Overrides: `peering = { test_allow_peer_registrations = true } ` + experimentsHCL})
 			defer a.Shutdown()
@@ -1094,13 +1090,12 @@ func TestDNS_Enterprise_PeeredServices(t *testing.T) {
 	}
 }
 
-// TODO(v2-dns): NET-7910 - Fix ENT and CE variants of DNS v1 compatibility tests
 func TestDNS_SamenessFailover(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
 	}
 
-	for name, experimentsHCL := range getVersionHCL(false) {
+	for name, experimentsHCL := range getVersionHCL(true) {
 		t.Run(name, func(t *testing.T) {
 			a := StartTestAgent(t, TestAgent{HCL: ``, Overrides: `peering = { test_allow_peer_registrations = true } ` + experimentsHCL})
 			defer a.Shutdown()
