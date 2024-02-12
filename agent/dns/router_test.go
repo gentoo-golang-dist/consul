@@ -13,8 +13,6 @@ import (
 
 	"github.com/hashicorp/consul/internal/dnsutil"
 
-	"github.com/hashicorp/consul/internal/dnsutil"
-
 	"github.com/miekg/dns"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
