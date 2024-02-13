@@ -176,7 +176,7 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 		suite.requireCTP(ctp, []*pbauth.Permission{modifiedP2}, []*pbauth.Permission{modifiedP1})
 		rtest.RequireOwner(suite.T(), ctp, wi.Id, true)
 
-		//update sameness groups
+		// update sameness groups
 		samenessGroupData1New := &pbmulticluster.SamenessGroup{
 			Members: []*pbmulticluster.SamenessGroupMember{
 				{
@@ -278,8 +278,8 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 		suite.requireCTP(ctp, []*pbauth.Permission{modifiedP2}, []*pbauth.Permission{modifiedP1})
 		rtest.RequireStatusCondition(suite.T(), ctp, StatusKey, ConditionComputed("wi1", false))
 
-		//delete sameness groups
-		//delete sameness group sg1
+		// delete sameness groups
+		// delete sameness group sg1
 		suite.client.MustDelete(suite.T(), samenessGrpRes1.Id)
 
 		ctp = suite.client.WaitForReconciliation(suite.T(), resource.ReplaceType(pbauth.ComputedTrafficPermissionsType, id), StatusKey)
@@ -301,7 +301,7 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 		tp1 = suite.client.WaitForNewVersion(suite.T(), tp1.Id, tp1.Version)
 		rtest.RequireStatusCondition(suite.T(), tp1, StatusKey, ConditionMissingSamenessGroup(tenancy.Partition, []string{"sg1"}))
 
-		//delete sameness group sg2
+		// delete sameness group sg2
 		suite.client.MustDelete(suite.T(), samenessGrpRes2.Id)
 
 		ctp = suite.client.WaitForReconciliation(suite.T(), resource.ReplaceType(pbauth.ComputedTrafficPermissionsType, id), StatusKey)
@@ -325,7 +325,7 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 		tp2 = suite.client.WaitForNewVersion(suite.T(), tp2.Id, tp2.Version)
 		rtest.RequireStatusCondition(suite.T(), tp2, StatusKey, ConditionMissingSamenessGroup(tenancy.Partition, []string{"sg2"}))
 
-		//Creating Sameness Groups again
+		// Creating Sameness Groups again
 		resourcetest.Resource(pbmulticluster.SamenessGroupType, "sg1").
 			WithData(suite.T(), samenessGroupData).
 			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition}).
@@ -442,7 +442,7 @@ func (suite *controllerSuite) TestReconcile_SamenessGroupDoesNotExist() {
 					IdentityName:  "workload-identity",
 				}},
 		}
-		rtest.Resource(pbauth.TrafficPermissionsType, "traffic-permission").
+		tp := rtest.Resource(pbauth.TrafficPermissionsType, "traffic-permission").
 			WithData(suite.T(), &pbauth.TrafficPermissions{
 				Destination: &pbauth.Destination{
 					IdentityName: "workload-identity",
@@ -460,6 +460,7 @@ func (suite *controllerSuite) TestReconcile_SamenessGroupDoesNotExist() {
 		expectedComputedTrafficPermissionsData := rtest.Resource(pbauth.ComputedTrafficPermissionsType, workloadIdentity.Id.Name).
 			WithData(suite.T(), &pbauth.ComputedTrafficPermissions{
 				AllowPermissions: nil,
+				BoundReferences:  []*pbresource.Reference{resource.ReferenceFromReferenceOrID(tp.Id)},
 			}).
 			WithTenancy(tenancy).
 			Build().Data
@@ -509,6 +510,7 @@ func (suite *controllerSuite) TestReconcile_SamenessGroupDoesNotExist() {
 						},
 					},
 				},
+				BoundReferences: []*pbresource.Reference{resource.ReferenceFromReferenceOrID(tp.Id)},
 			}).
 			WithTenancy(tenancy).
 			Build().Data
@@ -574,6 +576,7 @@ func (suite *controllerSuite) TestReconcile_SamenessGroupDoesNotExist() {
 						},
 					},
 				},
+				BoundReferences: []*pbresource.Reference{resource.ReferenceFromReferenceOrID(tp.Id)},
 			}).
 			WithTenancy(tenancy).
 			Build().Data
