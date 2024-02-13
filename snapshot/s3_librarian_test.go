@@ -12,10 +12,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/stretchr/testify/require"
-
 	"github.com/aws/aws-sdk-go/service/s3"
 	"github.com/aws/aws-sdk-go/service/s3/s3manager"
+	"github.com/stretchr/testify/require"
 )
 
 type testS3 struct {
@@ -25,7 +24,7 @@ type testS3 struct {
 	encKey               string
 }
 
-// See s3manager.Uploader.
+// Upload implements lites3 interface.
 func (s *testS3) Upload(input *s3manager.UploadInput) (*s3manager.UploadOutput, error) {
 	if *input.Bucket != s.bucket {
 		return nil, fmt.Errorf("bad bucket %q", *input.Bucket)
@@ -45,7 +44,7 @@ func (s *testS3) Upload(input *s3manager.UploadInput) (*s3manager.UploadOutput, 
 	return nil, nil
 }
 
-// See s3iface.S3API.
+// DeleteObject implements the lites3 interface.
 func (s *testS3) DeleteObject(input *s3.DeleteObjectInput) (*s3.DeleteObjectOutput, error) {
 	if *input.Bucket != s.bucket {
 		return nil, fmt.Errorf("bad bucket %q", *input.Bucket)
@@ -59,7 +58,7 @@ func (s *testS3) DeleteObject(input *s3.DeleteObjectInput) (*s3.DeleteObjectOutp
 	return nil, nil
 }
 
-// See s3iface.S3API.
+// ListObjectsPaginated implements the lites3 interface.
 func (s *testS3) ListObjectsPaginated(input *s3.ListObjectsInput) ([]*s3.ListObjectsOutput, error) {
 	if *input.Bucket != s.bucket {
 		return nil, fmt.Errorf("bad bucket %q", *input.Bucket)
@@ -81,9 +80,7 @@ func (s *testS3) ListObjectsPaginated(input *s3.ListObjectsInput) ([]*s3.ListObj
 
 func TestS3Librarian(t *testing.T) {
 	dir, err := os.MkdirTemp("", "s3-librarian")
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	require.NoError(t, err)
 	defer os.RemoveAll(dir)
 
 	config := &S3LibrarianConfig{
@@ -106,57 +103,38 @@ func TestS3Librarian(t *testing.T) {
 	var expected SnapshotIDs
 	for id = 0; id < 10; id++ {
 		contents := []byte(fmt.Sprintf("[ snap %d ]", id))
-		if err := createWithByteSlice(l, id, dir, contents); err != nil {
-			t.Fatalf("err: %v", err)
-		}
+		require.NoError(t, createWithByteSlice(l, id, dir, contents))
 
 		buf, ok := proxy.store[*l.makeKey(id)]
-		if !ok {
-			t.Fatalf("bad: %d", id)
-		}
-		if !bytes.Equal(contents, buf.Bytes()) {
-			t.Fatalf("bad: %v vs. %v", contents, buf.Bytes())
-		}
+		require.Truef(t, ok, "bad: %d", id)
 
+		require.Truef(t, bytes.Equal(contents, buf.Bytes()), "bad: %v vs. %v", contents, buf.Bytes())
 		expected = append(expected, id)
 	}
 
 	// Make sure the IDs read back correctly.
 	ids, err := l.List()
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	require.NoError(t, err)
+
 	sort.Sort(ids)
-	if !reflect.DeepEqual(ids, expected) {
-		t.Fatalf("bad: %v vs. %v", ids, expected)
-	}
+	require.Truef(t, reflect.DeepEqual(ids, expected), "bad: %v vs. %v", ids, expected)
 
 	// Delete the snapshots by rotating them out.
 	for id = 0; id < 10; id++ {
 		n, err := Rotate(l, 0 /*retain*/, 1 /*limit*/)
-		if err != nil {
-			t.Fatalf("err: %v", err)
-		}
-		if n != 1 {
-			t.Fatalf("bad: %d", n)
-		}
+		require.NoError(t, err)
+		require.Equal(t, 1, n)
 	}
 
 	// Make sure there are no more IDs.
 	ids, err = l.List()
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
-	if len(ids) != 0 {
-		t.Fatalf("bad: %v", ids)
-	}
+	require.NoError(t, err)
+	require.Empty(t, ids)
 }
 
 func TestS3LibrarianWithEncryption(t *testing.T) {
 	dir, err := os.MkdirTemp("", "s3-librarian")
-	if err != nil {
-		t.Fatalf("err: %v", err)
-	}
+	require.NoError(t, err)
 	defer os.RemoveAll(dir)
 
 	cases := []struct {
@@ -210,40 +188,23 @@ func TestS3LibrarianWithEncryption(t *testing.T) {
 		var expected SnapshotID = 1111
 
 		contents := []byte(fmt.Sprintf("[ snap %d ]", id))
-		if err := createWithByteSlice(l, id, dir, contents); err != nil {
-			t.Fatalf("err: %v", err)
-		}
+		require.NoError(t, createWithByteSlice(l, id, dir, contents))
 
 		buf, ok := proxy.store[*l.makeKey(id)]
-		if !ok {
-			t.Fatalf("bad: %d", id)
-		}
-		if !bytes.Equal(contents, buf.Bytes()) {
-			t.Fatalf("bad: %v vs. %v", contents, buf.Bytes())
-		}
+		require.Truef(t, ok, "bad: %d", id)
+		require.Truef(t, bytes.Equal(contents, buf.Bytes()), "bad: %v vs. %v", contents, buf.Bytes())
 
 		// Make sure the ID read back correctly.
 		ids, err := l.List()
-		if err != nil {
-			t.Fatalf("err: %v", err)
-		}
-		if len(ids) != 1 {
-			t.Fatalf("Expected exactly one id, got %v", ids)
-		}
-
-		if ids[0] != expected {
-			t.Fatalf("Expected id to be %v but got %v", expected, ids[0])
-		}
+		require.NoError(t, err)
+		require.Len(t, ids, 1)
+		require.Equal(t, expected, ids[0])
 
 		// Make sure that the encryption header had the right value
-		if proxy.serverSideEncryption != tc.expectedEnc {
-			t.Fatalf("Expected %v as encrytion header but got %v", tc.expectedEnc, proxy.serverSideEncryption)
-		}
+		require.Equal(t, tc.expectedEnc, proxy.serverSideEncryption)
 
 		// Make sure that the encryption key had the right value
-		if proxy.encKey != tc.expectedEncKey {
-			t.Fatalf("Expected %v as encrytion header but got %v", tc.expectedEnc, proxy.serverSideEncryption)
-		}
+		require.Equal(t, tc.expectedEncKey, proxy.encKey)
 	}
 }
 
@@ -302,6 +263,7 @@ func TestAWSConfig(t *testing.T) {
 		accessKeyID     string
 		secretAccessKey string
 		sessionToken    string
+		envVars         map[string]string // no t.Parallel()!
 	}{
 		"with session token": {
 			region:          "test-region-1",
@@ -316,11 +278,19 @@ func TestAWSConfig(t *testing.T) {
 			accessKeyID:     "test-access-key-id-2",
 			secretAccessKey: "test-secret-key-2",
 		},
+		"accessKeyID from config and AWS_SECRET_ACCESS_KEY from env var": {
+			accessKeyID: "test-key-id-1",
+			envVars:     map[string]string{"AWS_SECRET_ACCESS_KEY": "test-secret-key-1"},
+		},
+		"AWS_ACCESS_KEY_ID from env var and secretAccessKey from config": {
+			secretAccessKey: "test-secret-key-2",
+			envVars:         map[string]string{"AWS_ACCESS_KEY_ID": "test-key-id-2"},
+		},
 	}
+
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			c := c
-			t.Parallel()
 			config := &S3LibrarianConfig{
 				Region:          c.region,
 				Endpoint:        c.endpoint,
@@ -328,6 +298,7 @@ func TestAWSConfig(t *testing.T) {
 				SecretAccessKey: c.secretAccessKey,
 				SessionToken:    c.sessionToken,
 			}
+			applyEnvVars(t, c.envVars)
 
 			awsConfig, err := generateAWSConfig(config)
 			require.NoError(t, err)
@@ -341,4 +312,21 @@ func TestAWSConfig(t *testing.T) {
 			require.Equal(t, config.SessionToken, creds.SessionToken)
 		})
 	}
+}
+
+// applyEnvVars sets the given environment variables for the duration of the test.
+// The environment variables cannot already be set.
+func applyEnvVars(t *testing.T, envVars map[string]string) {
+	for k, v := range envVars {
+		if os.Getenv(k) != "" {
+			panic(fmt.Sprintf("env var %q already set to %q", k, v))
+		}
+		require.NoError(t, os.Setenv(k, v))
+	}
+
+	t.Cleanup(func() {
+		for k := range envVars {
+			require.NoError(t, os.Unsetenv(k))
+		}
+	})
 }
