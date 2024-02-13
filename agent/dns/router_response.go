@@ -4,11 +4,14 @@ package dns
 
 import (
 	"fmt"
-	"github.com/hashicorp/consul/lib"
-	"github.com/hashicorp/go-hclog"
-	"github.com/miekg/dns"
 	"math"
 	"strings"
+
+	"github.com/miekg/dns"
+
+	"github.com/hashicorp/go-hclog"
+
+	"github.com/hashicorp/consul/lib"
 )
 
 const (
