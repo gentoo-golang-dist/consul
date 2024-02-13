@@ -9,11 +9,7 @@ import (
 	pbauth "github.com/hashicorp/consul/proto-public/pbauth/v2beta1"
 )
 
-var v validator = &enterpriseActionValidator{}
-
-type enterpriseActionValidator struct{}
-
-func (e *enterpriseActionValidator) ValidateAction(data interface{ GetAction() pbauth.Action }) error {
+func validateAction(data interface{ GetAction() pbauth.Action }) error {
 	// enumcover:pbauth.Action
 	switch data.GetAction() {
 	case pbauth.Action_ACTION_ALLOW:
@@ -28,5 +24,3 @@ func (e *enterpriseActionValidator) ValidateAction(data interface{ GetAction() p
 	}
 	return nil
 }
-
-var _ validator = (*enterpriseActionValidator)(nil)
