@@ -121,19 +121,6 @@ event "promote-production-packaging" {
   }
 }
 
-event "bump-version" {
-  depends = ["promote-production-packaging"]
-  action "bump-version" {
-    organization = "hashicorp"
-    repository = "crt-workflows-common"
-    workflow = "bump-version"
-  }
-
-  notification {
-    on = "fail"
-  }
-}
-
 event "update-ironbank" {
   depends = ["post-publish-website"]
   action "update-ironbank" {
