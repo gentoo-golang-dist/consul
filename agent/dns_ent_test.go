@@ -823,7 +823,10 @@ func TestDNS_Enterprise_NamespacedServices_PreferNamespace(t *testing.T) {
 		t.Skip("too slow for testing.Short")
 	}
 
-	a := NewTestAgent(t, `dns_config { prefer_namespace = true} `)
+	a := NewTestAgent(t, `
+		dns_config { prefer_namespace = true} 
+		experiments = ["v1dns"]
+	`)
 	defer a.Shutdown()
 	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
 

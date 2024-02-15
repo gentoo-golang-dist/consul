@@ -70,10 +70,12 @@ func BenchmarkDNS(b *testing.B) {
 		},
 	}
 
-	var experimentsHCL string
+	experimentsHCL := `experiments=["v1dns"]`
 	if *dnsv1p5 {
 		b.Log("Using 1.5 DNS Server Implementation")
-		experimentsHCL = `experiments=["v2dns"]`
+		experimentsHCL = ""
+	} else {
+		b.Log("Using v1 DNS Server Implementation")
 	}
 
 	a := StartTestAgent(b, TestAgent{HCL: ``, Overrides: `peering = { test_allow_peer_registrations = true } ` + experimentsHCL})
