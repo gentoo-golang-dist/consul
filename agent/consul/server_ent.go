@@ -10,17 +10,20 @@ import (
 	"time"
 
 	"github.com/armon/go-metrics"
+	"google.golang.org/grpc"
+
 	"github.com/hashicorp/go-multierror"
 	"github.com/hashicorp/serf/coordinate"
 	"github.com/hashicorp/serf/serf"
-	"google.golang.org/grpc"
 
 	"github.com/hashicorp/consul/acl"
 	ratectrl "github.com/hashicorp/consul/agent/consul/rate/controller"
 	"github.com/hashicorp/consul/agent/consul/reporting"
+	resourcegrpc "github.com/hashicorp/consul/agent/grpc-external/services/resource"
 	"github.com/hashicorp/consul/agent/grpc-internal/services/partition"
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/internal/resource"
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/logging"
 	"github.com/hashicorp/consul/proto/private/pbpartition"
@@ -538,4 +541,17 @@ func (s *Server) updateReportingConfig(config ReloadableConfig) {
 
 func getEnterpriseReportingDeps(deps Deps) reporting.EntDeps {
 	return reporting.EntDeps{LicenseManager: deps.EnterpriseDeps.LicenseManager}
+}
+
+// Same as CE version but with the addition of LicenseManager.
+func (s *Server) newResourceServiceConfig(typeRegistry resource.Registry, resolver resourcegrpc.ACLResolver, tenancyBridge resourcegrpc.TenancyBridge) resourcegrpc.Config {
+	return resourcegrpc.Config{
+		Registry:       typeRegistry,
+		Backend:        s.storageBackend,
+		ACLResolver:    resolver,
+		Logger:         s.loggers.Named(logging.GRPCAPI).Named(logging.Resource),
+		TenancyBridge:  tenancyBridge,
+		UseV2Tenancy:   s.useV2Tenancy,
+		LicenseManager: s.licenseManager,
+	}
 }
