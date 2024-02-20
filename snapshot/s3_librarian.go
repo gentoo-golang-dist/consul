@@ -12,6 +12,7 @@ import (
 	"github.com/aws/aws-sdk-go/service/s3"
 	"github.com/aws/aws-sdk-go/service/s3/s3iface"
 	"github.com/aws/aws-sdk-go/service/s3/s3manager"
+
 	"github.com/hashicorp/go-secure-stdlib/awsutil"
 )
 
@@ -161,6 +162,21 @@ func NewS3Librarian(config *S3LibrarianConfig) (*S3Librarian, error) {
 
 // generateAWSConfig returns an aws.Config for the given S3LibrarianConfig
 func generateAWSConfig(config *S3LibrarianConfig) (*aws.Config, error) {
+	// Preserve the ability to provide static credentials (access key id +
+	// secret access key) across both the snapshot agent's config file
+	// and environment variables for backwards compatibility.
+	//
+	// go-secure-stdlib requires both are sourced from the same credentials
+	// provider, so we need to handle this ourselves and normalize the config
+	// before creating a credsConfig.
+	if config.AccessKeyID != "" && config.SecretAccessKey == "" &&
+		os.Getenv("AWS_SECRET_ACCESS_KEY") != "" {
+		config.SecretAccessKey = os.Getenv("AWS_SECRET_ACCESS_KEY")
+	} else if config.AccessKeyID == "" && config.SecretAccessKey != "" &&
+		os.Getenv("AWS_ACCESS_KEY_ID") != "" {
+		config.AccessKeyID = os.Getenv("AWS_ACCESS_KEY_ID")
+	}
+
 	// Maintain compatibility with existing behavior for static credentials.
 	// If they are provided in the configuration, use them.
 	credsConfig, err := awsutil.NewCredentialsConfig(

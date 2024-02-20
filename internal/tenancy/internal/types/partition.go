@@ -5,20 +5,24 @@ package types
 import (
 	"fmt"
 
+	"google.golang.org/protobuf/types/known/anypb"
+
+	"github.com/hashicorp/consul-licensing/license"
+	"github.com/hashicorp/go-multierror"
+
 	"github.com/hashicorp/consul/internal/resource"
 	"github.com/hashicorp/consul/proto-public/pbresource"
 	pbtenancy "github.com/hashicorp/consul/proto-public/pbtenancy/v2beta1"
-	"github.com/hashicorp/go-multierror"
-	"google.golang.org/protobuf/types/known/anypb"
 )
 
 func RegisterPartition(r resource.Registry) {
 	r.Register(resource.Registration{
-		Type:     pbtenancy.PartitionType,
-		Proto:    &pbtenancy.Partition{},
-		Scope:    resource.ScopeCluster,
-		Validate: ValidatePartition,
-		Mutate:   MutatePartition,
+		Type:           pbtenancy.PartitionType,
+		Proto:          &pbtenancy.Partition{},
+		Scope:          resource.ScopeCluster,
+		Validate:       ValidatePartition,
+		Mutate:         MutatePartition,
+		LicenseFeature: license.FeatureAdminPartitions.String(),
 		// ACLS: TODO: blocked on V2 ACLs from ZTS team.
 	})
 }
