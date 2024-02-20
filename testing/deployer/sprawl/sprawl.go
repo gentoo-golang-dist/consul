@@ -425,7 +425,7 @@ func (s *Sprawl) autopilotUpgrade(cfg *topology.Config, cluster *topology.Cluste
 	return nil
 }
 
-// RelaunchWithPhase relaunch the toplogy with the given phase
+// RelaunchWithPhase relaunch the topology with the given phase
 // and wait for the cluster to be ready (i.e, leadership is established)
 func (s *Sprawl) RelaunchWithPhase(
 	cfg *topology.Config,
@@ -497,6 +497,23 @@ func (s *Sprawl) GetKV(cluster string, key string, queryOpts *api.QueryOptions) 
 		return nil, fmt.Errorf("error getting key: %w", err)
 	}
 	return data.Value, nil
+}
+
+func (s *Sprawl) AutopilotHealth(cluster string) error {
+	client := s.clients[cluster]
+	operator := client.Operator()
+
+	out, err := operator.AutopilotServerHealth(nil)
+	if err != nil {
+		fmt.Printf("Error getting autopilot server health")
+	}
+
+	if len(out.Servers) != 1 ||
+		!out.Servers[0].Healthy {
+		fmt.Printf("Error validating server health response")
+	}
+
+	return err
 }
 
 func (s *Sprawl) LoadKVDataToCluster(cluster string, numberOfKeys int, writeOpts *api.WriteOptions) error {
