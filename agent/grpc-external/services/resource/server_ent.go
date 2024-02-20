@@ -48,19 +48,15 @@ type LicenseManager interface {
 	FeatureCheck(feature license.Features, allowPrevious bool, emitLog bool) error
 }
 
-// FeatureCheck checks if usage of the resource type is tied to a specific enterprise
-// license feature. If the feature is not allowed, an PermissionDenied error is returned.
+// FeatureCheck checks if usage of the resource type is tied to specific enterprise
+// license features. If the feature is not allowed or expired, a PermissionDenied
+// error is returned.
 func (s *Server) FeatureCheck(reg *resource.Registration) error {
-	if reg.LicenseFeature == "" {
+	if reg.LicenseFeatures == license.FeatureNone {
 		return nil
 	}
 
-	features, err := license.FeatureFromString(reg.LicenseFeature)
-	if err != nil {
-		return status.Errorf(codes.Internal, "failed mapping license feature %q to string: %v", reg.LicenseFeature, err)
-	}
-
-	if err := s.LicenseManager.FeatureCheck(features, false, true); err != nil {
+	if err := s.LicenseManager.FeatureCheck(reg.LicenseFeatures, false, true); err != nil {
 		return status.Error(codes.PermissionDenied, err.Error())
 	}
 	return nil

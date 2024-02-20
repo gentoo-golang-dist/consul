@@ -128,43 +128,60 @@ func TestWrite_Of_Tenant_When_PartitionMarkedForDeletion(t *testing.T) {
 }
 
 func TestWrite_LicenseFeature_Check(t *testing.T) {
-	// Use the partition type to test the license feature check
 	testCases := map[string]struct {
+		res                 *pbresource.Resource
 		featureCheckReturns error
+		expectFail          bool
 		expectedErrorCode   codes.Code
 	}{
-		"feature not allowed by license": {
+		"type registered with license feature and feature not allowed": {
+			res: rtest.Resource(pbtenancy.PartitionType, "ap1").
+				WithTenancy(resource.DefaultClusteredTenancy()).
+				Build(),
 			featureCheckReturns: fmt.Errorf("admin partition feature not allowed"),
+			expectFail:          true,
 			expectedErrorCode:   codes.PermissionDenied,
 		},
-		"feature allowed by license": {
+		"type registered with license feature and feature allowed": {
+			res: rtest.Resource(pbtenancy.PartitionType, "ap1").
+				WithTenancy(resource.DefaultClusteredTenancy()).
+				Build(),
 			featureCheckReturns: nil,
-			expectedErrorCode:   codes.OK,
+			expectFail:          false,
+		},
+		"type not registered with license feature skips feature check call": {
+			res: rtest.Resource(pbtenancy.NamespaceType, "ns1").
+				WithTenancy(resource.DefaultPartitionedTenancy()).
+				Build(),
+			expectFail: false,
 		},
 	}
 
 	for name, tc := range testCases {
 		t.Run(name, func(t *testing.T) {
 			licenseManager := svc.NewMockLicenseManager(t)
-			licenseManager.
-				On("FeatureCheck", license.FeatureAdminPartitions, false, true).
-				Return(tc.featureCheckReturns)
-
-			client := svctest.NewResourceServiceBuilder().
+			builder := svctest.NewResourceServiceBuilder()
+			client := builder.
 				WithV2Tenancy(true).
 				WithLicenseManager(licenseManager).
 				Run(t)
 
-			res := rtest.Resource(pbtenancy.PartitionType, "ap1").
-				WithTenancy(resource.DefaultClusteredTenancy()).
-				Build()
+			reg, ok := builder.Registry().Resolve(tc.res.Id.Type)
+			require.True(t, ok)
 
-			_, err := client.Write(context.Background(), &pbresource.WriteRequest{Resource: res})
-			if tc.expectedErrorCode == codes.OK {
-				require.NoError(t, err)
-			} else {
+			if reg.LicenseFeatures != license.FeatureNone {
+				// Only expect a call to FeatureCheck if the resource type is registered with a license feature.
+				licenseManager.
+					On("FeatureCheck", reg.LicenseFeatures, false, true).
+					Return(tc.featureCheckReturns)
+			}
+
+			_, err := client.Write(context.Background(), &pbresource.WriteRequest{Resource: tc.res})
+			if tc.expectFail {
 				require.Error(t, err)
 				require.Equal(t, tc.expectedErrorCode.String(), status.Code(err).String())
+			} else {
+				require.NoError(t, err)
 			}
 		})
 	}
