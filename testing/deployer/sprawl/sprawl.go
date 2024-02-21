@@ -520,7 +520,7 @@ func (s *Sprawl) AutopilotHealth(cluster string) error {
 
 			if !out.Healthy {
 				fmt.Println("Autopilot health check failed.")
-				return nil
+				return fmt.Errorf("Autopilot health check failed.")
 			}
 			time.Sleep(1 * time.Second)
 		}
