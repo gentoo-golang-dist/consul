@@ -759,7 +759,7 @@ func (s *Sprawl) listContainers(ctx context.Context) ([]string, error) {
 func (s *Sprawl) ListContainers(ctx context.Context) ([]string, error) {
 	containers, err := s.listContainers(ctx)
 	if err != nil {
-		fmt.Errorf("Error getting the containers")
+		return nil, fmt.Errorf("Error getting the containers")
 	}
 	return containers, err
 }
