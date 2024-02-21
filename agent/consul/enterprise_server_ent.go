@@ -12,12 +12,13 @@ import (
 	"sync/atomic"
 
 	"github.com/armon/go-metrics"
+	"golang.org/x/time/rate"
+
 	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/memberlist"
 	"github.com/hashicorp/serf/serf"
-	"golang.org/x/time/rate"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/area"
@@ -204,7 +205,7 @@ func (s *Server) startEnterprise() error {
 
 func (s *Server) handleEnterpriseUserEvents(event serf.UserEvent) bool {
 	if event.Name == licenseUpdateEvent {
-		// just ignore these events but "handle" them so as we dont end up logging warnings
+		// just ignore these events but "handle" them so as we don't end up logging warnings
 		return true
 	}
 	return false
