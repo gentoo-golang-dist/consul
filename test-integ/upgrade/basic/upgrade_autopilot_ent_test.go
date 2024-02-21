@@ -215,6 +215,7 @@ func Test_Upgrade_Autopilot_Basic_5server_Agentless(t *testing.T) {
 	require.NoError(t, sp.LoadKVDataToCluster(cluster.Name, 100, &api.WriteOptions{}))
 
 	// audit log verification for autopilot health endpoint for 200 and 429 response
+	// get the followers node and stop that container so that the consul agent would become unhealthy
 	followers, err := sp.Followers("dc1")
 	require.NoError(t, err)
 	require.NotNil(t, followers)
@@ -264,7 +265,7 @@ func Test_Upgrade_Autopilot_Basic_5server_Agentless(t *testing.T) {
 	require.NotNil(t, leader)
 
 	// Validating the audit log
-	cmd := sp.GetAuditLogContentFromContainer(context.Background(), leaderData.DockerName(), "/tmp/audit.json")
+	cmd := sp.GetAuditLogContentFromContainer(context.Background(), leader.DockerName(), "/tmp/audit.json")
 	t.Log(cmd)
 
 	t.Log("Start autopilot upgrade ...")
