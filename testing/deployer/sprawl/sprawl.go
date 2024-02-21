@@ -503,17 +503,27 @@ func (s *Sprawl) AutopilotHealth(cluster string) error {
 	client := s.clients[cluster]
 	operator := client.Operator()
 
-	out, err := operator.AutopilotServerHealth(nil)
-	if err != nil {
-		fmt.Printf("Error getting autopilot server health")
-	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
 
-	if len(out.Servers) != 1 ||
-		!out.Servers[0].Healthy {
-		fmt.Printf("Error validating server health response")
-	}
+	for {
+		select {
+		case <-ctx.Done():
+			fmt.Println("Timeout reached. Exiting loop.")
+			return nil
+		default:
 
-	return err
+			out, err := operator.AutopilotServerHealth(nil)
+
+			if err != nil {
+				return fmt.Errorf("error validating server health response")
+			}
+
+			if !out.Healthy {
+				break
+			}
+		}
+	}
 }
 
 func (s *Sprawl) LoadKVDataToCluster(cluster string, numberOfKeys int, writeOpts *api.WriteOptions) error {
@@ -611,6 +621,10 @@ func (s *Sprawl) DisabledServers(clusterName string) ([]*topology.Node, error) {
 
 func (s *Sprawl) StopContainer(ctx context.Context, containerName string) error {
 	return s.runner.DockerExec(ctx, []string{"stop", containerName}, nil, nil)
+}
+
+func (s *Sprawl) GetAuditLogContent(ctx context.Context, containerName string, filePath string) error {
+	return s.runner.DockerExec(ctx, []string{"exec", containerName, "cat", filePath}, nil, nil)
 }
 
 func (s *Sprawl) SnapshotEnvoy(ctx context.Context) error {
@@ -740,6 +754,13 @@ func (s *Sprawl) listContainers(ctx context.Context) ([]string, error) {
 	}
 
 	return containers, nil
+}
+func (s *Sprawl) ListContainers(ctx context.Context) ([]string, error) {
+	containers, err := s.listContainers(ctx)
+	if err != nil {
+		fmt.Errorf("Error getting the containers")
+	}
+	return containers, err
 }
 
 func (s *Sprawl) dumpContainerLogs(ctx context.Context, containerName, outputRoot string) error {

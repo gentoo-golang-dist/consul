@@ -3,6 +3,7 @@
 package upgrade
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -70,31 +71,12 @@ func Test_Upgrade_Autopilot_Basic_Agentless(t *testing.T) {
 		},
 	)
 
-	serverExtraConfig := `
-				audit {
-				       enabled = true
-				       sink "My sink" {
-				               type   = "file"
-				               format = "json"
-				               path   = "/tmp/audit.json"
-				               delivery_guarantee = "best-effort"
-				               rotate_duration = "24h"
-				               rotate_max_files = 15
-				               rotate_bytes = 25165824
-				       }
-				}
-				leave_on_terminate = false
-				skip_leave_on_interrupt = true
-				enable_script_checks = true
-				`
-
 	// Add autopilot to agent config
 	for _, node := range cluster.Nodes {
 		if node.Kind == topology.NodeKindServer {
 			node.AutopilotConfig = map[string]string{
 				"upgrade_version_tag": "build",
 			}
-			node.ExtraConfig = serverExtraConfig
 		}
 	}
 	ct.Launch(t)
@@ -164,6 +146,7 @@ func Test_Upgrade_Autopilot_Basic_5server_Agentless(t *testing.T) {
 				"build": "0.0.1",
 			},
 		},
+		//Join 5 new agent servers with a target versioin to trigger autopilot upgrade
 		&topology.Node{
 			Kind:   topology.NodeKindServer,
 			Images: utils.TargetImages(),
@@ -263,15 +246,28 @@ func Test_Upgrade_Autopilot_Basic_5server_Agentless(t *testing.T) {
 	cluster = cfg.Cluster("dc1")
 	require.NoError(t, sp.LoadKVDataToCluster(cluster.Name, 100, &api.WriteOptions{}))
 
-	//require.Equal(t, 1, 2)
 	// audit log verification for autopilot health endpoint for 200 and 429 response
 	followersData, err := sp.Followers("dc1")
 	require.NoError(t, err)
 	require.NotNil(t, followersData)
-	// Disable one of the follower node
-	followersData[0].Disabled = true
 
+	e := sp.StopContainer(context.Background(), followersData[0].DockerName())
+	require.NoError(t, e)
+
+	// hit the autopilot endpoint for a few secs to get the 429 error response
 	require.NoError(t, sp.AutopilotHealth("dc1"))
+
+	// Validating the audit log
+
+	leaderData, err := sp.Leader("dc1")
+	if err != nil {
+		leaderData, err := sp.Leader("dc1")
+		require.NoError(t, err)
+		require.NotNil(t, leaderData)
+	}
+
+	cmd := sp.GetAuditLogContent(context.Background(), leaderData.DockerName(), "/tmp/audit.json")
+	t.Log(cmd)
 
 	t.Log("Start autopilot upgrade ...")
 	cfg = sp.Config()
@@ -293,11 +289,9 @@ func Test_Upgrade_Autopilot_Basic_5server_Agentless(t *testing.T) {
 	cluster.Nodes[6].Disabled = true
 	cluster.Nodes[7].Disabled = true
 	// server 4 to 6 -- set IsNewServer to false
-	cluster.Nodes[8].IsNewServer = false
-	cluster.Nodes[9].IsNewServer = false
-	cluster.Nodes[10].IsNewServer = false
-	cluster.Nodes[11].IsNewServer = false
-	cluster.Nodes[12].IsNewServer = false
+	for _, node := range cluster.Nodes[8:13] {
+		node.IsNewServer = false
+	}
 	require.NoError(t, sp.RelaunchWithPhase(cfg, sprawl.LaunchPhaseRegular))
 
 	ct.PostUpgradeValidation(t)
