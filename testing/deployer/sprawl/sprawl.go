@@ -509,8 +509,7 @@ func (s *Sprawl) AutopilotHealth(cluster string) error {
 	for {
 		select {
 		case <-ctx.Done():
-			fmt.Println("Timeout reached. Exiting loop.")
-			return nil
+			return fmt.Errorf("timeout reached while waiting for Autopilot health")
 		default:
 
 			out, err := operator.AutopilotServerHealth(nil)
@@ -520,8 +519,10 @@ func (s *Sprawl) AutopilotHealth(cluster string) error {
 			}
 
 			if !out.Healthy {
-				break
+				fmt.Println("Autopilot health check failed.")
+				return nil
 			}
+			time.Sleep(1 * time.Second)
 		}
 	}
 }
