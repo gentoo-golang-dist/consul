@@ -4,10 +4,10 @@ package upgrade
 
 import (
 	"context"
+	"fmt"
+	"github.com/stretchr/testify/require"
 	"testing"
 	"time"
-
-	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/test/integration/consul-container/libs/utils"
@@ -87,8 +87,6 @@ func Test_Upgrade_Autopilot_Basic_Agentless(t *testing.T) {
 	cluster = cfg.Cluster("dc1")
 	require.NoError(t, sp.LoadKVDataToCluster(cluster.Name, 100, &api.WriteOptions{}))
 
-	//require.Equal(t, 1, 2)
-
 	t.Log("Start autopilot upgrade ...")
 	cfg = sp.Config()
 	require.NoError(t, sp.Upgrade(cfg, "dc1", sprawl.UpgradeTypeAutopilot, topology.Images{}, []int{6, 7, 8}, nil))
@@ -114,6 +112,19 @@ func Test_Upgrade_Autopilot_Basic_Agentless(t *testing.T) {
 
 	ct.PostUpgradeValidation(t)
 }
+
+// Test_Upgrade_Autopilot tests autopilot upgrade in basic service mesh with a 5 server cluster setup
+//
+//  1. Spins up a 5-server cluster with static-server and static-client.
+//     static-server and static-client are registered at 2 agentless nodes.
+//  2. Join 5 new agent servers with a target version to trigger autopilot upgrade
+//  3. The old static-server is replaced by a new static-server, so upstream ip
+//     should be updated for the sidecar of static-client
+//  4. Verify the connection between static-client and new static-server
+//	5. Also, verify the audit log to ensure the payload is not having any encoding issues. Followed the steps below to verify the audit logs
+//		a. Shutdown one of the follower agent
+//		b. Hit the autopilot health endpoint for a few secs ( this is because only during the container deregistration process we get the 429 error response)
+//		c. Copy the audit.json to localfile and verify the payload for 429 error.
 
 func Test_Upgrade_Autopilot_Basic_5server_Agentless(t *testing.T) {
 	t.Parallel()
@@ -146,87 +157,44 @@ func Test_Upgrade_Autopilot_Basic_5server_Agentless(t *testing.T) {
 				"build": "0.0.1",
 			},
 		},
-		//Join 5 new agent servers with a target versioin to trigger autopilot upgrade
-		&topology.Node{
-			Kind:   topology.NodeKindServer,
-			Images: utils.TargetImages(),
-			Name:   "dc1-server6",
-			Addresses: []*topology.Address{
-				{Network: "dc1"},
-			},
-			Disabled: true,
-			Meta: map[string]string{
-				"build": "0.0.2",
-			},
-		},
-		&topology.Node{
-			Kind:   topology.NodeKindServer,
-			Images: utils.TargetImages(),
-			Name:   "dc1-server7",
-			Addresses: []*topology.Address{
-				{Network: "dc1"},
-			},
-			Disabled: true,
-			Meta: map[string]string{
-				"build": "0.0.2",
-			},
-		},
-		&topology.Node{
-			Kind:   topology.NodeKindServer,
-			Images: utils.TargetImages(),
-			Name:   "dc1-server8",
-			Addresses: []*topology.Address{
-				{Network: "dc1"},
-			},
-			Disabled: true,
-			Meta: map[string]string{
-				"build": "0.0.2",
-			},
-		},
-		&topology.Node{
-			Kind:   topology.NodeKindServer,
-			Images: utils.TargetImages(),
-			Name:   "dc1-server9",
-			Addresses: []*topology.Address{
-				{Network: "dc1"},
-			},
-			Disabled: true,
-			Meta: map[string]string{
-				"build": "0.0.2",
-			},
-		},
-		&topology.Node{
-			Kind:   topology.NodeKindServer,
-			Images: utils.TargetImages(),
-			Name:   "dc1-server10",
-			Addresses: []*topology.Address{
-				{Network: "dc1"},
-			},
-			Disabled: true,
-			Meta: map[string]string{
-				"build": "0.0.2",
-			},
-		},
 	)
+
+	//Join 5 new agent servers with a target version to trigger autopilot upgrade
+	for i := 0; i < 5; i++ {
+		nodeName := fmt.Sprintf("dc1-server%d", i+6) // Start naming from dc1-server4
+		node := &topology.Node{
+			Kind:   topology.NodeKindServer,
+			Images: utils.TargetImages(),
+			Name:   nodeName,
+			Addresses: []*topology.Address{
+				{Network: "dc1"},
+			},
+			Disabled: true,
+			Meta: map[string]string{
+				"build": "0.0.2",
+			},
+		}
+		cluster.Nodes = append(cluster.Nodes, node)
+	}
 
 	// audit log configuration - this would be added the node extraconfig.
 	serverExtraConfig := `
-				audit {
-				       enabled = true
-				       sink "My sink" {
-				               type   = "file"
-				               format = "json"
-				               path   = "/tmp/audit.json"
-				               delivery_guarantee = "best-effort"
-				               rotate_duration = "24h"
-				               rotate_max_files = 15
-				               rotate_bytes = 25165824
-				       }
-				}
-				leave_on_terminate = false
-				skip_leave_on_interrupt = true
-				enable_script_checks = true
-				`
+		audit {
+		   enabled = true
+		   sink "My sink" {
+				   type   = "file"
+				   format = "json"
+				   path   = "/tmp/audit.json"
+				   delivery_guarantee = "best-effort"
+				   rotate_duration = "24h"
+				   rotate_max_files = 15
+				   rotate_bytes = 25165824
+		   }
+		}
+		leave_on_terminate = false
+		skip_leave_on_interrupt = true
+		enable_script_checks = true
+		`
 
 	// Add autopilot to agent config
 	for _, node := range cluster.Nodes {
@@ -247,9 +215,9 @@ func Test_Upgrade_Autopilot_Basic_5server_Agentless(t *testing.T) {
 	require.NoError(t, sp.LoadKVDataToCluster(cluster.Name, 100, &api.WriteOptions{}))
 
 	// audit log verification for autopilot health endpoint for 200 and 429 response
-	followersData, err := sp.Followers("dc1")
+	followers, err := sp.Followers("dc1")
 	require.NoError(t, err)
-	require.NotNil(t, followersData)
+	require.NotNil(t, followers)
 
 	e := sp.StopContainer(context.Background(), followersData[0].DockerName())
 	require.NoError(t, e)
@@ -257,16 +225,46 @@ func Test_Upgrade_Autopilot_Basic_5server_Agentless(t *testing.T) {
 	// hit the autopilot endpoint for a few secs to get the 429 error response
 	require.NoError(t, sp.AutopilotHealth("dc1"))
 
-	// Validating the audit log
+	// Get the leader information
+	maxRetries := 3              // Maximum number of retries
+	retryInterval := time.Second // Initial retry interval
+	for attempt := 1; attempt <= maxRetries; attempt++ {
+		// Create a context with a timeout
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
 
-	leaderData, err := sp.Leader("dc1")
-	if err != nil {
-		leaderData, err := sp.Leader("dc1")
-		require.NoError(t, err)
-		require.NotNil(t, leaderData)
+		// Perform the operation with the context
+		done := make(chan struct{})
+		go func() {
+			leader, err = sp.Leader("dc1")
+			close(done)
+		}()
+
+		select {
+		case <-done:
+			// Operation completed within the timeout
+			if err == nil {
+				// No error, break out of the loop
+				return
+			}
+		case <-ctx.Done():
+			// Timeout reached
+			fmt.Printf("Attempt %d timed out\n", attempt)
+		}
+
+		if attempt < maxRetries {
+			// Retry with exponential backoff
+			fmt.Printf("Retrying after %v...\n", retryInterval)
+			time.Sleep(retryInterval)
+			retryInterval *= 2 // Exponential backoff
+		}
 	}
 
-	cmd := sp.GetAuditLogContent(context.Background(), leaderData.DockerName(), "/tmp/audit.json")
+	require.NoError(t, err)
+	require.NotNil(t, leader)
+
+	// Validating the audit log
+	cmd := sp.GetAuditLogContentFromContainer(context.Background(), leaderData.DockerName(), "/tmp/audit.json")
 	t.Log(cmd)
 
 	t.Log("Start autopilot upgrade ...")
