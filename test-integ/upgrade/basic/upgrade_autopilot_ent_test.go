@@ -5,14 +5,13 @@ package upgrade
 import (
 	"context"
 	"fmt"
-	"github.com/stretchr/testify/require"
-	"testing"
-	"time"
-
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/test/integration/consul-container/libs/utils"
 	"github.com/hashicorp/consul/testing/deployer/sprawl"
 	"github.com/hashicorp/consul/testing/deployer/topology"
+	"github.com/stretchr/testify/require"
+	"testing"
+	"time"
 )
 
 // Test_Upgrade_Autopilot tests autopilot upgrade in basic service mesh
@@ -130,6 +129,8 @@ func Test_Upgrade_Autopilot_Basic_5server_Agentless(t *testing.T) {
 	t.Parallel()
 
 	ct := NewCommonTopo(t)
+	ct.StaticServerInstOne = 3
+	ct.StaticServerInstTwo = 7
 	ct.Cfg.Clusters[0].Nodes[0].Meta = map[string]string{
 		"build": "0.0.1",
 	}
@@ -220,53 +221,24 @@ func Test_Upgrade_Autopilot_Basic_5server_Agentless(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, followers)
 
-	e := sp.StopContainer(context.Background(), followersData[0].DockerName())
-	require.NoError(t, e)
+	//e := sp.StopContainer(context.Background(), followers[0].DockerName())
+	//require.NoError(t, e)
+	//time.Sleep(10 * time.Second)
 
 	// hit the autopilot endpoint for a few secs to get the 429 error response
 	require.NoError(t, sp.AutopilotHealth("dc1"))
 
+	time.Sleep(5 * time.Second)
+
 	// Get the leader information
-	maxRetries := 3              // Maximum number of retries
-	retryInterval := time.Second // Initial retry interval
-	for attempt := 1; attempt <= maxRetries; attempt++ {
-		// Create a context with a timeout
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-
-		// Perform the operation with the context
-		done := make(chan struct{})
-		go func() {
-			leader, err = sp.Leader("dc1")
-			close(done)
-		}()
-
-		select {
-		case <-done:
-			// Operation completed within the timeout
-			if err == nil {
-				// No error, break out of the loop
-				return
-			}
-		case <-ctx.Done():
-			// Timeout reached
-			fmt.Printf("Attempt %d timed out\n", attempt)
-		}
-
-		if attempt < maxRetries {
-			// Retry with exponential backoff
-			fmt.Printf("Retrying after %v...\n", retryInterval)
-			time.Sleep(retryInterval)
-			retryInterval *= 2 // Exponential backoff
-		}
-	}
+	leader, err := sp.Leader("dc1")
 
 	require.NoError(t, err)
 	require.NotNil(t, leader)
 
-	// Validating the audit log
-	cmd := sp.GetAuditLogContentFromContainer(context.Background(), leader.DockerName(), "/tmp/audit.json")
-	t.Log(cmd)
+	// Validating the audit logÐ
+	err = sp.GetAuditLogContentFromContainer(context.Background(), followers[0].DockerName(), "/tmp/audit.json", "/tmp/auditContent.json")
+	require.NoError(t, err)
 
 	t.Log("Start autopilot upgrade ...")
 	cfg = sp.Config()

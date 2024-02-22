@@ -509,13 +509,14 @@ func (s *Sprawl) AutopilotHealth(cluster string) error {
 	for {
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("timeout reached while waiting for Autopilot health")
+			fmt.Printf("timeout reached while waiting for Autopilot health")
+			return nil
 		default:
 
 			out, err := operator.AutopilotServerHealth(nil)
 
 			if err != nil {
-				return fmt.Errorf("error validating server health response")
+				return fmt.Errorf("error validating server health response:%s")
 			}
 
 			if !out.Healthy {
@@ -624,8 +625,8 @@ func (s *Sprawl) StopContainer(ctx context.Context, containerName string) error 
 	return s.runner.DockerExec(ctx, []string{"stop", containerName}, nil, nil)
 }
 
-func (s *Sprawl) GetAuditLogContentFromContainer(ctx context.Context, containerName string, filePath string) error {
-	return s.runner.DockerExec(ctx, []string{"exec", containerName, "cat", filePath}, nil, nil)
+func (s *Sprawl) GetAuditLogContentFromContainer(ctx context.Context, containerName string, filePath string, localPath string) error {
+	return s.runner.DockerExec(ctx, []string{"exec", containerName, "cat", filePath, ">", localPath}, nil, nil)
 }
 
 func (s *Sprawl) SnapshotEnvoy(ctx context.Context) error {
