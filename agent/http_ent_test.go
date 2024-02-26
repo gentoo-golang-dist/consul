@@ -638,7 +638,6 @@ func TestHTTPHandlers_AuditLogs_OnlyOneEntryForStreamEndpoint(t *testing.T) {
 
 	var jsonContent string
 	handler := func(w http.ResponseWriter, r *http.Request) {
-		// set status code to 429 to trigger the audit log
 		w.WriteHeader(http.StatusOK)
 		// write a big jsonContent response to trigger the gzip handler more than gziphandler.DefaultMinSize. i.e. 1400 bytes
 		// 14 bytes json
