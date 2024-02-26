@@ -70,6 +70,9 @@ message Partition {
   // ModifyIndex is the latest Raft index at which the Partition was modified.
   // @gotags: bexpr:"-"
   uint64 ModifyIndex = 5;
+
+  // DisableGossip is a flag to disable gossip syncing for the partition.
+  bool DisableGossip = 6;
 }
 
 // PartitionWriteRequest is the RPC request structure to be passed to the
