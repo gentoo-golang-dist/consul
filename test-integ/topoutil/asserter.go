@@ -409,6 +409,38 @@ func (a *Asserter) CatalogServiceExists(t *testing.T, cluster string, svc string
 	libassert.CatalogServiceExists(t, cl, svc, opts)
 }
 
+// AutopilotHealth asserts the autopilot health endpoint return expected state
+func (a *Asserter) AutopilotHealth(t *testing.T, cluster *topology.Cluster, expectedHealthy bool) {
+	t.Helper()
+
+	retry.RunWith(&retry.Timer{Timeout: 60 * time.Second, Wait: time.Millisecond * 500}, t, func(r *retry.R) {
+		var out *api.OperatorHealthReply
+		for _, node := range cluster.Nodes {
+			if node.Disabled {
+				continue
+			}
+			client, err := a.sp.APIClientForNode(cluster.Name, node.ID(), "")
+			if err != nil {
+				t.Log("err at node", node.Name, err)
+				continue
+			}
+			operator := client.Operator()
+			out, err = operator.AutopilotServerHealth(&api.QueryOptions{})
+			if err != nil {
+				t.Log("err at node", node.Name, err)
+				continue
+			}
+
+			// Got the Autopilot server health response, break the loop
+			t.Log("Got response at node", node.Name)
+			break
+		}
+		t.Log("out", out, "health", out.Healthy)
+		require.Equal(r, expectedHealthy, out.Healthy)
+	})
+	return
+}
+
 // HealthServiceEntries asserts the service has the expected number of instances and checks
 func (a *Asserter) HealthServiceEntries(t *testing.T, cluster string, node *topology.Node, svc string, passingOnly bool, opts *api.QueryOptions, expectedInstance int, expectedChecks int) []*api.ServiceEntry {
 	t.Helper()

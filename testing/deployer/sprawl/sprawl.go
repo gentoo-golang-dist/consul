@@ -499,35 +499,6 @@ func (s *Sprawl) GetKV(cluster string, key string, queryOpts *api.QueryOptions) 
 	return data.Value, nil
 }
 
-func (s *Sprawl) AutopilotHealth(cluster string) error {
-	client := s.clients[cluster]
-	operator := client.Operator()
-
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-
-	for {
-		select {
-		case <-ctx.Done():
-			fmt.Printf("timeout reached while waiting for Autopilot health")
-			return nil
-		default:
-
-			out, err := operator.AutopilotServerHealth(nil)
-
-			if err != nil {
-				return fmt.Errorf("error validating server health response:%s")
-			}
-
-			if !out.Healthy {
-				fmt.Println("Autopilot health check failed.")
-				return fmt.Errorf("Autopilot health check failed.")
-			}
-			time.Sleep(1 * time.Second)
-		}
-	}
-}
-
 func (s *Sprawl) LoadKVDataToCluster(cluster string, numberOfKeys int, writeOpts *api.WriteOptions) error {
 	client := s.clients[cluster]
 	kvClient := client.KV()

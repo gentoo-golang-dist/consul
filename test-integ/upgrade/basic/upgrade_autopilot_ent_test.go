@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/test-integ/topoutil"
 	"github.com/hashicorp/consul/test/integration/consul-container/libs/utils"
 	"github.com/hashicorp/consul/testing/deployer/sprawl"
 	"github.com/hashicorp/consul/testing/deployer/topology"
@@ -215,18 +216,24 @@ func Test_Upgrade_Autopilot_Basic_5server_Agentless(t *testing.T) {
 	cluster = cfg.Cluster("dc1")
 	require.NoError(t, sp.LoadKVDataToCluster(cluster.Name, 100, &api.WriteOptions{}))
 
+	asserter := topoutil.NewAsserter(sp)
+
 	// audit log verification for autopilot health endpoint for 200 and 429 response
 	// get the followers node and stop that container so that the consul agent would become unhealthy
 	followers, err := sp.Followers("dc1")
 	require.NoError(t, err)
 	require.NotNil(t, followers)
 
+	//t.Log("Stop container", followers[0].DockerName())
 	//e := sp.StopContainer(context.Background(), followers[0].DockerName())
 	//require.NoError(t, e)
-	//time.Sleep(10 * time.Second)
+	//time.Sleep(5 * time.Second)
 
-	// hit the autopilot endpoint for a few secs to get the 429 error response
-	require.NoError(t, sp.AutopilotHealth("dc1"))
+	//require.NoError(t, sp.AutopilotHealth("dc1"))
+
+	//Assert the autopilot endpoint has an transient state of unhealthy,
+	//in other words, the 429 error response
+	asserter.AutopilotHealth(t, sp.Config().Cluster("dc1"), false)
 
 	time.Sleep(5 * time.Second)
 
