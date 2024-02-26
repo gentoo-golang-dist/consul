@@ -72,7 +72,7 @@ type LicenseManager struct {
 	// time has been reached
 	errorFn ErrorFunc
 
-	// udpateFn is used to notify the application that the license was updated.
+	// updateFn is used to notify the application that the license was updated.
 	updateFn UpdateFunc
 
 	// LicensingConfig is embedded so that we can store all the configuration

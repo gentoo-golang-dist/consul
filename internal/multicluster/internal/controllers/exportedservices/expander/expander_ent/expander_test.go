@@ -14,6 +14,7 @@ import (
 	"github.com/hashicorp/consul/internal/multicluster/internal/types"
 	rtest "github.com/hashicorp/consul/internal/resource/resourcetest"
 	pbmulticluster "github.com/hashicorp/consul/proto-public/pbmulticluster/v2"
+	pbmulticlusterv2beta1 "github.com/hashicorp/consul/proto-public/pbmulticluster/v2beta1"
 	"github.com/hashicorp/consul/proto-public/pbresource"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/stretchr/testify/require"
@@ -77,7 +78,7 @@ func (suite *expanderSuite) TestExpand_SingleSamenessGroupConsumerGetsExpanded()
 		constructConsumer("sg-3", "sameness_group"),
 	}
 
-	samenessGroupNameToMemberMap := map[string][]*pbmulticluster.SamenessGroupMember{
+	samenessGroupNameToMemberMap := map[string][]*pbmulticlusterv2beta1.SamenessGroupMember{
 		"sg-1": {
 			constructSamenessGroupMember("peer-3", "peer"),
 			constructSamenessGroupMember("peer-1", "peer"),
@@ -104,7 +105,7 @@ func (suite *expanderSuite) TestExpand_MultipleSamenessGroupConsumersGetExpanded
 		constructConsumer("sg-2", "sameness_group"),
 	}
 
-	samenessGroupNameToMemberMap := map[string][]*pbmulticluster.SamenessGroupMember{
+	samenessGroupNameToMemberMap := map[string][]*pbmulticlusterv2beta1.SamenessGroupMember{
 		"sg-1": {
 			constructSamenessGroupMember("peer-3", "peer"),
 			constructSamenessGroupMember("peer-1", "peer"),
@@ -148,20 +149,20 @@ func (suite *expanderSuite) TestList_SamenessGroupsPresentInADifferentPartition(
 			},
 		}
 
-		samenessGroupData := &pbmulticluster.SamenessGroup{
-			Members: []*pbmulticluster.SamenessGroupMember{
+		samenessGroupData := &pbmulticlusterv2beta1.SamenessGroup{
+			Members: []*pbmulticlusterv2beta1.SamenessGroupMember{
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Peer{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Peer{
 						Peer: "peer-4",
 					},
 				},
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Partition{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Partition{
 						Partition: "foobar",
 					},
 				},
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Partition{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Partition{
 						Partition: tenancy.Partition,
 					},
 				},
@@ -183,25 +184,25 @@ func (suite *expanderSuite) TestList_SamenessGroupsPresent() {
 			},
 		}
 
-		samenessGroupData := &pbmulticluster.SamenessGroup{
-			Members: []*pbmulticluster.SamenessGroupMember{
+		samenessGroupData := &pbmulticlusterv2beta1.SamenessGroup{
+			Members: []*pbmulticlusterv2beta1.SamenessGroupMember{
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Peer{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Peer{
 						Peer: "peer-3",
 					},
 				},
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Peer{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Peer{
 						Peer: "peer-1",
 					},
 				},
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Partition{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Partition{
 						Partition: tenancy.Partition,
 					},
 				},
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Partition{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Partition{
 						Partition: "part-1",
 					},
 				},
@@ -209,20 +210,20 @@ func (suite *expanderSuite) TestList_SamenessGroupsPresent() {
 		}
 		suite.writeSamenessGroup("sg-1", tenancy, samenessGroupData)
 
-		samenessGroupData = &pbmulticluster.SamenessGroup{
-			Members: []*pbmulticluster.SamenessGroupMember{
+		samenessGroupData = &pbmulticlusterv2beta1.SamenessGroup{
+			Members: []*pbmulticlusterv2beta1.SamenessGroupMember{
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Peer{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Peer{
 						Peer: "peer-4",
 					},
 				},
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Partition{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Partition{
 						Partition: "foobar",
 					},
 				},
 				{
-					Member: &pbmulticluster.SamenessGroupMember_Partition{
+					Member: &pbmulticlusterv2beta1.SamenessGroupMember_Partition{
 						Partition: tenancy.Partition,
 					},
 				},
@@ -236,8 +237,8 @@ func (suite *expanderSuite) TestList_SamenessGroupsPresent() {
 	})
 }
 
-func (suite *expanderSuite) writeSamenessGroup(name string, tenancy *pbresource.Tenancy, data *pbmulticluster.SamenessGroup) {
-	rtest.Resource(pbmulticluster.SamenessGroupType, name).
+func (suite *expanderSuite) writeSamenessGroup(name string, tenancy *pbresource.Tenancy, data *pbmulticlusterv2beta1.SamenessGroup) {
+	rtest.Resource(pbmulticlusterv2beta1.SamenessGroupType, name).
 		WithData(suite.T(), data).
 		WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition}).
 		Write(suite.T(), suite.client)
@@ -280,17 +281,17 @@ func constructConsumer(name, consumerType string) *pbmulticluster.ExportedServic
 	}
 }
 
-func constructSamenessGroupMember(name, memberType string) *pbmulticluster.SamenessGroupMember {
+func constructSamenessGroupMember(name, memberType string) *pbmulticlusterv2beta1.SamenessGroupMember {
 	switch memberType {
 	case "peer":
-		return &pbmulticluster.SamenessGroupMember{
-			Member: &pbmulticluster.SamenessGroupMember_Peer{
+		return &pbmulticlusterv2beta1.SamenessGroupMember{
+			Member: &pbmulticlusterv2beta1.SamenessGroupMember_Peer{
 				Peer: name,
 			},
 		}
 	case "partition":
-		return &pbmulticluster.SamenessGroupMember{
-			Member: &pbmulticluster.SamenessGroupMember_Partition{
+		return &pbmulticlusterv2beta1.SamenessGroupMember{
+			Member: &pbmulticlusterv2beta1.SamenessGroupMember_Partition{
 				Partition: name,
 			},
 		}
