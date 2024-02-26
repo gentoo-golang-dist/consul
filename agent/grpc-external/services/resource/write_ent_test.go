@@ -3,6 +3,8 @@
 package resource_test
 
 import (
+	"context"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -10,6 +12,9 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/anypb"
 
+	"github.com/hashicorp/consul-licensing/license"
+
+	svc "github.com/hashicorp/consul/agent/grpc-external/services/resource"
 	svctest "github.com/hashicorp/consul/agent/grpc-external/services/resource/testing"
 	"github.com/hashicorp/consul/internal/resource"
 	"github.com/hashicorp/consul/internal/resource/demo"
@@ -117,6 +122,66 @@ func TestWrite_Of_Tenant_When_PartitionMarkedForDeletion(t *testing.T) {
 				require.Error(t, err)
 				require.Equal(t, codes.InvalidArgument.String(), status.Code(err).String())
 				require.ErrorContains(t, err, tc.errContains)
+			}
+		})
+	}
+}
+
+func TestWrite_LicenseFeature_Check(t *testing.T) {
+	testCases := map[string]struct {
+		res                 *pbresource.Resource
+		featureCheckReturns error
+		expectFail          bool
+		expectedErrorCode   codes.Code
+	}{
+		"type registered with license feature and feature not allowed": {
+			res: rtest.Resource(pbtenancy.PartitionType, "ap1").
+				WithTenancy(resource.DefaultClusteredTenancy()).
+				Build(),
+			featureCheckReturns: fmt.Errorf("admin partition feature not allowed"),
+			expectFail:          true,
+			expectedErrorCode:   codes.PermissionDenied,
+		},
+		"type registered with license feature and feature allowed": {
+			res: rtest.Resource(pbtenancy.PartitionType, "ap1").
+				WithTenancy(resource.DefaultClusteredTenancy()).
+				Build(),
+			featureCheckReturns: nil,
+			expectFail:          false,
+		},
+		"type not registered with license feature skips feature check call": {
+			res: rtest.Resource(pbtenancy.NamespaceType, "ns1").
+				WithTenancy(resource.DefaultPartitionedTenancy()).
+				Build(),
+			expectFail: false,
+		},
+	}
+
+	for name, tc := range testCases {
+		t.Run(name, func(t *testing.T) {
+			licenseManager := svc.NewMockLicenseManager(t)
+			builder := svctest.NewResourceServiceBuilder()
+			client := builder.
+				WithV2Tenancy(true).
+				WithLicenseManager(licenseManager).
+				Run(t)
+
+			reg, ok := builder.Registry().Resolve(tc.res.Id.Type)
+			require.True(t, ok)
+
+			if reg.LicenseFeatures != license.FeatureNone {
+				// Only expect a call to FeatureCheck if the resource type is registered with a license feature.
+				licenseManager.
+					On("FeatureCheck", reg.LicenseFeatures, false, true).
+					Return(tc.featureCheckReturns)
+			}
+
+			_, err := client.Write(context.Background(), &pbresource.WriteRequest{Resource: tc.res})
+			if tc.expectFail {
+				require.Error(t, err)
+				require.Equal(t, tc.expectedErrorCode.String(), status.Code(err).String())
+			} else {
+				require.NoError(t, err)
 			}
 		})
 	}

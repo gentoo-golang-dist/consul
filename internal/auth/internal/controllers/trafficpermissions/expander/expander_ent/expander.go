@@ -10,7 +10,7 @@ import (
 	"github.com/hashicorp/consul/internal/controller"
 	"github.com/hashicorp/consul/internal/resource"
 	pbauth "github.com/hashicorp/consul/proto-public/pbauth/v2beta1"
-	pbmulticluster "github.com/hashicorp/consul/proto-public/pbmulticluster/v2"
+	pbmulticluster "github.com/hashicorp/consul/proto-public/pbmulticluster/v2beta1"
 	"github.com/hashicorp/consul/proto-public/pbresource"
 )
 
@@ -53,27 +53,26 @@ func (sgE *SamenessGroupExpander) List(ctx context.Context, rt controller.Runtim
 
 // Expand - Expands SamenessGroups Members and returns missing SamenessGroups
 func (sgE *SamenessGroupExpander) Expand(xtp types.XTrafficPermissions,
-	samenessGroupNameToMemberMap map[string][]*pbmulticluster.SamenessGroupMember) []string {
+	samenessGroupNameToMemberMap map[string][]*pbmulticluster.SamenessGroupMember) ([]*pbauth.Permission, []string) {
 
 	if !HasReferencedSamenessGroups(xtp) {
-		return nil
+		return xtp.GetPermissions(), nil
 	}
 
-	missingSamenessGroups := expandSamenessGroups(xtp, samenessGroupNameToMemberMap)
-	if len(missingSamenessGroups) > 0 {
-		sort.Strings(missingSamenessGroups)
-		return missingSamenessGroups
-	}
-
-	return nil
+	return expandSamenessGroups(xtp, samenessGroupNameToMemberMap)
 }
 
 func expandSamenessGroups(permissions types.XTrafficPermissions,
-	samenessGroupNameToMemberMap map[string][]*pbmulticluster.SamenessGroupMember) []string {
+	samenessGroupNameToMemberMap map[string][]*pbmulticluster.SamenessGroupMember) ([]*pbauth.Permission, []string) {
 
 	missingSamenessGroups := make(map[string]struct{})
+	var validPermissions []*pbauth.Permission
 	for _, permission := range permissions.GetPermissions() {
-		modifyPermissionAndUpdateMissingSgMap(permission, samenessGroupNameToMemberMap, missingSamenessGroups)
+		perm := expandPermissionAndUpdateMissingSgMap(permission, samenessGroupNameToMemberMap, missingSamenessGroups)
+
+		if len(perm.Sources) > 0 {
+			validPermissions = append(validPermissions, perm)
+		}
 	}
 
 	var missingSgs []string
@@ -84,7 +83,7 @@ func expandSamenessGroups(permissions types.XTrafficPermissions,
 
 	sort.Strings(missingSgs)
 
-	return missingSgs
+	return validPermissions, missingSgs
 }
 
 func expandSamenessGroupInExclude(excludes []*pbauth.ExcludeSource,
@@ -123,9 +122,9 @@ func expandSamenessGroupInExclude(excludes []*pbauth.ExcludeSource,
 	return newExclude
 }
 
-func modifyPermissionAndUpdateMissingSgMap(permission *pbauth.Permission,
+func expandPermissionAndUpdateMissingSgMap(permission *pbauth.Permission,
 	samenessGroupNameToMemberMap map[string][]*pbmulticluster.SamenessGroupMember,
-	missingSgs map[string]struct{}) {
+	missingSgs map[string]struct{}) *pbauth.Permission {
 
 	var newSources []*pbauth.Source
 	for _, source := range permission.Sources {
@@ -164,7 +163,10 @@ func modifyPermissionAndUpdateMissingSgMap(permission *pbauth.Permission,
 			newSource.Exclude = expandSamenessGroupInExclude(newSource.Exclude, samenessGroupNameToMemberMap, missingSgs)
 		}
 	}
-	permission.Sources = newSources
+
+	perm := permission.DeepCopy()
+	perm.Sources = newSources
+	return perm
 }
 
 func HasReferencedSamenessGroups(xtp types.XTrafficPermissions) bool {

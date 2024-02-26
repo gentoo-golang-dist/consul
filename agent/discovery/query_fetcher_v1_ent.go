@@ -31,8 +31,9 @@ func queryTenancyToEntMeta(tenancy QueryTenancy) acl.EnterpriseMeta {
 }
 
 // fetchServiceFromSamenessGroup fetches a service from a sameness group.
-func (f *V1DataFetcher) fetchServiceFromSamenessGroup(ctx Context, req *QueryPayload, cfg *v1DataFetcherDynamicConfig) ([]*Result, error) {
-	f.logger.Debug(fmt.Sprintf("fetchServiceFromSamenessGroup - req: %+v", req))
+func (f *V1DataFetcher) fetchServiceFromSamenessGroup(ctx Context, req *QueryPayload,
+	cfg *v1DataFetcherDynamicConfig, lookupType LookupType) ([]*Result, error) {
+	f.logger.Trace(fmt.Sprintf("fetchServiceFromSamenessGroup - req: %+v", req))
 	if req.Tenancy.SamenessGroup == "" {
 		return nil, errors.New("sameness groups must be provided for service lookups")
 	}
@@ -54,7 +55,12 @@ func (f *V1DataFetcher) fetchServiceFromSamenessGroup(ctx Context, req *QueryPay
 			Tenancy:        tenancy,
 			EnableFailover: req.EnableFailover,
 		}
-		results, err := f.fetchServiceBasedOnTenancy(ctx, requestBasedOnLocality, cfg)
+		results, err := f.fetchServiceBasedOnTenancy(ctx, requestBasedOnLocality,
+			cfg, lookupType)
+		if errors.Is(err, ErrNotFound) {
+			// If we get no data, we continue to the next locality
+			continue
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -64,12 +70,12 @@ func (f *V1DataFetcher) fetchServiceFromSamenessGroup(ctx Context, req *QueryPay
 	}
 
 	// We've exhausted all DNS possibilities so return here
-	return nil, err
+	return nil, ErrNotFound
 }
 
 // fetchSamenessGroupQueryLocalities returns the localities for a sameness group.
 func (f *V1DataFetcher) fetchSamenessGroupTenancies(samenessGroup string, reqEntMeta acl.EnterpriseMeta, ctx Context, cfg *v1DataFetcherDynamicConfig) ([]QueryTenancy, error) {
-	f.logger.Debug(fmt.Sprintf("fetchSamenessGroupQueryLocalities - samenessGroup: %+v", samenessGroup))
+	f.logger.Trace(fmt.Sprintf("fetchSamenessGroupQueryLocalities - samenessGroup: %+v", samenessGroup))
 	// The ap is used for retrieving the sameness group and also used
 	// in subsequent dns lookups
 	req := &structs.ConfigEntryQuery{

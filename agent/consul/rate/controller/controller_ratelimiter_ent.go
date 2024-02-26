@@ -4,6 +4,7 @@ package controller
 
 import (
 	"context"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/multilimiter"
 	"github.com/hashicorp/consul/agent/consul/rate"
@@ -110,7 +111,8 @@ func NewRateLimiterController(readEntry readEntryFunc, publisher state.EventPubl
 		logger:    logger,
 		updater:   updater,
 	}
-	reconciler.controller = controller.New(publisher, reconciler)
+	reconciler.controller = controller.New(publisher, reconciler).
+		WithLogger(logger.With("controller", "rateLimiterController"))
 	return reconciler.controller.Subscribe(
 		&stream.SubscribeRequest{
 			Topic:   state.EventTopicIPRateLimit,

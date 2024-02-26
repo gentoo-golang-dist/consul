@@ -10,6 +10,7 @@ import (
 	pbauth "github.com/hashicorp/consul/proto-public/pbauth/v2beta1"
 	pbcatalog "github.com/hashicorp/consul/proto-public/pbcatalog/v2beta1"
 	pbmulticluster "github.com/hashicorp/consul/proto-public/pbmulticluster/v2"
+	pbmulticlusterv2beta1 "github.com/hashicorp/consul/proto-public/pbmulticluster/v2beta1"
 	"github.com/hashicorp/consul/proto-public/pbresource"
 	"github.com/hashicorp/consul/test-integ/tenancy"
 	"github.com/hashicorp/consul/test-integ/topoutil"
@@ -201,17 +202,17 @@ func (c testSamenessGroupCreator) topologyConfigAddInitialResources(
 	tenancy *pbresource.Tenancy,
 ) {
 	// Add sameness group
-	members := []*pbmulticluster.SamenessGroupMember{
+	members := []*pbmulticlusterv2beta1.SamenessGroupMember{
 		{
-			Member: &pbmulticluster.SamenessGroupMember_Partition{
+			Member: &pbmulticlusterv2beta1.SamenessGroupMember_Partition{
 				Partition: tenancy.Partition,
 			},
 		},
 	}
 	for _, ten := range c.tenancies {
 		if ten.Partition != tenancy.Partition {
-			members = append(members, &pbmulticluster.SamenessGroupMember{
-				Member: &pbmulticluster.SamenessGroupMember_Partition{
+			members = append(members, &pbmulticlusterv2beta1.SamenessGroupMember{
+				Member: &pbmulticlusterv2beta1.SamenessGroupMember_Partition{
 					Partition: ten.Partition,
 				},
 			})
@@ -221,10 +222,10 @@ func (c testSamenessGroupCreator) topologyConfigAddInitialResources(
 	samenessGroup := sprawltest.MustSetResourceData(t, &pbresource.Resource{
 		Id: &pbresource.ID{
 			Name:    "samenessgroup",
-			Type:    pbmulticluster.SamenessGroupType,
+			Type:    pbmulticlusterv2beta1.SamenessGroupType,
 			Tenancy: &pbresource.Tenancy{Partition: tenancy.Partition},
 		},
-	}, &pbmulticluster.SamenessGroup{
+	}, &pbmulticlusterv2beta1.SamenessGroup{
 		Members: members,
 	})
 
