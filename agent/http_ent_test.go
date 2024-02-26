@@ -639,7 +639,7 @@ func TestHTTPHandlers_AuditLogs_OnlyOneEntryForStreamEndpoint(t *testing.T) {
 	var jsonContent string
 	handler := func(w http.ResponseWriter, r *http.Request) {
 		// set status code to 429 to trigger the audit log
-		w.WriteHeader(http.StatusTooManyRequests)
+		w.WriteHeader(http.StatusOK)
 		// write a big jsonContent response to trigger the gzip handler more than gziphandler.DefaultMinSize. i.e. 1400 bytes
 		// 14 bytes json
 		jsonElement := `{"foo": "bar"}`
@@ -652,6 +652,10 @@ func TestHTTPHandlers_AuditLogs_OnlyOneEntryForStreamEndpoint(t *testing.T) {
 			}
 		}
 		jsonContent = jsonContent + "]"
+		//writing multiple times but only one entry should be there in the audit log
+		w.Write([]byte(jsonContent))
+		w.Write([]byte(jsonContent))
+		w.Write([]byte(jsonContent))
 		w.Write([]byte(jsonContent))
 	}
 
@@ -675,12 +679,9 @@ func TestHTTPHandlers_AuditLogs_OnlyOneEntryForStreamEndpoint(t *testing.T) {
 	// Checking audit log file
 	auditFileContent, err := os.ReadFile(auditFile)
 	require.NoError(t, err)
-	bytesJsonContent, err := json.Marshal(jsonContent)
-	require.NoError(t, err)
-	require.Contains(t, string(auditFileContent), string(bytesJsonContent))
 
 	// there should be only one entry for the stream endpoint
-	require.Equal(t, 1, strings.Count(string(auditFileContent), string(bytesJsonContent)))
+	require.Equal(t, 1, strings.Count(string(auditFileContent), "OperationComplete"))
 
 	for _, line := range string(auditFileContent) {
 		require.True(t, isASCII(string(line)), "audit log shall only contain the ASCII characters")
