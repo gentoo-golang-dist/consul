@@ -728,13 +728,6 @@ func (s *Sprawl) listContainers(ctx context.Context) ([]string, error) {
 
 	return containers, nil
 }
-func (s *Sprawl) ListContainers(ctx context.Context) ([]string, error) {
-	containers, err := s.listContainers(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("Error getting the containers")
-	}
-	return containers, err
-}
 
 func (s *Sprawl) dumpContainerLogs(ctx context.Context, containerName, outputRoot string) error {
 	path := filepath.Join(outputRoot, containerName+".log")
