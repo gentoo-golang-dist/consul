@@ -72,15 +72,6 @@ func (r *Runner) TerraformExec(ctx context.Context, args []string, stdout io.Wri
 	return cmdExec(ctx, "terraform", r.tfBin, args, stdout, nil, nil, workdir)
 }
 
-func containsString(list []string, target string) bool {
-	for _, s := range list {
-		if s == target {
-			return true
-		}
-	}
-	return false
-}
-
 func cmdExec(ctx context.Context, name, binary string, args []string, stdout, stderr io.Writer, stdin io.Reader, dir string) error {
 	if binary == "" {
 		panic("binary named " + name + " was not detected")

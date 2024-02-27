@@ -437,7 +437,7 @@ func (a *Asserter) AutopilotHealth(t *testing.T, cluster *topology.Cluster, lead
 			}
 		}
 		t.Log("out", out, "health", out.Healthy)
-		//require.Equal(r, expectedHealthy, out.Healthy)
+		require.Equal(r, expectedHealthy, out.Healthy)
 	})
 	return
 }
