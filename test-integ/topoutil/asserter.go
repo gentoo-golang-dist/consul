@@ -7,9 +7,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"io/ioutil"
 	"net/http"
 	"net/url"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -512,7 +512,7 @@ type Response struct {
 
 func (a *Asserter) ValidateHealthEndpointAuditLog(t *testing.T, filePath string) {
 	boolIsErrorJSON := false
-	jsonData, err := ioutil.ReadFile(filePath)
+	jsonData, err := os.ReadFile(filePath)
 	require.NoError(t, err)
 
 	// Print details of each AuditEntry
