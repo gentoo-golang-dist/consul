@@ -121,17 +121,16 @@ func Test_Upgrade_Autopilot_Basic_Agentless(t *testing.T) {
 //  3. The old static-server is replaced by a new static-server, so upstream ip
 //     should be updated for the sidecar of static-client
 //  4. Verify the connection between static-client and new static-server
-//	5. Also, verify the audit log to ensure the payload is not having any encoding issues. Followed the steps below to verify the audit logs
-//		a. Shutdown one of the follower agent
-//		b. Hit the autopilot health endpoint for a few secs ( this is because only during the container deregistration process we get the 429 error response)
-//		c. Copy the audit.json to localfile and verify the payload for 429 error.
-
+//  5. Also, verify the audit log to ensure the payload is not having any encoding issues. Followed the steps below to verify the audit logs
+//     a. Shutdown one of the follower agent
+//     b. Hit the autopilot health endpoint for a few secs ( this is because only during the container deregistration process we get the 429 error response)
+//     c. Copy the audit.json to localfile and verify the payload for 429 error.
 func Test_Upgrade_Autopilot_Basic_5server_Agentless(t *testing.T) {
 	t.Parallel()
 
 	ct := NewCommonTopo(t)
 	ct.StaticServerInstOne = 3
-	ct.StaticServerInstTwo = 7
+	ct.StaticServerInstTwo = 5
 	ct.Cfg.Clusters[0].Nodes[0].Meta = map[string]string{
 		"build": "0.0.1",
 	}
@@ -163,7 +162,7 @@ func Test_Upgrade_Autopilot_Basic_5server_Agentless(t *testing.T) {
 
 	//Join 5 new agent servers with a target version to trigger autopilot upgrade
 	for i := 0; i < 5; i++ {
-		nodeName := fmt.Sprintf("dc1-server%d", i+6) // Start naming from dc1-server4
+		nodeName := fmt.Sprintf("dc1-server%d", i+6) // Start naming from dc1-server6
 		node := &topology.Node{
 			Kind:   topology.NodeKindServer,
 			Images: utils.TargetImages(),
@@ -214,9 +213,7 @@ func Test_Upgrade_Autopilot_Basic_5server_Agentless(t *testing.T) {
 	t.Log("Load KV data to the cluster")
 	cfg := sp.Config()
 	cluster = cfg.Cluster("dc1")
-	require.NoError(t, sp.LoadKVDataToCluster(cluster.Name, 100, &api.WriteOptions{}))
-
-	asserter := topoutil.NewAsserter(sp)
+	require.NoError(t, sp.LoadKVDataToCluster(cluster.Name, 10, &api.WriteOptions{}))
 
 	// audit log verification for autopilot health endpoint for 200 and 429 response
 	// get the followers node and stop that container so that the consul agent would become unhealthy
@@ -224,18 +221,10 @@ func Test_Upgrade_Autopilot_Basic_5server_Agentless(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, followers)
 
-	//t.Log("Stop container", followers[0].DockerName())
-	//e := sp.StopContainer(context.Background(), followers[0].DockerName())
-	//require.NoError(t, e)
-	//time.Sleep(5 * time.Second)
-
-	//require.NoError(t, sp.AutopilotHealth("dc1"))
-
-	//Assert the autopilot endpoint has an transient state of unhealthy,
-	//in other words, the 429 error response
-	asserter.AutopilotHealth(t, sp.Config().Cluster("dc1"), false)
-
-	time.Sleep(5 * time.Second)
+	t.Log("Stop container", followers[0].DockerName())
+	e := sp.StopContainer(context.Background(), followers[0].DockerName())
+	require.NoError(t, e)
+	time.Sleep(20 * time.Second)
 
 	// Get the leader information
 	leader, err := sp.Leader("dc1")
@@ -243,9 +232,18 @@ func Test_Upgrade_Autopilot_Basic_5server_Agentless(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, leader)
 
-	// Validating the audit logÐ
-	err = sp.GetAuditLogContentFromContainer(context.Background(), followers[0].DockerName(), "/tmp/audit.json", "/tmp/auditContent.json")
+	//Assert the autopilot endpoint has an transient state of unhealthy,
+	//in other words, the 429 error response
+	asserter := topoutil.NewAsserter(sp)
+	asserter.AutopilotHealth(t, sp.Config().Cluster("dc1"), false)
+	time.Sleep(5 * time.Second)
+
+	// Copy the content of audit.json to local /tmp/audit.json
+	err = sp.GetAuditLogContentFromContainer(context.Background(), leader.DockerName(), "/tmp/audit.json")
 	require.NoError(t, err)
+
+	//Validate the audit log
+	asserter.ValidateHealthEndpointAuditLog(t, "/tmp/audit.json")
 
 	t.Log("Start autopilot upgrade ...")
 	cfg = sp.Config()
