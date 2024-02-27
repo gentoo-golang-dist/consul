@@ -215,36 +215,6 @@ func Test_Upgrade_Autopilot_Basic_5server_Agentless(t *testing.T) {
 	cluster = cfg.Cluster("dc1")
 	require.NoError(t, sp.LoadKVDataToCluster(cluster.Name, 10, &api.WriteOptions{}))
 
-	// audit log verification for autopilot health endpoint for 200 and 429 response
-	// get the followers node and stop that container so that the consul agent would become unhealthy
-	followers, err := sp.Followers("dc1")
-	require.NoError(t, err)
-	require.NotNil(t, followers)
-
-	t.Log("Stop container", followers[0].DockerName())
-	e := sp.StopContainer(context.Background(), followers[0].DockerName())
-	require.NoError(t, e)
-	time.Sleep(20 * time.Second)
-
-	// Get the leader information
-	leader, err := sp.Leader("dc1")
-
-	require.NoError(t, err)
-	require.NotNil(t, leader)
-
-	//Assert the autopilot endpoint has an transient state of unhealthy,
-	//in other words, the 429 error response
-	asserter := topoutil.NewAsserter(sp)
-	asserter.AutopilotHealth(t, sp.Config().Cluster("dc1"), false)
-	time.Sleep(5 * time.Second)
-
-	// Copy the content of audit.json to local /tmp/audit.json
-	err = sp.GetAuditLogContentFromContainer(context.Background(), leader.DockerName(), "/tmp/audit.json")
-	require.NoError(t, err)
-
-	//Validate the audit log
-	asserter.ValidateHealthEndpointAuditLog(t, "/tmp/audit.json")
-
 	t.Log("Start autopilot upgrade ...")
 	cfg = sp.Config()
 	require.NoError(t, sp.Upgrade(cfg, "dc1", sprawl.UpgradeTypeAutopilot, topology.Images{}, []int{8, 9, 10, 11, 12}, nil))
@@ -271,4 +241,46 @@ func Test_Upgrade_Autopilot_Basic_5server_Agentless(t *testing.T) {
 	require.NoError(t, sp.RelaunchWithPhase(cfg, sprawl.LaunchPhaseRegular))
 
 	ct.PostUpgradeValidation(t)
+
+	// audit log verification for autopilot health endpoint for 200 and 429 response
+	// get the followers node and stop that container so that the consul agent would become unhealthy
+	followers, err := sp.Followers("dc1")
+	require.NoError(t, err)
+	require.NotNil(t, followers)
+
+	// Get the leader information
+	leader, err := sp.Leader("dc1")
+	require.NoError(t, err)
+	require.NotNil(t, leader)
+
+	asserter := topoutil.NewAsserter(sp)
+	//Assert the autopilot endpoint has an transient state of unhealthy,
+	//in other words, the 429 error response
+	stopCh := make(chan struct{})
+	go func() {
+		for {
+			select {
+			case <-stopCh:
+				return
+			default:
+				asserter.AutopilotHealth(t, sp.Config().Cluster("dc1"), leader.Name, false)
+				time.Sleep(5 * time.Second)
+			}
+		}
+
+	}()
+
+	t.Log("Stop container", followers[0].DockerName())
+	e := sp.StopContainer(context.Background(), followers[0].DockerName())
+	require.NoError(t, e)
+	time.Sleep(10 * time.Second)
+
+	stopCh <- struct{}{}
+
+	// Copy the content of audit.json to local /tmp/audit.json
+	err = sp.GetAuditLogContentFromContainer(context.Background(), leader.DockerName(), "/tmp/audit.json")
+	require.NoError(t, err)
+
+	//Validate the audit log
+	asserter.ValidateHealthEndpointAuditLog(t, "/tmp/audit.json")
 }

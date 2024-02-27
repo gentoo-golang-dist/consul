@@ -412,30 +412,29 @@ func (a *Asserter) CatalogServiceExists(t *testing.T, cluster string, svc string
 }
 
 // AutopilotHealth asserts the autopilot health endpoint return expected state
-func (a *Asserter) AutopilotHealth(t *testing.T, cluster *topology.Cluster, expectedHealthy bool) {
+func (a *Asserter) AutopilotHealth(t *testing.T, cluster *topology.Cluster, leaderName string, expectedHealthy bool) {
 	t.Helper()
 
-	retry.RunWith(&retry.Timer{Timeout: 10 * time.Second, Wait: time.Millisecond * 500}, t, func(r *retry.R) {
+	retry.RunWith(&retry.Timer{Timeout: 60 * time.Second, Wait: time.Millisecond * 10}, t, func(r *retry.R) {
 		var out *api.OperatorHealthReply
 		for _, node := range cluster.Nodes {
-			if node.Disabled {
-				continue
-			}
-			client, err := a.sp.APIClientForNode(cluster.Name, node.ID(), "")
-			if err != nil {
-				t.Log("err at node", node.Name, err)
-				continue
-			}
-			operator := client.Operator()
-			out, err = operator.AutopilotServerHealth(&api.QueryOptions{})
-			if err != nil {
-				t.Log("err at node", node.Name, err)
-				continue
-			}
+			if node.Name == leaderName {
+				client, err := a.sp.APIClientForNode(cluster.Name, node.ID(), "")
+				if err != nil {
+					t.Log("err at node", node.Name, err)
+					continue
+				}
+				operator := client.Operator()
+				out, err = operator.AutopilotServerHealth(&api.QueryOptions{})
+				if err != nil {
+					t.Log("err at node", node.Name, err)
+					continue
+				}
 
-			// Got the Autopilot server health response, break the loop
-			t.Log("Got response at node", node.Name)
-			break
+				// Got the Autopilot server health response, break the loop
+				t.Log("Got response at node", node.Name)
+				break
+			}
 		}
 		t.Log("out", out, "health", out.Healthy)
 		//require.Equal(r, expectedHealthy, out.Healthy)
@@ -521,10 +520,10 @@ func (a *Asserter) ValidateHealthEndpointAuditLog(t *testing.T, filePath string)
 	events := strings.Split(strings.TrimSpace(string(jsonData)), "\n")
 
 	for _, event := range events {
-		err = json.Unmarshal([]byte(event), &entry)
-		require.NoError(t, err, "Error unmarshalling JSON: %v\", err")
-		if entry.Payload.Request.Endpoint == "/v1/operator/autopilot/health" {
-			if entry.Payload.Stage == "OperationComplete" {
+		if strings.Contains(event, "/v1/operator/autopilot/health") {
+			if strings.Contains(event, "OperationComplete") {
+				err = json.Unmarshal([]byte(event), &entry)
+				require.NoError(t, err, "Error unmarshalling JSON: %v\", err")
 				if entry.Payload.Response.Status == "429" {
 					fmt.Printf("Payload Response Error: %s\n", entry.Payload.Response.Error)
 					errResponse := entry.Payload.Response.Error
@@ -540,7 +539,7 @@ func (a *Asserter) ValidateHealthEndpointAuditLog(t *testing.T, filePath string)
 			}
 		}
 	}
-	require.Equal(t, boolIsErrorJSON, true)
+	require.Equal(t, boolIsErrorJSON, true, "Unable to verify audit log health endpoint error message")
 }
 
 func isErrorJSONObject(errorString string) bool {
