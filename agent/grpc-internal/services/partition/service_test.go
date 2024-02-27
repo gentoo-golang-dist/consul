@@ -261,6 +261,40 @@ func TestService_IntegrationWithBackend_ACLAuthorize(t *testing.T) {
 	})
 }
 
+func TestService_IntegrationWithBackend_DisableGossip(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	s := newTestServer(t, nil)
+	client := pbpartition.NewPartitionServiceClient(s.ClientConn(t))
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	t.Cleanup(cancel)
+
+	t.Run("prevent-default-partition-gossip-disabling", func(t *testing.T) {
+		req := pbpartition.PartitionWriteRequest{
+			Partition: &pbpartition.Partition{
+				Name:          "default",
+				DisableGossip: true,
+			},
+		}
+		_, err := client.Write(ctx, &req)
+		require.Error(t, err)
+	})
+
+	t.Run("allow-disabling-gossip", func(t *testing.T) {
+		req := pbpartition.PartitionWriteRequest{
+			Partition: &pbpartition.Partition{
+				Name:          "blah",
+				DisableGossip: true,
+			},
+		}
+
+		_, err := client.Write(ctx, &req)
+		require.NoError(t, err)
+	})
+}
+
 func newTestServerWithACLs(t *testing.T) testServer {
 	t.Helper()
 	s := newTestServer(t, func(conf *consul.Config) {

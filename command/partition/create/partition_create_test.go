@@ -28,18 +28,40 @@ func TestPartitionCreate(t *testing.T) {
 	ui := cli.NewMockUi()
 	c := New(ui)
 
-	args := []string{
-		"-http-addr=" + a.HTTPAddr(),
-		"-name", "foo",
-		"-description", "foo",
-	}
+	t.Run("gossip-enabled", func(t *testing.T) {
+		args := []string{
+			"-http-addr=" + a.HTTPAddr(),
+			"-name", "foo",
+			"-description", "foo",
+		}
 
-	code := c.Run(args)
-	require.Empty(t, ui.ErrorWriter.String())
-	require.Equal(t, 0, code)
+		code := c.Run(args)
+		require.Empty(t, ui.ErrorWriter.String())
+		require.Equal(t, 0, code)
 
-	p, _, err := client.Partitions().Read(context.Background(), "foo", nil)
-	require.NoError(t, err)
-	require.NotNil(t, p)
-	require.Equal(t, "foo", p.Description)
+		p, _, err := client.Partitions().Read(context.Background(), "foo", nil)
+		require.NoError(t, err)
+		require.NotNil(t, p)
+		require.Equal(t, "foo", p.Description)
+		require.False(t, p.DisableGossip)
+	})
+
+	t.Run("gossip-disabled", func(t *testing.T) {
+		args := []string{
+			"-http-addr=" + a.HTTPAddr(),
+			"-name", "foo",
+			"-description", "foo",
+			"-disable-gossip",
+		}
+
+		code := c.Run(args)
+		require.Empty(t, ui.ErrorWriter.String())
+		require.Equal(t, 0, code)
+
+		p, _, err := client.Partitions().Read(context.Background(), "foo", nil)
+		require.NoError(t, err)
+		require.NotNil(t, p)
+		require.Equal(t, "foo", p.Description)
+		require.True(t, p.DisableGossip)
+	})
 }

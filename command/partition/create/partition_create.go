@@ -24,6 +24,7 @@ func New(ui cli.Ui) *cmd {
 		"pretty or json")
 	c.flags.StringVar(&c.name, "name", "", "The admin partition name. This flag is required.")
 	c.flags.StringVar(&c.description, "description", "", "A description of the admin partition.")
+	c.flags.BoolVar(&c.disableGossip, "disable-gossip", false, "Disable gossip for the admin partition.")
 
 	flags.Merge(c.flags, c.http.ClientFlags())
 	flags.Merge(c.flags, c.http.ServerFlags())
@@ -35,9 +36,10 @@ type cmd struct {
 	flags *flag.FlagSet
 	http  *flags.HTTPFlags
 
-	name        string
-	description string
-	token       string
+	name          string
+	description   string
+	token         string
+	disableGossip bool
 
 	format    string
 	testStdin io.Reader
@@ -66,8 +68,9 @@ func (c *cmd) Run(args []string) int {
 
 	// create the basic admin partition
 	part := api.Partition{
-		Name:        c.name,
-		Description: c.description,
+		Name:          c.name,
+		Description:   c.description,
+		DisableGossip: c.disableGossip,
 	}
 
 	p := client.Partitions()
