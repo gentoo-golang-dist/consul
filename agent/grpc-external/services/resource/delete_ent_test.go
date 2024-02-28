@@ -36,41 +36,60 @@ func TestDelete_BlockDeleteDefaultPartition(t *testing.T) {
 }
 
 func TestDelete_LicenseFeature_Check(t *testing.T) {
-	// Use the partition type to test the license feature check
 	testCases := map[string]struct {
+		resourceId          *pbresource.ID
 		featureCheckReturns error
+		expectFail          bool
 		expectedErrorCode   codes.Code
 	}{
-		"feature not allowed by license": {
+		"type registered with license feature and feature not allowed": {
+			resourceId: rtest.Resource(pbtenancy.PartitionType, "ap1").
+				WithTenancy(resource.DefaultClusteredTenancy()).
+				ID(),
 			featureCheckReturns: fmt.Errorf("admin partition feature not allowed"),
+			expectFail:          true,
 			expectedErrorCode:   codes.PermissionDenied,
 		},
-		"feature allowed by license": {
+		"type registered with license feature and feature allowed": {
+			resourceId: rtest.Resource(pbtenancy.PartitionType, "ap1").
+				WithTenancy(resource.DefaultClusteredTenancy()).
+				ID(),
 			featureCheckReturns: nil,
-			expectedErrorCode:   codes.OK,
+			expectFail:          false, // delete is idempotent
+		},
+		"type not registered with license feature skips feature check call": {
+			resourceId: rtest.Resource(pbtenancy.NamespaceType, "ns1").
+				WithTenancy(resource.DefaultPartitionedTenancy()).
+				ID(),
+			expectFail: false, // delete is idempotent
 		},
 	}
 
 	for name, tc := range testCases {
 		t.Run(name, func(t *testing.T) {
 			licenseManager := svc.NewMockLicenseManager(t)
-			licenseManager.
-				On("FeatureCheck", license.FeatureAdminPartitions, false, true).
-				Return(tc.featureCheckReturns)
-
-			client := svctest.NewResourceServiceBuilder().
+			builder := svctest.NewResourceServiceBuilder()
+			client := builder.
 				WithV2Tenancy(true).
 				WithLicenseManager(licenseManager).
 				Run(t)
 
-			id := rtest.Resource(pbtenancy.PartitionType, "ap1").ID()
-			_, err := client.Delete(context.Background(), &pbresource.DeleteRequest{Id: id})
+			reg, ok := builder.Registry().Resolve(tc.resourceId.Type)
+			require.True(t, ok)
 
-			if tc.expectedErrorCode == codes.OK {
-				require.NoError(t, err)
-			} else {
+			if reg.LicenseFeatures != license.FeatureNone {
+				// Only expect a call to FeatureCheck if the resource type is registered with a license feature.
+				licenseManager.
+					On("FeatureCheck", reg.LicenseFeatures, false, true).
+					Return(tc.featureCheckReturns)
+			}
+
+			_, err := client.Delete(context.Background(), &pbresource.DeleteRequest{Id: tc.resourceId})
+			if tc.expectFail {
 				require.Error(t, err)
 				require.Equal(t, tc.expectedErrorCode.String(), status.Code(err).String())
+			} else {
+				require.NoError(t, err)
 			}
 		})
 	}

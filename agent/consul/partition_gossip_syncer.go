@@ -66,6 +66,9 @@ func (s *Server) syncGossipPartitions(ws memdb.WatchSet, state *state.Store) (xe
 	// Index all the partitions to make it easier to find partitions to delete.
 	index := make(map[string]struct{})
 	for _, partition := range partitions {
+		if partition.DisableGossip {
+			continue
+		}
 		index[partition.Name] = struct{}{}
 	}
 
@@ -96,6 +99,10 @@ func (s *Server) syncGossipPartitions(ws memdb.WatchSet, state *state.Store) (xe
 	// Add any partitions that are in the state store but not the gossip
 	// network, or update existing partitions.
 	for _, partition := range partitions {
+		if partition.DisableGossip {
+			continue
+		}
+
 		name := partition.Name
 		if name == pbpartition.DefaultName {
 			continue // already exists

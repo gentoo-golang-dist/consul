@@ -17,12 +17,12 @@ import (
 
 func RegisterPartition(r resource.Registry) {
 	r.Register(resource.Registration{
-		Type:           pbtenancy.PartitionType,
-		Proto:          &pbtenancy.Partition{},
-		Scope:          resource.ScopeCluster,
-		Validate:       ValidatePartition,
-		Mutate:         MutatePartition,
-		LicenseFeature: license.FeatureAdminPartitions.String(),
+		Type:            pbtenancy.PartitionType,
+		Proto:           &pbtenancy.Partition{},
+		Scope:           resource.ScopeCluster,
+		Validate:        ValidatePartition,
+		Mutate:          MutatePartition,
+		LicenseFeatures: license.FeatureAdminPartitions,
 		// ACLS: TODO: blocked on V2 ACLs from ZTS team.
 	})
 }

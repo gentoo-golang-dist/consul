@@ -19,32 +19,53 @@ import (
 )
 
 func TestWatchList_LicenseFeature_Check(t *testing.T) {
-	// Uses the partition type to test the license feature check.
-	// Since watch is a read op, it is allowed and prints a warning even if the license check fails.
+	// Since this is a read op, the watchlist rpc is allowed and prints a warning even if the license check fails.
 	testCases := map[string]struct {
+		watchListRequest    *pbresource.WatchListRequest
 		featureCheckReturns error
 	}{
-		"feature not allowed by license": {
+		"type registered with license feature and feature not allowed": {
+			watchListRequest: &pbresource.WatchListRequest{
+				Type:    pbtenancy.PartitionType,
+				Tenancy: resource.DefaultClusteredTenancy(),
+			},
 			featureCheckReturns: fmt.Errorf("admin partition feature not allowed"),
 		},
-		"feature allowed by license": {
+		"type registered with license feature and feature allowed": {
+			watchListRequest: &pbresource.WatchListRequest{
+				Type:    pbtenancy.PartitionType,
+				Tenancy: resource.DefaultClusteredTenancy(),
+			},
 			featureCheckReturns: nil,
+		},
+		"type not registered with license feature skips feature check call": {
+			watchListRequest: &pbresource.WatchListRequest{
+				Type:    pbtenancy.NamespaceType,
+				Tenancy: resource.DefaultPartitionedTenancy(),
+			},
 		},
 	}
 
 	for name, tc := range testCases {
 		t.Run(name, func(t *testing.T) {
 			licenseManager := svc.NewMockLicenseManager(t)
-			licenseManager.
-				On("FeatureCheck", license.FeatureAdminPartitions, false, true).
-				Return(tc.featureCheckReturns)
-
-			client := svctest.NewResourceServiceBuilder().
+			builder := svctest.NewResourceServiceBuilder()
+			client := builder.
 				WithV2Tenancy(true).
 				WithLicenseManager(licenseManager).
 				Run(t)
 
-			stream, err := client.WatchList(context.Background(), &pbresource.WatchListRequest{Type: pbtenancy.PartitionType, Tenancy: resource.DefaultClusteredTenancy()})
+			reg, ok := builder.Registry().Resolve(tc.watchListRequest.Type)
+			require.True(t, ok)
+
+			if reg.LicenseFeatures != license.FeatureNone {
+				// Only expect a call to FeatureCheck if the resource type is registered with a license feature.
+				licenseManager.
+					On("FeatureCheck", reg.LicenseFeatures, false, true).
+					Return(tc.featureCheckReturns)
+			}
+
+			stream, err := client.WatchList(context.Background(), tc.watchListRequest)
 			require.NoError(t, err)
 
 			_, err = stream.Recv()
