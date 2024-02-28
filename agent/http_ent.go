@@ -61,7 +61,7 @@ func (s *CompositeResponseWriter) Flush() {
 	for _, w := range s.responseWriters {
 		flusher, ok := w.(http.Flusher)
 		if !ok {
-			return
+			continue
 		}
 		flusher.Flush()
 	}
