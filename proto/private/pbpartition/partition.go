@@ -36,11 +36,12 @@ func (msg *Partition) ToAPI() *api.Partition {
 	}
 
 	return &api.Partition{
-		Name:        msg.Name,
-		Description: msg.Description,
-		DeletedAt:   deletedAt,
-		CreateIndex: msg.CreateIndex,
-		ModifyIndex: msg.ModifyIndex,
+		Name:          msg.Name,
+		Description:   msg.Description,
+		DeletedAt:     deletedAt,
+		CreateIndex:   msg.CreateIndex,
+		ModifyIndex:   msg.ModifyIndex,
+		DisableGossip: msg.DisableGossip,
 	}
 }
 
@@ -57,11 +58,12 @@ func PartitionFromAPI(msg *api.Partition) *Partition {
 	}
 
 	return &Partition{
-		Name:        msg.Name,
-		Description: msg.Description,
-		DeletedAt:   deletedAt,
-		CreateIndex: msg.CreateIndex,
-		ModifyIndex: msg.ModifyIndex,
+		Name:          msg.Name,
+		Description:   msg.Description,
+		DeletedAt:     deletedAt,
+		CreateIndex:   msg.CreateIndex,
+		ModifyIndex:   msg.ModifyIndex,
+		DisableGossip: msg.DisableGossip,
 	}
 }
 

@@ -173,6 +173,10 @@ func (s *Service) Write(
 		return nil, err
 	}
 
+	if req.Partition.Name == pbnamespace.DefaultName && req.Partition.DisableGossip {
+		return nil, fmt.Errorf("The default partition cannot have gossip disabled")
+	}
+
 	if !req.Partition.IsActive() {
 		return nil, fmt.Errorf("Cannot set the DeletedAt attribute on partition %q - use Partition.Delete", req.Partition.Name)
 	}
