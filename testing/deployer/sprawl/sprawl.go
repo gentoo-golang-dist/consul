@@ -596,7 +596,7 @@ func (s *Sprawl) StopContainer(ctx context.Context, containerName string) error 
 	return s.runner.DockerExec(ctx, []string{"stop", containerName}, nil, nil)
 }
 
-func (s *Sprawl) GetAuditLogContentFromContainer(ctx context.Context, containerName string, filePath string) error {
+func (s *Sprawl) GetFileFromContainer(ctx context.Context, containerName string, filePath string) error {
 	return s.runner.DockerExec(ctx, []string{"cp", containerName + ":" + filePath, filePath}, nil, nil)
 }
 

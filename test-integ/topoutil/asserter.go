@@ -519,6 +519,18 @@ func (a *Asserter) ValidateHealthEndpointAuditLog(t *testing.T, filePath string)
 	var entry AuditEntry
 	events := strings.Split(strings.TrimSpace(string(jsonData)), "\n")
 
+	// function to validate the error object when the health endpoint is returning 429
+	isErrorJSONObject := func(errorString string) bool {
+		// Attempt to unmarshal the error string into a map[string]interface{}
+		var m map[string]interface{}
+		err := json.Unmarshal([]byte(errorString), &m)
+		if err != nil {
+			// Error occurred during unmarshaling, indicating the string is not a JSON object
+			return false
+		}
+		return true
+	}
+
 	for _, event := range events {
 		if strings.Contains(event, "/v1/operator/autopilot/health") {
 			if strings.Contains(event, "OperationComplete") {
@@ -540,15 +552,4 @@ func (a *Asserter) ValidateHealthEndpointAuditLog(t *testing.T, filePath string)
 		}
 	}
 	require.Equal(t, boolIsErrorJSON, true, "Unable to verify audit log health endpoint error message")
-}
-
-func isErrorJSONObject(errorString string) bool {
-	// Attempt to unmarshal the error string into a map[string]interface{}
-	var m map[string]interface{}
-	err := json.Unmarshal([]byte(errorString), &m)
-	if err != nil {
-		// Error occurred during unmarshaling, indicating the string is not a JSON object
-		return false
-	}
-	return true
 }

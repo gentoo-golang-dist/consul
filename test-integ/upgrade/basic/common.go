@@ -4,15 +4,13 @@
 package upgrade
 
 import (
-	"github.com/stretchr/testify/require"
-	"testing"
-	"time"
-
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/test/integration/consul-container/libs/utils"
 	"github.com/hashicorp/consul/testing/deployer/sprawl"
 	"github.com/hashicorp/consul/testing/deployer/sprawl/sprawltest"
 	"github.com/hashicorp/consul/testing/deployer/topology"
+	"github.com/stretchr/testify/require"
+	"testing"
 
 	"github.com/hashicorp/consul/test-integ/topoutil"
 )
@@ -210,7 +208,6 @@ func (ct *commonTopo) PostUpgradeValidation(t *testing.T) {
 	cluster.Nodes[ct.StaticServerInstOne].Disabled = true //  client 1 -- static-server
 	require.NoError(t, ct.Sprawl.RelaunchWithPhase(cfg, sprawl.LaunchPhaseRegular))
 	// verify static-server is down
-	time.Sleep(10 * time.Second)
 	ct.Assert.HTTPStatus(t, ct.StaticServerWorkload, ct.StaticServerWorkload.Port, 504)
 
 	// Add a new static-server
