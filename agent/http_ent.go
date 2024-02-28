@@ -88,6 +88,8 @@ type EnterpriseResponseWriter struct {
 	header       map[string][]string
 	httpCode     int
 	writeHandler func(b []byte, statusCode int)
+	// this is to avoid multiple writes to the audit log in cases of stream
+	hasWritten200 bool
 }
 
 // Flush is a no-op for this writer
@@ -107,6 +109,12 @@ func (e *EnterpriseResponseWriter) WriteHeader(statusCode int) {
 func (e *EnterpriseResponseWriter) Write(b []byte) (int, error) {
 	if e.httpCode == 0 {
 		e.httpCode = 200
+	}
+	if e.httpCode == 200 {
+		if e.hasWritten200 {
+			return 0, nil
+		}
+		e.hasWritten200 = true
 	}
 	e.writeHandler(b, e.httpCode)
 	return 0, nil
