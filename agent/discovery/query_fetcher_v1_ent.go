@@ -32,7 +32,7 @@ func queryTenancyToEntMeta(tenancy QueryTenancy) acl.EnterpriseMeta {
 
 // fetchServiceFromSamenessGroup fetches a service from a sameness group.
 func (f *V1DataFetcher) fetchServiceFromSamenessGroup(ctx Context, req *QueryPayload,
-	cfg *v1DataFetcherDynamicConfig, lookupType LookupType) ([]*Result, error) {
+	cfg *V1DataFetcherDynamicConfig, lookupType LookupType) ([]*Result, error) {
 	f.logger.Trace(fmt.Sprintf("fetchServiceFromSamenessGroup - req: %+v", req))
 	if req.Tenancy.SamenessGroup == "" {
 		return nil, errors.New("sameness groups must be provided for service lookups")
@@ -46,7 +46,7 @@ func (f *V1DataFetcher) fetchServiceFromSamenessGroup(ctx Context, req *QueryPay
 
 	// Loop over the localities and return as soon as a lookup is successful
 	for _, tenancy := range queryTenancies {
-		// TODO: this is where the effective datacenter comes
+		// TODO: this is where the effective Datacenter comes
 		requestBasedOnLocality := &QueryPayload{
 			Name:           req.Name,
 			PortName:       req.PortName,
@@ -74,7 +74,7 @@ func (f *V1DataFetcher) fetchServiceFromSamenessGroup(ctx Context, req *QueryPay
 }
 
 // fetchSamenessGroupQueryLocalities returns the localities for a sameness group.
-func (f *V1DataFetcher) fetchSamenessGroupTenancies(samenessGroup string, reqEntMeta acl.EnterpriseMeta, ctx Context, cfg *v1DataFetcherDynamicConfig) ([]QueryTenancy, error) {
+func (f *V1DataFetcher) fetchSamenessGroupTenancies(samenessGroup string, reqEntMeta acl.EnterpriseMeta, ctx Context, cfg *V1DataFetcherDynamicConfig) ([]QueryTenancy, error) {
 	f.logger.Trace(fmt.Sprintf("fetchSamenessGroupQueryLocalities - samenessGroup: %+v", samenessGroup))
 	// The ap is used for retrieving the sameness group and also used
 	// in subsequent dns lookups
@@ -86,10 +86,10 @@ func (f *V1DataFetcher) fetchSamenessGroupTenancies(samenessGroup string, reqEnt
 		},
 		QueryOptions: structs.QueryOptions{
 			Token:            ctx.Token,
-			AllowStale:       cfg.allowStale,
-			MaxAge:           cfg.cacheMaxAge,
-			UseCache:         cfg.useCache,
-			MaxStaleDuration: cfg.maxStale,
+			AllowStale:       cfg.AllowStale,
+			MaxAge:           cfg.CacheMaxAge,
+			UseCache:         cfg.UseCache,
+			MaxStaleDuration: cfg.MaxStale,
 		},
 	}
 	sg, _, err := f.rpcFuncForSamenessGroup(context.TODO(), req)
@@ -99,7 +99,7 @@ func (f *V1DataFetcher) fetchSamenessGroupTenancies(samenessGroup string, reqEnt
 
 	samenessTenancies := make([]QueryTenancy, 0, len(sg.Members)+1) // +1 for the potential local partition
 	for _, sgm := range sg.AllMembers() {
-		samenessTenancies = append(samenessTenancies, samenessGroupMemberToTenancy(sgm, reqEntMeta, cfg.datacenter))
+		samenessTenancies = append(samenessTenancies, samenessGroupMemberToTenancy(sgm, reqEntMeta, cfg.Datacenter))
 	}
 
 	return samenessTenancies, nil
