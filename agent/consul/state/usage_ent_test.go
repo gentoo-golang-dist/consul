@@ -228,7 +228,7 @@ func TestStateStore_Usage_ServiceUsage_Enterprise(t *testing.T) {
 		registerNodeAndNamepacedService(t, s, 5, "node3", "foo", "redis", "redis1", false)
 		registerNodeAndNamepacedService(t, s, 6, "node3", "bar", "db", "db1", true)
 
-		idx, usage, err := s.ServiceUsage(nil)
+		idx, usage, err := s.ServiceUsage(nil, true)
 		require.NoError(t, err)
 		require.Equal(t, uint64(6), idx)
 		require.Equal(t, 5, usage.Services)
@@ -339,7 +339,7 @@ func TestStateStore_Usage_Restore_Enterprise(t *testing.T) {
 	require.Equal(t, uint64(9), idx)
 	require.Equal(t, 1, nodeUsage.Nodes)
 
-	idx, usage, err := s.ServiceUsage(nil)
+	idx, usage, err := s.ServiceUsage(nil, true)
 	require.NoError(t, err)
 	require.Equal(t, idx, uint64(9))
 	require.Equal(t, 1, usage.Services)
@@ -384,7 +384,7 @@ func TestStateStore_Usage_Deregister_Enterprise(t *testing.T) {
 	registerNodeAndNamepacedService(t, s, 7, "node3", "bar", "db", "db1", false)
 	registerNodeAndNamepacedService(t, s, 8, "node4", "bar", "db", "db2", true)
 
-	idx, usage, err := s.ServiceUsage(nil)
+	idx, usage, err := s.ServiceUsage(nil, true)
 	require.NoError(t, err)
 	require.Equal(t, idx, uint64(8), idx)
 	require.Equal(t, 6, usage.Services)
@@ -429,7 +429,7 @@ func TestStateStore_Usage_Deregister_Enterprise(t *testing.T) {
 	// Deregister the ONLY instance of service2
 	require.NoError(t, s.DeleteService(10, "node2", "service2", nil, ""))
 
-	idx, usage, err = s.ServiceUsage(nil)
+	idx, usage, err = s.ServiceUsage(nil, true)
 	require.NoError(t, err)
 	require.Equal(t, uint64(10), idx)
 	require.Equal(t, 5, usage.Services)
@@ -484,7 +484,7 @@ func TestStateStore_Usage_ServiceUsage_updateService_Enterprise(t *testing.T) {
 	registerNodeAndNamepacedService(t, s, 7, "node1", "bar", "cache", "cache2", false)
 	registerNodeAndNamepacedService(t, s, 8, "node1", "bar", "db", "db", true)
 
-	idx, usage, err := s.ServiceUsage(nil)
+	idx, usage, err := s.ServiceUsage(nil, true)
 	require.NoError(t, err)
 	require.Equal(t, uint64(8), idx)
 	require.Equal(t, 4, usage.Services)
@@ -522,7 +522,7 @@ func TestStateStore_Usage_ServiceUsage_updateService_Enterprise(t *testing.T) {
 
 	// Create a new service "new-redis"
 	registerNodeAndNamepacedService(t, s, 9, "node1", "foo", "new-redis", "redis", false)
-	idx, usage, err = s.ServiceUsage(nil)
+	idx, usage, err = s.ServiceUsage(nil, true)
 	require.NoError(t, err)
 	require.Equal(t, uint64(9), idx)
 	require.Equal(t, 4, usage.Services)
@@ -563,7 +563,7 @@ func TestStateStore_Usage_ServiceUsage_updateService_Enterprise(t *testing.T) {
 
 	// Create a new service "new-cache"
 	registerNodeAndNamepacedService(t, s, 10, "node1", "bar", "new-cache", "cache2", false)
-	idx, usage, err = s.ServiceUsage(nil)
+	idx, usage, err = s.ServiceUsage(nil, true)
 	require.NoError(t, err)
 	require.Equal(t, uint64(10), idx)
 	require.Equal(t, 5, usage.Services)
@@ -720,7 +720,7 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 		registerNodeAndNamepacedService(t, s, 7, "node1", "bar", "cache", "cache2", false)
 
 		t.Run("no connect entries", func(t *testing.T) {
-			idx, usage, err := s.ServiceUsage(nil)
+			idx, usage, err := s.ServiceUsage(nil, true)
 			require.NoError(t, err)
 			require.Equal(t, uint64(7), idx)
 			require.Equal(t, map[string]int{
@@ -782,7 +782,7 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 		t.Run("1 connect service in foo namespace", func(t *testing.T) {
 			// Create a new connect service "new-redis"
 			registerNodeAndNamepacedService(t, s, 8, "node1", "foo", "new-redis", "redis", true)
-			idx, usage, err := s.ServiceUsage(nil)
+			idx, usage, err := s.ServiceUsage(nil, true)
 			require.NoError(t, err)
 			require.Equal(t, uint64(8), idx)
 			require.Equal(t, map[string]int{
@@ -844,7 +844,7 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 		t.Run("1 new connect service in bar namespace", func(t *testing.T) {
 			// Create a new service "new-cache"
 			registerNodeAndNamepacedService(t, s, 9, "node1", "bar", "new-cache", "cache2", true)
-			idx, usage, err := s.ServiceUsage(nil)
+			idx, usage, err := s.ServiceUsage(nil, true)
 			require.NoError(t, err)
 			require.Equal(t, uint64(9), idx)
 			require.Equal(t, map[string]int{
@@ -928,7 +928,7 @@ func TestStateStore_Usage_Connect_Enterprise(t *testing.T) {
 					EnterpriseMeta: acl.EnterpriseMeta{Namespace: "bar"},
 				},
 			}))
-			idx, usage, err := s.ServiceUsage(nil)
+			idx, usage, err := s.ServiceUsage(nil, true)
 			require.NoError(t, err)
 			require.Equal(t, uint64(10), idx)
 			require.Equal(t, map[string]int{
