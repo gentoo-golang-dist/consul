@@ -212,6 +212,10 @@
         "title": "Consul K8s",
         "routes": [
           {
+            "title": "v1.4.x",
+            "path": "release-notes/consul-k8s/v1_4_x"
+          },
+          {
             "title": "v1.3.x",
             "path": "release-notes/consul-k8s/v1_3_x"
           },
@@ -671,6 +675,10 @@
           {
             "title": "Limit request rates to services",
             "path": "connect/manage-traffic/limit-request-rates"
+          },
+          {
+            "title": "Fault Injection",
+            "path": "connect/manage-traffic/fault-injection"
           },
           {
             "title": "Failover",
@@ -1856,6 +1864,10 @@
       {
         "title": "Enhanced Read Scalability",
         "path": "enterprise/read-scale"
+      },
+      {
+        "title": "Fault injection",
+        "href": "/docs/connect/manage-traffic/fault-injection"
       },
       {
         "title": "FIPS",
