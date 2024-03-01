@@ -421,22 +421,22 @@ func (a *Asserter) AutopilotHealth(t *testing.T, cluster *topology.Cluster, lead
 			if node.Name == leaderName {
 				client, err := a.sp.APIClientForNode(cluster.Name, node.ID(), "")
 				if err != nil {
-					t.Log("err at node", node.Name, err)
+					r.Log("err at node", node.Name, err)
 					continue
 				}
 				operator := client.Operator()
 				out, err = operator.AutopilotServerHealth(&api.QueryOptions{})
 				if err != nil {
-					t.Log("err at node", node.Name, err)
+					r.Log("err at node", node.Name, err)
 					continue
 				}
 
 				// Got the Autopilot server health response, break the loop
-				t.Log("Got response at node", node.Name)
+				r.Log("Got response at node", node.Name)
 				break
 			}
 		}
-		t.Log("out", out, "health", out.Healthy)
+		r.Log("out", out, "health", out.Healthy)
 		require.Equal(r, expectedHealthy, out.Healthy)
 	})
 	return
