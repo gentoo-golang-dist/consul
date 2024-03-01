@@ -10,6 +10,7 @@ import (
 	"net"
 	"strings"
 
+
 	"github.com/miekg/dns"
 
 	"github.com/hashicorp/consul/agent/discovery"
