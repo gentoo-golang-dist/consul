@@ -191,7 +191,7 @@ func (rm *ReportingManager) writeMetrics() error {
 			return err
 		}
 
-		_, serviceUsage, err := rm.stateProvider.ServiceUsage(nil)
+		_, serviceUsage, err := rm.stateProvider.ServiceUsage(nil, false)
 		if err != nil {
 			return err
 		}

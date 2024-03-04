@@ -21,6 +21,7 @@ import (
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/reporting"
+	"github.com/hashicorp/consul/agent/consul/reporting/reportingmock"
 	"github.com/hashicorp/consul/proto/private/pbcommon"
 	"github.com/hashicorp/consul/proto/private/pbpartition"
 	"github.com/hashicorp/consul/sdk/freeport"
@@ -1294,13 +1295,13 @@ func TestAgent_ReloadConfig_Reporting_SetCAgent(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			require.NoError(t, os.Setenv(reporting.OptOutLicenseReportingEnvVar, ""))
-			mockServer := &reporting.MockServerDelegate{}
+			mockServer := reportingmock.NewServerDelegate(t)
 			if tc.rc.Reporting.License.Enabled {
-				mockServer.On("IsLeader").
+				mockServer.EXPECT().IsLeader().
 					Return(tc.isLeader).
 					Once()
 				if tc.isLeader {
-					mockServer.On("GetSystemMetadata", reporting.SystemMetadataReportingProcessID).
+					mockServer.EXPECT().GetSystemMetadata(reporting.SystemMetadataReportingProcessID).
 						Return("01GY641JC86Z5AS62CRRYXE8NB", nil).
 						Once()
 				}
