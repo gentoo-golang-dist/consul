@@ -10,11 +10,11 @@ import (
 	"net"
 	"strings"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/miekg/dns"
 
 	"github.com/hashicorp/consul/agent/discovery"
 	"github.com/hashicorp/consul/lib"
+	"github.com/hashicorp/go-hclog"
 )
 
 const (
