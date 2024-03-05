@@ -176,13 +176,13 @@ func TestMultipleExportedServices(t *testing.T) {
 
 	retry.Run(t, func(r *retry.R) {
 		defaultExports, _, err := dc1.ExportedServices(&api.QueryOptions{RequireConsistent: true})
-		require.NoError(t, err)
-		require.Len(t, defaultExports, 3, "expected 3 exports in default partition")
+		require.NoError(r, err)
+		require.Len(r, defaultExports, 3, "expected 3 exports in default partition")
 	})
 
 	retry.Run(t, func(r *retry.R) {
 		ap1exports, _, err := dc1.ExportedServices(&api.QueryOptions{Partition: "ap1", RequireConsistent: true})
-		require.NoError(t, err)
-		require.Len(t, ap1exports, 2, "expected 2 exports in ap1 partition")
+		require.NoError(r, err)
+		require.Len(r, ap1exports, 2, "expected 2 exports in ap1 partition")
 	})
 }
