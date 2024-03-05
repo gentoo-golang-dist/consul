@@ -52,7 +52,7 @@ func TestMultipleExportedServices(t *testing.T) {
 						Addresses: []*topology.Address{{Network: "dc1"}},
 					},
 					{
-						Kind: topology.NodeKindClient,
+						Kind: topology.NodeKindDataplane,
 						Name: "default-default-foo",
 						Workloads: []*topology.Workload{
 							topoutil.NewFortioWorkloadWithDefaults("dc1",
