@@ -98,20 +98,6 @@ func TestMultipleExportedServices(t *testing.T) {
 						Partition: "ap1",
 					},
 				},
-				Partitions: []*topology.Partition{
-					{
-						Name:       "default",
-						Namespaces: []string{"default", "ns1"},
-					},
-					{
-						Name:       "ap1",
-						Namespaces: []string{"default", "ns1"},
-					},
-					{
-						Name:       "ap2",
-						Namespaces: []string{"default", "ns1"},
-					},
-				},
 			},
 		},
 	}
