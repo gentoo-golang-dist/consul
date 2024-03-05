@@ -10,6 +10,7 @@ import (
 
 	"github.com/hashicorp/consul/api"
 	multiclusterv2 "github.com/hashicorp/consul/proto-public/pbmulticluster/v2"
+	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/test-integ/topoutil"
 	"github.com/hashicorp/consul/test/integration/consul-container/libs/utils"
 	"github.com/hashicorp/consul/testing/deployer/sprawl/sprawltest"
@@ -89,7 +90,7 @@ func TestMultipleExportedServices(t *testing.T) {
 					},
 					{
 						Kind: topology.NodeKindDataplane,
-						Name: "ap2-ns1-foo",
+						Name: "ap1-ns1-foo",
 						Workloads: []*topology.Workload{
 							topoutil.NewFortioWorkloadWithDefaults("dc1",
 								topology.NewID("foo", "ns1", "ap1"),
@@ -173,11 +174,15 @@ func TestMultipleExportedServices(t *testing.T) {
 		require.NoError(t, err)
 	}
 
-	defaultExports, _, err := dc1.ExportedServices(nil)
-	require.NoError(t, err)
-	require.Len(t, defaultExports, 3)
+	retry.Run(t, func(r *retry.R) {
+		defaultExports, _, err := dc1.ExportedServices(&api.QueryOptions{RequireConsistent: true})
+		require.NoError(t, err)
+		require.Len(t, defaultExports, 3, "expected 3 exports in default partition")
+	})
 
-	ap1exports, _, err := dc1.ExportedServices(&api.QueryOptions{Partition: "ap1"})
-	require.NoError(t, err)
-	require.Len(t, ap1exports, 2)
+	retry.Run(t, func(r *retry.R) {
+		ap1exports, _, err := dc1.ExportedServices(&api.QueryOptions{Partition: "ap1", RequireConsistent: true})
+		require.NoError(t, err)
+		require.Len(t, ap1exports, 2, "expected 2 exports in ap1 partition")
+	})
 }
