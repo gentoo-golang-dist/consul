@@ -178,11 +178,23 @@ func TestMultipleExportedServices(t *testing.T) {
 		defaultExports, _, err := dc1.ExportedServices(&api.QueryOptions{RequireConsistent: true})
 		require.NoError(r, err)
 		require.Len(r, defaultExports, 3, "expected 3 exports in default partition")
+		// Endpoint returns sorted results
+		require.Equal(r, defaultExports[0].Service, "bar")
+		require.Equal(r, defaultExports[0].Namespace, "default")
+		require.Equal(r, defaultExports[1].Service, "foo")
+		require.Equal(r, defaultExports[1].Namespace, "default")
+		require.Equal(r, defaultExports[2].Service, "foo")
+		require.Equal(r, defaultExports[2].Namespace, "ns1")
 	})
 
 	retry.Run(t, func(r *retry.R) {
 		ap1exports, _, err := dc1.ExportedServices(&api.QueryOptions{Partition: "ap1", RequireConsistent: true})
 		require.NoError(r, err)
 		require.Len(r, ap1exports, 2, "expected 2 exports in ap1 partition")
+		// Endpoint returns sorted results
+		require.Equal(r, ap1exports[0].Service, "foo")
+		require.Equal(r, ap1exports[0].Namespace, "default")
+		require.Equal(r, ap1exports[1].Service, "foo")
+		require.Equal(r, ap1exports[1].Namespace, "ns1")
 	})
 }
