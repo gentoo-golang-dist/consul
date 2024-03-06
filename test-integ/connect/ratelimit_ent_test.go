@@ -9,13 +9,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	libassert "github.com/hashicorp/consul/test/integration/consul-container/libs/assert"
 	"github.com/hashicorp/consul/testing/deployer/sprawl/sprawltest"
 	"github.com/hashicorp/consul/testing/deployer/topology"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // Spins up a one-server cluster with static-server and static-client.
@@ -36,9 +37,6 @@ func Test_Ratelimit(t *testing.T) {
 	staticClientSID := topology.NewID("static-client", "default", "default")
 
 	clu := &topology.Config{
-		Images: topology.Images{
-			ConsulEnterprise: "hashicorp/consul-enterprise:local",
-		},
 		Networks: []*topology.Network{
 			{Name: "dc1"},
 		},
