@@ -425,7 +425,7 @@ func (s *Sprawl) autopilotUpgrade(cfg *topology.Config, cluster *topology.Cluste
 	return nil
 }
 
-// RelaunchWithPhase relaunch the topology with the given phase
+// RelaunchWithPhase relaunch the toplogy with the given phase
 // and wait for the cluster to be ready (i.e, leadership is established)
 func (s *Sprawl) RelaunchWithPhase(
 	cfg *topology.Config,
@@ -594,10 +594,6 @@ func (s *Sprawl) DisabledServers(clusterName string) ([]*topology.Node, error) {
 
 func (s *Sprawl) StopContainer(ctx context.Context, containerName string) error {
 	return s.runner.DockerExec(ctx, []string{"stop", containerName}, nil, nil)
-}
-
-func (s *Sprawl) GetFileFromContainer(ctx context.Context, containerName string, filePath string) error {
-	return s.runner.DockerExec(ctx, []string{"cp", containerName + ":" + filePath, filePath}, nil, nil)
 }
 
 func (s *Sprawl) SnapshotEnvoy(ctx context.Context) error {
