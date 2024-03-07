@@ -22,6 +22,7 @@ import (
 const (
 	DefaultNamespaceName = "default"
 	DefaultPartitionName = "default"
+	DefaultPeerName      = "local"
 )
 
 func newConfig(t *testing.T) *topology.Config {
