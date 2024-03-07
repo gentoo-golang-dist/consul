@@ -6,6 +6,16 @@ package topoutil
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/google/go-cmp/cmp"
+	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/proto-public/pbresource"
+	"github.com/hashicorp/consul/sdk/testutil"
+	"github.com/hashicorp/consul/sdk/testutil/retry"
+	libassert "github.com/hashicorp/consul/test/integration/consul-container/libs/assert"
+	"github.com/hashicorp/consul/test/integration/consul-container/libs/utils"
+	"github.com/hashicorp/consul/testing/deployer/topology"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"io"
 	"net/http"
 	"net/url"
@@ -14,18 +24,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/google/go-cmp/cmp"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
-
-	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/proto-public/pbresource"
-	"github.com/hashicorp/consul/sdk/testutil"
-	"github.com/hashicorp/consul/sdk/testutil/retry"
-	libassert "github.com/hashicorp/consul/test/integration/consul-container/libs/assert"
-	"github.com/hashicorp/consul/test/integration/consul-container/libs/utils"
-	"github.com/hashicorp/consul/testing/deployer/topology"
 )
 
 // Asserter is a utility to help in reducing boilerplate in invoking test
@@ -411,37 +409,6 @@ func (a *Asserter) CatalogServiceExists(t *testing.T, cluster string, svc string
 	libassert.CatalogServiceExists(t, cl, svc, opts)
 }
 
-// AutopilotHealth asserts the autopilot health endpoint return expected state
-func (a *Asserter) AutopilotHealth(t *testing.T, cluster *topology.Cluster, leaderName string, expectedHealthy bool) {
-	t.Helper()
-
-	retry.RunWith(&retry.Timer{Timeout: 60 * time.Second, Wait: time.Millisecond * 10}, t, func(r *retry.R) {
-		var out *api.OperatorHealthReply
-		for _, node := range cluster.Nodes {
-			if node.Name == leaderName {
-				client, err := a.sp.APIClientForNode(cluster.Name, node.ID(), "")
-				if err != nil {
-					r.Log("err at node", node.Name, err)
-					continue
-				}
-				operator := client.Operator()
-				out, err = operator.AutopilotServerHealth(&api.QueryOptions{})
-				if err != nil {
-					r.Log("err at node", node.Name, err)
-					continue
-				}
-
-				// Got the Autopilot server health response, break the loop
-				r.Log("Got response at node", node.Name)
-				break
-			}
-		}
-		r.Log("out", out, "health", out.Healthy)
-		require.Equal(r, expectedHealthy, out.Healthy)
-	})
-	return
-}
-
 // HealthServiceEntries asserts the service has the expected number of instances and checks
 func (a *Asserter) HealthServiceEntries(t *testing.T, cluster string, node *topology.Node, svc string, passingOnly bool, opts *api.QueryOptions, expectedInstance int, expectedChecks int) []*api.ServiceEntry {
 	t.Helper()
@@ -471,6 +438,37 @@ func (a *Asserter) TokenExist(t *testing.T, cluster string, node *topology.Node,
 		require.NoError(r, err)
 		require.True(r, cmp.Equal(expectedToken, retrievedToken), "token %s", expectedToken.Description)
 	})
+}
+
+// AutopilotHealth asserts the autopilot health endpoint return expected state
+func (a *Asserter) AutopilotHealth(t *testing.T, cluster *topology.Cluster, leaderName string, expectedHealthy bool) {
+	t.Helper()
+
+	retry.RunWith(&retry.Timer{Timeout: 60 * time.Second, Wait: time.Millisecond * 10}, t, func(r *retry.R) {
+		var out *api.OperatorHealthReply
+		for _, node := range cluster.Nodes {
+			if node.Name == leaderName {
+				client, err := a.sp.APIClientForNode(cluster.Name, node.ID(), "")
+				if err != nil {
+					r.Log("err at node", node.Name, err)
+					continue
+				}
+				operator := client.Operator()
+				out, err = operator.AutopilotServerHealth(&api.QueryOptions{})
+				if err != nil {
+					r.Log("err at node", node.Name, err)
+					continue
+				}
+
+				// Got the Autopilot server health response, break the loop
+				r.Log("Got response at node", node.Name)
+				break
+			}
+		}
+		r.Log("out", out, "health", out.Healthy)
+		require.Equal(r, expectedHealthy, out.Healthy)
+	})
+	return
 }
 
 type AuditEntry struct {
@@ -520,34 +518,23 @@ func (a *Asserter) ValidateHealthEndpointAuditLog(t *testing.T, filePath string)
 	events := strings.Split(strings.TrimSpace(string(jsonData)), "\n")
 
 	// function to validate the error object when the health endpoint is returning 429
-	isErrorJSONObject := func(errorString string) bool {
+	isErrorJSONObject := func(errorString string) error {
 		// Attempt to unmarshal the error string into a map[string]interface{}
 		var m map[string]interface{}
 		err := json.Unmarshal([]byte(errorString), &m)
-		if err != nil {
-			// Error occurred during unmarshaling, indicating the string is not a JSON object
-			return false
-		}
-		return true
+		return err
 	}
 
 	for _, event := range events {
-		if strings.Contains(event, "/v1/operator/autopilot/health") {
-			if strings.Contains(event, "OperationComplete") {
-				err = json.Unmarshal([]byte(event), &entry)
-				require.NoError(t, err, "Error unmarshalling JSON: %v\", err")
-				if entry.Payload.Response.Status == "429" {
-					fmt.Printf("Payload Response Error: %s\n", entry.Payload.Response.Error)
-					errResponse := entry.Payload.Response.Error
-					if isErrorJSONObject(errResponse) {
-						fmt.Println("Autopilot Health endpoint error response in the audit log looks fine")
-						boolIsErrorJSON = true
-						break
-					} else {
-						fmt.Println("Autopilot Health endpoint error response in the audit log is in unexpected format")
-						break
-					}
-				}
+		if strings.Contains(event, "/v1/operator/autopilot/health") && strings.Contains(event, "OperationComplete") {
+			err = json.Unmarshal([]byte(event), &entry)
+			require.NoError(t, err, "Error unmarshalling JSON: %v\", err")
+			if entry.Payload.Response.Status == "429" {
+				boolIsErrorJSON = true
+				errResponse := entry.Payload.Response.Error
+				err = isErrorJSONObject(errResponse)
+				require.NoError(t, err, "Autopilot Health endpoint error response in the audit log is in unexpected format: %v\", err")
+				break
 			}
 		}
 	}
