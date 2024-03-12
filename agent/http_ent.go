@@ -158,12 +158,16 @@ func (s *HTTPHandlers) enterpriseRequest(w http.ResponseWriter, req *http.Reques
 // canUseAuditLogging checks the agent's config and license backend, returning true if auditing is enabled and the agent
 // has a valid license.
 func (s *HTTPHandlers) canUseAuditLogging() bool {
-	// Short circuit if we don't have a valid license configured
-	if err := s.agent.baseDeps.LicenseManager.FeatureCheck(license.FeatureAuditLogging, true, true); err != nil {
+	// Checks if AuditLogging is enabled in config
+	if s.agent.config.AuditEnabled {
+		// Checks if installed license allows AuditLogging
+		if err := s.agent.baseDeps.LicenseManager.FeatureCheck(license.FeatureAuditLogging, true, true); err != nil {
+			return false
+		}
+		return true
+	} else {
 		return false
 	}
-	// Pass through to our agent config
-	return s.agent.config.AuditEnabled
 }
 
 func (s *HTTPHandlers) getEntMetaNS(req *http.Request) string {
