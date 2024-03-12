@@ -6,7 +6,6 @@ import (
 	"errors"
 	"os"
 
-	"github.com/Azure/go-autorest/autorest/azure"
 	"github.com/hashicorp/go-hclog"
 )
 
@@ -14,7 +13,9 @@ var errAzureOnSolaris = errors.New("azure-blob snapshots: not implemented on Sol
 
 // NewAzureBlobLibrarian returns an error on Solaris as the Azure blob library does not build on Solaris
 // https://github.com/Azure/azure-storage-blob-go/issues/96
-func NewAzureBlobLibrarian(config *AzureBlobLibrarianConfig, env azure.Environment, logger hclog.Logger) (*AzureBlobLibrarian, error) {
+//
+// TODO: Upgrade to v0.10.0 which claims to support solaris: https://github.com/Azure/azure-storage-blob-go/issues/96#issuecomment-649961512
+func NewAzureBlobLibrarian(config *AzureBlobLibrarianConfig, logger hclog.Logger) (*AzureBlobLibrarian, error) {
 	return nil, errAzureOnSolaris
 }
 
@@ -38,4 +39,9 @@ func (l *AzureBlobLibrarian) List() (SnapshotIDs, error) {
 // See Librarian.
 func (l *AzureBlobLibrarian) RotationEnabled() bool {
 	return true
+}
+
+// See Librarian.
+func (l *AzureBlobLibrarian) String() string {
+	return ""
 }

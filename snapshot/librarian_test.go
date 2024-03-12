@@ -56,6 +56,10 @@ func (l *testLibrarian) RotationEnabled() bool {
 	return l.rotationEnabled
 }
 
+func (l *testLibrarian) String() string {
+	return "testLibrarian"
+}
+
 func TestLibrarian_Rotate(t *testing.T) {
 	cases := []struct {
 		input  SnapshotIDs

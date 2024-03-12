@@ -12,6 +12,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/hashicorp/go-hclog"
 )
 
 func TestLocalLibrarian(t *testing.T) {
@@ -21,7 +23,7 @@ func TestLocalLibrarian(t *testing.T) {
 	}
 	defer os.RemoveAll(dir)
 
-	l, err := NewLocalLibrarian(&LocalLibrarianConfig{dir})
+	l, err := NewLocalLibrarian(&LocalLibrarianConfig{Path: dir}, hclog.New(nil))
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -115,14 +117,14 @@ func TestLocalLibrarian_Path_Issues(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 
-	_, err = NewLocalLibrarian(&LocalLibrarianConfig{badPath})
+	_, err = NewLocalLibrarian(&LocalLibrarianConfig{Path: badPath}, hclog.New(nil))
 	if err == nil || !strings.Contains(err.Error(), "not a directory") {
 		t.Fatalf("err: %v", err)
 	}
 
 	// Make a directory on the fly.
 	newPath := filepath.Join(dir, "new", "dir", "please")
-	l, err := NewLocalLibrarian(&LocalLibrarianConfig{newPath})
+	l, err := NewLocalLibrarian(&LocalLibrarianConfig{Path: newPath}, hclog.New(nil))
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}

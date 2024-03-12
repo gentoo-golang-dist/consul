@@ -62,7 +62,7 @@ func TestAgent(t *testing.T) {
 	}
 	logger := testutil.Logger(t)
 	librarian := &testLibrarian{rotationEnabled: true}
-	agent, err := NewAgent(agentConfig, logger, client, clientConfig, librarian)
+	agent, err := NewAgent(agentConfig, logger, client, clientConfig, []Librarian{librarian})
 	require.NoError(t, err)
 
 	// Run the agent in a goroutine so we can run checks in parallel.
@@ -183,7 +183,7 @@ func TestAgent_TruncatedStream(t *testing.T) {
 			}
 			logger := testutil.Logger(t)
 			librarian := &testLibrarian{rotationEnabled: false} // disable rotation
-			agent, err := NewAgent(agentConfig, logger, client, nil, librarian)
+			agent, err := NewAgent(agentConfig, logger, client, nil, []Librarian{librarian})
 			require.NoError(t, err)
 
 			ctx := testutil.TestContext(t)
@@ -227,7 +227,7 @@ func TestAgent_Leader_Election(t *testing.T) {
 	defer cancel()
 	errCh1, errCh2 := make(chan error), make(chan error)
 	go func() {
-		agent, err := NewAgent(agentConfig, logger, client, clientConfig, l1)
+		agent, err := NewAgent(agentConfig, logger, client, clientConfig, []Librarian{l1})
 		if err != nil {
 			errCh1 <- err
 			return
@@ -235,7 +235,7 @@ func TestAgent_Leader_Election(t *testing.T) {
 		errCh1 <- agent.Run(ctx)
 	}()
 	go func() {
-		agent, err := NewAgent(agentConfig, logger, client, clientConfig, l2)
+		agent, err := NewAgent(agentConfig, logger, client, clientConfig, []Librarian{l2})
 		if err != nil {
 			errCh2 <- err
 			return
@@ -320,7 +320,7 @@ func TestAgentRotationDisabled(t *testing.T) {
 	}
 	logger := testutil.Logger(t)
 	librarian := &testLibrarian{rotationEnabled: false}
-	agent, err := NewAgent(agentConfig, logger, client, clientConfig, librarian)
+	agent, err := NewAgent(agentConfig, logger, client, clientConfig, []Librarian{librarian})
 	require.NoError(t, err)
 
 	// Run the agent in a goroutine so we can run checks in parallel.
@@ -374,11 +374,11 @@ func TestAgent_LeaderTransfer(t *testing.T) {
 	defer cancel()
 	errCh := make(chan error)
 
-	a1, err := NewAgent(agentConfig, logger, c1, nil, l1)
+	a1, err := NewAgent(agentConfig, logger, c1, nil, []Librarian{l1})
 	require.NoError(t, err)
-	a2, err := NewAgent(agentConfig, logger, c2, nil, l2)
+	a2, err := NewAgent(agentConfig, logger, c2, nil, []Librarian{l2})
 	require.NoError(t, err)
-	a3, err := NewAgent(agentConfig, logger, c3, nil, l3)
+	a3, err := NewAgent(agentConfig, logger, c3, nil, []Librarian{l3})
 	require.NoError(t, err)
 
 	// Run each agent in a goroutine so we can run checks in parallel.
@@ -632,7 +632,7 @@ func TestAgent_RetrieveLicenseErrorWithoutAclToken(t *testing.T) {
 
 	logger := testutil.Logger(t)
 	librarian := &testLibrarian{rotationEnabled: true}
-	agent, err := NewAgent(agentConfig, logger, client, clientConfig, librarian)
+	agent, err := NewAgent(agentConfig, logger, client, clientConfig, []Librarian{librarian})
 	require.NoError(t, err)
 
 	// If the snapshot doesn't error out immediately checking for the license, something is wrong
@@ -683,7 +683,7 @@ func TestAgent_AuthMethod(t *testing.T) {
 	}
 	logger := testutil.Logger(t)
 	librarian := &testLibrarian{rotationEnabled: true}
-	agent, err := NewAgent(agentConfig, logger, client, clientConfig, librarian)
+	agent, err := NewAgent(agentConfig, logger, client, clientConfig, []Librarian{librarian})
 	require.NoError(t, err)
 
 	setupLoginWithK8sAuthMethod(t, clientConfig)
@@ -779,7 +779,7 @@ func TestAgent_AuthMethod_RetriesWithDelayedConsulServers(t *testing.T) {
 	}
 	logger := testutil.Logger(t)
 	librarian := &testLibrarian{rotationEnabled: true}
-	agent, err := NewAgent(agentConfig, logger, client, clientConfig, librarian)
+	agent, err := NewAgent(agentConfig, logger, client, clientConfig, []Librarian{librarian})
 	require.NoError(t, err)
 
 	// Run the agent in a goroutine so we can run checks in parallel.
@@ -876,7 +876,7 @@ func runTestAgent(t *testing.T, client *api.Client, configUpdate func(*AgentConf
 
 	logger := testutil.Logger(t)
 	librarian := &testLibrarian{rotationEnabled: true}
-	agent, err := NewAgent(agentConfig, logger, client, nil, librarian)
+	agent, err := NewAgent(agentConfig, logger, client, nil, []Librarian{librarian})
 	require.NoError(t, err)
 
 	// Run the agent in a goroutine so we can run checks in parallel.

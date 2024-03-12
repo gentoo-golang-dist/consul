@@ -11,8 +11,10 @@ import (
 
 	"github.com/Azure/azure-storage-blob-go/azblob"
 	"github.com/Azure/go-autorest/autorest/azure"
-	"github.com/hashicorp/consul/logging"
+
 	"github.com/hashicorp/go-hclog"
+
+	"github.com/hashicorp/consul/logging"
 )
 
 func makeConsulKey(id SnapshotID) *string {
@@ -21,7 +23,12 @@ func makeConsulKey(id SnapshotID) *string {
 }
 
 // NewAzureBlobLibrarian returns a new local librarian for the given path.
-func NewAzureBlobLibrarian(config *AzureBlobLibrarianConfig, env azure.Environment, logger hclog.Logger) (*AzureBlobLibrarian, error) {
+func NewAzureBlobLibrarian(config *AzureBlobLibrarianConfig, logger hclog.Logger) (*AzureBlobLibrarian, error) {
+	env, err := azure.EnvironmentFromName(config.Environment)
+	if err != nil {
+		return nil, fmt.Errorf("Error looking up environment: %v", err)
+	}
+
 	return &AzureBlobLibrarian{
 		config:      config,
 		environment: env,
@@ -64,12 +71,10 @@ func getContainerURL(storageEndpointSuffix, accountName, accountKey, containerNa
 // See Librarian.
 func (l *AzureBlobLibrarian) Create(id SnapshotID, snap *os.File) error {
 	// Do a creation call to the bucket for SnapshotID
-
 	ctx := context.Background()
 	filename := makeConsulKey(id)
 
 	blockBlobURL, err := getBlockBlobURL(l.environment.StorageEndpointSuffix, l.config.AccountName, l.config.AccountKey, l.config.ContainerName, *filename)
-
 	if err != nil {
 		return err
 	}
@@ -168,4 +173,11 @@ func (l *AzureBlobLibrarian) List() (SnapshotIDs, error) {
 // See Librarian.
 func (l *AzureBlobLibrarian) RotationEnabled() bool {
 	return true
+}
+
+func (l *AzureBlobLibrarian) String() string {
+	return fmt.Sprintf(
+		"Azure Blob Storage -> Environment: %q Account Name: %q Container Name: %q",
+		l.config.Environment, l.config.AccountName, l.config.ContainerName,
+	)
 }
