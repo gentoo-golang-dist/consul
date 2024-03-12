@@ -44,6 +44,8 @@ type Librarian interface {
 
 	// Enable snapshot rotation
 	RotationEnabled() bool
+
+	fmt.Stringer
 }
 
 // Rotate is a generic algorithm for rotating snapshots. It'll sort available

@@ -4,6 +4,7 @@ package snapshot
 
 import (
 	"github.com/Azure/go-autorest/autorest/azure"
+
 	"github.com/hashicorp/go-hclog"
 )
 
@@ -13,6 +14,8 @@ type AzureBlobLibrarianConfig struct {
 	AccountKey    string
 	ContainerName string
 	Environment   string
+	// LastUpdatedBy keeps track of the source of the last update to this config.
+	LastUpdatedBy string
 }
 
 // AzureBlobLibrarian stores snapshots in Azure's Blob Storage.

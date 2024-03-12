@@ -13,6 +13,7 @@ import (
 	"github.com/aws/aws-sdk-go/service/s3/s3iface"
 	"github.com/aws/aws-sdk-go/service/s3/s3manager"
 
+	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-secure-stdlib/awsutil"
 )
 
@@ -84,6 +85,9 @@ type S3LibrarianConfig struct {
 	// When KMSKey is specified, it used as the encryption key. If this is empty and EnableKMS is set, the default KMS key is used.
 	// http://docs.aws.amazon.com/AmazonS3/latest/dev/UsingKMSEncryption.html has more information on KMS encryption for S3.
 	KMSKey string
+
+	// LastUpdatedBy keeps track of the source of the last update to this config.
+	LastUpdatedBy string
 }
 
 // S3Librarian stores snapshots in Amazon's S3.
@@ -93,6 +97,8 @@ type S3Librarian struct {
 
 	// proxy connects us to AWS.
 	proxy liteS3
+
+	logger hclog.Logger
 }
 
 // liteS3 is a tiny version of the S3 interface with just the bits we use here,
@@ -137,7 +143,13 @@ func (s *realS3) ListObjectsPaginated(input *s3.ListObjectsInput) ([]*s3.ListObj
 // NewS3Librarian returns an S3 librarian with the given configuration. See
 // S3LibrarianConfig for details on where the AWS authentication information can
 // come from.
-func NewS3Librarian(config *S3LibrarianConfig) (*S3Librarian, error) {
+func NewS3Librarian(config *S3LibrarianConfig, logger hclog.Logger) (*S3Librarian, error) {
+	// Make sure they specify both required S3 args, otherwise there will be
+	// a confusing low-level error from the AWS client.
+	if (config.Region == "") != (config.Bucket == "") {
+		return nil, fmt.Errorf("S3 requires region and bucket to both be set, got: region=%q, bucket=%q", config.Region, config.Bucket)
+	}
+
 	awsConfig, err := generateAWSConfig(config)
 	if err != nil {
 		return nil, err
@@ -157,6 +169,7 @@ func NewS3Librarian(config *S3LibrarianConfig) (*S3Librarian, error) {
 	return &S3Librarian{
 		config: config,
 		proxy:  proxy,
+		logger: logger.Named("s3-librarian"),
 	}, nil
 }
 
@@ -321,4 +334,11 @@ func (l *S3Librarian) List() (SnapshotIDs, error) {
 // See Librarian.
 func (l *S3Librarian) RotationEnabled() bool {
 	return l.config.StaticSnapshotName == ""
+}
+
+func (l *S3Librarian) String() string {
+	return fmt.Sprintf(
+		"Amazon S3 -> Region: %q Bucket: %q Key Prefix: %q Snapshot Name: %q",
+		l.config.Region, l.config.Bucket, l.config.KeyPrefix, l.config.StaticSnapshotName,
+	)
 }

@@ -12,17 +12,17 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/go-uuid"
+	"golang.org/x/sync/singleflight"
 
 	"github.com/hashicorp/consul-licensing/license"
+	"github.com/hashicorp/go-hclog"
+	"github.com/hashicorp/go-multierror"
+	"github.com/hashicorp/go-uuid"
 
 	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/lib/retry"
 	"github.com/hashicorp/consul/logging"
-
-	"golang.org/x/sync/singleflight"
 )
 
 const (
@@ -154,8 +154,8 @@ type Agent struct {
 	// clientConfig is the config for the Consul API client.
 	clientConfig *api.Config
 
-	// librarian manages storage of snapshots.
-	librarian Librarian
+	// librarians manages storage of snapshots.
+	librarians []Librarian
 
 	// id is a UUID for this instance of the snapshot agent, which is used
 	// for service registration to disambiguate different instances on the
@@ -167,7 +167,7 @@ type Agent struct {
 
 // NewAgent returns a snapshot agent with the given configuration and
 // dependencies.
-func NewAgent(config *AgentConfig, logger hclog.Logger, client *api.Client, clientConfig *api.Config, librarian Librarian) (*Agent, error) {
+func NewAgent(config *AgentConfig, logger hclog.Logger, client *api.Client, clientConfig *api.Config, librarians []Librarian) (*Agent, error) {
 	lmgr, err := licensemanager.New(logger, &licensemanager.LicensingConfig{
 		ExpirationCheckInterval: time.Minute,
 		BuildDate:               config.BuildDate,
@@ -189,7 +189,7 @@ func NewAgent(config *AgentConfig, logger hclog.Logger, client *api.Client, clie
 		logger:         logger.Named(logging.Snapshot),
 		client:         client,
 		clientConfig:   clientConfig,
-		librarian:      librarian,
+		librarians:     librarians,
 		licenseManager: lmgr,
 	}
 
@@ -669,8 +669,7 @@ LEADER_WAIT:
 		}
 	}
 
-	// We use this to decide when to give up, even if we have the leader
-	// lock.
+	// We use this to decide when to give up, even if we have the leader lock.
 	var failures uint
 	for {
 		// Try to take a snapshot.
@@ -715,11 +714,11 @@ func (a *Agent) snapshotAndRotate() error {
 		AllowStale: a.config.AllowStale,
 	}
 
-	snap, _, err := a.client.Snapshot().Save(q)
+	snapReader, _, err := a.client.Snapshot().Save(q)
 	if err != nil {
 		return err
 	}
-	defer snap.Close()
+	defer snapReader.Close()
 
 	// Stream this snapshot to disk in the scratch space first.
 	tmpFile, err := os.CreateTemp(a.config.LocalScratchPath, "unverified-snapshot")
@@ -728,7 +727,7 @@ func (a *Agent) snapshotAndRotate() error {
 	}
 	defer os.Remove(tmpFile.Name())
 
-	if _, err = io.Copy(tmpFile, snap); err != nil {
+	if _, err = io.Copy(tmpFile, snapReader); err != nil {
 		return fmt.Errorf("could not write local unverified snapshot: %v", err)
 	}
 
@@ -740,30 +739,44 @@ func (a *Agent) snapshotAndRotate() error {
 		return fmt.Errorf("snapshot verification failed: %v", err)
 	}
 
-	// Rewind file again, now to stream to the librarian.
-	if _, err = tmpFile.Seek(0, io.SeekStart); err != nil {
+	id := SnapshotID(time.Now().UTC().UnixNano())
+	var merr *multierror.Error
+
+	// Write snapshot to each librarian destination
+	for _, librarian := range a.librarians {
+		// Rewind file to playback to each librarian
+		if _, err = tmpFile.Seek(0, io.SeekStart); err != nil {
+			return err
+		}
+
+		// isolate success of each librarian so that a failure in one
+		// doesn't prevent the others from being written to
+		if err := a.snapshotSingleDestination(librarian, tmpFile, id); err != nil {
+			merr = multierror.Append(merr, fmt.Errorf("librarian %v: %s", librarian, err.Error()))
+		}
+	}
+	return merr.ErrorOrNil()
+}
+
+func (a *Agent) snapshotSingleDestination(librarian Librarian, tmpFile *os.File, id SnapshotID) error {
+	if err := librarian.Create(id, tmpFile); err != nil {
 		return err
 	}
 
-	id := SnapshotID(time.Now().UTC().UnixNano())
-	if err = a.librarian.Create(id, tmpFile); err != nil {
-		return err
-	}
-	if a.librarian.RotationEnabled() {
+	if librarian.RotationEnabled() {
 		a.logger.Info("Saved snapshot", "id", id)
 	} else {
 		a.logger.Info("Saved snapshot")
 	}
 
-	if a.config.Retain > 0 && a.librarian.RotationEnabled() {
+	if a.config.Retain > 0 && librarian.RotationEnabled() {
 		retain := int(a.config.Retain)
-		n, err := Rotate(a.librarian, retain, 2*retain)
+		n, err := Rotate(librarian, retain, 2*retain)
 		if err != nil {
 			return err
 		}
 		a.logger.Debug("Rotated snapshots", "number_deleted", n)
 	}
-
 	return nil
 }
 

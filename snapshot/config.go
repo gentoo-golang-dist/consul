@@ -10,14 +10,20 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hashicorp/consul/version"
+	"github.com/mitchellh/mapstructure"
 
 	"github.com/hashicorp/go-hclog"
-	"github.com/mitchellh/mapstructure"
 
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/command/flags"
 	"github.com/hashicorp/consul/logging"
+	"github.com/hashicorp/consul/version"
+)
+
+const (
+	// Possible values for the updatedBy parameter to MergeConfig
+	UpdatedByCLI  = "cli"
+	UpdatedByFile = "file"
 )
 
 // Config specifies the complete configuration for a snapshot agent.
@@ -31,10 +37,21 @@ type Config struct {
 	TLSServerName string
 	Logger        logging.Config
 	Agent         AgentConfig
-	Local         LocalLibrarianConfig
-	S3            S3LibrarianConfig
-	AzureBlob     AzureBlobLibrarianConfig
-	GCS           GCSLibrarianConfig
+
+	// Deprecated single destination configurations for backwards compatibility.
+	Local     LocalLibrarianConfig
+	S3        S3LibrarianConfig
+	AzureBlob AzureBlobLibrarianConfig
+	GCS       GCSLibrarianConfig
+
+	BackupDestinations BackupDestinations
+}
+
+type BackupDestinations struct {
+	LocalConfigs     []LocalLibrarianConfig
+	S3Configs        []S3LibrarianConfig
+	AzureBlobConfigs []AzureBlobLibrarianConfig
+	GCSConfigs       []GCSLibrarianConfig
 }
 
 func (c *Config) ClientConfig(logger hclog.Logger) *api.Config {
@@ -106,38 +123,119 @@ type HumanConfig struct {
 		MaxFailures      flags.UintValue     `mapstructure:"max_failures"`
 		LocalScratchPath flags.StringValue   `mapstructure:"local_scratch_path"` // TODO(ce): add website docs for this knob
 	} `mapstructure:"snapshot"`
-	Local struct {
-		Path flags.StringValue `mapstructure:"path"`
-	} `mapstructure:"local_storage"`
-	S3 struct {
-		AccessKeyID          flags.StringValue `mapstructure:"access_key_id"`
-		SecretAccessKey      flags.StringValue `mapstructure:"secret_access_key"`
-		SessionToken         flags.StringValue `mapstructure:"session_token"`
-		IAMEndpoint          flags.StringValue `mapstructure:"iam_endpoint"`
-		RoleARN              flags.StringValue `mapstructure:"role_arn"`
-		RoleSessionName      flags.StringValue `mapstructure:"role_session_name"`
-		WebIdentityTokenFile flags.StringValue `mapstructure:"web_identity_token_file"`
-		STSEndpoint          flags.StringValue `mapstructure:"sts_endpoint"`
-		Region               flags.StringValue `mapstructure:"s3_region"`
-		Endpoint             flags.StringValue `mapstructure:"s3_endpoint"`
-		Bucket               flags.StringValue `mapstructure:"s3_bucket"`
-		KeyPrefix            flags.StringValue `mapstructure:"s3_key_prefix"`
-		ServerSideEncryption flags.BoolValue   `mapstructure:"s3_server_side_encryption"`
-		StaticSnapshotName   flags.StringValue `mapstructure:"s3_static_snapshot_name"`
-		ForcePathStyle       flags.BoolValue   `mapstructure:"s3_force_path_style"`
-		EnableKMS            flags.BoolValue   `mapstructure:"s3_enable_kms"`
-		KMSKey               flags.StringValue `mapstructure:"s3_kms_key"`
-	} `mapstructure:"aws_storage"`
-	AzureBlob struct {
-		AccountName   flags.StringValue `mapstructure:"account_name"`
-		AccountKey    flags.StringValue `mapstructure:"account_key"`
-		ContainerName flags.StringValue `mapstructure:"container_name"`
-		Environment   flags.StringValue `mapstructure:"environment"`
-	} `mapstructure:"azure_blob_storage"`
-	GCS struct {
-		Bucket flags.StringValue `mapstructure:"bucket"`
-	} `mapstructure:"google_storage"`
 	LicensePath flags.StringValue `mapstructure:"license_path"`
+
+	// Deprecated single destination configurations for backwards compatibility.
+	Local     Local     `mapstructure:"local_storage"`
+	S3        S3        `mapstructure:"aws_storage"`
+	AzureBlob AzureBlob `mapstructure:"azure_blob_storage"`
+	GCS       GCS       `mapstructure:"google_storage"`
+
+	BackupDestinations HumanBackupDestinations `mapstructure:"backup_destinations"`
+}
+
+type Local struct {
+	Path flags.StringValue `mapstructure:"path"`
+}
+
+func (l *Local) Merge(dst *LocalLibrarianConfig, updatedBy string) {
+	l.Path.Merge(&dst.Path)
+	dst.LastUpdatedBy = updatedBy
+}
+
+type S3 struct {
+	AccessKeyID          flags.StringValue `mapstructure:"access_key_id"`
+	SecretAccessKey      flags.StringValue `mapstructure:"secret_access_key"`
+	SessionToken         flags.StringValue `mapstructure:"session_token"`
+	IAMEndpoint          flags.StringValue `mapstructure:"iam_endpoint"`
+	RoleARN              flags.StringValue `mapstructure:"role_arn"`
+	RoleSessionName      flags.StringValue `mapstructure:"role_session_name"`
+	WebIdentityTokenFile flags.StringValue `mapstructure:"web_identity_token_file"`
+	STSEndpoint          flags.StringValue `mapstructure:"sts_endpoint"`
+	Region               flags.StringValue `mapstructure:"s3_region"`
+	Endpoint             flags.StringValue `mapstructure:"s3_endpoint"`
+	Bucket               flags.StringValue `mapstructure:"s3_bucket"`
+	KeyPrefix            flags.StringValue `mapstructure:"s3_key_prefix"`
+	ServerSideEncryption flags.BoolValue   `mapstructure:"s3_server_side_encryption"`
+	StaticSnapshotName   flags.StringValue `mapstructure:"s3_static_snapshot_name"`
+	ForcePathStyle       flags.BoolValue   `mapstructure:"s3_force_path_style"`
+	EnableKMS            flags.BoolValue   `mapstructure:"s3_enable_kms"`
+	KMSKey               flags.StringValue `mapstructure:"s3_kms_key"`
+}
+
+func (s *S3) Merge(dst *S3LibrarianConfig, updatedBy string) {
+	s.AccessKeyID.Merge(&dst.AccessKeyID)
+	s.SecretAccessKey.Merge(&dst.SecretAccessKey)
+	s.SessionToken.Merge(&dst.SessionToken)
+	s.IAMEndpoint.Merge(&dst.IAMEndpoint)
+	s.RoleARN.Merge(&dst.RoleARN)
+	s.RoleSessionName.Merge(&dst.RoleSessionName)
+	s.WebIdentityTokenFile.Merge(&dst.WebIdentityTokenFile)
+	s.STSEndpoint.Merge(&dst.STSEndpoint)
+	s.Region.Merge(&dst.Region)
+	s.Endpoint.Merge(&dst.Endpoint)
+	s.Bucket.Merge(&dst.Bucket)
+	s.KeyPrefix.Merge(&dst.KeyPrefix)
+	s.StaticSnapshotName.Merge(&dst.StaticSnapshotName)
+	s.ForcePathStyle.Merge(&dst.ForcePathStyle)
+	s.ServerSideEncryption.Merge(&dst.ServerSideEncryption)
+	s.EnableKMS.Merge(&dst.EnableKMS)
+	s.KMSKey.Merge(&dst.KMSKey)
+	dst.LastUpdatedBy = updatedBy
+}
+
+type AzureBlob struct {
+	AccountName   flags.StringValue `mapstructure:"account_name"`
+	AccountKey    flags.StringValue `mapstructure:"account_key"`
+	ContainerName flags.StringValue `mapstructure:"container_name"`
+	Environment   flags.StringValue `mapstructure:"environment"`
+}
+
+func (a *AzureBlob) Merge(dst *AzureBlobLibrarianConfig, updatedBy string) {
+	a.AccountName.Merge(&dst.AccountName)
+	a.AccountKey.Merge(&dst.AccountKey)
+	a.ContainerName.Merge(&dst.ContainerName)
+	a.Environment.Merge(&dst.Environment)
+	dst.LastUpdatedBy = updatedBy
+}
+
+type GCS struct {
+	Bucket flags.StringValue `mapstructure:"bucket"`
+}
+
+func (g *GCS) Merge(dst *GCSLibrarianConfig, updatedBy string) {
+	g.Bucket.Merge(&dst.Bucket)
+	dst.LastUpdatedBy = updatedBy
+}
+
+type HumanBackupDestinations struct {
+	LocalStorage  []Local     `mapstructure:"local_storage"`
+	AWSStorage    []S3        `mapstructure:"aws_storage"`
+	AzureStorage  []AzureBlob `mapstructure:"azure_blob_storage"`
+	GoogleStorage []GCS       `mapstructure:"google_storage"`
+}
+
+func (d *HumanBackupDestinations) Merge(dst *BackupDestinations) {
+	for _, local := range d.LocalStorage {
+		localConfig := &LocalLibrarianConfig{}
+		local.Merge(localConfig, UpdatedByFile)
+		dst.LocalConfigs = append(dst.LocalConfigs, *localConfig)
+	}
+	for _, s3 := range d.AWSStorage {
+		s3Config := &S3LibrarianConfig{}
+		s3.Merge(s3Config, UpdatedByFile)
+		dst.S3Configs = append(dst.S3Configs, *s3Config)
+	}
+	for _, azureBlob := range d.AzureStorage {
+		azureBlobConfig := &AzureBlobLibrarianConfig{}
+		azureBlob.Merge(azureBlobConfig, UpdatedByFile)
+		dst.AzureBlobConfigs = append(dst.AzureBlobConfigs, *azureBlobConfig)
+	}
+	for _, gcs := range d.GoogleStorage {
+		gcsConfig := &GCSLibrarianConfig{}
+		gcs.Merge(gcsConfig, UpdatedByFile)
+		dst.GCSConfigs = append(dst.GCSConfigs, *gcsConfig)
+	}
 }
 
 // DefaultConfig returns a default configuration for the snapshot agent.
@@ -167,18 +265,30 @@ func DefaultConfig() *Config {
 				Meta: make(map[string]string),
 			},
 		},
-		Local: LocalLibrarianConfig{
-			Path: ".",
-		},
-		S3: S3LibrarianConfig{
-			KeyPrefix: "consul-snapshot",
-			Endpoint:  os.Getenv("AWS_S3_ENDPOINT"),
-		},
-		AzureBlob: AzureBlobLibrarianConfig{
-			Environment: "AZUREPUBLICCLOUD",
-		},
-		GCS: GCSLibrarianConfig{},
 	}
+}
+
+func DefaultLocalLibrarianConfig() *LocalLibrarianConfig {
+	return &LocalLibrarianConfig{
+		Path: ".",
+	}
+}
+
+func DefaultS3LibrarianConfig() *S3LibrarianConfig {
+	return &S3LibrarianConfig{
+		KeyPrefix: "consul-snapshot",
+		Endpoint:  os.Getenv("AWS_S3_ENDPOINT"),
+	}
+}
+
+func DefaultAzureBlobLibrarianConfig() *AzureBlobLibrarianConfig {
+	return &AzureBlobLibrarianConfig{
+		Environment: "AZUREPUBLICCLOUD",
+	}
+}
+
+func DefaultGCSLibrarianConfig() *GCSLibrarianConfig {
+	return &GCSLibrarianConfig{}
 }
 
 // DecodeConfig decodes the contents of the reader and returns a human config
@@ -252,7 +362,7 @@ func MergeConfigPaths(dst *Config, paths []string) error {
 		}
 
 		if ok {
-			MergeConfig(dst, src)
+			MergeConfig(dst, src, UpdatedByFile)
 		}
 
 		found = found || ok
@@ -272,7 +382,10 @@ func MergeConfigPaths(dst *Config, paths []string) error {
 }
 
 // MergeConfig merges a human config structure onto a config structure.
-func MergeConfig(dst *Config, src *HumanConfig) {
+// updatedBy is used to track the source of the configuration to inform
+// deprecation warnings about storage destinations. It should either be
+// "cli" or "file"
+func MergeConfig(dst *Config, src *HumanConfig, updatedBy string) {
 	src.HTTPAddr.Merge(&dst.HTTPAddr)
 	src.Token.Merge(&dst.Agent.Token)
 	src.Datacenter.Merge(&dst.Datacenter)
@@ -281,14 +394,17 @@ func MergeConfig(dst *Config, src *HumanConfig) {
 	src.CertFile.Merge(&dst.CertFile)
 	src.KeyFile.Merge(&dst.KeyFile)
 	src.TLSServerName.Merge(&dst.TLSServerName)
+
 	src.Login.AuthMethod.Merge(&dst.Agent.Login.AuthMethod)
 	src.Login.BearerToken.Merge(&dst.Agent.Login.BearerToken)
 	src.Login.BearerTokenFile.Merge(&dst.Agent.Login.BearerTokenFile)
 	src.Login.Meta.Merge(dst.Agent.Login.Meta)
+
 	src.Log.Level.Merge(&dst.Logger.LogLevel)
 	src.Log.LogJSON.Merge(&dst.Logger.LogJSON)
 	src.Log.EnableSyslog.Merge(&dst.Logger.EnableSyslog)
 	src.Log.SyslogFacility.Merge(&dst.Logger.SyslogFacility)
+
 	src.Snapshot.Interval.Merge(&dst.Agent.Interval)
 	src.Snapshot.Retain.Merge(&dst.Agent.Retain)
 	src.Snapshot.AllowStale.Merge(&dst.Agent.AllowStale)
@@ -297,28 +413,12 @@ func MergeConfig(dst *Config, src *HumanConfig) {
 	src.Snapshot.LockKey.Merge(&dst.Agent.LockKey)
 	src.Snapshot.MaxFailures.Merge(&dst.Agent.MaxFailures)
 	src.Snapshot.LocalScratchPath.Merge(&dst.Agent.LocalScratchPath)
-	src.Local.Path.Merge(&dst.Local.Path)
-	src.S3.AccessKeyID.Merge(&dst.S3.AccessKeyID)
-	src.S3.SecretAccessKey.Merge(&dst.S3.SecretAccessKey)
-	src.S3.SessionToken.Merge(&dst.S3.SessionToken)
-	src.S3.IAMEndpoint.Merge(&dst.S3.IAMEndpoint)
-	src.S3.RoleARN.Merge(&dst.S3.RoleARN)
-	src.S3.RoleSessionName.Merge(&dst.S3.RoleSessionName)
-	src.S3.WebIdentityTokenFile.Merge(&dst.S3.WebIdentityTokenFile)
-	src.S3.STSEndpoint.Merge(&dst.S3.STSEndpoint)
-	src.S3.Region.Merge(&dst.S3.Region)
-	src.S3.Endpoint.Merge(&dst.S3.Endpoint)
-	src.S3.Bucket.Merge(&dst.S3.Bucket)
-	src.S3.KeyPrefix.Merge(&dst.S3.KeyPrefix)
-	src.S3.StaticSnapshotName.Merge(&dst.S3.StaticSnapshotName)
-	src.S3.ForcePathStyle.Merge(&dst.S3.ForcePathStyle)
-	src.S3.ServerSideEncryption.Merge(&dst.S3.ServerSideEncryption)
-	src.S3.EnableKMS.Merge(&dst.S3.EnableKMS)
-	src.S3.KMSKey.Merge(&dst.S3.KMSKey)
-	src.AzureBlob.AccountName.Merge(&dst.AzureBlob.AccountName)
-	src.AzureBlob.AccountKey.Merge(&dst.AzureBlob.AccountKey)
-	src.AzureBlob.ContainerName.Merge(&dst.AzureBlob.ContainerName)
-	src.AzureBlob.Environment.Merge(&dst.AzureBlob.Environment)
-	src.GCS.Bucket.Merge(&dst.GCS.Bucket)
+
 	src.LicensePath.Merge(&dst.Agent.LicensePath)
+
+	src.Local.Merge(&dst.Local, updatedBy)
+	src.S3.Merge(&dst.S3, updatedBy)
+	src.AzureBlob.Merge(&dst.AzureBlob, updatedBy)
+	src.GCS.Merge(&dst.GCS, updatedBy)
+	src.BackupDestinations.Merge(&dst.BackupDestinations)
 }

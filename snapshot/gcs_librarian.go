@@ -10,12 +10,15 @@ import (
 	"strconv"
 
 	"cloud.google.com/go/storage"
-	"github.com/hashicorp/go-hclog"
 	"google.golang.org/api/iterator"
+
+	"github.com/hashicorp/go-hclog"
 )
 
 type GCSLibrarianConfig struct {
 	Bucket string
+	// LastUpdatedBy keeps track of the source of the last update to this config.
+	LastUpdatedBy string
 }
 
 type GCSLibrarian struct {
@@ -105,4 +108,8 @@ func (l *GCSLibrarian) List() (SnapshotIDs, error) {
 // See Librarian.
 func (l *GCSLibrarian) RotationEnabled() bool {
 	return true
+}
+
+func (l *GCSLibrarian) String() string {
+	return fmt.Sprintf("Google Cloud Storage -> Bucket: %q", l.config.Bucket)
 }

@@ -7,11 +7,11 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 
-	"github.com/Azure/go-autorest/autorest/azure"
 	"github.com/mitchellh/cli"
+
+	"github.com/hashicorp/go-hclog"
 
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/command/flags"
@@ -129,14 +129,15 @@ func (c *cmd) Run(args []string) int {
 		c.UI.Error(fmt.Sprintf("Error reading config files: %v", err))
 		return 1
 	}
-	snapshot.MergeConfig(config, &c.cmdConfig)
 
-	// Make sure they specify both required S3 args, otherwise there will be
-	// a confusing low-level error from the AWS client.
-	if (config.S3.Region == "") != (config.S3.Bucket == "") {
-		c.UI.Error("S3 requires region and bucket to both be set")
-		return 1
+	// need to remember if storage cli flags were used so we can be specific
+	// in the deprecation warning about whether it was flagged via CLI usage
+	// or config file usage.
+	storageUpdatedBy := ""
+	if c.usingStorageCLIFlagsWithConfigFile() {
+		storageUpdatedBy = snapshot.UpdatedByCLI
 	}
+	snapshot.MergeConfig(config, &c.cmdConfig, storageUpdatedBy)
 
 	// Ensure the datacenter is always lowercased. The DNS endpoints automatically
 	// lowercase all queries, and internally we expect DC1 and dc1 to be the same.
@@ -160,64 +161,14 @@ func (c *cmd) Run(args []string) int {
 		return 1
 	}
 
-	// If they gave an S3 bucket make the S3 librarian, otherwise fall back
-	// to the local librarian.
-	var librarian snapshot.Librarian
-	var librarianInfo string
-	if config.S3.Bucket != "" {
-		librarian, err = snapshot.NewS3Librarian(&config.S3)
-		if err != nil {
-			c.UI.Error(fmt.Sprintf("Error creating S3 librarian: %v", err))
-			return 1
-		}
-		librarianInfo = fmt.Sprintf("Amazon S3 -> Region: %q Bucket: %q Key Prefix: %q Snapshot Name: %q",
-			config.S3.Region, config.S3.Bucket, config.S3.KeyPrefix, config.S3.StaticSnapshotName)
-	} else if config.AzureBlob.ContainerName != "" {
-		// Validate environment
-		env, err := azure.EnvironmentFromName(config.AzureBlob.Environment)
-		if err != nil {
-			c.UI.Error(fmt.Sprintf("Error looking up environment: %v", err))
-			return 1
-		}
-		librarian, err = snapshot.NewAzureBlobLibrarian(&config.AzureBlob, env, logger)
-		if err != nil {
-			c.UI.Error(fmt.Sprintf("Error creating Azure Blob librarian: %v", err))
-			return 1
-		}
-
-		librarianInfo = fmt.Sprintf("Azure Blob Storage -> Environment: %q Account Name: %q Container Name: %q", config.AzureBlob.Environment,
-			config.AzureBlob.AccountName, config.AzureBlob.ContainerName)
-	} else if config.GCS.Bucket != "" {
-		librarian, err = snapshot.NewGCSLibrarian(&config.GCS, logger)
-		if err != nil {
-			c.UI.Error(fmt.Sprintf("Error creating Google Cloud Storage librarian: %v", err))
-			return 1
-		}
-		librarianInfo = fmt.Sprintf("Google Cloud Storage -> Bucket: %q", config.GCS.Bucket)
-	} else {
-		config.Local.Path, err = filepath.Abs(config.Local.Path)
-		if err != nil {
-			c.UI.Error(fmt.Sprintf("Error parsing snapshot-path: %v", err))
-			return 1
-		}
-		librarian, err = snapshot.NewLocalLibrarian(&config.Local)
-		if err != nil {
-			c.UI.Error(fmt.Sprintf("Error creating local librarian: %v", err))
-			return 1
-		}
-		librarianInfo = fmt.Sprintf("Local -> Path: %q", config.Local.Path)
-
-		// Ensure that the agent uses the local librarian's output path as the
-		// scratch space so we don't double-write each snapshot to disk.
-		if config.Agent.LocalScratchPath != "" {
-			c.UI.Error(fmt.Sprintf("Local scratch path cannot be configured when using the local librarian"))
-			return 1
-		}
-		config.Agent.LocalScratchPath = config.Local.Path
+	librarians, err := c.collectLibrarians(config, logger)
+	if err != nil {
+		c.UI.Error(err.Error())
+		return 1
 	}
 
 	// Initialize the snapshot agent.
-	agent, err := snapshot.NewAgent(&config.Agent, logger, client, clientConf, librarian)
+	agent, err := snapshot.NewAgent(&config.Agent, logger, client, clientConf, librarians)
 	if err != nil {
 		c.UI.Error(fmt.Sprintf("Error creating snapshot agent: %v", err))
 		return 1
@@ -248,7 +199,11 @@ func (c *cmd) Run(args []string) int {
 	} else {
 		c.UI.Info(fmt.Sprintf("            Mode: one-shot"))
 	}
-	c.UI.Info(fmt.Sprintf("Snapshot Storage: %s", librarianInfo))
+
+	c.UI.Info(fmt.Sprintf("Snapshot Storage: %s", librarians[0].String()))
+	for _, librarian := range librarians[1:] {
+		c.UI.Info(fmt.Sprintf("                  %s", librarian.String()))
+	}
 
 	// Start flushing live logs since we are about to start the agent. All
 	// output after this point should go to the logger, not the UI.
@@ -274,6 +229,118 @@ func (c *cmd) Run(args []string) int {
 	return 0
 }
 
+func (c *cmd) usingStorageCLIFlagsWithConfigFile() bool {
+	if len(c.configDirsAndFiles) == 0 {
+		// Storage destination flags only deprecated when using config files
+		return false
+	}
+
+	result := false
+	for _, prefix := range []string{"local-path", "aws-", "azure-blob-", "gcs-"} {
+		c.flags.Visit(func(f *flag.Flag) {
+			if strings.HasPrefix(f.Name, prefix) {
+				result = result || true
+			}
+		})
+	}
+	return result
+}
+
+func (c *cmd) collectLibrarians(config *snapshot.Config, logger hclog.Logger) ([]snapshot.Librarian, error) {
+	// true when either filled from config file or cli flag(s)
+	usingDeprecatedDest := false
+
+	// storage cli flags are only deprecated when used with config file(s) since it
+	// implies usage of a deprecated top level snapshot destination in the config file.
+	deprecatedCLIPrefix := ""
+
+	// count before adding any possible deprecated top-level destination to backup_destinations
+	usingMultiDest := (len(config.BackupDestinations.LocalConfigs) +
+		len(config.BackupDestinations.AzureBlobConfigs) +
+		len(config.BackupDestinations.S3Configs) +
+		len(config.BackupDestinations.GCSConfigs)) > 0
+
+	if config.S3.Bucket != "" || config.S3.Region != "" {
+		usingDeprecatedDest = true
+		if config.S3.LastUpdatedBy == snapshot.UpdatedByCLI {
+			deprecatedCLIPrefix = "aws-"
+		}
+		config.BackupDestinations.S3Configs = append(config.BackupDestinations.S3Configs, config.S3)
+	} else if config.AzureBlob.ContainerName != "" {
+		usingDeprecatedDest = true
+		if config.AzureBlob.LastUpdatedBy == snapshot.UpdatedByCLI {
+			deprecatedCLIPrefix = "azure-blob-"
+		}
+		config.BackupDestinations.AzureBlobConfigs = append(config.BackupDestinations.AzureBlobConfigs, config.AzureBlob)
+	} else if config.GCS.Bucket != "" {
+		usingDeprecatedDest = true
+		if config.GCS.LastUpdatedBy == snapshot.UpdatedByCLI {
+			deprecatedCLIPrefix = "gcs-"
+		}
+		config.BackupDestinations.GCSConfigs = append(config.BackupDestinations.GCSConfigs, config.GCS)
+	} else if config.Local.Path != "" {
+		usingDeprecatedDest = true
+		if config.Local.LastUpdatedBy == snapshot.UpdatedByCLI {
+			deprecatedCLIPrefix = "local-path"
+		}
+		config.BackupDestinations.LocalConfigs = append(config.BackupDestinations.LocalConfigs, config.Local)
+	}
+
+	// first, catch invalid usage
+	if usingDeprecatedDest && usingMultiDest {
+		if deprecatedCLIPrefix == "" {
+			return nil, fmt.Errorf("Cannot use a top-level single snapshot destination with backup_destinations. Move the top-level snapshot destination to backup_destinations.")
+		} else {
+			return nil, fmt.Errorf("Cannot use -%s* snapshot destination CLI flags with backup_destinations in the config file. Encode the command line flags in the backup_destinations config file object instead.", deprecatedCLIPrefix)
+		}
+	}
+
+	librarians := []snapshot.Librarian{}
+	for _, localConfig := range config.BackupDestinations.LocalConfigs {
+		localConfig := localConfig
+		librarian, err := snapshot.NewLocalLibrarian(&localConfig, logger)
+		if err != nil {
+			return nil, err
+		}
+		librarians = append(librarians, librarian)
+	}
+	for _, s3Config := range config.BackupDestinations.S3Configs {
+		s3Config := s3Config
+		librarian, err := snapshot.NewS3Librarian(&s3Config, logger)
+		if err != nil {
+			return nil, err
+		}
+		librarians = append(librarians, librarian)
+	}
+	for _, azureBlobConfig := range config.BackupDestinations.AzureBlobConfigs {
+		azureBlobConfig := azureBlobConfig
+		librarian, err := snapshot.NewAzureBlobLibrarian(&azureBlobConfig, logger)
+		if err != nil {
+			return nil, err
+		}
+		librarians = append(librarians, librarian)
+	}
+	for _, gcsConfig := range config.BackupDestinations.GCSConfigs {
+		gcsConfig := gcsConfig
+		librarian, err := snapshot.NewGCSLibrarian(&gcsConfig, logger)
+		if err != nil {
+			return nil, err
+		}
+		librarians = append(librarians, librarian)
+	}
+
+	if len(librarians) == 0 {
+		// No destination configured -> use local storage
+		localConfig := snapshot.DefaultLocalLibrarianConfig()
+		librarian, err := snapshot.NewLocalLibrarian(localConfig, logger)
+		if err != nil {
+			return nil, err
+		}
+		librarians = append(librarians, librarian)
+	}
+	return librarians, nil
+}
+
 func (c *cmd) Synopsis() string {
 	return synopsis
 }
@@ -287,7 +354,7 @@ const help = `
 Usage: consul snapshot agent [options]
 
   The snapshot agent takes snapshots of the state of the Consul servers and
-  saves them locally, or pushes them to an optional remote storage service.
+  saves them locally, or pushes them to optional remote storage services.
 
   The agent can be run as a long-running daemon process or in a one-shot mode
   from a batch job. As a long-running daemon, the agent will perform a leader
@@ -315,6 +382,9 @@ Config File Options:
 
   Config files referenced using -config-dir and -config-file have the following
   format (shown populated with default values):
+
+  Multiple snapshot storage destinations can be configured in the backup_destinations
+  object. See the example below with default values:
 
   {
     "snapshot_agent": {
@@ -346,27 +416,40 @@ Config File Options:
         "lock_key": "consul-snapshot/lock",
         "max_failures": 3
       },
-      "local_storage": {
-        "path": "."
-      },
-      "aws_storage": {
-        "access_key_id": "",
-        "secret_access_key": "",
-        "session_token": "",
-        "iam_endpoint": "",
-        "role_arn": "",
-        "role_session_name": "",
-        "web_identity_token_file": "",
-        "sts_endpoint": "",
-        "s3_region": "",
-        "s3_endpoint": "",
-        "s3_bucket": "",
-        "s3_key_prefix": "consul-snapshot"
-      },
-       "azure_blob_storage": {
-        "account_name": "",
-        "account_key": "",
-        "container_name": ""
+      "backup_destinations": {
+        "local_storage": [
+          {
+            "path": "."
+          }
+        ],
+        "aws_storage": [
+          {
+            "access_key_id": "",
+            "secret_access_key": "",
+            "session_token": "",
+            "iam_endpoint": "",
+            "role_arn": "",
+            "role_session_name": "",
+            "web_identity_token_file": "",
+            "sts_endpoint": "",
+            "s3_region": "",
+            "s3_endpoint": "",
+            "s3_bucket": "",
+            "s3_key_prefix": "consul-snapshot"
+          }
+        ],
+        "azure_blob_storage": [
+          {
+            "account_name": "",
+            "account_key": "",
+            "container_name": ""
+          },
+        ],
+        "google_storage": [
+          {
+            "bucket": ""
+          }
+        ]
       }
     }
   }
@@ -403,6 +486,11 @@ Snapshot Options:
                           in order to retain at most this many snapshots. If
                           this is set to 0, the agent will not perform this and
                           snapshots will accumulate forever. Defaults to 30.
+
+  -local-scratch-path     Location to store all temporary snapshots in prior to
+                          sending them off to the configured storage backend.
+                          If not configured the system temporary directory will
+                          be used.
 
 Agent Options:
 
@@ -445,6 +533,7 @@ Agent Options:
                               This flag may be provided multiple times.
 
 Local Storage Options:
+  This option cannot be used with 'backup_destinations' in a config file.
 
   -local-path             Location to store snapshots locally. The default
                           behavior of the snapshot agent is to store snapshots
@@ -454,7 +543,8 @@ Local Storage Options:
                           disabled and this option will be ignored.
 
 S3 Storage Options:
-Note that despite the AWS references, any S3-compatible endpoint can be specified with '-aws-s3-endpoint'.
+  These options cannot be used with 'backup_destinations' in a config file.
+  Note that despite the AWS references, any S3-compatible endpoint can be specified with '-aws-s3-endpoint'.
 
   -aws-access-key-id      These arguments supply static authentication information for
   -aws-secret-access-key  connecting to S3. These may also be supplied using
@@ -509,7 +599,8 @@ Note that despite the AWS references, any S3-compatible endpoint can be specifie
 
   -aws-s3-kms-key                 Optional KMS key to use, if this is not set the default KMS key will be used.
 
-Azure Blob Storage Options: (Note: Non-Solaris platforms only)
+Azure Blob Storage Options (Note: Non-Solaris platforms only):
+  These option cannot be used with 'backup_destinations' in a config file.
 
   -azure-blob-account-name       These arguments supply authentication information
   -azure-blob-account_key               for connecting to Azure Blob storage.
@@ -518,9 +609,9 @@ Azure Blob Storage Options: (Note: Non-Solaris platforms only)
                                         disables local storage.
   -azure-blob-environment        Environment to use. Defaults to AZUREPUBLICCLOUD. Other valid environments are 
                                         AZURECHINACLOUD, AZUREGERMANCLOUD and AZUREUSGOVERNMENTCLOUD.
-`
 
-// SnapshotAgentConfig allows configuring the agent via config files.
-type SnapshotAgentConfig struct {
-	log logging.Config
-}
+Google Storage Options:
+  This option cannot be used with 'backup_destinations' in a config file.
+
+  -gcs-bucket       The name of the bucket.
+`
