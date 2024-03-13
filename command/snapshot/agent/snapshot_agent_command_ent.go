@@ -260,6 +260,8 @@ func (c *cmd) collectLibrarians(config *snapshot.Config, logger hclog.Logger) ([
 		len(config.BackupDestinations.S3Configs) +
 		len(config.BackupDestinations.GCSConfigs)) > 0
 
+	usingConfigFiles := len(c.configDirsAndFiles) > 0
+
 	if config.S3.Bucket != "" || config.S3.Region != "" {
 		usingDeprecatedDest = true
 		if config.S3.LastUpdatedBy == snapshot.UpdatedByCLI {
@@ -291,7 +293,20 @@ func (c *cmd) collectLibrarians(config *snapshot.Config, logger hclog.Logger) ([
 		if deprecatedCLIPrefix == "" {
 			return nil, fmt.Errorf("Cannot use a top-level single snapshot destination with backup_destinations. Move the top-level snapshot destination to backup_destinations.")
 		} else {
-			return nil, fmt.Errorf("Cannot use -%s* snapshot destination CLI flags with backup_destinations in the config file. Encode the command line flags in the backup_destinations config file object instead.", deprecatedCLIPrefix)
+			return nil, fmt.Errorf("Cannot use -%s* snapshot destination CLI flags with backup_destinations in the config file. Use either a deprecated single top-level snapshot destination with CLI flags or encode the command line flags in the backup_destinations config file object.", deprecatedCLIPrefix)
+		}
+	}
+
+	// second, warn on deprecated usage
+	if usingDeprecatedDest && usingConfigFiles {
+		if deprecatedCLIPrefix != "" {
+			c.flags.Visit(func(f *flag.Flag) {
+				if strings.HasPrefix(f.Name, deprecatedCLIPrefix) {
+					c.UI.Warn(fmt.Sprintf("The storage destination CLI flag -%s is deprecated when using config files and will be removed in a future release. Use the backup_destinations config file object instead.", f.Name))
+				}
+			})
+		} else {
+			c.UI.Warn("Using a single top-level snapshot destination is deprecated. Use the backup_destinations config file object instead.")
 		}
 	}
 
@@ -454,6 +469,12 @@ Config File Options:
     }
   }
 
+  The single top-level snapshot storage destination is deprecated. Use the
+  backup_destinations object above instead. Also note that storage destination
+  command line options, any that begin with "-local-path", "-aws, "-azure-blob"
+  or "-gcs", are also deprecated and will not be applied to storage locations in
+  the backup_destinations object.
+
   All fields are optional, and config files without a snapshot_agent object will
   be ignored. At least one config file needs to have a snapshot_agent object, or
   the snapshot agent will fail to start.
@@ -533,6 +554,8 @@ Agent Options:
                               This flag may be provided multiple times.
 
 Local Storage Options:
+  Deprecated when used with a top-level 'local_storage' destination in a config file.
+
   This option cannot be used with 'backup_destinations' in a config file.
 
   -local-path             Location to store snapshots locally. The default
@@ -543,6 +566,8 @@ Local Storage Options:
                           disabled and this option will be ignored.
 
 S3 Storage Options:
+  Deprecated when used with a top-level 'aws_storage' destination in a config file.
+
   These options cannot be used with 'backup_destinations' in a config file.
   Note that despite the AWS references, any S3-compatible endpoint can be specified with '-aws-s3-endpoint'.
 
@@ -600,6 +625,8 @@ S3 Storage Options:
   -aws-s3-kms-key                 Optional KMS key to use, if this is not set the default KMS key will be used.
 
 Azure Blob Storage Options (Note: Non-Solaris platforms only):
+  Deprecated when used with a top-level 'azure_blob_storage' destination in a config file.
+
   These option cannot be used with 'backup_destinations' in a config file.
 
   -azure-blob-account-name       These arguments supply authentication information
@@ -611,6 +638,8 @@ Azure Blob Storage Options (Note: Non-Solaris platforms only):
                                         AZURECHINACLOUD, AZUREGERMANCLOUD and AZUREUSGOVERNMENTCLOUD.
 
 Google Storage Options:
+  Deprecated when used with a top-level 'google_storage' destination in a config file.
+
   This option cannot be used with 'backup_destinations' in a config file.
 
   -gcs-bucket       The name of the bucket.
