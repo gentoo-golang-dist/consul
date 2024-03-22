@@ -22,12 +22,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-jose/go-jose/v3/jwt"
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-licensing/v3"
 	"github.com/hashicorp/serf/serf"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/encoding/protojson"
-	"gopkg.in/square/go-jose.v2/jwt"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/config"
@@ -124,11 +124,11 @@ func TestAgent_loadTokens_Ent(t *testing.T) {
 			tokens = {
 				managed_service_provider = [
 					{
-						accessor_id = "a", 
+						accessor_id = "a",
 						secret_id = "fb0cee1f-2847-467c-99db-a897cff5fd4d"
 					},
 					{
-						accessor_id = "b", 
+						accessor_id = "b",
 						secret_id = "1046c8da-e166-4667-897a-aefb343db9db"
 					}
 				]
@@ -175,8 +175,8 @@ func TestAgent_MissingLicensing(t *testing.T) {
 
 	t.Run("no-retry-join", func(t *testing.T) {
 		a := TestAgent{HCL: `
-			server = false 
-			bootstrap = false 
+			server = false
+			bootstrap = false
 			acl {
 			   enabled = true
 				tokens {
