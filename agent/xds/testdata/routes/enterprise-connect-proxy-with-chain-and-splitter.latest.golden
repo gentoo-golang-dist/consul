@@ -1,0 +1,100 @@
+{
+  "nonce": "00000001",
+  "resources": [
+    {
+      "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration",
+      "name": "bar/foo/db",
+      "validateClusters": true,
+      "virtualHosts": [
+        {
+          "domains": [
+            "*"
+          ],
+          "name": "bar/foo/db",
+          "routes": [
+            {
+              "match": {
+                "prefix": "/"
+              },
+              "route": {
+                "weightedClusters": {
+                  "clusters": [
+                    {
+                      "name": "big-side.foo.bar.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
+                      "requestHeadersToAdd": [
+                        {
+                          "append": false,
+                          "header": {
+                            "key": "x-split-leg",
+                            "value": "big"
+                          }
+                        }
+                      ],
+                      "responseHeadersToAdd": [
+                        {
+                          "append": false,
+                          "header": {
+                            "key": "x-split-leg",
+                            "value": "big"
+                          }
+                        }
+                      ],
+                      "weight": 9550
+                    },
+                    {
+                      "name": "goldilocks-side.foo.bar.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
+                      "requestHeadersToAdd": [
+                        {
+                          "append": false,
+                          "header": {
+                            "key": "x-split-leg",
+                            "value": "goldilocks"
+                          }
+                        }
+                      ],
+                      "responseHeadersToAdd": [
+                        {
+                          "append": false,
+                          "header": {
+                            "key": "x-split-leg",
+                            "value": "goldilocks"
+                          }
+                        }
+                      ],
+                      "weight": 400
+                    },
+                    {
+                      "name": "lil-bit-side.foo.bar.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
+                      "requestHeadersToAdd": [
+                        {
+                          "append": false,
+                          "header": {
+                            "key": "x-split-leg",
+                            "value": "small"
+                          }
+                        }
+                      ],
+                      "responseHeadersToAdd": [
+                        {
+                          "append": false,
+                          "header": {
+                            "key": "x-split-leg",
+                            "value": "small"
+                          }
+                        }
+                      ],
+                      "weight": 50
+                    }
+                  ],
+                  "totalWeight": 10000
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "typeUrl": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration",
+  "versionInfo": "00000001"
+}
