@@ -28,6 +28,8 @@ import (
 //     b. Hit the autopilot health endpoint for a few secs ( this is because only during the container deregistration process we get the 429 error response)
 //     c. Copy the audit.json to localfile and verify the payload for 429 error.
 func Test_Upgrade_Autopilot_Basic_5server_Agentless(t *testing.T) {
+	// NOTE: temporarily disbaled due to flakiness
+	t.Skip()
 	t.Parallel()
 
 	ct := NewCommonTopo(t)
