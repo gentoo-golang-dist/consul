@@ -236,7 +236,7 @@ func parseError(err error) (string, string) {
 }
 
 // openURL opens the specified URL in the default browser of the user.
-// Source: https://stackoverflow.com/a/39324149/453290
+// Source: https://github.com/icza/gox/blob/b0478a1e0c7bd014f962a3911e1784b3d569329d/osx/osx.go
 func openURL(url string) error {
 	var cmd string
 	var args []string
