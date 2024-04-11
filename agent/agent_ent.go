@@ -165,6 +165,7 @@ func (a *Agent) reloadEnterprise(conf *config.RuntimeConfig) error {
 func enterpriseConsulConfig(cfg *consul.Config, runtimeCfg *config.RuntimeConfig) {
 	cfg.ACLMSPDisableBootstrap = runtimeCfg.ACLMSPDisableBootstrap
 	cfg.AgentPartition = runtimeCfg.Partition
+	cfg.DisablePerTenancyUsageMetrics = runtimeCfg.Telemetry.DisablePerTenancyUsageMetrics
 }
 
 // validateFIPSConfig is a noop stub for the func defined in agent_ent.go

@@ -12,7 +12,23 @@ import (
 	"github.com/hashicorp/consul/agent/consul/state"
 )
 
-func (u *UsageMetricsReporter) emitNodeUsage(nodeUsage state.NodeUsage) {
+type tenancyUsageReporter struct {
+	metricLabels []metrics.Label
+}
+
+var _ usageReporter = (*tenancyUsageReporter)(nil)
+
+func newTenancyUsageReporter(u *UsageMetricsReporter) usageReporter {
+	if u.excludeTenancy {
+		return newBaseUsageReporter(u)
+	}
+
+	return &tenancyUsageReporter{
+		metricLabels: u.metricLabels,
+	}
+}
+
+func (u *tenancyUsageReporter) emitNodeUsage(nodeUsage state.NodeUsage) {
 	// HCS does not bill on this metric
 	for partition, nodeCount := range nodeUsage.PartitionNodes {
 		metrics.SetGaugeWithLabels(
@@ -25,7 +41,7 @@ func (u *UsageMetricsReporter) emitNodeUsage(nodeUsage state.NodeUsage) {
 	}
 }
 
-func (u *UsageMetricsReporter) emitPeeringUsage(peeringUsage state.PeeringUsage) {
+func (u *tenancyUsageReporter) emitPeeringUsage(peeringUsage state.PeeringUsage) {
 	for partition, peeringCount := range peeringUsage.PartitionPeerings {
 		metrics.SetGaugeWithLabels(
 			[]string{"state", "peerings"},
@@ -37,7 +53,7 @@ func (u *UsageMetricsReporter) emitPeeringUsage(peeringUsage state.PeeringUsage)
 	}
 }
 
-func (u *UsageMetricsReporter) emitMemberUsage(members []serf.Member) {
+func (u *tenancyUsageReporter) emitMemberUsage(members []serf.Member) {
 	type partAndSeg struct {
 		partition string
 		segment   string
@@ -87,7 +103,7 @@ func (u *UsageMetricsReporter) emitMemberUsage(members []serf.Member) {
 	)
 }
 
-func (u *UsageMetricsReporter) emitServiceUsage(serviceUsage structs.ServiceUsage) {
+func (u *tenancyUsageReporter) emitServiceUsage(serviceUsage structs.ServiceUsage) {
 	// HCS does not bill on this metric
 	for partition, namespaceServices := range serviceUsage.PartitionNamespaceServices {
 		for ns, serviceCount := range namespaceServices {
@@ -139,7 +155,7 @@ func (u *UsageMetricsReporter) emitServiceUsage(serviceUsage structs.ServiceUsag
 	)
 }
 
-func (u *UsageMetricsReporter) emitKVUsage(kvUsage state.KVUsage) {
+func (u *tenancyUsageReporter) emitKVUsage(kvUsage state.KVUsage) {
 	for partition, namespaceKV := range kvUsage.PartitionNamespaceKV {
 		for ns, kvCount := range namespaceKV {
 			metrics.SetGaugeWithLabels(
@@ -154,7 +170,7 @@ func (u *UsageMetricsReporter) emitKVUsage(kvUsage state.KVUsage) {
 	}
 }
 
-func (u *UsageMetricsReporter) emitConfigEntryUsage(configUsage state.ConfigEntryUsage) {
+func (u *tenancyUsageReporter) emitConfigEntryUsage(configUsage state.ConfigEntryUsage) {
 	for partition, namespaceConfigByKind := range configUsage.PartitionNamespaceConfigByKind {
 		for ns, configByKind := range namespaceConfigByKind {
 			for kind, i := range configByKind {
