@@ -479,8 +479,8 @@ github.com/hashi-derek/grpc-proxy v0.0.0-20231207191910-191266484d75 h1:V5Uqf7Vo
 github.com/hashi-derek/grpc-proxy v0.0.0-20231207191910-191266484d75/go.mod h1:5eEnHfK72jOkp4gC1dI/Q/E9MFNOM/ewE/vql5ijV3g=
 github.com/hashicorp/consul-awsauth v0.0.0-20220713182709-05ac1c5c2706 h1:1ZEjnveDe20yFa6lSkfdQZm5BR/b271n0MsB5R2L3us=
 github.com/hashicorp/consul-awsauth v0.0.0-20220713182709-05ac1c5c2706/go.mod h1:1Cs8FlmD1BfSQXJGcFLSV5FuIx1AbJP+EJGdxosoS2g=
-github.com/hashicorp/consul-licensing v0.2.1-0.20230411180742-b861ace4356e h1:siQpehPNrq9tSTWLfE33Y5Z5Sn+K65oEUzH2wnv4ADo=
-github.com/hashicorp/consul-licensing v0.2.1-0.20230411180742-b861ace4356e/go.mod h1:ZUQDhIlRvUfy5wktGJPNzcmHucCbWYWQikzRK5sy6yc=
+github.com/hashicorp/consul-licensing v0.2.2 h1:fRAnJZhS9HXcM2XQSiz5j49Y+LF2EHjTLKqaq4kZ8j0=
+github.com/hashicorp/consul-licensing v0.2.2/go.mod h1:ZUQDhIlRvUfy5wktGJPNzcmHucCbWYWQikzRK5sy6yc=
 github.com/hashicorp/consul-net-rpc v0.0.0-20221205195236-156cfab66a69 h1:wzWurXrxfSyG1PHskIZlfuXlTSCj1Tsyatp9DtaasuY=
 github.com/hashicorp/consul-net-rpc v0.0.0-20221205195236-156cfab66a69/go.mod h1:svUZZDvotY8zTODknUePc6mZ9pX8nN0ViGwWcUSOBEA=
 github.com/hashicorp/errwrap v0.0.0-20180715044906-d6c0cd880357/go.mod h1:YH+1FKiLXxHSkmPseP+kNlulaMuP3n2brvKWEqk/Jc4=

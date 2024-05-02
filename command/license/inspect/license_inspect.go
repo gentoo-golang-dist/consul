@@ -6,9 +6,10 @@ import (
 	"fmt"
 
 	consullicense "github.com/hashicorp/consul-licensing/license"
-	licensemanager "github.com/hashicorp/consul/agent/licensemanager"
 	sharedlicensing "github.com/hashicorp/go-licensing/v3"
 	"github.com/mitchellh/cli"
+
+	"github.com/hashicorp/consul/agent/licensemanager"
 )
 
 func New(ui cli.Ui) (cli.Command, error) {
@@ -31,6 +32,10 @@ func flagOutput(ui cli.Ui, lic *sharedlicensing.License) error {
 	consulLicense, err := consullicense.NewLicense(lic)
 	if err != nil {
 		return err
+	}
+
+	if consulLicense.SKU != consullicense.SKUNone {
+		ui.Output(fmt.Sprintf("Package: %v", consulLicense.SKU.String()))
 	}
 
 	if len(consulLicense.Modules) > 0 {
