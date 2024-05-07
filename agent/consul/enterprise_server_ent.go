@@ -22,12 +22,12 @@ import (
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/area"
-	"github.com/hashicorp/consul/agent/consul/muxserf"
 	"github.com/hashicorp/consul/agent/grpc-internal/services/partition"
 	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/consul/agent/pool"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/internal/gossip/muxserf"
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/logging"
 	"github.com/hashicorp/consul/proto/private/pbnamespace"

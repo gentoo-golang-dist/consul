@@ -8,8 +8,8 @@ import (
 
 	"github.com/hashicorp/serf/serf"
 
-	"github.com/hashicorp/consul/agent/consul/muxserf"
 	"github.com/hashicorp/consul/agent/licensemanager"
+	"github.com/hashicorp/consul/internal/gossip/muxserf"
 )
 
 const (

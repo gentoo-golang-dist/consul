@@ -23,6 +23,7 @@ import (
 	"github.com/hashicorp/consul/agent/grpc-internal/services/partition"
 	"github.com/hashicorp/consul/agent/metadata"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/internal/gossip/librtt"
 	"github.com/hashicorp/consul/internal/resource"
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/logging"
@@ -261,7 +262,7 @@ func (s *Server) GetMatchingLANCoordinate(partition, segment string) (*coordinat
 	}
 }
 
-func (s *Server) addEnterpriseLANCoordinates(cs lib.CoordinateSet) error {
+func (s *Server) addEnterpriseLANCoordinates(cs librtt.CoordinateSet) error {
 	for name, segment := range s.segmentLAN {
 		c, err := segment.GetCoordinate()
 		if err != nil {
