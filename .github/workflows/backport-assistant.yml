@@ -64,7 +64,7 @@ jobs:
         run: |
           backport-assistant backport
         env:
-          BACKPORT_LABEL_REGEXP: "backport/(?P<target>\\d+\\.\\d+)"
+          BACKPORT_LABEL_REGEXP: "backport/ent/(?P<target>\\d+\\.\\d+)"
           BACKPORT_TARGET_TEMPLATE: "releases/{{.target}}.x"
           ENT_EVENT_PATH: ${{ env.ENT_EVENT_PATH }}
           GITHUB_TOKEN: ${{ secrets.ELEVATED_GITHUB_TOKEN }}
