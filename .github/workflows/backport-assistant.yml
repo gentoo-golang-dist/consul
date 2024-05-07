@@ -69,4 +69,3 @@ jobs:
           ENT_EVENT_PATH: ${{ env.ENT_EVENT_PATH }}
           GITHUB_TOKEN: ${{ secrets.ELEVATED_GITHUB_TOKEN }}
           TARGET_REPO: ${{ github.repository }}
-          ENABLE_VERSION_MANIFESTS: true
