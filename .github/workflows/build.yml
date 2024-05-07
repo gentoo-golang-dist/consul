@@ -167,9 +167,11 @@ jobs:
             export PATH=$HOME/go/bin:$PATH
             curl -o $TARGET_DIR/EULA.txt https://eula.hashicorp.com/EULA.txt
             curl -o $TARGET_DIR//TermsOfEvaluation.txt https://eula.hashicorp.com/TermsOfEvaluation.txt
+            # Do not include LICENSE.txt as it only applies to CE
             mkdir -p .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}
             cp $TARGET_DIR/EULA.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/EULA.txt
             cp $TARGET_DIR/TermsOfEvaluation.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/TermsOfEvaluation.txt
+            # Do not include LICENSE.txt as it only applies to CE
             go version
             GOEXPERIMENT=cngcrypto go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o "$BIN_PATH" -trimpath -buildvcs=false
 
@@ -192,11 +194,11 @@ jobs:
           instructions: |-
             curl -o $TARGET_DIR/EULA.txt https://eula.hashicorp.com/EULA.txt
             curl -o $TARGET_DIR//TermsOfEvaluation.txt https://eula.hashicorp.com/TermsOfEvaluation.txt
-            cp LICENSE $TARGET_DIR/LICENSE.txt
+            # Do not include LICENSE.txt as it only applies to CE
             mkdir -p .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}
             cp $TARGET_DIR/EULA.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/EULA.txt
             cp $TARGET_DIR/TermsOfEvaluation.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/TermsOfEvaluation.txt
-            cp $TARGET_DIR/LICENSE.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/LICENSE.txt
+            # Do not include LICENSE.txt as it only applies to CE
             ${{ matrix.env }} go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o "$BIN_PATH" -trimpath -buildvcs=false
 
       - name: Copy license file
@@ -307,11 +309,11 @@ jobs:
           instructions: |-
             curl -o $TARGET_DIR/EULA.txt https://eula.hashicorp.com/EULA.txt
             curl -o $TARGET_DIR//TermsOfEvaluation.txt https://eula.hashicorp.com/TermsOfEvaluation.txt
-            cp LICENSE $TARGET_DIR/LICENSE.txt
+            # Do not include LICENSE.txt as it only applies to CE
             mkdir -p .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}
             cp $TARGET_DIR/EULA.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/EULA.txt
             cp $TARGET_DIR/TermsOfEvaluation.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/TermsOfEvaluation.txt
-            cp $TARGET_DIR/LICENSE.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/LICENSE.txt
+            # Do not include LICENSE.txt as it only applies to CE
             go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o "$BIN_PATH" -trimpath -buildvcs=false
 
   build-darwin:
@@ -376,11 +378,11 @@ jobs:
           instructions: |-
             curl -o $TARGET_DIR/EULA.txt https://eula.hashicorp.com/EULA.txt
             curl -o $TARGET_DIR//TermsOfEvaluation.txt https://eula.hashicorp.com/TermsOfEvaluation.txt
-            cp LICENSE $TARGET_DIR/LICENSE.txt
+            # Do not include LICENSE.txt as it only applies to CE
             mkdir -p .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}
             cp $TARGET_DIR/EULA.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/EULA.txt
             cp $TARGET_DIR/TermsOfEvaluation.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/TermsOfEvaluation.txt
-            cp $TARGET_DIR/LICENSE.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/LICENSE.txt
+            # Do not include LICENSE.txt as it only applies to CE
             go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o "$BIN_PATH" -trimpath -buildvcs=false
 
   build-docker:
