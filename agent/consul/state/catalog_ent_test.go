@@ -4669,6 +4669,7 @@ func TestStateStore_Enterprise_Catalog_TerminatingGatewayServices(t *testing.T) 
 					CreateIndex: 3,
 					ModifyIndex: 3,
 				},
+				AutoHostRewrite: true,
 			},
 		}
 		require.Equal(t, expect, gs)
@@ -4686,6 +4687,7 @@ func TestStateStore_Enterprise_Catalog_TerminatingGatewayServices(t *testing.T) 
 					CreateIndex: 4,
 					ModifyIndex: 4,
 				},
+				AutoHostRewrite: true,
 			},
 		}
 		require.Equal(t, expect, gs)
@@ -4727,6 +4729,7 @@ func TestStateStore_Enterprise_Catalog_TerminatingGatewayServices(t *testing.T) 
 					CreateIndex: 4,
 					ModifyIndex: 4,
 				},
+				AutoHostRewrite: true,
 			},
 		}
 		require.Equal(t, expect, gs)
@@ -4790,8 +4793,9 @@ func TestStateStore_Enterprise_Catalog_TerminatingGatewayServices(t *testing.T) 
 					CreateIndex: 7,
 					ModifyIndex: 7,
 				},
-				FromWildcard: true,
-				ServiceKind:  structs.GatewayServiceKindService,
+				FromWildcard:    true,
+				ServiceKind:     structs.GatewayServiceKindService,
+				AutoHostRewrite: true,
 			},
 		}
 		require.Equal(t, expect, gs)
@@ -4847,6 +4851,7 @@ func TestStateStore_Enterprise_Catalog_TerminatingGatewayServices(t *testing.T) 
 					CreateIndex: 4,
 					ModifyIndex: 4,
 				},
+				AutoHostRewrite: true,
 			},
 		}
 		require.Equal(t, expect, gs)
