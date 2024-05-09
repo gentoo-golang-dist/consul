@@ -26,7 +26,7 @@ jobs:
           echo "ENT_EVENT_PATH=$GITHUB_WORKSPACE/payload_event.json" >> $GITHUB_ENV
       - name: Run Backport Assistant
         run: |
-          backport-assistant backport
+          backport-assistant backport -merge-method=squash
         env:
           BACKPORT_LABEL_REGEXP: "backport/ent/(?P<target>\\d+\\.\\d+)"
           BACKPORT_TARGET_TEMPLATE: "release/{{.target}}.x"
