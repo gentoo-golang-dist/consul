@@ -69,8 +69,9 @@ func TestDNS_Enterprise_NamespacedServices(t *testing.T) {
 
 			// Register a sameness group in the same partition as the peer
 			sg := structs.SamenessGroupConfigEntry{
-				Name:         "sg1",
-				IncludeLocal: true,
+				Name:               "sg1",
+				IncludeLocal:       true,
+				DefaultForFailover: true,
 			}
 
 			sgReq := structs.ConfigEntryRequest{
@@ -249,8 +250,9 @@ func TestDNS_Enterprise_PartitionedServices(t *testing.T) {
 
 			// Register a sameness group in the default partition
 			sg := structs.SamenessGroupConfigEntry{
-				Name:         "sg1",
-				IncludeLocal: true,
+				Name:               "sg1",
+				IncludeLocal:       true,
+				DefaultForFailover: true,
 			}
 
 			sgReq := structs.ConfigEntryRequest{
@@ -263,8 +265,9 @@ func TestDNS_Enterprise_PartitionedServices(t *testing.T) {
 
 			// Register a sameness group in the alpha partition
 			sgAlpha := structs.SamenessGroupConfigEntry{
-				Name:         "sg1",
-				IncludeLocal: true,
+				Name:               "sg1",
+				IncludeLocal:       true,
+				DefaultForFailover: true,
 				EnterpriseMeta: acl.EnterpriseMeta{
 					Partition: "alpha",
 				},
@@ -775,8 +778,9 @@ func TestDNS_Enterprise_SamenessLocalPartitionDefaulting(t *testing.T) {
 
 			// Register a sameness group with the alpha partition
 			sg := structs.SamenessGroupConfigEntry{
-				Name:         "sg1",
-				IncludeLocal: true,
+				Name:               "sg1",
+				IncludeLocal:       true,
+				DefaultForFailover: true,
 				Members: []structs.SamenessGroupMember{
 					{
 						Peer: "alpha",
@@ -951,8 +955,9 @@ func TestDNS_Enterprise_PeeredServices(t *testing.T) {
 
 			// Register a sameness group in the same partition as the peer
 			sg := structs.SamenessGroupConfigEntry{
-				Name:         "sg1",
-				IncludeLocal: true,
+				Name:               "sg1",
+				IncludeLocal:       true,
+				DefaultForFailover: true,
 				Members: []structs.SamenessGroupMember{
 					{
 						Peer: "peer1",
@@ -1198,8 +1203,9 @@ func TestDNS_SamenessFailover(t *testing.T) {
 
 			// Register a sameness group in the same partition as the peer
 			sg := structs.SamenessGroupConfigEntry{
-				Name:         "sg1",
-				IncludeLocal: true,
+				Name:               "sg1",
+				IncludeLocal:       true,
+				DefaultForFailover: false, // will start disabled and then will get enabled in later steps of the test.
 				Members: []structs.SamenessGroupMember{
 					{
 						Peer: "peer1",
@@ -1223,59 +1229,49 @@ func TestDNS_SamenessFailover(t *testing.T) {
 			require.NoError(t, a.RPC(context.Background(), "Catalog.Register", &defaultReq, &struct{}{}))
 			require.NoError(t, a.RPC(context.Background(), "Catalog.Register", &partitionReq, &struct{}{}))
 
-			// Tests need to be run in order since they will cause a failure each time
-			// so that a subsequent service is returned instead by the DNS lookup
-			testCases := []struct {
-				name         string
-				req          *structs.RegisterRequest
-				peerName     string
-				expectedIP   string
-				expectedPort int
-				addr         string
-			}{
-				{
-					name:         "default-service",
-					req:          defaultReq,
-					expectedIP:   defaultServiceIP,
-					expectedPort: defaultPort,
-					addr:         "c7000001.addr.dc1.consul.",
-				},
-				{
-					name:         "failover-to-peer-service",
-					req:          peerReq,
-					peerName:     "peer1",
-					expectedIP:   peerServiceIP,
-					expectedPort: peerPort,
-					addr:         "c7000002.addr.consul.",
-				},
-				{
-					name:         "failover-to-partition",
-					req:          partitionReq,
-					expectedIP:   partitionServiceIP,
-					expectedPort: partitionPort,
-					addr:         "c7000003.addr.dc1.consul.",
-				},
+			assertDNSQuery := func(t *testing.T, addr string, expectedIP string, expectedPort int) {
+				q := dnsQuery(t, dnsPathSg, dns.TypeSRV)
+				require.Len(t, q.Answer, 1)
+				require.Len(t, q.Extra, 1)
+
+				assertSRVRec(t, q.Answer[0], addr, uint16(expectedPort))
+				assertARec(t, q.Extra[0], addr, expectedIP)
+
+				// Query the addr to make sure it's also valid.
+				q = dnsQuery(t, addr, dns.TypeA)
+				require.Len(t, q.Answer, 1)
+				require.Len(t, q.Extra, 0)
+				assertARec(t, q.Answer[0], addr, expectedIP)
 			}
-			for _, tc := range testCases {
-				t.Run(tc.name, func(t *testing.T) {
-					q := dnsQuery(t, dnsPathSg, dns.TypeSRV)
-					require.Len(t, q.Answer, 1)
-					require.Len(t, q.Extra, 1)
 
-					assertSRVRec(t, q.Answer[0], tc.addr, uint16(tc.expectedPort))
-					assertARec(t, q.Extra[0], tc.addr, tc.expectedIP)
+			t.Run("sg-query-errors-with-false-default-for-failover", func(t *testing.T) {
+				m := new(dns.Msg)
+				m.SetQuestion(dnsPathSg, dns.TypeSRV)
+				c := new(dns.Client)
+				reply, _, _ := c.Exchange(m, a.DNSAddr())
+				require.Equal(t, dns.RcodeNameError, reply.MsgHdr.Rcode)
+				require.Len(t, reply.Answer, 0)
 
-					// Query the addr to make sure it's also valid.
-					q = dnsQuery(t, tc.addr, dns.TypeA)
-					require.Len(t, q.Answer, 1)
-					require.Len(t, q.Extra, 0)
-					assertARec(t, q.Answer[0], tc.addr, tc.expectedIP)
+				// now that it has failed enable DefaultForFailover for other steps
+				sg.DefaultForFailover = true
+				require.NoError(t, a.RPC(context.Background(), "ConfigEntry.Apply", &sgReq, &out))
 
-					// Set the health to critical so we fail over
-					setHealthEnt(t, a, *tc.req, api.HealthCritical)
-					checkHealthStatus(t, a, *tc.req, tc.peerName, api.HealthCritical)
-				})
-			}
+			})
+			t.Run("default-service", func(t *testing.T) {
+				assertDNSQuery(t, "c7000001.addr.dc1.consul.", defaultServiceIP, defaultPort)
+			})
+			t.Run("failover-to-peer-service", func(t *testing.T) {
+				// Set the health to critical on default so we fail over to peer
+				setHealthEnt(t, a, *defaultReq, api.HealthCritical)
+				checkHealthStatus(t, a, *defaultReq, "", api.HealthCritical)
+				assertDNSQuery(t, "c7000002.addr.consul.", peerServiceIP, peerPort)
+			})
+			t.Run("failover-to-partition", func(t *testing.T) {
+				// Set the health to critical on peer so we fail over to partition
+				setHealthEnt(t, a, *peerReq, api.HealthCritical)
+				checkHealthStatus(t, a, *peerReq, "peer1", api.HealthCritical)
+				assertDNSQuery(t, "c7000003.addr.dc1.consul.", partitionServiceIP, partitionPort)
+			})
 		})
 	}
 }

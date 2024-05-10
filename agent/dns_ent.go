@@ -181,6 +181,13 @@ func (d *DNSServer) parseSamenessGroupLocality(cfg *dnsConfig, labels []string, 
 	if err != nil {
 		return nil, err
 	}
+
+	if !sg.DefaultForFailover {
+		d.logger.Error("sameness group must be default for failover to be used in DNS queries", "sameness_group", sg)
+		// should return name not found so that it maps to dns.RCodeNameError
+		return nil, errfnc()
+	}
+
 	labelGroups := make([][]string, 0)
 	for _, sgm := range sg.AllMembers() {
 		labelGroups = append(labelGroups, samenessGroupMemberToLocality(sgm, qs.ns, qs.ap))
