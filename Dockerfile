@@ -116,6 +116,7 @@ CMD ["agent", "-dev", "-client", "0.0.0.0"]
 
 # Production docker image that uses CI built binaries.
 # Remember, this image cannot be built locally.
+# Please avoid copy the LICENSE file from CE to ENT
 FROM docker.mirror.hashicorp.services/alpine:3.19 as default
 
 ARG PRODUCT_VERSION
@@ -143,7 +144,6 @@ LABEL org.opencontainers.image.authors="Consul Team <consul@hashicorp.com>" \
       org.opencontainers.image.licenses="BSL-1.1" \
       version=${PRODUCT_VERSION}
 
-COPY LICENSE /usr/share/doc/$PRODUCT_NAME/LICENSE.txt
 # Set up certificates and base tools.
 # libc6-compat is needed to symlink the shared libraries for ARM builds
 RUN apk add -v --no-cache \
@@ -212,6 +212,7 @@ CMD ["agent", "-dev", "-client", "0.0.0.0"]
 
 # Red Hat UBI-based image
 # This target is used to build a Consul image for use on OpenShift.
+# Please avoid copy the LICENSE file from CE to ENT
 FROM registry.access.redhat.com/ubi9-minimal:9.3 as ubi
 
 ARG PRODUCT_VERSION
@@ -238,7 +239,6 @@ LABEL org.opencontainers.image.authors="Consul Team <consul@hashicorp.com>" \
       org.opencontainers.image.licenses="BSL-1.1" \
       version=${PRODUCT_VERSION}
 
-COPY LICENSE /usr/share/doc/$PRODUCT_NAME/LICENSE.txt
 # Copy license for Red Hat certification.
 COPY LICENSE /licenses/mozilla.txt
 
