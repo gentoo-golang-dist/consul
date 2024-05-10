@@ -18,7 +18,7 @@ jobs:
       image: docker.mirror.hashicorp.services/hadolint/hadolint:latest-debian
     steps:
       - run: apt-get -qq update; apt-get -y install git # the hadolint container doesn't have git
-      - uses: actions/checkout@c85c95e3d7251135ab7dc9ce3241c5835cc595a9 # v3.5.3
+      - uses: actions/checkout@0ad4b8fadaa221de15dcec353f45205ec38ea70b # v4.1.4
       - name: Dockefile lint
         run: |
           for file in $(find . -type f -name *.dockerfile); do
