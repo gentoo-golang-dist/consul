@@ -97,6 +97,12 @@ func (f *V1DataFetcher) fetchSamenessGroupTenancies(samenessGroup string, reqEnt
 		return nil, err
 	}
 
+	if !sg.DefaultForFailover {
+		f.logger.Error("sameness group must be default for failover to be used in DNS queries", "sameness_group", sg)
+		// should return not found so that it maps to dns.RCodeNameError
+		return nil, ErrNotFound
+	}
+
 	samenessTenancies := make([]QueryTenancy, 0, len(sg.Members)+1) // +1 for the potential local partition
 	for _, sgm := range sg.AllMembers() {
 		samenessTenancies = append(samenessTenancies, samenessGroupMemberToTenancy(sgm, reqEntMeta, cfg.Datacenter))
