@@ -16,12 +16,6 @@ import (
 	"github.com/hashicorp/consul/types"
 )
 
-func addQueryParam(req *http.Request, param, value string) {
-	q := req.URL.Query()
-	q.Add(param, value)
-	req.URL.RawQuery = q.Encode()
-}
-
 func upsertTestNode(rpc rpcFn, secret, datacenter, name, partition string, modify func(*structs.RegisterRequest)) error {
 	nodeID, err := lib.GenerateUUID(nil)
 	if err != nil {
