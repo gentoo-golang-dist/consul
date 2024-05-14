@@ -1004,8 +1004,8 @@ func TestOperator_Usage_Enterprise(t *testing.T) {
 
 	expected := map[string]structs.ServiceUsage{
 		"dc1": {
-			Services:         8,
-			ServiceInstances: 8,
+			Services:         10,
+			ServiceInstances: 10,
 			ConnectServiceInstances: map[string]int{
 				"api-gateway":         0,
 				"connect-native":      1,
@@ -1014,13 +1014,18 @@ func TestOperator_Usage_Enterprise(t *testing.T) {
 				"mesh-gateway":        0,
 				"terminating-gateway": 0,
 			},
-			// 6 = 8 total service instances - 1 connect proxy - 1 consul service
-			BillableServiceInstances: 6,
-			Nodes:                    3,
+			// 8 = 10 total service instances - 1 connect proxy - 1 consul service
+			BillableServiceInstances: 8,
+			Nodes:                    4,
 			EnterpriseServiceUsage: structs.EnterpriseServiceUsage{
 				PartitionNamespaceServices: map[string]map[string]int{
 					"a": {
 						"bar":     1,
+						"default": 0,
+						"foo":     2,
+					},
+					"b": {
+						"bar-b":   0,
 						"default": 0,
 						"foo":     1,
 					},
@@ -1034,6 +1039,11 @@ func TestOperator_Usage_Enterprise(t *testing.T) {
 					"a": {
 						"bar":     1,
 						"default": 0,
+						"foo":     2,
+					},
+					"b": {
+						"bar-b":   0,
+						"default": 0,
 						"foo":     1,
 					},
 					"default": {
@@ -1045,6 +1055,11 @@ func TestOperator_Usage_Enterprise(t *testing.T) {
 				PartitionNamespaceBillableServiceInstances: map[string]map[string]int{
 					"a": {
 						"bar":     1,
+						"default": 0,
+						"foo":     2,
+					},
+					"b": {
+						"bar-b":   0,
 						"default": 0,
 						"foo":     1,
 					},
@@ -1081,6 +1096,33 @@ func TestOperator_Usage_Enterprise(t *testing.T) {
 							"terminating-gateway": 0,
 						},
 					},
+					"b": {
+						"bar-b": {
+							"api-gateway":         0,
+							"connect-native":      0,
+							"connect-proxy":       0,
+							"ingress-gateway":     0,
+							"mesh-gateway":        0,
+							"terminating-gateway": 0,
+						},
+						"default": {
+							"api-gateway":         0,
+							"connect-native":      0,
+							"connect-proxy":       0,
+							"ingress-gateway":     0,
+							"mesh-gateway":        0,
+							"terminating-gateway": 0,
+						},
+						"foo": {
+							"api-gateway":         0,
+							"connect-native":      0,
+							"connect-proxy":       0,
+							"ingress-gateway":     0,
+							"mesh-gateway":        0,
+							"terminating-gateway": 0,
+						},
+					},
+
 					"default": {
 						"bar": {
 							"api-gateway":         0,

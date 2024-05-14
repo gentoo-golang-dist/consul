@@ -103,6 +103,60 @@ func TestHealth_Enterprise(t *testing.T) {
 		require.Equal(t, "bar", nodes[0].Checks[0].EnterpriseMeta.Namespace)
 	})
 
+	t.Run("list-nodes-for-service-sameness-group", func(t *testing.T) {
+		req, resp := newTestRequest(t, "/v1/health/service/sameness-group-service")
+		addQueryParam(req, "sg", "test-sameness-group")
+		addQueryParam(req, "partition", "b")
+		addQueryParam(req, "namespace", "foo")
+
+		raw, err := a.srv.HealthServiceNodes(resp, req)
+		require.NoError(t, err)
+
+		nodes, ok := raw.(structs.CheckServiceNodes)
+		require.True(t, ok)
+
+		require.Len(t, nodes, 1)
+		require.NotNil(t, nodes[0].Node)
+		require.Equal(t, "test-node-three", nodes[0].Node.Node)
+		require.NotNil(t, nodes[0].Service)
+		require.Equal(t, "sameness-group-service", nodes[0].Service.Service)
+		require.Equal(t, "b", nodes[0].Service.EnterpriseMeta.Partition)
+		require.Equal(t, "foo", nodes[0].Service.EnterpriseMeta.Namespace)
+		require.Len(t, nodes[0].Checks, 1)
+		require.Equal(t, types.CheckID("sameness-group-service-chk"), nodes[0].Checks[0].CheckID)
+		require.Equal(t, "foo", nodes[0].Checks[0].EnterpriseMeta.Namespace)
+		require.Equal(t, "b", nodes[0].Checks[0].EnterpriseMeta.Partition)
+
+		// set the check for partition b to critical so it will then fall back
+		// to the service in partition a which is the next member of the service group.
+		require.NoError(t, upsertTestCheck(a.RPC, "", "dc1", "sameness-group-service-chk", "test-node-three", "foo", "b", func(hc *structs.HealthCheck) {
+			hc.ServiceName = "sameness-group-service"
+			hc.ServiceID = "sameness-group-service"
+			hc.Status = "critical"
+		}))
+
+		raw, err = a.srv.HealthServiceNodes(resp, req)
+		require.NoError(t, err)
+
+		nodes, ok = raw.(structs.CheckServiceNodes)
+		require.True(t, ok)
+
+		require.Len(t, nodes, 1)
+		require.NotNil(t, nodes[0].Node)
+		require.Equal(t, "test-node-two", nodes[0].Node.Node)
+		require.NotNil(t, nodes[0].Service)
+		require.Equal(t, "sameness-group-service", nodes[0].Service.Service)
+		require.Equal(t, "foo", nodes[0].Service.EnterpriseMeta.Namespace)
+		require.Equal(t, "a", nodes[0].Service.EnterpriseMeta.Partition)
+		require.Len(t, nodes[0].Checks, 1)
+		require.Equal(t, types.CheckID("sameness-group-service-chk"), nodes[0].Checks[0].CheckID)
+		require.Equal(t, "foo", nodes[0].Checks[0].EnterpriseMeta.Namespace)
+		require.Equal(t, "a", nodes[0].Checks[0].EnterpriseMeta.Partition)
+
+		// streaming is not supported for sameness group queries
+		require.Equal(t, "blocking-query", resp.Header().Get("X-Consul-Query-Backend"))
+	})
+
 	t.Run("list-nodes-for-connect-service-no-wildcard", func(t *testing.T) {
 		req, resp := newTestRequest(t, "/v1/health/connect/api")
 		addQueryParam(req, "ns", "*")

@@ -753,6 +753,9 @@ type ServiceSpecificRequest struct {
 	// The name of the peer that the requested service was imported from.
 	PeerName string
 
+	// The name of the sameness group that should be the target of the query.
+	SamenessGroup string
+
 	NodeMetaFilters map[string]string
 	ServiceName     string
 	ServiceKind     ServiceKind
@@ -821,6 +824,7 @@ func (r *ServiceSpecificRequest) CacheInfo() cache.RequestInfo {
 		r.Filter,
 		r.EnterpriseMeta,
 		r.PeerName,
+		r.SamenessGroup,
 		r.Ingress,
 		r.ServiceKind,
 		r.MergeCentralConfig,
@@ -2125,7 +2129,7 @@ func (csn *CheckServiceNode) Locality() *Locality {
 	return nil
 }
 
-func (csn *CheckServiceNode) ExcludeBaseOnChecks(opts CheckServiceNodeFilterOptions) bool {
+func (csn *CheckServiceNode) ExcludeBasedOnChecks(opts CheckServiceNodeFilterOptions) bool {
 	for _, check := range csn.Checks {
 		if slices.Contains(opts.IgnoreCheckIDs, check.CheckID) {
 			// Skip this _check_ but keep looking at other checks for this node.
@@ -2209,7 +2213,7 @@ type CheckServiceNodeFilterOptions struct {
 func (nodes CheckServiceNodes) Filter(opts CheckServiceNodeFilterOptions) CheckServiceNodes {
 	n := len(nodes)
 	for i := 0; i < n; i++ {
-		if nodes[i].ExcludeBaseOnChecks(opts) {
+		if nodes[i].ExcludeBasedOnChecks(opts) {
 			nodes[i], nodes[n-1] = nodes[n-1], CheckServiceNode{}
 			n--
 			i--

@@ -3,8 +3,10 @@
 package consul
 
 import (
+	"github.com/hashicorp/consul/proto/private/pbnamespace"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -80,7 +82,7 @@ func healthServiceChecks(codec rpc.ClientCodec, secret, datacenter, svc string, 
 // healthServiceNodes is a helper function to invoke the Health.ServiceNodes RPC
 func healthServiceNodes(codec rpc.ClientCodec, secret, datacenter, svc string, modify func(*structs.ServiceSpecificRequest)) (*structs.IndexedCheckServiceNodes, error) {
 	req := structs.ServiceSpecificRequest{
-		Datacenter:   "dc1",
+		Datacenter:   datacenter,
 		ServiceName:  svc,
 		QueryOptions: structs.QueryOptions{Token: secret},
 	}
@@ -458,5 +460,191 @@ func TestHealth_Enterprise_ACLs(t *testing.T) {
 		expected := structs.NewServiceID("api-sidecar-proxy", &acl.EnterpriseMeta{Namespace: "foo"})
 		require.Equal(t, expected, serviceNodes.Nodes[0].Service.CompoundServiceID())
 	})
+}
 
+// TestHealth_ServiceNodes_BlockingQuery_SamenessGroupParam tests the blocking query behavior of the Health.ServiceNodes RPC
+// when the SamenessGroup parameter is provided. The test cases cover the following scenarios:
+// 1. The blocking query result returns the service from the first failover partition when the primary partition service is unhealthy.
+// 2. The blocking query result returns the service when the sameness group is modified to have a different member order.
+func TestHealth_ServiceNodes_BlockingQuery_SamenessGroupParam(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	const (
+		namespaceOne   = "namespace-1"
+		partitionOne   = "partition-1"
+		partitionTwo   = "partition-2"
+		partitionThree = "partition-3"
+		dcOne          = "dc1"
+		nodeOne        = "node1"
+		nodeTwo        = "node2"
+		nodeThree      = "node3"
+		address        = "127.0.01"
+		samenessGroup  = "sameness-group-1"
+		serviceName    = "sameness-group-1-service"
+		checkName      = "sameness-group-1-service-check"
+		passing        = "passing"
+		critical       = "critical"
+	)
+
+	t.Parallel()
+	registerService := func(t *testing.T, codec rpc.ClientCodec, node, partition, checkStatus string) {
+		arg := structs.RegisterRequest{
+			Datacenter: dcOne,
+			ID:         types.NodeID("43d419c0-433b-42c3-bf8a-193eba0b41a3"),
+			Node:       node,
+			Address:    address,
+			Service: &structs.NodeService{
+				ID:      serviceName,
+				Service: serviceName,
+			},
+			EnterpriseMeta: acl.EnterpriseMeta{
+				Namespace: namespaceOne,
+				Partition: partition,
+			},
+			Check: &structs.HealthCheck{
+				Node:        node,
+				CheckID:     checkName,
+				Name:        checkName,
+				ServiceName: serviceName,
+				ServiceID:   serviceName,
+				Status:      checkStatus,
+				Type:        "ttl",
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: namespaceOne,
+					Partition: partition,
+				},
+			},
+		}
+		var out struct{}
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Catalog.Register", &arg, &out))
+	}
+
+	testCases := []struct {
+		name                            string
+		modificationDuringBlockingQuery func(t *testing.T, codec rpc.ClientCodec)
+		expectedNode                    string
+		expectedPartition               string
+	}{
+		{
+			name: "blocking query result return service first failover parition when when primary partition service is unhealthy",
+			modificationDuringBlockingQuery: func(t *testing.T, codec rpc.ClientCodec) {
+				registerService(t, codec, nodeOne, partitionOne, critical)
+			},
+			expectedNode:      nodeTwo,
+			expectedPartition: partitionTwo,
+		},
+		{
+			name: "blocking query result return service when sameness group is modified to have a different member order",
+			modificationDuringBlockingQuery: func(t *testing.T, codec rpc.ClientCodec) {
+				require.NoError(t, upsertTestSamenessGroup(codec, samenessGroup, partitionOne, []structs.SamenessGroupMember{
+					{Partition: partitionThree}, {Partition: partitionOne}, {Partition: partitionTwo},
+				}, nil))
+			},
+			expectedNode:      nodeThree,
+			expectedPartition: partitionThree,
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+
+			registerCatalogData := func(t *testing.T, srv *Server, codec rpc.ClientCodec) {
+				// register partitions
+				require.NoError(t, upsertTestPartition(srv, "", partitionOne, nil))
+				require.NoError(t, upsertTestPartition(srv, "", partitionTwo, nil))
+				require.NoError(t, upsertTestPartition(srv, "", partitionThree, nil))
+
+				// register namespaces in all partitions
+				require.NoError(t, upsertTestNamespace(codec, testNamespaceRootToken, dcOne, namespaceOne, func(ns *pbnamespace.Namespace) {
+					ns.Partition = partitionOne
+				}))
+				require.NoError(t, upsertTestNamespace(codec, testNamespaceRootToken, dcOne, namespaceOne, func(ns *pbnamespace.Namespace) {
+					ns.Partition = partitionTwo
+				}))
+				require.NoError(t, upsertTestNamespace(codec, testNamespaceRootToken, dcOne, namespaceOne, func(ns *pbnamespace.Namespace) {
+					ns.Partition = partitionThree
+				}))
+
+				require.NoError(t, upsertTestSamenessGroup(codec, samenessGroup, partitionOne, []structs.SamenessGroupMember{
+					{Partition: partitionOne}, {Partition: partitionTwo},
+				}, nil))
+
+				registerService(t, codec, nodeOne, partitionOne, passing)
+				registerService(t, codec, nodeTwo, partitionTwo, passing)
+				registerService(t, codec, nodeThree, partitionThree, passing)
+			}
+
+			_, srv := testServerWithConfig(t)
+			codec := rpcClient(t, srv)
+			defer srv.Shutdown()
+			defer codec.Close()
+			waitForLeaderEstablishment(t, srv)
+			registerCatalogData(t, srv, codec)
+
+			req := structs.ServiceSpecificRequest{
+				Datacenter:    dcOne,
+				ServiceName:   serviceName,
+				QueryOptions:  structs.QueryOptions{},
+				SamenessGroup: samenessGroup,
+				EnterpriseMeta: acl.EnterpriseMeta{
+					Namespace: namespaceOne,
+					Partition: partitionOne,
+				},
+			}
+
+			// read original
+			var out structs.IndexedCheckServiceNodes
+			require.NoError(t, msgpackrpc.CallWithCodec(codec, "Health.ServiceNodes", &req, &out))
+
+			require.Len(t, out.Nodes, 1)
+			node := out.Nodes[0]
+			require.Equal(t, nodeOne, node.Node.Node)
+			require.Equal(t, serviceName, node.Service.Service)
+			require.Equal(t, namespaceOne, node.Service.Namespace)
+			require.Equal(t, partitionOne, node.Service.Partition)
+			require.Equal(t, structs.QueryBackendBlocking, out.Backend)
+			req.MinQueryIndex = out.Index
+
+			errCh := channelCallRPC(srv, "Health.ServiceNodes", &req, &out, nil)
+
+			time.Sleep(200 * time.Millisecond)
+
+			tc.modificationDuringBlockingQuery(t, codec)
+
+			if err, ok := <-errCh; err != nil {
+				require.NoError(t, err)
+				require.True(t, ok)
+			}
+
+			require.Equal(t, structs.QueryBackendBlocking, out.Backend)
+			require.Len(t, out.Nodes, 1)
+			node = out.Nodes[0]
+			require.Equal(t, tc.expectedNode, node.Node.Node)
+			require.Equal(t, serviceName, node.Service.Service)
+			require.Equal(t, namespaceOne, node.Service.Namespace)
+			require.Equal(t, tc.expectedPartition, node.Service.Partition)
+			require.Equal(t, structs.QueryBackendBlocking, out.Backend)
+		})
+	}
+}
+
+func upsertTestSamenessGroup(codec rpc.ClientCodec, name, partition string, members []structs.SamenessGroupMember,
+	modify func(sg *structs.SamenessGroupConfigEntry)) error {
+	arg := &structs.ConfigEntryRequest{
+		Entry: &structs.SamenessGroupConfigEntry{
+			Name:               name,
+			EnterpriseMeta:     acl.NewEnterpriseMetaWithPartition(partition, acl.DefaultNamespaceName),
+			Members:            members,
+			DefaultForFailover: true,
+		},
+	}
+
+	if modify != nil {
+		modify(arg.Entry.(*structs.SamenessGroupConfigEntry))
+	}
+
+	var out bool
+	return msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &arg, &out)
 }

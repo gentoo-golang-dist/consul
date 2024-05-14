@@ -27,14 +27,6 @@ import (
 	"github.com/hashicorp/consul/types"
 )
 
-type queryMode int
-
-const (
-	queryModeRPC queryMode = iota
-	queryModeAgentCache
-	queryModeStreaming
-)
-
 func TestHealthEndpointsFailInV2(t *testing.T) {
 	t.Parallel()
 
@@ -1523,7 +1515,6 @@ func testHealthServiceNodes_PassingFilter(t *testing.T, backendCfg *queryBackend
 			t.Fatalf("bad: %v", nodes)
 		}
 		require.Equal(t, backendCfg.queryBackend, resp.Header().Get("X-Consul-Query-Backend"))
-
 	})
 
 	t.Run("passing_true", func(t *testing.T) {
@@ -1545,7 +1536,6 @@ func testHealthServiceNodes_PassingFilter(t *testing.T, backendCfg *queryBackend
 			t.Fatalf("bad: %v", obj)
 		}
 		require.Equal(t, backendCfg.queryBackend, resp.Header().Get("X-Consul-Query-Backend"))
-
 	})
 
 	t.Run("passing_false", func(t *testing.T) {
@@ -2036,11 +2026,10 @@ func testHealthConnectServiceNodes_PassingFilter(t *testing.T, backendCfg *query
 	t.Run("passing_bad", func(t *testing.T) {
 		req, _ := http.NewRequest("GET", fmt.Sprintf(
 			"/v1/health/connect/%s?passing=nope-nope", args.Service.Proxy.DestinationServiceName), nil)
-
-		resp := httptest.NewRecorder()
 		if backendCfg.cached {
 			addQueryParam(req, "cached", "true")
 		}
+		resp := httptest.NewRecorder()
 		_, err := a.srv.HealthConnectServiceNodes(resp, req)
 		assert.NotNil(t, err)
 		assert.True(t, isHTTPBadRequest(err))

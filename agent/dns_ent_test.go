@@ -150,7 +150,7 @@ func TestDNS_Enterprise_NamespacedServices(t *testing.T) {
 
 					srvRec, ok := in.Answer[0].(*dns.SRV)
 					require.True(t, ok, "Answer is not a SRV record: %T", in.Answer[0])
-					require.Equal(t, uint16(54321), srvRec.Port)
+					require.Equal(t, 54321, int(srvRec.Port))
 					require.Equal(t, srvRec.Target, "c6120103.addr.dc1.consul.")
 
 					require.Len(t, in.Extra, 1)
@@ -1324,13 +1324,13 @@ func TestDNS_parseSameness(t *testing.T) {
 		{
 			name:                  "no sg",
 			labels:                []string{"ns1", "ns", "ap1", "ap"},
-			isOk:                  true,
+			isOk:                  false,
 			expectedQuerySameness: querySameness{},
 		},
 		{
 			name:                  "two params",
 			labels:                []string{"ns1", "ap1"},
-			isOk:                  true,
+			isOk:                  false,
 			expectedQuerySameness: querySameness{},
 		},
 		{
@@ -1354,7 +1354,7 @@ func TestDNS_parseSameness(t *testing.T) {
 		{
 			name:                  "not an sg case if greater than 6 fields",
 			labels:                []string{"group1", "sg", "peer1", "peer", "ns1", "ns", "ap1", "ap"},
-			isOk:                  true,
+			isOk:                  false,
 			expectedQuerySameness: querySameness{},
 		},
 	}

@@ -161,6 +161,37 @@ func upsertTestNamespaceInPartition(rpc rpcFn, secret, datacenter, name, partiti
 	return &out, nil
 }
 
+func upsertTestSamenessGroup(rpc rpcFn, secret, sgName, sgPartition, datacenter string, members []structs.SamenessGroupMember,
+	modify func(structs.ConfigEntry)) (structs.ConfigEntry, error) {
+	entry := &structs.SamenessGroupConfigEntry{
+		Name:               sgName,
+		EnterpriseMeta:     acl.EnterpriseMeta{Partition: sgPartition},
+		Members:            members,
+		DefaultForFailover: true,
+	}
+
+	arg := structs.ConfigEntryRequest{
+		Op:           structs.ConfigEntryUpsert,
+		Datacenter:   datacenter,
+		Entry:        entry,
+		WriteRequest: structs.WriteRequest{Token: secret},
+	}
+
+	if modify != nil {
+		modify(entry)
+	}
+
+	var reply bool
+
+	err := rpc(context.Background(), "ConfigEntry.Apply", &arg, &reply)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return entry, nil
+}
+
 func upsertTestPartition(rpcClient pbpartition.PartitionServiceClient, secret, name string, modify func(ns *pbpartition.Partition)) (*pbpartition.Partition, error) {
 	arg := pbpartition.PartitionWriteRequest{
 		Partition:    &pbpartition.Partition{Name: name},

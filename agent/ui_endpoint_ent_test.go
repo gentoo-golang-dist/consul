@@ -118,11 +118,13 @@ func TestInternalEndpoints_Enterprise(t *testing.T) {
 				"test-node-two": {
 					structs.NewServiceID("billing", &acl.EnterpriseMeta{Namespace: "foo", Partition: "a"}),
 					structs.NewServiceID("login", &acl.EnterpriseMeta{Namespace: "bar", Partition: "a"}),
+					structs.NewServiceID("sameness-group-service", &acl.EnterpriseMeta{Namespace: "foo", Partition: "a"}),
 				},
 			},
 			Services: []structs.ServiceID{
 				structs.NewServiceID("billing", &acl.EnterpriseMeta{Namespace: "foo", Partition: "a"}),
 				structs.NewServiceID("login", &acl.EnterpriseMeta{Namespace: "bar", Partition: "a"}),
+				structs.NewServiceID("sameness-group-service", &acl.EnterpriseMeta{Namespace: "foo", Partition: "a"}),
 			},
 		},
 	}

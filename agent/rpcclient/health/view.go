@@ -89,7 +89,7 @@ func (s *HealthView) Update(events []*pbsubscribe.Event) error {
 				return errors.New("check service node was unexpectedly nil")
 			}
 
-			if csn.ExcludeBaseOnChecks(structs.CheckServiceNodeFilterOptions{FilterType: s.healthFilterType}) {
+			if csn.ExcludeBasedOnChecks(structs.CheckServiceNodeFilterOptions{FilterType: s.healthFilterType}) {
 				delete(s.state, id)
 				continue
 			}

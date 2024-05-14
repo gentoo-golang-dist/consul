@@ -61,7 +61,7 @@ func upsertTestService(rpc rpcFn, secret, datacenter, name, node, partition stri
 	return rpc(context.Background(), "Catalog.Register", &req, &out)
 }
 
-func upsertTestCheck(rpc rpcFn, secret, datacenter, name, node string, modify func(*structs.HealthCheck)) error {
+func upsertTestCheck(rpc rpcFn, secret, datacenter, name, node, namespace, partition string, modify func(*structs.HealthCheck)) error {
 	req := structs.RegisterRequest{
 		Datacenter:     datacenter,
 		Node:           node,
@@ -73,7 +73,8 @@ func upsertTestCheck(rpc rpcFn, secret, datacenter, name, node string, modify fu
 			Status:  "passing",
 			Type:    "ttl",
 		},
-		WriteRequest: structs.WriteRequest{Token: secret},
+		WriteRequest:   structs.WriteRequest{Token: secret},
+		EnterpriseMeta: acl.EnterpriseMeta{Namespace: namespace, Partition: partition},
 	}
 
 	if modify != nil {
@@ -81,7 +82,8 @@ func upsertTestCheck(rpc rpcFn, secret, datacenter, name, node string, modify fu
 	}
 
 	var out struct{}
-	return rpc(context.Background(), "Catalog.Register", &req, &out)
+	err := rpc(context.Background(), "Catalog.Register", &req, &out)
+	return err
 }
 
 func requireWildcardNSError(t *testing.T, err error) {
@@ -368,6 +370,12 @@ func genCheckNamespaceSetter(ns string) func(*structs.HealthCheck) {
 	}
 }
 
+func genCheckPartitionSetter(partition string) func(*structs.HealthCheck) {
+	return func(chk *structs.HealthCheck) {
+		chk.EnterpriseMeta.Partition = partition
+	}
+}
+
 func genServicePartitionSetter(partition string) func(*structs.NodeService) {
 	return func(svc *structs.NodeService) {
 		svc.EnterpriseMeta.Partition = partition
@@ -394,10 +402,8 @@ func setupEnterpriseCatalogData(t *testing.T, a *TestAgent, secret, dc string) {
 	assignFooNSToService := genServiceNamespaceSetter("foo")
 	assignBarNSToService := genServiceNamespaceSetter("bar")
 
-	assignFooNSToCheck := genCheckNamespaceSetter("foo")
-	assignBarNSToCheck := genCheckNamespaceSetter("bar")
-
 	assignPartitionAToService := genServicePartitionSetter("a")
+	assignPartitionBToService := genServicePartitionSetter("b")
 
 	// insert the test namespace
 	_, err := upsertTestNamespace(a.RPC, secret, dc, "foo", nil)
@@ -409,14 +415,30 @@ func setupEnterpriseCatalogData(t *testing.T, a *TestAgent, secret, dc string) {
 	_, err = upsertTestPartition(a.rpcClientPartitions, secret, "a", nil)
 	require.NoError(t, err)
 
+	_, err = upsertTestPartition(a.rpcClientPartitions, secret, "b", nil)
+	require.NoError(t, err)
+
 	_, err = upsertTestNamespaceInPartition(a.RPC, secret, dc, "foo", "a", nil)
+	require.NoError(t, err)
+
+	_, err = upsertTestNamespaceInPartition(a.RPC, secret, dc, "foo", "b", nil)
 	require.NoError(t, err)
 
 	_, err = upsertTestNamespaceInPartition(a.RPC, secret, dc, "bar", "a", nil)
 	require.NoError(t, err)
 
+	_, err = upsertTestNamespaceInPartition(a.RPC, secret, dc, "bar-b", "b", nil)
+	require.NoError(t, err)
+
+	_, err = upsertTestSamenessGroup(a.RPC, secret, "test-sameness-group", "b", dc,
+		[]structs.SamenessGroupMember{
+			{Partition: "b"},
+			{Partition: "a"}}, nil)
+	require.NoError(t, err)
+
 	require.NoError(t, upsertTestNode(a.RPC, secret, dc, "test-node", "", nil))
 	require.NoError(t, upsertTestNode(a.RPC, secret, dc, "test-node-two", "a", nil))
+	require.NoError(t, upsertTestNode(a.RPC, secret, dc, "test-node-three", "b", nil))
 
 	require.NoError(t, upsertTestService(a.RPC, secret, dc, "web", "test-node", "", assignFooNSToService))
 	require.NoError(t, upsertTestService(a.RPC, secret, dc, "web", "test-node", "", assignBarNSToService))
@@ -430,26 +452,34 @@ func setupEnterpriseCatalogData(t *testing.T, a *TestAgent, secret, dc string) {
 		svc.Proxy.DestinationServiceID = "api"
 	}))
 
-	require.NoError(t, upsertTestCheck(a.RPC, secret, dc, "web-chk", "test-node", func(hc *structs.HealthCheck) {
-		assignFooNSToCheck(hc)
+	require.NoError(t, upsertTestService(a.RPC, secret, dc, "sameness-group-service", "test-node-two", "a", assignPartitionAToService, assignFooNSToService))   // manual assignment of partition to service
+	require.NoError(t, upsertTestService(a.RPC, secret, dc, "sameness-group-service", "test-node-three", "b", assignPartitionBToService, assignFooNSToService)) // manual assignment of partition to service
+
+	require.NoError(t, upsertTestCheck(a.RPC, secret, dc, "sameness-group-service-chk", "test-node-two", "foo", "a", func(hc *structs.HealthCheck) {
+		hc.ServiceName = "sameness-group-service"
+		hc.ServiceID = "sameness-group-service"
+	}))
+	require.NoError(t, upsertTestCheck(a.RPC, secret, dc, "sameness-group-service-chk", "test-node-three", "foo", "b", func(hc *structs.HealthCheck) {
+		hc.ServiceName = "sameness-group-service"
+		hc.ServiceID = "sameness-group-service"
+	}))
+
+	require.NoError(t, upsertTestCheck(a.RPC, secret, dc, "web-chk", "test-node", "foo", "", func(hc *structs.HealthCheck) {
 		hc.ServiceName = "web"
 		hc.ServiceID = "web"
 	}))
 
-	require.NoError(t, upsertTestCheck(a.RPC, secret, dc, "web-chk", "test-node", func(hc *structs.HealthCheck) {
-		assignBarNSToCheck(hc)
+	require.NoError(t, upsertTestCheck(a.RPC, secret, dc, "web-chk", "test-node", "bar", "", func(hc *structs.HealthCheck) {
 		hc.ServiceName = "web"
 		hc.ServiceID = "web"
 	}))
 
-	require.NoError(t, upsertTestCheck(a.RPC, secret, dc, "api-chk", "test-node", func(hc *structs.HealthCheck) {
-		assignFooNSToCheck(hc)
+	require.NoError(t, upsertTestCheck(a.RPC, secret, dc, "api-chk", "test-node", "foo", "", func(hc *structs.HealthCheck) {
 		hc.ServiceName = "api"
 		hc.ServiceID = "api"
 	}))
 
-	require.NoError(t, upsertTestCheck(a.RPC, secret, dc, "api-proxy-chk", "test-node", func(hc *structs.HealthCheck) {
-		assignFooNSToCheck(hc)
+	require.NoError(t, upsertTestCheck(a.RPC, secret, dc, "api-proxy-chk", "test-node", "foo", "", func(hc *structs.HealthCheck) {
 		hc.ServiceName = "api-sidecar-proxy"
 		hc.ServiceID = "api-sidecar-proxy"
 	}))
@@ -522,7 +552,7 @@ func TestCatalog_Enterprise_Listings(t *testing.T) {
 
 		raw, err := a.srv.CatalogServices(resp, req)
 		require.NoError(t, err)
-		require.Equal(t, structs.Services{"billing": []string{}}, raw)
+		require.Equal(t, structs.Services{"billing": []string{}, "sameness-group-service": []string{}}, raw)
 	})
 
 	t.Run("list-nodes-for-service", func(t *testing.T) {
@@ -637,8 +667,9 @@ func TestCatalog_Enterprise_Listings(t *testing.T) {
 		}
 
 		expected := map[structs.ServiceID]struct{}{
-			structs.NewServiceID("billing", &acl.EnterpriseMeta{Namespace: "foo", Partition: "a"}): {},
-			structs.NewServiceID("login", &acl.EnterpriseMeta{Namespace: "bar", Partition: "a"}):   {},
+			structs.NewServiceID("billing", &acl.EnterpriseMeta{Namespace: "foo", Partition: "a"}):                {},
+			structs.NewServiceID("login", &acl.EnterpriseMeta{Namespace: "bar", Partition: "a"}):                  {},
+			structs.NewServiceID("sameness-group-service", &acl.EnterpriseMeta{Namespace: "foo", Partition: "a"}): {},
 		}
 		require.Equal(t, expected, serviceIDs)
 	})
@@ -704,7 +735,8 @@ func TestCatalog_Enterprise_Listings(t *testing.T) {
 					require.Empty(t, serviceIDs)
 				case "foo":
 					expected := map[structs.ServiceID]struct{}{
-						structs.NewServiceID("billing", &acl.EnterpriseMeta{Namespace: "foo", Partition: "a"}): {},
+						structs.NewServiceID("billing", &acl.EnterpriseMeta{Namespace: "foo", Partition: "a"}):                {},
+						structs.NewServiceID("sameness-group-service", &acl.EnterpriseMeta{Namespace: "foo", Partition: "a"}): {},
 					}
 					require.Equal(t, expected, serviceIDs)
 				case "bar":
