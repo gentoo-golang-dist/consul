@@ -1,0 +1,17 @@
+{
+  "snapshot_agent": {
+    "snapshot": {
+      "interval": "0"
+    },
+    "backup_destinations": {
+      "local_storage": [
+        {
+          "path": "multi_dest1"
+        },
+        {
+          "path": "multi_dest2"
+        }
+      ]
+    }
+  }
+}

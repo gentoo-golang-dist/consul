@@ -25,6 +25,10 @@ on:
       go-version:
         required: true
         type: string
+      fips:
+        required: false
+        type: boolean
+        default: false
     secrets:
       elevated-github-token:
         required: true
@@ -49,9 +53,15 @@ jobs:
         with:
           go-version: ${{ inputs.go-version }}
       - name: Build
+        if: ${{ !inputs.fips }}
         env:
           GOARCH: ${{ inputs.goarch }}
         run: make dev
+      - name: Build FIPS
+        if: ${{ inputs.fips }}
+        env:
+          GOARCH: ${{ inputs.goarch }}
+        run: make fips-dev-linux
       # save dev build to pass to downstream jobs
       - uses: actions/upload-artifact@65462800fd760344b1a7b4382951275a0abb4808 # v4.3.3
         with:
