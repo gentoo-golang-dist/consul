@@ -54,7 +54,7 @@ func Test_Ratelimit(t *testing.T) {
 					{
 						Kind: topology.NodeKindClient,
 						Name: "dc1-client1",
-						Services: []*topology.Workload{
+						Workloads: []*topology.Workload{
 							{
 								ID:             staticServerSID,
 								Image:          "docker.mirror.hashicorp.services/fortio/fortio",
@@ -72,7 +72,7 @@ func Test_Ratelimit(t *testing.T) {
 					{
 						Kind: topology.NodeKindClient,
 						Name: "dc1-client2",
-						Services: []*topology.Workload{
+						Workloads: []*topology.Workload{
 							{
 								ID:             staticClientSID,
 								Image:          "docker.mirror.hashicorp.services/fortio/fortio",
@@ -84,7 +84,7 @@ func Test_Ratelimit(t *testing.T) {
 									"-http-port", "8080",
 									"-redirect-port", "-disabled",
 								},
-								Destinations: []*topology.Destination{
+								Upstreams: []*topology.Upstream{
 									{
 										ID:        staticServerSID,
 										LocalPort: 5000,
