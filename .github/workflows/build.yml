@@ -542,9 +542,9 @@ jobs:
             docker.io/hashicorppreview/${{ env.repo }}-fips:${{ env.minor_dev_tag }}-ubi
             docker.io/hashicorppreview/${{ env.repo }}-fips:${{ env.minor_dev_tag }}-ubi-${{ github.sha }}
           smoke_test: .github/scripts/verify_docker.sh v${{ env.version }}
-          #WARNING: sometimes when CE syncs this value is overriden. The hash below should be 60f9f939c3a80eac643abede
+          #WARNING: sometimes when CE syncs this value is overriden. The hash below should be 6486ac3a536d31a0e8e666e0
           # NOT 60f9fdbec3a80eac643abedf! The release will publish to the wrong repository if the incorrect value is set
-          redhat_tag: quay.io/redhat-isv-containers/60f9f939c3a80eac643abede:${{env.version}}-ubi
+          redhat_tag: quay.io/redhat-isv-containers/6486ac3a536d31a0e8e666e0:${{env.version}}-ubi # note this project ID is different for consul-enterprise-fips
 
   verify-linux:
     needs:
