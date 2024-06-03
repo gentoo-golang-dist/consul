@@ -12,6 +12,7 @@ import "strings"
 //
 // see: https://www.consul.io/docs/connect/proxies/envoy#supported-versions
 var EnvoyVersions = []string{
+	"1.29.4",
 	"1.28.3",
 	"1.27.5",
 	"1.26.8",
