@@ -1244,6 +1244,24 @@ func TestDNS_SamenessFailover(t *testing.T) {
 				assertARec(t, q.Answer[0], addr, expectedIP)
 			}
 
+			t.Run("sg-query-errors-when-sameness-group-name-does-not-exist", func(t *testing.T) {
+				m := new(dns.Msg)
+				m.SetQuestion("web-proxy.service.non-existent.sg.consul.", dns.TypeSRV)
+				c := new(dns.Client)
+				reply, _, _ := c.Exchange(m, a.DNSAddr())
+				require.Equal(t, dns.RcodeNameError, reply.MsgHdr.Rcode)
+				require.Len(t, reply.Answer, 0)
+			})
+
+			t.Run("sg-query-errors-when-sameness-group-exists-in-another-partition", func(t *testing.T) {
+				m := new(dns.Msg)
+				m.SetQuestion("web-proxy.service.sg1.sg.alpha.ap.consul.", dns.TypeSRV)
+				c := new(dns.Client)
+				reply, _, _ := c.Exchange(m, a.DNSAddr())
+				require.Equal(t, dns.RcodeNameError, reply.MsgHdr.Rcode)
+				require.Len(t, reply.Answer, 0)
+			})
+
 			t.Run("sg-query-errors-with-false-default-for-failover", func(t *testing.T) {
 				m := new(dns.Msg)
 				m.SetQuestion(dnsPathSg, dns.TypeSRV)
@@ -1257,6 +1275,7 @@ func TestDNS_SamenessFailover(t *testing.T) {
 				require.NoError(t, a.RPC(context.Background(), "ConfigEntry.Apply", &sgReq, &out))
 
 			})
+
 			t.Run("default-service", func(t *testing.T) {
 				assertDNSQuery(t, "c7000001.addr.dc1.consul.", defaultServiceIP, defaultPort)
 			})

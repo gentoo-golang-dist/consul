@@ -69,7 +69,7 @@ func (d discoveryResultsFetcher) getQueryResults(opts *getQueryOptions) ([]*disc
 
 		if getErrorFromECSNotGlobalError(err) != nil {
 			opts.logger.Error("error processing discovery query", "error", err)
-			if structs.IsErrSamenessGroupMustBeDefaultForFailover(err) {
+			if structs.IsErrSamenessGroupMustBeDefaultForFailover(err) || structs.IsErrSamenessGroupNotFound(err) {
 				return nil, query, errNameNotFound
 			}
 			return nil, query, err

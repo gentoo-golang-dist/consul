@@ -4,6 +4,7 @@ package consul
 
 import (
 	"github.com/hashicorp/consul/proto/private/pbnamespace"
+	uuid2 "github.com/hashicorp/go-uuid"
 	"os"
 	"testing"
 	"time"
@@ -480,7 +481,7 @@ func TestHealth_ServiceNodes_BlockingQuery_SamenessGroupParam(t *testing.T) {
 		nodeOne        = "node1"
 		nodeTwo        = "node2"
 		nodeThree      = "node3"
-		address        = "127.0.01"
+		address        = "127.0.0.1"
 		samenessGroup  = "sameness-group-1"
 		serviceName    = "sameness-group-1-service"
 		checkName      = "sameness-group-1-service-check"
@@ -489,14 +490,14 @@ func TestHealth_ServiceNodes_BlockingQuery_SamenessGroupParam(t *testing.T) {
 	)
 
 	t.Parallel()
-	registerService := func(t *testing.T, codec rpc.ClientCodec, node, partition, checkStatus string) {
+	registerService := func(t *testing.T, codec rpc.ClientCodec, registerID, node, partition, serviceID, checkID, checkStatus, address string) {
 		arg := structs.RegisterRequest{
 			Datacenter: dcOne,
-			ID:         types.NodeID("43d419c0-433b-42c3-bf8a-193eba0b41a3"),
+			ID:         types.NodeID(registerID),
 			Node:       node,
 			Address:    address,
 			Service: &structs.NodeService{
-				ID:      serviceName,
+				ID:      serviceID,
 				Service: serviceName,
 			},
 			EnterpriseMeta: acl.EnterpriseMeta{
@@ -505,10 +506,10 @@ func TestHealth_ServiceNodes_BlockingQuery_SamenessGroupParam(t *testing.T) {
 			},
 			Check: &structs.HealthCheck{
 				Node:        node,
-				CheckID:     checkName,
+				CheckID:     types.CheckID(checkID),
 				Name:        checkName,
 				ServiceName: serviceName,
-				ServiceID:   serviceName,
+				ServiceID:   serviceID,
 				Status:      checkStatus,
 				Type:        "ttl",
 				EnterpriseMeta: acl.EnterpriseMeta{
@@ -520,30 +521,96 @@ func TestHealth_ServiceNodes_BlockingQuery_SamenessGroupParam(t *testing.T) {
 		var out struct{}
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Catalog.Register", &arg, &out))
 	}
+	deregisterService := func(t *testing.T, codec rpc.ClientCodec, node, partition, serviceID string) {
+		arg := structs.DeregisterRequest{
+			Datacenter: dcOne,
+			Node:       node,
+			ServiceID:  serviceID,
+			EnterpriseMeta: acl.EnterpriseMeta{
+				Namespace: namespaceOne,
+				Partition: partition,
+			},
+			CheckID: checkName,
+		}
+		var out struct{}
+		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Catalog.Deregister", &arg, &out))
+	}
 
 	testCases := []struct {
 		name                            string
-		modificationDuringBlockingQuery func(t *testing.T, codec rpc.ClientCodec)
-		expectedNode                    string
+		preProcessing                   func(t *testing.T, codec rpc.ClientCodec, req *structs.ServiceSpecificRequest)
+		modificationDuringBlockingQuery func(t *testing.T, codec rpc.ClientCodec, req *structs.ServiceSpecificRequest)
+		expectedNodes                   []string
 		expectedPartition               string
+		expectedErrorOnInitialRead      error
+		expectedErrorDuringBlocking     error
 	}{
 		{
-			name: "blocking query result return service first failover parition when when primary partition service is unhealthy",
-			modificationDuringBlockingQuery: func(t *testing.T, codec rpc.ClientCodec) {
-				registerService(t, codec, nodeOne, partitionOne, critical)
+			name: "blocking query result will return two service instances when an additional instance is registered in the sameness group member",
+			modificationDuringBlockingQuery: func(t *testing.T, codec rpc.ClientCodec, req *structs.ServiceSpecificRequest) {
+				uuid, _ := uuid2.GenerateUUID()
+				// register another instance on node 3.
+				registerService(t, codec, uuid, nodeThree, partitionOne, "service-id", checkName+"-2", passing, "127.0.0.2")
 			},
-			expectedNode:      nodeTwo,
+			expectedNodes:     []string{nodeOne, nodeThree},
+			expectedPartition: partitionOne,
+		},
+		{
+			name: "blocking query result will return service first failover partition when primary partition service is unhealthy",
+			modificationDuringBlockingQuery: func(t *testing.T, codec rpc.ClientCodec, req *structs.ServiceSpecificRequest) {
+				uuid, _ := uuid2.GenerateUUID()
+				registerService(t, codec, uuid, nodeOne, partitionOne, serviceName, checkName, critical, address)
+			},
+			expectedNodes:     []string{nodeTwo},
 			expectedPartition: partitionTwo,
 		},
 		{
-			name: "blocking query result return service when sameness group is modified to have a different member order",
-			modificationDuringBlockingQuery: func(t *testing.T, codec rpc.ClientCodec) {
+			name: "blocking query result will return service first failover parition when when primary partition service is deregistered",
+			modificationDuringBlockingQuery: func(t *testing.T, codec rpc.ClientCodec, req *structs.ServiceSpecificRequest) {
+				deregisterService(t, codec, nodeOne, partitionOne, serviceName)
+			},
+			expectedNodes:     []string{nodeTwo},
+			expectedPartition: partitionTwo,
+		},
+		{
+			name: "blocking query result will return service when sameness group is modified to have a different member order",
+			modificationDuringBlockingQuery: func(t *testing.T, codec rpc.ClientCodec, req *structs.ServiceSpecificRequest) {
 				require.NoError(t, upsertTestSamenessGroup(codec, samenessGroup, partitionOne, []structs.SamenessGroupMember{
 					{Partition: partitionThree}, {Partition: partitionOne}, {Partition: partitionTwo},
 				}, nil))
 			},
-			expectedNode:      nodeThree,
+			expectedNodes:     []string{nodeThree},
 			expectedPartition: partitionThree,
+		},
+		{
+			name: "blocking query result will return service when sameness group is modified to have a different member order",
+			modificationDuringBlockingQuery: func(t *testing.T, codec rpc.ClientCodec, req *structs.ServiceSpecificRequest) {
+				require.NoError(t, upsertTestSamenessGroup(codec, samenessGroup, partitionOne, []structs.SamenessGroupMember{
+					{Partition: partitionThree}, {Partition: partitionOne}, {Partition: partitionTwo},
+				}, nil))
+			},
+			expectedNodes:     []string{nodeThree},
+			expectedPartition: partitionThree,
+		},
+		{
+			name: "blocking query result will return error when sameness group is deleted while blocking",
+			modificationDuringBlockingQuery: func(t *testing.T, codec rpc.ClientCodec, req *structs.ServiceSpecificRequest) {
+				require.NoError(t, deleteTestSamenessGroup(codec, samenessGroup, partitionOne, []structs.SamenessGroupMember{
+					{Partition: partitionThree}, {Partition: partitionOne}, {Partition: partitionTwo},
+				}, nil))
+			},
+			expectedNodes:               []string{},
+			expectedPartition:           "",
+			expectedErrorDuringBlocking: structs.ErrSamenessGroupNotFound,
+		},
+		{
+			name: "blocking query result will return error when sameness group does not exist",
+			preProcessing: func(t *testing.T, codec rpc.ClientCodec, req *structs.ServiceSpecificRequest) {
+				req.SamenessGroup = "i-do-not-exist"
+			},
+			expectedNodes:              []string{},
+			expectedPartition:          "",
+			expectedErrorOnInitialRead: structs.ErrSamenessGroupNotFound,
 		},
 	}
 
@@ -571,9 +638,12 @@ func TestHealth_ServiceNodes_BlockingQuery_SamenessGroupParam(t *testing.T) {
 					{Partition: partitionOne}, {Partition: partitionTwo},
 				}, nil))
 
-				registerService(t, codec, nodeOne, partitionOne, passing)
-				registerService(t, codec, nodeTwo, partitionTwo, passing)
-				registerService(t, codec, nodeThree, partitionThree, passing)
+				uuid, _ := uuid2.GenerateUUID()
+				registerService(t, codec, uuid, nodeOne, partitionOne, serviceName, checkName, passing, address)
+				uuid, _ = uuid2.GenerateUUID()
+				registerService(t, codec, uuid, nodeTwo, partitionTwo, serviceName, checkName, passing, address)
+				uuid, _ = uuid2.GenerateUUID()
+				registerService(t, codec, uuid, nodeThree, partitionThree, serviceName, checkName, passing, address)
 			}
 
 			_, srv := testServerWithConfig(t)
@@ -583,7 +653,7 @@ func TestHealth_ServiceNodes_BlockingQuery_SamenessGroupParam(t *testing.T) {
 			waitForLeaderEstablishment(t, srv)
 			registerCatalogData(t, srv, codec)
 
-			req := structs.ServiceSpecificRequest{
+			req := &structs.ServiceSpecificRequest{
 				Datacenter:    dcOne,
 				ServiceName:   serviceName,
 				QueryOptions:  structs.QueryOptions{},
@@ -594,9 +664,18 @@ func TestHealth_ServiceNodes_BlockingQuery_SamenessGroupParam(t *testing.T) {
 				},
 			}
 
+			if tc.preProcessing != nil {
+				tc.preProcessing(t, codec, req)
+			}
+
 			// read original
 			var out structs.IndexedCheckServiceNodes
-			require.NoError(t, msgpackrpc.CallWithCodec(codec, "Health.ServiceNodes", &req, &out))
+			err := msgpackrpc.CallWithCodec(codec, "Health.ServiceNodes", req, &out)
+			if tc.expectedErrorOnInitialRead != nil {
+				require.ErrorContains(t, err, tc.expectedErrorOnInitialRead.Error())
+				return
+			}
+			require.NoError(t, err)
 
 			require.Len(t, out.Nodes, 1)
 			node := out.Nodes[0]
@@ -611,21 +690,30 @@ func TestHealth_ServiceNodes_BlockingQuery_SamenessGroupParam(t *testing.T) {
 
 			time.Sleep(200 * time.Millisecond)
 
-			tc.modificationDuringBlockingQuery(t, codec)
+			if tc.modificationDuringBlockingQuery != nil {
+				tc.modificationDuringBlockingQuery(t, codec, req)
+			}
 
 			if err, ok := <-errCh; err != nil {
+				if tc.expectedErrorDuringBlocking != nil {
+					require.ErrorContains(t, err, tc.expectedErrorDuringBlocking.Error())
+					return
+				}
 				require.NoError(t, err)
 				require.True(t, ok)
 			}
 
 			require.Equal(t, structs.QueryBackendBlocking, out.Backend)
-			require.Len(t, out.Nodes, 1)
-			node = out.Nodes[0]
-			require.Equal(t, tc.expectedNode, node.Node.Node)
-			require.Equal(t, serviceName, node.Service.Service)
-			require.Equal(t, namespaceOne, node.Service.Namespace)
-			require.Equal(t, tc.expectedPartition, node.Service.Partition)
-			require.Equal(t, structs.QueryBackendBlocking, out.Backend)
+			require.Len(t, out.Nodes, len(tc.expectedNodes))
+			var nodeNames []string
+			for _, node := range out.Nodes {
+				nodeNames = append(nodeNames, node.Node.Node)
+				require.Equal(t, serviceName, node.Service.Service)
+				require.Equal(t, namespaceOne, node.Service.Namespace)
+				require.Equal(t, tc.expectedPartition, node.Service.Partition)
+				require.Equal(t, structs.QueryBackendBlocking, out.Backend)
+			}
+			require.Equal(t, tc.expectedNodes, nodeNames)
 		})
 	}
 }
@@ -647,4 +735,23 @@ func upsertTestSamenessGroup(codec rpc.ClientCodec, name, partition string, memb
 
 	var out bool
 	return msgpackrpc.CallWithCodec(codec, "ConfigEntry.Apply", &arg, &out)
+}
+
+func deleteTestSamenessGroup(codec rpc.ClientCodec, name, partition string, members []structs.SamenessGroupMember,
+	modify func(sg *structs.SamenessGroupConfigEntry)) error {
+	arg := &structs.ConfigEntryRequest{
+		Entry: &structs.SamenessGroupConfigEntry{
+			Name:               name,
+			EnterpriseMeta:     acl.NewEnterpriseMetaWithPartition(partition, acl.DefaultNamespaceName),
+			Members:            members,
+			DefaultForFailover: true,
+		},
+	}
+
+	if modify != nil {
+		modify(arg.Entry.(*structs.SamenessGroupConfigEntry))
+	}
+
+	var reply structs.ConfigEntryDeleteResponse
+	return msgpackrpc.CallWithCodec(codec, "ConfigEntry.Delete", &arg, &reply)
 }

@@ -9,7 +9,10 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 )
 
-var ErrSamenessGroupMustBeDefaultForFailover = structs.ErrSamenessGroupMustBeDefaultForFailover
+var (
+	ErrSamenessGroupMustBeDefaultForFailover = structs.ErrSamenessGroupMustBeDefaultForFailover
+	ErrSamenessGroupNotFound                 = structs.ErrSamenessGroupNotFound
+)
 
 // getArgsForSamenessGroupMembers returns the arguments for the sameness group members if SamenessGroup
 // field is set in the ServiceSpecificRequest. It returns the index of the sameness group, the arguments
@@ -37,6 +40,10 @@ func (h *Health) getArgsForSamenessGroupMembers(args *structs.ServiceSpecificReq
 	sgIdx, sg, err := state.GetSamenessGroup(ws, args.SamenessGroup, nil, args.Partition)
 	if err != nil {
 		return sgIdx, sgArgs, err
+	}
+
+	if sg == nil {
+		return 0, nil, ErrSamenessGroupNotFound
 	}
 
 	if !sg.DefaultForFailover {
