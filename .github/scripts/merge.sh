@@ -55,9 +55,7 @@ if ! errors=$(git merge -m "Merge Consul OSS branch '${BRANCH}' at commit ${late
     git checkout -b "${OSS_LOCAL_BRANCH}"
     git push -f --set-upstream origin "${OSS_LOCAL_BRANCH}"
     prbody=$(cat << EOF
-[${BASE_BRANCH/oss\/release\//}] CE to ENT merge of (${SHA::7})
-
-${BASE_BRANCH/oss\//} upstream merge of ${SHA::7}
+[${BASE_BRANCH/oss\/release\//}] CE to ENT merge of (hashicorp/consul@${SHA::7})
 
 Merge failed, Please fix the conflicts using github UI or using the following commands:
 \`\`\`bash
@@ -90,8 +88,7 @@ fi
 git push origin "${git_merge_branch}"
 
 prbody=$(cat << EOF
-[${BASE_BRANCH/oss\/release\//}] CE to ENT merge of (${SHA::7})
-${BASE_BRANCH/oss\//} upstream merge of ${SHA::7}
+[${BASE_BRANCH/oss\/release\//}] CE to ENT merge of (hashicorp/consul@${SHA::7})
 EOF
 )
 
