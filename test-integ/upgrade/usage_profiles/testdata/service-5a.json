@@ -1,0 +1,114 @@
+{
+    "name": "shared-msp-fleetwide-layer-health",
+    "port": 0,
+    "tags": [
+      "shard:kubemaster",
+      "msp_host_kind:mspworker",
+      "availability_tier:A100",
+      "host_type:mspworker"
+    ],
+    "id": "shared-msp-fleetwide-layer-health",
+    "checks": [
+        {
+            "name": "unbound healthcheck",
+            "checkid": "unbound-health",
+            "args": [
+                "/bin/sh",
+                "-c",
+                "exit 0"
+            ],
+            "interval": "10s",
+            "status": "passing"
+      },
+      {
+        "name": "unattended-upgrades healthcheck",
+        "checkid": "unattended-upgrades-health",
+        "args": [
+            "/bin/sh",
+            "-c",
+            "exit 0"
+        ],
+        "interval": "10s",
+        "status": "passing"
+      },
+      {
+        "name": "rsyslog healthcheck",
+        "checkid": "rsyslog-health",
+        "args": [
+            "/bin/sh",
+            "-c",
+            "exit 0"
+        ],
+        "interval": "10s",
+        "status": "passing"
+      },
+      {
+        "name": "sshd healthcheck",
+        "checkid": "sshd-health",
+        "args": [
+            "/bin/sh",
+            "-c",
+            "exit 0"
+        ],
+        "interval": "10s",
+        "status": "passing"
+      },
+      {
+        "name": "chrony healthcheck",
+        "checkid": "chrony-health",
+        "args": [
+            "/bin/sh",
+            "-c",
+            "exit 0"
+        ],
+        "interval": "10s",
+        "status": "passing"
+      },
+      {
+        "name": "henson-agent healthcheck",
+        "checkid": "henson-agent-health",
+        "args": [
+            "/bin/sh",
+            "-c",
+            "exit 0"
+        ],
+        "interval": "30s",
+        "status": "passing"
+      },
+      {
+        "name": "terminator healthcheck",
+        "checkid": "terminator-health",
+        "args": [
+            "/bin/sh",
+            "-c",
+            "exit 0"
+        ],
+        "interval": "60s",
+        "status": "passing"
+      },
+      {
+        "name": "infra-agent-health exported health",
+        "checkid": "infra-agent-health-exported",
+        "http": "http://127.0.0.1:8500/v1/agent/services",
+        "interval": "30s",
+        "status": "passing"
+      },
+      {
+        "name": "mspworker-0233596b37532bdfa",
+        "checkid": "d3695cc5-acbe-4c5b-b747-0785429ae7de",
+        "status": "passing",
+        "ttl": "3600s"
+      },
+      {
+        "name": "consul running healthcheck",
+        "checkid": "consul-running",
+        "args": [
+            "/bin/sh",
+            "-c",
+            "exit 0"
+        ],
+        "interval": "30s",
+        "status": "passing"
+      }
+    ]
+}

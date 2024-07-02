@@ -1,0 +1,3 @@
+```release-note:bug
+snapshot-agent: **(Enterprise only)** Fix a bug with static AWS credentials where one of the key id or secret key is provided via config file and the other is provided via an environment variable.
+```
