@@ -1099,7 +1099,8 @@ func rCodeFromError(err error) int {
 	case errors.Is(err, errNameNotFound),
 		structs.IsErrNoDCPath(err),
 		structs.IsErrQueryNotFound(err),
-		structs.IsErrSamenessGroupMustBeDefaultForFailover(err):
+		structs.IsErrSamenessGroupMustBeDefaultForFailover(err),
+		structs.IsErrSamenessGroupNotFound(err):
 		return dns.RcodeNameError
 	default:
 		return dns.RcodeServerFailure
