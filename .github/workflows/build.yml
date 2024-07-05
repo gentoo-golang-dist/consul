@@ -94,6 +94,8 @@ jobs:
           - {goos: "linux", goarch: "amd64", gotags: "consulent"}
           - {goos: "linux", goarch: "arm", gotags: "consulent"}
           - {goos: "linux", goarch: "arm64", gotags: "consulent"}
+          - {goos: "darwin", goarch: "amd64", gotags: "consulent"}
+          - {goos: "darwin", goarch: "arm64", gotags: "consulent"}
           - {goos: "freebsd", goarch: "386", gotags: "consulent"}
           - {goos: "freebsd", goarch: "amd64", gotags: "consulent"}
           - {goos: "windows", goarch: "386", gotags: "consulent"}
