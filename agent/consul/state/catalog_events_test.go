@@ -1848,8 +1848,8 @@ func evTerminatingGatewayVirtualIPs(svcNameToNS map[string]string) func(e *strea
 		names := maps.Keys(svcNameToNS)
 		slices.Sort(names)
 		for i, name := range names {
-			ns := svcNameToNS[name]
-			sn := structs.NewServiceName(name, &acl.EnterpriseMeta{Namespace: ns})
+			meta := structs.NewEnterpriseMetaInDefaultPartition(svcNameToNS[name])
+			sn := structs.NewServiceName(name, &meta)
 			key := structs.ServiceGatewayVirtualIPTag(sn)
 
 			csn.Service.TaggedAddresses[key] = structs.ServiceAddress{
