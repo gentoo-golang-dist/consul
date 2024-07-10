@@ -151,7 +151,7 @@ jobs:
           GO_VERSION: ${{ needs.get-go-version.outputs.go-version }}
           CGO_ENABLED: "1"
           GOLDFLAGS: "${{needs.set-product-version.outputs.shared-ldflags}}"
-        uses: hashicorp/actions-go-build@v1
+        uses: hashicorp/actions-go-build@make-clean-flag-optional
         with:
           product_name: consul-enterprise
           zip_name: consul_${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
@@ -160,6 +160,7 @@ jobs:
           os: ${{ matrix.goos }}
           arch: ${{ matrix.goarch }}
           reproducible: nope
+          clean: false
           instructions: |-
             # Uninstall standard Go and use microsoft/go instead
             rm -rf /home/runner/actions-runner/_work/_tool/go
