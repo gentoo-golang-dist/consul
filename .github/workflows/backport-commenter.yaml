@@ -28,6 +28,10 @@ jobs:
   validate-backports-oss:
     container: hashicorpdev/backport-assistant:0.4.4
     runs-on: [ self-hosted, linux ]
+    permissions:
+      id-token: write  # Note: this permission is explicitly required for Vault auth
+      contents:
+        read
     steps:
       - name: Fetch Secrets
         id: secrets
@@ -59,6 +63,10 @@ jobs:
     needs:
       - validate-backports-oss
     if: ${{ always() }}
+    permissions:
+      id-token: write  # Note: this permission is explicitly required for Vault auth
+      contents:
+        read
     steps:
       - name: Fetch Secrets
         id: secrets
