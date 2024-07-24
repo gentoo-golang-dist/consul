@@ -42,7 +42,7 @@ jobs:
           path: ${{ vars.CI_VAULT_PATH }}
           jwtGithubAudience: ${{ vars.CI_VAULT_AUD }}
           secrets:
-            kv/data/github/${{ github.repository }} github_token ;
+            kv/data/github/${{ github.repository }}/ghactions github_token ;
 
       - name: backport commenter
         env:
@@ -77,7 +77,7 @@ jobs:
           path: ${{ vars.CI_VAULT_PATH }}
           jwtGithubAudience: ${{ vars.CI_VAULT_AUD }}
           secrets:
-            kv/data/github/${{ github.repository }} github_token ;
+            kv/data/github/${{ github.repository }}/ghactions github_token ;
 
       - name: backport commenter
         env:
