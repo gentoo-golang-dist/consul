@@ -31,5 +31,5 @@ jobs:
           BACKPORT_LABEL_REGEXP: "backport/ent/(?P<target>\\d+\\.\\d+)"
           BACKPORT_TARGET_TEMPLATE: "release/{{.target}}.x"
           ENT_EVENT_PATH: ${{ env.ENT_EVENT_PATH }}
-          GITHUB_TOKEN: ${{ secrets.ELEVATED_GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.ELEVATED_GITHUB_TOKEN_WORKFLOW }}
           TARGET_REPO: ${{ github.repository }}
