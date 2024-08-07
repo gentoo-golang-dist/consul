@@ -21,7 +21,7 @@ env:
   # This needs to be updated to the date of the last release.
   BPA_COMMENTER_BEGIN_DATE: "2024-06-12"
   # This needs to be updated to the versions that are currently being backported.
-  BPA_COMMENTER_VERSIONS: "1.15,1.16,1.17,1.18,1.19"
+  BPA_COMMENTER_VERSIONS: "1.15,1.17,1.18,1.19"
 
 jobs:
 
