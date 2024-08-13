@@ -4,9 +4,9 @@ package agent
 
 import (
 	"fmt"
-
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/config"
+	agentdns "github.com/hashicorp/consul/agent/dns"
 	"github.com/hashicorp/consul/agent/structs"
 )
 
@@ -25,9 +25,9 @@ func getEnterpriseDNSConfig(conf *config.RuntimeConfig) enterpriseDNSConfig {
 // parseLocality can parse namespace, partition, peer name, or datacenter from a DNS query's labels.
 // Peer name is parsed from the same query part that datacenter is, so given this ambiguity
 // we parse a "peerOrDatacenter". The caller or RPC handler are responsible for disambiguating.
-func (d *DNSServer) parseLocality(labels []string, cfg *dnsConfig) (queryLocality, bool) {
+func (d *DNSServer) parseLocality(labels []string, cfg *dnsRequestConfig) (queryLocality, bool) {
 	locality := queryLocality{
-		EnterpriseMeta: d.defaultEnterpriseMeta,
+		EnterpriseMeta: cfg.defaultEnterpriseMeta,
 	}
 
 	switch len(labels) {
@@ -87,7 +87,7 @@ type querySameness struct {
 	ap string
 }
 
-func (d *DNSServer) parseSameness(labels []string) (querySameness, bool) {
+func (d *DNSServer) parseSameness(labels []string, cfg *dnsRequestConfig) (querySameness, bool) {
 	switch len(labels) {
 	case 2, 4, 6:
 		// Support the following formats:
@@ -120,7 +120,7 @@ func (d *DNSServer) parseSameness(labels []string) (querySameness, bool) {
 			return querySameness{}, false
 		} else if q.sg != "" && q.ap == "" {
 			// Need to default AP to local AP.
-			q.ap = d.defaultEnterpriseMeta.Partition
+			q.ap = cfg.defaultEnterpriseMeta.Partition
 			return q, true
 		} else {
 			return q, true
@@ -136,10 +136,10 @@ func (d *DNSServer) parseSameness(labels []string) (querySameness, bool) {
 // the members will be expanded and used to construct new dns queries.
 // Example: svc1.service.sg1.sg.consul might resolve to multiple dns queries depending on the sg members
 // svc1.service.sg1.sg.consul -> svc1.service.pt2.ap.consul, svc1.service.pt3.ap.consul, svc1.service.peer1.peer.consul
-func (d *DNSServer) parseSamenessGroupLocality(cfg *dnsConfig, labels []string, errfnc func() error) (queryLocality, error) {
+func (d *DNSServer) parseSamenessGroupLocality(cfg *dnsRequestConfig, labels []string, errfnc func() error) (queryLocality, error) {
 	// For the case of a sameness group being included in the dns path, perform
 	// special parsing of the querySuffixes to extract the relevant sameness group fields
-	qs, qsOK := d.parseSameness(labels)
+	qs, qsOK := d.parseSameness(labels, cfg)
 	if qsOK {
 		return queryLocality{
 			samenessGroup: qs.sg,
@@ -176,4 +176,16 @@ func nodeCanonicalDNSName(node *structs.Node, respDomain string) string {
 	}
 	// Return a simpler format for non-peering nodes.
 	return fmt.Sprintf("%s.node.%s.%s", node.Node, node.Datacenter, respDomain)
+}
+
+// setEnterpriseMetaFromRequestContext sets the DefaultNamespace and DefaultPartition on the requestDnsConfig
+// based on the requestContext's DefaultNamespace and DefaultPartition.
+func (d *DNSServer) setEnterpriseMetaFromRequestContext(requestContext agentdns.Context, requestDnsConfig *dnsRequestConfig) {
+	// then use the request context's namespace and partition if they are set.
+	if requestContext.DefaultNamespace != "" {
+		requestDnsConfig.defaultEnterpriseMeta.Namespace = requestContext.DefaultNamespace
+	}
+	if requestContext.DefaultPartition != "" {
+		requestDnsConfig.defaultEnterpriseMeta.Partition = requestContext.DefaultPartition
+	}
 }
