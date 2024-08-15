@@ -4,10 +4,9 @@
 package dns
 
 import (
-	"net"
-
 	"github.com/hashicorp/go-hclog"
 	"github.com/miekg/dns"
+	"net"
 )
 
 // BufferResponseWriter writes a DNS response to a byte buffer.
