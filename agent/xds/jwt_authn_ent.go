@@ -11,8 +11,11 @@ import (
 	envoy_http_jwt_authn_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/jwt_authn/v3"
 	envoy_http_rbac_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/rbac/v3"
 	envoy_http_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/http_connection_manager/v3"
+	"google.golang.org/protobuf/proto"
 
+	"github.com/hashicorp/consul/agent/proxycfg"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/go-hclog"
 )
 
 var defaultRouteMatch = &envoy_route_v3.RouteMatch{
@@ -376,4 +379,25 @@ func flattenProviders(providers ...[]*structs.APIGatewayJWTProvider) []*structs.
 	}
 
 	return flatProviders
+}
+
+func makeAPIGatewayJWKClusters(logger hclog.Logger, cfgSnap *proxycfg.ConfigSnapshot) []proto.Message {
+	clusters := make([]proto.Message, 0, len(cfgSnap.JWTProviders))
+
+	// add clusters for jwt-providers
+	for _, prov := range cfgSnap.JWTProviders {
+		// skip cluster creation for local providers
+		if prov.JSONWebKeySet == nil || prov.JSONWebKeySet.Remote == nil {
+			continue
+		}
+
+		cluster, err := makeJWTProviderCluster(prov)
+		if err != nil {
+			logger.Warn("failed to make jwt-provider cluster", "provider name", prov.Name, "error", err)
+			continue
+		}
+
+		clusters = append(clusters, cluster)
+	}
+	return clusters
 }
