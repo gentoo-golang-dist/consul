@@ -5,10 +5,11 @@ package delete
 import (
 	"testing"
 
-	"github.com/hashicorp/consul/agent"
-	"github.com/hashicorp/consul/api"
 	"github.com/mitchellh/cli"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/agent"
+	"github.com/hashicorp/consul/api"
 )
 
 func TestConfigDelete_Enterprise(t *testing.T) {
@@ -28,7 +29,7 @@ func TestConfigDelete_Enterprise(t *testing.T) {
 	_, _, err := client.ConfigEntries().Set(&api.ServiceConfigEntry{
 		Kind:     api.ServiceDefaults,
 		Name:     "web",
-		Protocol: "udp",
+		Protocol: "http",
 	}, nil)
 	require.NoError(t, err)
 
