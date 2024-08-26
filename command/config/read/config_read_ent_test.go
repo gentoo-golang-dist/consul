@@ -5,10 +5,11 @@ package read
 import (
 	"testing"
 
-	"github.com/hashicorp/consul/agent"
-	"github.com/hashicorp/consul/api"
 	"github.com/mitchellh/cli"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/consul/agent"
+	"github.com/hashicorp/consul/api"
 )
 
 func TestConfigRead_Enterprise(t *testing.T) {
@@ -29,7 +30,7 @@ func TestConfigRead_Enterprise(t *testing.T) {
 		_, _, err := client.ConfigEntries().Set(&api.ServiceConfigEntry{
 			Kind:     api.ServiceDefaults,
 			Name:     "web",
-			Protocol: "udp",
+			Protocol: "http",
 		}, nil)
 		require.NoError(t, err)
 	}
@@ -61,7 +62,7 @@ func TestConfigRead_Enterprise(t *testing.T) {
 		require.True(t, ok)
 		require.Equal(t, api.ServiceDefaults, svc.Kind)
 		require.Equal(t, "web", svc.Name)
-		require.Equal(t, "udp", svc.Protocol)
+		require.Equal(t, "http", svc.Protocol)
 	}
 
 	// Look up the entry in the foo namespace.

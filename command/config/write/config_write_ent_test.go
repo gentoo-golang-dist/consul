@@ -6,12 +6,13 @@ import (
 	"os"
 	"testing"
 
+	"github.com/mitchellh/cli"
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/agent"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/command/helpers"
 	"github.com/hashicorp/consul/sdk/testutil"
-	"github.com/mitchellh/cli"
-	"github.com/stretchr/testify/require"
 )
 
 func TestConfigWrite_Enterprise(t *testing.T) {
@@ -37,7 +38,7 @@ func TestConfigWrite_Enterprise(t *testing.T) {
 		_, err := f.WriteString(`
 		Kind = "service-defaults"
 		Name = "web"
-		Protocol = "udp"
+		Protocol = "tcp"
 		`)
 
 		require.NoError(t, err)
@@ -83,7 +84,7 @@ func TestConfigWrite_Enterprise(t *testing.T) {
 		require.True(t, ok)
 		require.Equal(t, api.ServiceDefaults, svc.Kind)
 		require.Equal(t, "web", svc.Name)
-		require.Equal(t, "udp", svc.Protocol)
+		require.Equal(t, "tcp", svc.Protocol)
 	}
 	{
 		entry, _, err := client.ConfigEntries().Get("service-defaults", "web", &api.QueryOptions{Namespace: "foo"})
