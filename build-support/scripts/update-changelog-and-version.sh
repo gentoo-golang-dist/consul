@@ -121,9 +121,7 @@ function main {
   # -----------------------
   local changelog_path
   changelog_path="${ce_path}/CHANGELOG.md"
-  if [ "${enterprise_only}" -eq 1 ]; then
-    changelog_path="./CHANGELOG.md"
-  fi
+
   echo -e "Updating ${changelog_path} for version ${version}...\n"
   # Running it inside of consul-enterprise ensures that all Enterprise-only
   # entries are also generated, just without a pull request link.
