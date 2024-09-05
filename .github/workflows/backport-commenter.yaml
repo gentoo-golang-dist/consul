@@ -28,7 +28,7 @@ env:
 jobs:
 
   validate-backports-oss:
-    container: ${{ env.BPA_CONTAINER_IMAGE }}
+    container: "${BPA_CONTAINER_IMAGE}"
     runs-on: [ self-hosted, linux ]
     permissions:
       id-token: write  # Note: this permission is explicitly required for Vault auth
@@ -58,7 +58,7 @@ jobs:
             --begin-date "${BPA_COMMENTER_BEGIN_DATE}" --add-comment
 
   validate-backports-enterprise:
-    container: ${{ env.BPA_CONTAINER_IMAGE }}
+    container: "${BPA_CONTAINER_IMAGE}"
     runs-on: [ self-hosted, linux ]
     # needs to run serially because github search api limits to 30 req/minute.
     # running in parallel will push it over the limit.
