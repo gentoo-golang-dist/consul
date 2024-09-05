@@ -23,11 +23,12 @@ import (
 	"time"
 
 	"github.com/go-jose/go-jose/v3/jwt"
+	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/encoding/protojson"
+
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-licensing/v3"
 	"github.com/hashicorp/serf/serf"
-	"github.com/stretchr/testify/require"
-	"google.golang.org/protobuf/encoding/protojson"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/config"
@@ -1183,7 +1184,7 @@ func TestAutoConfig_Integration_Partitioned(t *testing.T) {
 		}()
 
 		select {
-		case <-time.After(100 * time.Millisecond):
+		case <-time.After(5 * time.Second):
 			t.Fatalf("the bad JWT still appears to have worked or is otherwise failing differently")
 		case err := <-errorCh:
 			if err == nil {

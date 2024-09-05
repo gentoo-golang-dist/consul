@@ -85,7 +85,6 @@ func getEnterpriseAPIGatewayGoldenTests() []goldenTestCase {
 					},
 				})
 			},
-			alsoRunTestForV2: false,
 		},
 		{
 			name: "enterprise-api-gateway-with-remote-jwt-provider",
@@ -138,7 +137,6 @@ func getEnterpriseAPIGatewayGoldenTests() []goldenTestCase {
 					},
 				})
 			},
-			alsoRunTestForV2: false,
 		},
 	}
 }

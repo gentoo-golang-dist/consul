@@ -15,7 +15,6 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/internal/resource"
 	"github.com/hashicorp/consul/proto-public/pbresource"
-	pbtenancy "github.com/hashicorp/consul/proto-public/pbtenancy/v2beta1"
 )
 
 type Config struct {
@@ -28,11 +27,6 @@ type Config struct {
 	// TenancyBridge temporarily allows us to use V1 implementations of
 	// partitions and namespaces until V2 implementations are available.
 	TenancyBridge TenancyBridge
-
-	// UseV2Tenancy is true if the "v2tenancy" experiment is active, false otherwise.
-	// Attempts to create v2 tenancy resources (partition or namespace) will fail when the
-	// flag is false.
-	UseV2Tenancy bool
 
 	// LicenseManager is used to check for feature availability based on the enterprise license.
 	LicenseManager LicenseManager
@@ -70,7 +64,6 @@ func v2TenancyToV1EntMeta(tenancy *pbresource.Tenancy) *acl.EnterpriseMeta {
 }
 
 func v1EntMetaToV2Tenancy(reg *resource.Registration, entMeta *acl.EnterpriseMeta, tenancy *pbresource.Tenancy) {
-
 	if reg.Scope == resource.ScopePartition && tenancy.Partition == "" {
 		tenancy.Partition = entMeta.Partition
 		return
@@ -103,13 +96,4 @@ func v1EntMetaToV2Tenancy(reg *resource.Registration, entMeta *acl.EnterpriseMet
 		default:
 		}
 	}
-}
-
-// checkV2Tenancy returns FailedPrecondition error for the partition and namespace resource types
-// when the "v2tenancy" feature flag is not enabled.
-func checkV2Tenancy(useV2Tenancy bool, rtype *pbresource.Type) error {
-	if (resource.EqualType(rtype, pbtenancy.PartitionType) || resource.EqualType(rtype, pbtenancy.NamespaceType)) && !useV2Tenancy {
-		return status.Errorf(codes.FailedPrecondition, "use of v2 partition or namespace resources requires the \"v2tenancy\" feature flag")
-	}
-	return nil
 }

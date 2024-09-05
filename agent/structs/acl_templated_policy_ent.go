@@ -18,9 +18,6 @@ var ACLTemplatedPolicyDNS string
 //go:embed acltemplatedpolicy/policies/ent/nomad-server.hcl
 var ACLTemplatedPolicyNomadServer string
 
-//go:embed acltemplatedpolicy/policies/ent/workload-identity.hcl
-var ACLTemplatedPolicyWorkloadIdentity string
-
 //go:embed acltemplatedpolicy/policies/ent/api-gateway.hcl
 var ACLTemplatedPolicyAPIGateway string
 

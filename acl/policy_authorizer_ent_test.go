@@ -161,116 +161,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "DefaultNamespaceRead", prefix: "baz", check: checkDefaultNamespaceRead},
 			},
 		},
-		"Namespace Read - Identity Exact": {
-			policy: &Policy{
-				PolicyRules: PolicyRules{
-					Identities: []*IdentityRule{
-						{
-							Name:   "bar",
-							Policy: PolicyRead,
-						},
-					},
-				},
-				EnterprisePolicyRules: EnterprisePolicyRules{
-					Namespaces: []*NamespaceRule{
-						{
-							Namespace: "foo",
-							PolicyRules: PolicyRules{
-								Identities: []*IdentityRule{
-									{
-										Name:   "bar",
-										Policy: PolicyRead,
-									},
-								},
-							},
-						},
-					},
-					Partitions: []*PartitionRule{
-						{
-							Partition: "alpha",
-							Namespaces: []*NamespaceRule{
-								{
-									Namespace: "bar",
-									PolicyRules: PolicyRules{
-										Identities: []*IdentityRule{
-											{
-												Name:   "asdf",
-												Policy: PolicyRead,
-											},
-										},
-									},
-								},
-							},
-						},
-					},
-				},
-			},
-			checks: []aclCheck{
-				{name: "AllowNamespaceRead", prefix: "default", check: checkAllowNamespaceRead},
-				{name: "AllowNamespaceRead", prefix: "foo", check: checkAllowNamespaceRead},
-				{name: "AllowNamespaceReadInPartition", prefix: "bar", check: checkAllowNamespaceRead, entCtx: &AuthorizerContext{Partition: "alpha"}},
-				{name: "DefaultNamespaceRead", prefix: "baz", check: checkDefaultNamespaceRead},
-				{name: "DefaultIdentityWriteAny", prefix: "", check: checkDefaultIdentityWriteAny, entCtx: &AuthorizerContext{Namespace: "*"}},
-				{name: "DefaultIdentityWriteAnySpecificPartition", prefix: "", check: checkDefaultIdentityWriteAny, entCtx: &AuthorizerContext{Partition: "alpha", Namespace: "*"}},
-				{name: "DefaultIdentityWriteAnySpecificPartitionAndNamespace", prefix: "", check: checkDefaultIdentityWriteAny, entCtx: &AuthorizerContext{Partition: "alpha", Namespace: "bar"}},
-				{name: "DefaultIdentityWriteAnySpecificNamespace", prefix: "", check: checkDefaultIdentityWriteAny, entCtx: &AuthorizerContext{Namespace: "bar"}},
-			},
-		},
-		"Namespace Read - Identity Prefix": {
-			policy: &Policy{
-				PolicyRules: PolicyRules{
-					IdentityPrefixes: []*IdentityRule{
-						{
-							Name:   "bar",
-							Policy: PolicyRead,
-						},
-					},
-				},
-				EnterprisePolicyRules: EnterprisePolicyRules{
-					Namespaces: []*NamespaceRule{
-						{
-							Namespace: "foo",
-							PolicyRules: PolicyRules{
-								IdentityPrefixes: []*IdentityRule{
-									{
-										Name:   "bar",
-										Policy: PolicyRead,
-									},
-								},
-							},
-						},
-					},
-					Partitions: []*PartitionRule{
-						{
-							Partition: "alpha",
-							Namespaces: []*NamespaceRule{
-								{
-									Namespace: "bar",
-									PolicyRules: PolicyRules{
-										IdentityPrefixes: []*IdentityRule{
-											{
-												Name:   "asdf",
-												Policy: PolicyRead,
-											},
-										},
-									},
-								},
-							},
-						},
-					},
-				},
-			},
-			checks: []aclCheck{
-				{name: "AllowNamespaceRead", prefix: "default", check: checkAllowNamespaceRead},
-				{name: "AllowNamespaceRead", prefix: "foo", check: checkAllowNamespaceRead},
-				{name: "AllowNamespaceReadInPartition", prefix: "bar", check: checkAllowNamespaceRead, entCtx: &AuthorizerContext{Partition: "alpha"}},
-				{name: "DefaultNamespaceRead", prefix: "baz", check: checkDefaultNamespaceRead},
-				{name: "DefaultIdentityWriteAny", prefix: "", check: checkDefaultIdentityWriteAny, entCtx: &AuthorizerContext{Namespace: "*"}},
-				{name: "DefaultIdentityWriteAnySpecificPartition", prefix: "", check: checkDefaultIdentityWriteAny, entCtx: &AuthorizerContext{Partition: "alpha", Namespace: "*"}},
-				{name: "DefaultIdentityWriteAnySpecificPartitionAndNamespace", prefix: "", check: checkDefaultIdentityWriteAny, entCtx: &AuthorizerContext{Partition: "alpha", Namespace: "bar"}},
-				{name: "DefaultIdentityWriteAnySpecificNamespace", prefix: "", check: checkDefaultIdentityWriteAny, entCtx: &AuthorizerContext{Namespace: "bar"}},
-			},
-		},
 		"Namespace Read - PreparedQuery": {
 			policy: &Policy{
 				PolicyRules: PolicyRules{
@@ -787,12 +677,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 					AgentPrefixes: []*AgentRule{
 						{Node: "bar", Policy: PolicyDeny},
 					},
-					Identities: []*IdentityRule{
-						{Name: "bar", Policy: PolicyDeny},
-					},
-					IdentityPrefixes: []*IdentityRule{
-						{Name: "bar", Policy: PolicyDeny},
-					},
 					Keys: []*KeyRule{
 						{Prefix: "bar", Policy: PolicyDeny},
 					},
@@ -836,12 +720,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 							Namespace: "foo",
 							PolicyRules: PolicyRules{
 								ACL: PolicyDeny,
-								Identities: []*IdentityRule{
-									{Name: "bar", Policy: PolicyDeny},
-								},
-								IdentityPrefixes: []*IdentityRule{
-									{Name: "bar", Policy: PolicyDeny},
-								},
 								Keys: []*KeyRule{
 									{Prefix: "bar", Policy: PolicyDeny},
 								},
@@ -883,12 +761,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 								},
 								AgentPrefixes: []*AgentRule{
 									{Node: "bar", Policy: PolicyDeny},
-								},
-								Identities: []*IdentityRule{
-									{Name: "bar", Policy: PolicyDeny},
-								},
-								IdentityPrefixes: []*IdentityRule{
-									{Name: "bar", Policy: PolicyDeny},
 								},
 								Keys: []*KeyRule{
 									{Prefix: "bar", Policy: PolicyDeny},
@@ -935,12 +807,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 										Keys: []*KeyRule{
 											{Prefix: "bar", Policy: PolicyDeny},
 										},
-										Identities: []*IdentityRule{
-											{Name: "bar", Policy: PolicyDeny},
-										},
-										IdentityPrefixes: []*IdentityRule{
-											{Name: "bar", Policy: PolicyDeny},
-										},
 										KeyPrefixes: []*KeyRule{
 											{Prefix: "bar", Policy: PolicyDeny},
 										},
@@ -978,10 +844,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "DefaultServiceWriteAnySpecificPartition", prefix: "", check: checkDefaultServiceWriteAny, entCtx: &AuthorizerContext{Partition: "alpha", Namespace: "*"}},
 				{name: "DefaultServiceWriteAnySpecificPartitionAndNamespace", prefix: "", check: checkDefaultServiceWriteAny, entCtx: &AuthorizerContext{Partition: "alpha", Namespace: "bar"}},
 				{name: "DefaultServiceWriteAnyPartitionAnyAndSpecificNamespace", prefix: "", check: checkDefaultServiceWriteAny, entCtx: &AuthorizerContext{Partition: "*", Namespace: "foo"}},
-				{name: "DefaultIdentityWriteAny", prefix: "", check: checkDefaultIdentityWriteAny, entCtx: &AuthorizerContext{Partition: "*", Namespace: "*"}},
-				{name: "DefaultIdentityWriteAnySpecificPartition", prefix: "", check: checkDefaultIdentityWriteAny, entCtx: &AuthorizerContext{Partition: "alpha", Namespace: "*"}},
-				{name: "DefaultIdentityWriteAnySpecificPartitionAndNamespace", prefix: "", check: checkDefaultIdentityWriteAny, entCtx: &AuthorizerContext{Partition: "alpha", Namespace: "bar"}},
-				{name: "DefaultIdentityWriteAnyPartitionAnyAndSpecificNamespace", prefix: "", check: checkDefaultIdentityWriteAny, entCtx: &AuthorizerContext{Partition: "*", Namespace: "foo"}},
 			},
 		},
 		// Test that Sentinel execution works both on unnamespaced rules and namespaced rules
@@ -1199,29 +1061,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 							Namespace: "foot",
 							PolicyRules: PolicyRules{
 								ACL: PolicyWrite,
-								Identities: []*IdentityRule{
-									{
-										Name:       "foo",
-										Policy:     PolicyWrite,
-										Intentions: PolicyWrite,
-									},
-									{
-										Name:   "football",
-										Policy: PolicyDeny,
-									},
-								},
-								IdentityPrefixes: []*IdentityRule{
-									{
-										Name:       "foot",
-										Policy:     PolicyRead,
-										Intentions: PolicyRead,
-									},
-									{
-										Name:       "fo",
-										Policy:     PolicyRead,
-										Intentions: PolicyRead,
-									},
-								},
 								Keys: []*KeyRule{
 									{
 										Prefix: "foo",
@@ -1319,23 +1158,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				},
 			},
 			checks: []aclCheck{
-				{name: "IdentityReadPrefixAllowed", prefix: "fo", check: checkAllowIdentityRead, entCtx: &AuthorizerContext{Namespace: "foot"}},
-				{name: "IdentityWritePrefixDenied", prefix: "fo", check: checkDenyIdentityWrite, entCtx: &AuthorizerContext{Namespace: "foot"}},
-				{name: "IdentityReadPrefixAllowed", prefix: "for", check: checkAllowIdentityRead, entCtx: &AuthorizerContext{Namespace: "foot"}},
-				{name: "IdentityWritePrefixDenied", prefix: "for", check: checkDenyIdentityWrite, entCtx: &AuthorizerContext{Namespace: "foot"}},
-				{name: "IdentityReadAllowed", prefix: "foo", check: checkAllowIdentityRead, entCtx: &AuthorizerContext{Namespace: "foot"}},
-				{name: "IdentityWriteAllowed", prefix: "foo", check: checkAllowIdentityWrite, entCtx: &AuthorizerContext{Namespace: "foot"}},
-				{name: "IdentityReadPrefixAllowed", prefix: "foot", check: checkAllowIdentityRead, entCtx: &AuthorizerContext{Namespace: "foot"}},
-				{name: "IdentityWritePrefixDenied", prefix: "foot", check: checkDenyIdentityWrite, entCtx: &AuthorizerContext{Namespace: "foot"}},
-				{name: "IdentityReadPrefixAllowed", prefix: "foot2", check: checkAllowIdentityRead, entCtx: &AuthorizerContext{Namespace: "foot"}},
-				{name: "IdentityWritePrefixDenied", prefix: "foot2", check: checkDenyIdentityWrite, entCtx: &AuthorizerContext{Namespace: "foot"}},
-				{name: "IdentityReadPrefixAllowed", prefix: "food", check: checkAllowIdentityRead, entCtx: &AuthorizerContext{Namespace: "foot"}},
-				{name: "IdentityWritePrefixDenied", prefix: "food", check: checkDenyIdentityWrite, entCtx: &AuthorizerContext{Namespace: "foot"}},
-				{name: "IdentityReadDenied", prefix: "football", check: checkDenyIdentityRead, entCtx: &AuthorizerContext{Namespace: "foot"}},
-				{name: "IdentityWriteDenied", prefix: "football", check: checkDenyIdentityWrite, entCtx: &AuthorizerContext{Namespace: "foot"}},
-				{name: "IdentityWriteAnyAllowed", prefix: "", check: checkAllowIdentityWriteAny, entCtx: &AuthorizerContext{Namespace: "foot"}},
-				{name: "IdentityWriteAnyAllowedWildcard", prefix: "", check: checkAllowIdentityWriteAny, entCtx: &AuthorizerContext{Partition: "*", Namespace: "*"}},
-
 				{name: "KeyReadPrefixAllowed", prefix: "fo", check: checkAllowKeyRead, entCtx: &AuthorizerContext{Namespace: "foot"}},
 				{name: "KeyWritePrefixDenied", prefix: "fo", check: checkDenyKeyWrite, entCtx: &AuthorizerContext{Namespace: "foot"}},
 				{name: "KeyReadPrefixAllowed", prefix: "for", check: checkAllowKeyRead, entCtx: &AuthorizerContext{Namespace: "foot"}},
@@ -1432,12 +1254,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 							Namespace: "read-deny",
 							PolicyRules: PolicyRules{
 								ACL: PolicyDeny,
-								IdentityPrefixes: []*IdentityRule{
-									{
-										Name:   "",
-										Policy: PolicyDeny,
-									},
-								},
 								ServicePrefixes: []*ServiceRule{
 									{
 										Name:   "",
@@ -1470,12 +1286,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 							Namespace: "write-read",
 							PolicyRules: PolicyRules{
 								ACL: PolicyRead,
-								IdentityPrefixes: []*IdentityRule{
-									{
-										Name:   "",
-										Policy: PolicyRead,
-									},
-								},
 								ServicePrefixes: []*ServiceRule{
 									{
 										Name:   "",
@@ -1502,12 +1312,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 							Namespace: "deny-read",
 							PolicyRules: PolicyRules{
 								ACL: PolicyRead,
-								IdentityPrefixes: []*IdentityRule{
-									{
-										Name:   "",
-										Policy: PolicyRead,
-									},
-								},
 								ServicePrefixes: []*ServiceRule{
 									{
 										Name:   "",
@@ -1540,12 +1344,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 							Namespace: "read",
 							PolicyRules: PolicyRules{
 								ACL: PolicyRead,
-								IdentityPrefixes: []*IdentityRule{
-									{
-										Name:   "",
-										Policy: PolicyRead,
-									},
-								},
 								ServicePrefixes: []*ServiceRule{
 									{
 										Name:   "",
@@ -1576,12 +1374,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 							Namespace: "write",
 							PolicyRules: PolicyRules{
 								ACL: PolicyWrite,
-								IdentityPrefixes: []*IdentityRule{
-									{
-										Name:   "",
-										Policy: PolicyWrite,
-									},
-								},
 								ServicePrefixes: []*ServiceRule{
 									{
 										Name:   "",
@@ -1606,12 +1398,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 							Namespace: "deny",
 							PolicyRules: PolicyRules{
 								ACL: PolicyDeny,
-								IdentityPrefixes: []*IdentityRule{
-									{
-										Name:   "",
-										Policy: PolicyDeny,
-									},
-								},
 								ServicePrefixes: []*ServiceRule{
 									{
 										Name:   "",
@@ -1648,8 +1434,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "read-empty.node:write.default", prefix: "foo", check: checkDefaultNodeWrite, entCtx: &AuthorizerContext{Namespace: "read-empty"}},
 				{name: "read-empty.service:read.allowed", prefix: "foo", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Namespace: "read-empty"}},
 				{name: "read-empty.service:write.denied", prefix: "foo", check: checkDenyServiceWrite, entCtx: &AuthorizerContext{Namespace: "read-empty"}},
-				{name: "read-empty.identity:read.allowed", prefix: "foo", check: checkAllowIdentityRead, entCtx: &AuthorizerContext{Namespace: "read-empty"}},
-				{name: "read-empty.identity:write.denied", prefix: "foo", check: checkDenyIdentityWrite, entCtx: &AuthorizerContext{Namespace: "read-empty"}},
 				{name: "read-empty.key:read.allowed", prefix: "foo", check: checkAllowKeyRead, entCtx: &AuthorizerContext{Namespace: "read-empty"}},
 				{name: "read-empty.key:write.denied", prefix: "foo", check: checkDenyKeyWrite, entCtx: &AuthorizerContext{Namespace: "read-empty"}},
 				{name: "read-empty.session:read.allowed", prefix: "foo", check: checkAllowSessionRead, entCtx: &AuthorizerContext{Namespace: "read-empty"}},
@@ -1659,8 +1443,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "write-empty.acl:write.allowed", prefix: "foo", check: checkAllowACLWrite, entCtx: &AuthorizerContext{Namespace: "write-empty"}},
 				{name: "write-empty.service:read.allowed", prefix: "foo", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Namespace: "write-empty"}},
 				{name: "write-empty.service:write.allowed", prefix: "foo", check: checkAllowServiceWrite, entCtx: &AuthorizerContext{Namespace: "write-empty"}},
-				{name: "write-empty.identity:read.allowed", prefix: "foo", check: checkAllowIdentityRead, entCtx: &AuthorizerContext{Namespace: "write-empty"}},
-				{name: "write-empty.identity:write.allowed", prefix: "foo", check: checkAllowIdentityWrite, entCtx: &AuthorizerContext{Namespace: "write-empty"}},
 				{name: "write-empty.key:read.allowed", prefix: "foo", check: checkAllowKeyRead, entCtx: &AuthorizerContext{Namespace: "write-empty"}},
 				{name: "write-empty.key:write.allowed", prefix: "foo", check: checkAllowKeyWrite, entCtx: &AuthorizerContext{Namespace: "write-empty"}},
 				{name: "write-empty.session:read.allowed", prefix: "foo", check: checkAllowSessionRead, entCtx: &AuthorizerContext{Namespace: "write-empty"}},
@@ -1672,8 +1454,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "deny-empty.node:write.default", prefix: "foo", check: checkDefaultNodeWrite, entCtx: &AuthorizerContext{Namespace: "deny-empty"}},
 				{name: "deny-empty.service:read.denied", prefix: "foo", check: checkDenyServiceRead, entCtx: &AuthorizerContext{Namespace: "deny-empty"}},
 				{name: "deny-empty.service:write.denied", prefix: "foo", check: checkDenyServiceWrite, entCtx: &AuthorizerContext{Namespace: "deny-empty"}},
-				{name: "deny-empty.identity:read.denied", prefix: "foo", check: checkDenyIdentityRead, entCtx: &AuthorizerContext{Namespace: "deny-empty"}},
-				{name: "deny-empty.identity:write.denied", prefix: "foo", check: checkDenyIdentityWrite, entCtx: &AuthorizerContext{Namespace: "deny-empty"}},
 				{name: "deny-empty.key:read.denied", prefix: "foo", check: checkDenyKeyRead, entCtx: &AuthorizerContext{Namespace: "deny-empty"}},
 				{name: "deny-empty.key:write.denied", prefix: "foo", check: checkDenyKeyWrite, entCtx: &AuthorizerContext{Namespace: "deny-empty"}},
 				{name: "deny-empty.session:read.denied", prefix: "foo", check: checkDenySessionRead, entCtx: &AuthorizerContext{Namespace: "deny-empty"}},
@@ -1685,8 +1465,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "read-deny.node:write.default", prefix: "foo", check: checkDefaultNodeWrite, entCtx: &AuthorizerContext{Namespace: "read-deny"}},
 				{name: "read-deny.service:read.denied", prefix: "foo", check: checkDenyServiceRead, entCtx: &AuthorizerContext{Namespace: "read-deny"}},
 				{name: "read-deny.service:write.denied", prefix: "foo", check: checkDenyServiceWrite, entCtx: &AuthorizerContext{Namespace: "read-deny"}},
-				{name: "read-deny.identity:read.denied", prefix: "foo", check: checkDenyIdentityRead, entCtx: &AuthorizerContext{Namespace: "read-deny"}},
-				{name: "read-deny.identity:write.denied", prefix: "foo", check: checkDenyIdentityWrite, entCtx: &AuthorizerContext{Namespace: "read-deny"}},
 				{name: "read-deny.key:read.denied", prefix: "foo", check: checkDenyKeyRead, entCtx: &AuthorizerContext{Namespace: "read-deny"}},
 				{name: "read-deny.key:write.denied", prefix: "foo", check: checkDenyKeyWrite, entCtx: &AuthorizerContext{Namespace: "read-deny"}},
 				{name: "read-deny.session:read.denied", prefix: "foo", check: checkDenySessionRead, entCtx: &AuthorizerContext{Namespace: "read-deny"}},
@@ -1696,8 +1474,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "write-read.acl:write.denied", prefix: "foo", check: checkDenyACLWrite, entCtx: &AuthorizerContext{Namespace: "write-read"}},
 				{name: "write-read.service:read.allowed", prefix: "foo", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Namespace: "write-read"}},
 				{name: "write-read.service:write.denied", prefix: "foo", check: checkDenyServiceWrite, entCtx: &AuthorizerContext{Namespace: "write-read"}},
-				{name: "write-read.identity:read.allowed", prefix: "foo", check: checkAllowIdentityRead, entCtx: &AuthorizerContext{Namespace: "write-read"}},
-				{name: "write-read.identity:write.denied", prefix: "foo", check: checkDenyIdentityWrite, entCtx: &AuthorizerContext{Namespace: "write-read"}},
 				{name: "write-read.key:read.allowed", prefix: "foo", check: checkAllowKeyRead, entCtx: &AuthorizerContext{Namespace: "write-read"}},
 				{name: "write-read.key:write.denied", prefix: "foo", check: checkDenyKeyWrite, entCtx: &AuthorizerContext{Namespace: "write-read"}},
 				{name: "write-read.session:read.allowed", prefix: "foo", check: checkAllowSessionRead, entCtx: &AuthorizerContext{Namespace: "write-read"}},
@@ -1709,8 +1485,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "deny-read.node:write.default", prefix: "foo", check: checkDefaultNodeWrite, entCtx: &AuthorizerContext{Namespace: "deny-read"}},
 				{name: "deny-read.service:read.allowed", prefix: "foo", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Namespace: "deny-read"}},
 				{name: "deny-read.service:write.denied", prefix: "foo", check: checkDenyServiceWrite, entCtx: &AuthorizerContext{Namespace: "deny-read"}},
-				{name: "deny-read.identity:read.allowed", prefix: "foo", check: checkAllowIdentityRead, entCtx: &AuthorizerContext{Namespace: "deny-read"}},
-				{name: "deny-read.identity:write.denied", prefix: "foo", check: checkDenyIdentityWrite, entCtx: &AuthorizerContext{Namespace: "deny-read"}},
 				{name: "deny-read.key:read.allowed", prefix: "foo", check: checkAllowKeyRead, entCtx: &AuthorizerContext{Namespace: "deny-read"}},
 				{name: "deny-read.key:write.denied", prefix: "foo", check: checkDenyKeyWrite, entCtx: &AuthorizerContext{Namespace: "deny-read"}},
 				{name: "deny-read.session:read.allowed", prefix: "foo", check: checkAllowSessionRead, entCtx: &AuthorizerContext{Namespace: "deny-read"}},
@@ -1722,8 +1496,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "read-prefix.node:write.default", prefix: "foo", check: checkDefaultNodeWrite, entCtx: &AuthorizerContext{Namespace: "read-prefix"}},
 				{name: "read-prefix.service:read.allowed", prefix: "foo", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Namespace: "read-prefix"}},
 				{name: "read-prefix.service:write.denied", prefix: "foo", check: checkDenyServiceWrite, entCtx: &AuthorizerContext{Namespace: "read-prefix"}},
-				{name: "read-prefix.identity:read.allowed", prefix: "foo", check: checkAllowIdentityRead, entCtx: &AuthorizerContext{Namespace: "read-prefix"}},
-				{name: "read-prefix.identity:write.denied", prefix: "foo", check: checkDenyIdentityWrite, entCtx: &AuthorizerContext{Namespace: "read-prefix"}},
 				{name: "read-prefix.key:read.allowed", prefix: "foo", check: checkAllowKeyRead, entCtx: &AuthorizerContext{Namespace: "read-prefix"}},
 				{name: "read-prefix.key:write.denied", prefix: "foo", check: checkDenyKeyWrite, entCtx: &AuthorizerContext{Namespace: "read-prefix"}},
 				{name: "read-prefix.session:read.allowed", prefix: "foo", check: checkAllowSessionRead, entCtx: &AuthorizerContext{Namespace: "read-prefix"}},
@@ -1733,8 +1505,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "write-prefix.acl:write.allowed", prefix: "foo", check: checkAllowACLWrite, entCtx: &AuthorizerContext{Namespace: "write-prefix"}},
 				{name: "write-prefix.service:read.allowed", prefix: "foo", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Namespace: "write-prefix"}},
 				{name: "write-prefix.service:write.allowed", prefix: "foo", check: checkAllowServiceWrite, entCtx: &AuthorizerContext{Namespace: "write-prefix"}},
-				{name: "write-prefix.identity:read.allowed", prefix: "foo", check: checkAllowIdentityRead, entCtx: &AuthorizerContext{Namespace: "write-prefix"}},
-				{name: "write-prefix.identity:write.allowed", prefix: "foo", check: checkAllowIdentityWrite, entCtx: &AuthorizerContext{Namespace: "write-prefix"}},
 				{name: "write-prefix.key:read.allowed", prefix: "foo", check: checkAllowKeyRead, entCtx: &AuthorizerContext{Namespace: "write-prefix"}},
 				{name: "write-prefix.key:write.allowed", prefix: "foo", check: checkAllowKeyWrite, entCtx: &AuthorizerContext{Namespace: "write-prefix"}},
 				{name: "write-prefix.session:read.allowed", prefix: "foo", check: checkAllowSessionRead, entCtx: &AuthorizerContext{Namespace: "write-prefix"}},
@@ -1746,8 +1516,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "deny-prefix.node:write.default", prefix: "foo", check: checkDefaultNodeWrite, entCtx: &AuthorizerContext{Namespace: "deny-prefix"}},
 				{name: "deny-prefix.service:read.denied", prefix: "foo", check: checkDenyServiceRead, entCtx: &AuthorizerContext{Namespace: "deny-prefix"}},
 				{name: "deny-prefix.service:write.denied", prefix: "foo", check: checkDenyServiceWrite, entCtx: &AuthorizerContext{Namespace: "deny-prefix"}},
-				{name: "deny-prefix.identity:read.denied", prefix: "foo", check: checkDenyIdentityRead, entCtx: &AuthorizerContext{Namespace: "deny-prefix"}},
-				{name: "deny-prefix.identity:write.denied", prefix: "foo", check: checkDenyIdentityWrite, entCtx: &AuthorizerContext{Namespace: "deny-prefix"}},
 				{name: "deny-prefix.key:read.denied", prefix: "foo", check: checkDenyKeyRead, entCtx: &AuthorizerContext{Namespace: "deny-prefix"}},
 				{name: "deny-prefix.key:write.denied", prefix: "foo", check: checkDenyKeyWrite, entCtx: &AuthorizerContext{Namespace: "deny-prefix"}},
 				{name: "deny-prefix.session:read.denied", prefix: "foo", check: checkDenySessionRead, entCtx: &AuthorizerContext{Namespace: "deny-prefix"}},
@@ -1764,29 +1532,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 							// level and make sure those more specific rules are applied.
 							PolicyRules: PolicyRules{
 								ACL: PolicyWrite,
-								Identities: []*IdentityRule{
-									{
-										Name:       "foo",
-										Policy:     PolicyDeny,
-										Intentions: PolicyDeny,
-									},
-									{
-										Name:   "football",
-										Policy: PolicyRead,
-									},
-								},
-								IdentityPrefixes: []*IdentityRule{
-									{
-										Name:       "foot",
-										Policy:     PolicyDeny,
-										Intentions: PolicyDeny,
-									},
-									{
-										Name:       "fo",
-										Policy:     PolicyDeny,
-										Intentions: PolicyDeny,
-									},
-								},
 								Keys: []*KeyRule{
 									{
 										Prefix: "foo",
@@ -1876,29 +1621,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 									Namespace: "foot",
 									PolicyRules: PolicyRules{
 										ACL: PolicyWrite,
-										Identities: []*IdentityRule{
-											{
-												Name:       "foo",
-												Policy:     PolicyWrite,
-												Intentions: PolicyWrite,
-											},
-											{
-												Name:   "football",
-												Policy: PolicyDeny,
-											},
-										},
-										IdentityPrefixes: []*IdentityRule{
-											{
-												Name:       "foot",
-												Policy:     PolicyRead,
-												Intentions: PolicyRead,
-											},
-											{
-												Name:       "fo",
-												Policy:     PolicyRead,
-												Intentions: PolicyRead,
-											},
-										},
 										Keys: []*KeyRule{
 											{
 												Prefix: "foo",
@@ -1999,25 +1721,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 			},
 			checks: []aclCheck{
 				// Check permissions within the specific partition/namespace pair
-				{name: "IdentityReadPrefixAllowed", prefix: "fo", check: checkAllowIdentityRead, entCtx: &AuthorizerContext{Partition: "alpha", Namespace: "foot"}},
-				{name: "IdentityWritePrefixDenied", prefix: "fo", check: checkDenyIdentityWrite, entCtx: &AuthorizerContext{Partition: "alpha", Namespace: "foot"}},
-				{name: "IdentityReadPrefixAllowed", prefix: "for", check: checkAllowIdentityRead, entCtx: &AuthorizerContext{Partition: "alpha", Namespace: "foot"}},
-				{name: "IdentityWritePrefixDenied", prefix: "for", check: checkDenyIdentityWrite, entCtx: &AuthorizerContext{Partition: "alpha", Namespace: "foot"}},
-				{name: "IdentityReadAllowed", prefix: "foo", check: checkAllowIdentityRead, entCtx: &AuthorizerContext{Partition: "alpha", Namespace: "foot"}},
-				{name: "IdentityWriteAllowed", prefix: "foo", check: checkAllowIdentityWrite, entCtx: &AuthorizerContext{Partition: "alpha", Namespace: "foot"}},
-				{name: "IdentityReadPrefixAllowed", prefix: "foot", check: checkAllowIdentityRead, entCtx: &AuthorizerContext{Partition: "alpha", Namespace: "foot"}},
-				{name: "IdentityWritePrefixDenied", prefix: "foot", check: checkDenyIdentityWrite, entCtx: &AuthorizerContext{Partition: "alpha", Namespace: "foot"}},
-				{name: "IdentityReadPrefixAllowed", prefix: "foot2", check: checkAllowIdentityRead, entCtx: &AuthorizerContext{Partition: "alpha", Namespace: "foot"}},
-				{name: "IdentityWritePrefixDenied", prefix: "foot2", check: checkDenyIdentityWrite, entCtx: &AuthorizerContext{Partition: "alpha", Namespace: "foot"}},
-				{name: "IdentityReadPrefixAllowed", prefix: "food", check: checkAllowIdentityRead, entCtx: &AuthorizerContext{Partition: "alpha", Namespace: "foot"}},
-				{name: "IdentityWritePrefixDenied", prefix: "food", check: checkDenyIdentityWrite, entCtx: &AuthorizerContext{Partition: "alpha", Namespace: "foot"}},
-				{name: "IdentityReadDenied", prefix: "football", check: checkDenyIdentityRead, entCtx: &AuthorizerContext{Partition: "alpha", Namespace: "foot"}},
-				{name: "IdentityWriteDenied", prefix: "football", check: checkDenyIdentityWrite, entCtx: &AuthorizerContext{Partition: "alpha", Namespace: "foot"}},
-				{name: "IdentityWriteAnyAllowed", prefix: "", check: checkAllowIdentityWriteAny, entCtx: &AuthorizerContext{Partition: "alpha", Namespace: "foot"}},
-				{name: "IdentityWriteAnyAllowedWildcardPartitionAndNamespace", prefix: "", check: checkAllowIdentityWriteAny, entCtx: &AuthorizerContext{Partition: "*", Namespace: "*"}},
-				{name: "IdentityWriteAnyDefaultPartitionAndNamepace", prefix: "", check: checkDefaultIdentityWriteAny},
-				{name: "IdentityWriteAnyDefaultOtherPartition", prefix: "", check: checkDefaultIdentityWriteAny, entCtx: &AuthorizerContext{Partition: "beta", Namespace: "*"}},
-
 				{name: "KeyReadPrefixAllowed", prefix: "fo", check: checkAllowKeyRead, entCtx: &AuthorizerContext{Partition: "alpha", Namespace: "foot"}},
 				{name: "KeyWritePrefixDenied", prefix: "fo", check: checkDenyKeyWrite, entCtx: &AuthorizerContext{Partition: "alpha", Namespace: "foot"}},
 				{name: "KeyReadPrefixAllowed", prefix: "for", check: checkAllowKeyRead, entCtx: &AuthorizerContext{Partition: "alpha", Namespace: "foot"}},
@@ -2116,12 +1819,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 							Partition: "read-deny",
 							PolicyRules: PolicyRules{
 								ACL: PolicyDeny,
-								IdentityPrefixes: []*IdentityRule{
-									{
-										Name:   "",
-										Policy: PolicyDeny,
-									},
-								},
 								ServicePrefixes: []*ServiceRule{
 									{
 										Name:   "",
@@ -2154,12 +1851,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 							Partition: "write-read",
 							PolicyRules: PolicyRules{
 								ACL: PolicyRead,
-								IdentityPrefixes: []*IdentityRule{
-									{
-										Name:   "",
-										Policy: PolicyRead,
-									},
-								},
 								ServicePrefixes: []*ServiceRule{
 									{
 										Name:   "",
@@ -2186,12 +1877,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 							Partition: "deny-read",
 							PolicyRules: PolicyRules{
 								ACL: PolicyRead,
-								IdentityPrefixes: []*IdentityRule{
-									{
-										Name:   "",
-										Policy: PolicyRead,
-									},
-								},
 								ServicePrefixes: []*ServiceRule{
 									{
 										Name:   "",
@@ -2224,12 +1909,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 							Partition: "read",
 							PolicyRules: PolicyRules{
 								ACL: PolicyRead,
-								IdentityPrefixes: []*IdentityRule{
-									{
-										Name:   "",
-										Policy: PolicyRead,
-									},
-								},
 								ServicePrefixes: []*ServiceRule{
 									{
 										Name:   "",
@@ -2260,12 +1939,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 							Partition: "write",
 							PolicyRules: PolicyRules{
 								ACL: PolicyWrite,
-								IdentityPrefixes: []*IdentityRule{
-									{
-										Name:   "",
-										Policy: PolicyWrite,
-									},
-								},
 								ServicePrefixes: []*ServiceRule{
 									{
 										Name:   "",
@@ -2290,12 +1963,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 							Partition: "deny",
 							PolicyRules: PolicyRules{
 								ACL: PolicyDeny,
-								IdentityPrefixes: []*IdentityRule{
-									{
-										Name:   "",
-										Policy: PolicyDeny,
-									},
-								},
 								ServicePrefixes: []*ServiceRule{
 									{
 										Name:   "",
@@ -2333,9 +2000,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "read-empty.service:read.allowed", prefix: "foo", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Partition: "read-empty"}},
 				{name: "read-empty.service:write.denied", prefix: "foo", check: checkDenyServiceWrite, entCtx: &AuthorizerContext{Partition: "read-empty"}},
 				{name: "read-empty.service:writeany.denied", check: checkDenyServiceWriteAny, entCtx: &AuthorizerContext{Partition: "read-empty"}},
-				{name: "read-empty.identity:read.allowed", prefix: "foo", check: checkAllowIdentityRead, entCtx: &AuthorizerContext{Partition: "read-empty"}},
-				{name: "read-empty.identity:write.denied", prefix: "foo", check: checkDenyIdentityWrite, entCtx: &AuthorizerContext{Partition: "read-empty"}},
-				{name: "read-empty.identity:writeany.denied", check: checkDenyIdentityWriteAny, entCtx: &AuthorizerContext{Partition: "read-empty"}},
 				{name: "read-empty.key:read.allowed", prefix: "foo", check: checkAllowKeyRead, entCtx: &AuthorizerContext{Partition: "read-empty"}},
 				{name: "read-empty.key:write.denied", prefix: "foo", check: checkDenyKeyWrite, entCtx: &AuthorizerContext{Partition: "read-empty"}},
 				{name: "read-empty.session:read.allowed", prefix: "foo", check: checkAllowSessionRead, entCtx: &AuthorizerContext{Partition: "read-empty"}},
@@ -2346,9 +2010,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "write-empty.service:read.allowed", prefix: "foo", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Partition: "write-empty"}},
 				{name: "write-empty.service:write.allowed", prefix: "foo", check: checkAllowServiceWrite, entCtx: &AuthorizerContext{Partition: "write-empty"}},
 				{name: "write-empty.service:writeany.allowed", check: checkAllowServiceWriteAny, entCtx: &AuthorizerContext{Partition: "write-empty"}},
-				{name: "write-empty.identity:read.allowed", prefix: "foo", check: checkAllowIdentityRead, entCtx: &AuthorizerContext{Partition: "write-empty"}},
-				{name: "write-empty.identity:write.allowed", prefix: "foo", check: checkAllowIdentityWrite, entCtx: &AuthorizerContext{Partition: "write-empty"}},
-				{name: "write-empty.identity:writeany.allowed", check: checkAllowIdentityWriteAny, entCtx: &AuthorizerContext{Partition: "write-empty"}},
 				{name: "write-empty.key:read.allowed", prefix: "foo", check: checkAllowKeyRead, entCtx: &AuthorizerContext{Partition: "write-empty"}},
 				{name: "write-empty.key:write.allowed", prefix: "foo", check: checkAllowKeyWrite, entCtx: &AuthorizerContext{Partition: "write-empty"}},
 				{name: "write-empty.session:read.allowed", prefix: "foo", check: checkAllowSessionRead, entCtx: &AuthorizerContext{Partition: "write-empty"}},
@@ -2361,9 +2022,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "deny-empty.service:read.denied", prefix: "foo", check: checkDenyServiceRead, entCtx: &AuthorizerContext{Partition: "deny-empty"}},
 				{name: "deny-empty.service:write.denied", prefix: "foo", check: checkDenyServiceWrite, entCtx: &AuthorizerContext{Partition: "deny-empty"}},
 				{name: "deny-empty.service:writeany.denied", check: checkDenyServiceWriteAny, entCtx: &AuthorizerContext{Partition: "deny-empty"}},
-				{name: "deny-empty.identity:read.denied", prefix: "foo", check: checkDenyIdentityRead, entCtx: &AuthorizerContext{Partition: "deny-empty"}},
-				{name: "deny-empty.identity:write.denied", prefix: "foo", check: checkDenyIdentityWrite, entCtx: &AuthorizerContext{Partition: "deny-empty"}},
-				{name: "deny-empty.identity:writeany.denied", check: checkDenyIdentityWriteAny, entCtx: &AuthorizerContext{Partition: "deny-empty"}},
 				{name: "deny-empty.key:read.denied", prefix: "foo", check: checkDenyKeyRead, entCtx: &AuthorizerContext{Partition: "deny-empty"}},
 				{name: "deny-empty.key:write.denied", prefix: "foo", check: checkDenyKeyWrite, entCtx: &AuthorizerContext{Partition: "deny-empty"}},
 				{name: "deny-empty.session:read.denied", prefix: "foo", check: checkDenySessionRead, entCtx: &AuthorizerContext{Partition: "deny-empty"}},
@@ -2376,9 +2034,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "read-deny.service:read.denied", prefix: "foo", check: checkDenyServiceRead, entCtx: &AuthorizerContext{Partition: "read-deny"}},
 				{name: "read-deny.service:write.denied", prefix: "foo", check: checkDenyServiceWrite, entCtx: &AuthorizerContext{Partition: "read-deny"}},
 				{name: "read-deny.service:writeany.denied", check: checkDenyServiceWriteAny, entCtx: &AuthorizerContext{Partition: "read-deny"}},
-				{name: "read-deny.identity:read.denied", prefix: "foo", check: checkDenyIdentityRead, entCtx: &AuthorizerContext{Partition: "read-deny"}},
-				{name: "read-deny.identity:write.denied", prefix: "foo", check: checkDenyIdentityWrite, entCtx: &AuthorizerContext{Partition: "read-deny"}},
-				{name: "read-deny.identity:writeany.denied", check: checkDenyIdentityWriteAny, entCtx: &AuthorizerContext{Partition: "read-deny"}},
 				{name: "read-deny.key:read.denied", prefix: "foo", check: checkDenyKeyRead, entCtx: &AuthorizerContext{Partition: "read-deny"}},
 				{name: "read-deny.key:write.denied", prefix: "foo", check: checkDenyKeyWrite, entCtx: &AuthorizerContext{Partition: "read-deny"}},
 				{name: "read-deny.session:read.denied", prefix: "foo", check: checkDenySessionRead, entCtx: &AuthorizerContext{Partition: "read-deny"}},
@@ -2389,9 +2044,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "write-read.service:read.allowed", prefix: "foo", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Partition: "write-read"}},
 				{name: "write-read.service:write.denied", prefix: "foo", check: checkDenyServiceWrite, entCtx: &AuthorizerContext{Partition: "write-read"}},
 				{name: "write-read.service:writeany.denied", check: checkDenyServiceWriteAny, entCtx: &AuthorizerContext{Partition: "write-read"}},
-				{name: "write-read.identity:read.allowed", prefix: "foo", check: checkAllowIdentityRead, entCtx: &AuthorizerContext{Partition: "write-read"}},
-				{name: "write-read.identity:write.denied", prefix: "foo", check: checkDenyIdentityWrite, entCtx: &AuthorizerContext{Partition: "write-read"}},
-				{name: "write-read.identity:writeany.denied", check: checkDenyIdentityWriteAny, entCtx: &AuthorizerContext{Partition: "write-read"}},
 				{name: "write-read.key:read.allowed", prefix: "foo", check: checkAllowKeyRead, entCtx: &AuthorizerContext{Partition: "write-read"}},
 				{name: "write-read.key:write.denied", prefix: "foo", check: checkDenyKeyWrite, entCtx: &AuthorizerContext{Partition: "write-read"}},
 				{name: "write-read.session:read.allowed", prefix: "foo", check: checkAllowSessionRead, entCtx: &AuthorizerContext{Partition: "write-read"}},
@@ -2404,9 +2056,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "deny-read.service:read.allowed", prefix: "foo", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Partition: "deny-read"}},
 				{name: "deny-read.service:write.denied", prefix: "foo", check: checkDenyServiceWrite, entCtx: &AuthorizerContext{Partition: "deny-read"}},
 				{name: "deny-read.service:writeany.denied", check: checkDenyServiceWriteAny, entCtx: &AuthorizerContext{Partition: "deny-read"}},
-				{name: "deny-read.identity:read.allowed", prefix: "foo", check: checkAllowIdentityRead, entCtx: &AuthorizerContext{Partition: "deny-read"}},
-				{name: "deny-read.identity:write.denied", prefix: "foo", check: checkDenyIdentityWrite, entCtx: &AuthorizerContext{Partition: "deny-read"}},
-				{name: "deny-read.identity:writeany.denied", check: checkDenyIdentityWriteAny, entCtx: &AuthorizerContext{Partition: "deny-read"}},
 				{name: "deny-read.key:read.allowed", prefix: "foo", check: checkAllowKeyRead, entCtx: &AuthorizerContext{Partition: "deny-read"}},
 				{name: "deny-read.key:write.denied", prefix: "foo", check: checkDenyKeyWrite, entCtx: &AuthorizerContext{Partition: "deny-read"}},
 				{name: "deny-read.session:read.allowed", prefix: "foo", check: checkAllowSessionRead, entCtx: &AuthorizerContext{Partition: "deny-read"}},
@@ -2419,9 +2068,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "read-prefix.service:read.allowed", prefix: "foo", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Partition: "read-prefix"}},
 				{name: "read-prefix.service:write.denied", prefix: "foo", check: checkDenyServiceWrite, entCtx: &AuthorizerContext{Partition: "read-prefix"}},
 				{name: "read-prefix.service:writeany.denied", check: checkDenyServiceWriteAny, entCtx: &AuthorizerContext{Partition: "read-prefix"}},
-				{name: "read-prefix.identity:read.allowed", prefix: "foo", check: checkAllowIdentityRead, entCtx: &AuthorizerContext{Partition: "read-prefix"}},
-				{name: "read-prefix.identity:write.denied", prefix: "foo", check: checkDenyIdentityWrite, entCtx: &AuthorizerContext{Partition: "read-prefix"}},
-				{name: "read-prefix.identity:writeany.denied", check: checkDenyIdentityWriteAny, entCtx: &AuthorizerContext{Partition: "read-prefix"}},
 				{name: "read-prefix.key:read.allowed", prefix: "foo", check: checkAllowKeyRead, entCtx: &AuthorizerContext{Partition: "read-prefix"}},
 				{name: "read-prefix.key:write.denied", prefix: "foo", check: checkDenyKeyWrite, entCtx: &AuthorizerContext{Partition: "read-prefix"}},
 				{name: "read-prefix.session:read.allowed", prefix: "foo", check: checkAllowSessionRead, entCtx: &AuthorizerContext{Partition: "read-prefix"}},
@@ -2432,9 +2078,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "write-prefix.service:read.allowed", prefix: "foo", check: checkAllowServiceRead, entCtx: &AuthorizerContext{Partition: "write-prefix"}},
 				{name: "write-prefix.service:write.allowed", prefix: "foo", check: checkAllowServiceWrite, entCtx: &AuthorizerContext{Partition: "write-prefix"}},
 				{name: "write-prefix.service:writeany.allowed", check: checkAllowServiceWriteAny, entCtx: &AuthorizerContext{Partition: "write-prefix"}},
-				{name: "write-prefix.identity:read.allowed", prefix: "foo", check: checkAllowIdentityRead, entCtx: &AuthorizerContext{Partition: "write-prefix"}},
-				{name: "write-prefix.identity:write.allowed", prefix: "foo", check: checkAllowIdentityWrite, entCtx: &AuthorizerContext{Partition: "write-prefix"}},
-				{name: "write-prefix.identity:writeany.allowed", check: checkAllowIdentityWriteAny, entCtx: &AuthorizerContext{Partition: "write-prefix"}},
 				{name: "write-prefix.key:read.allowed", prefix: "foo", check: checkAllowKeyRead, entCtx: &AuthorizerContext{Partition: "write-prefix"}},
 				{name: "write-prefix.key:write.allowed", prefix: "foo", check: checkAllowKeyWrite, entCtx: &AuthorizerContext{Partition: "write-prefix"}},
 				{name: "write-prefix.session:read.allowed", prefix: "foo", check: checkAllowSessionRead, entCtx: &AuthorizerContext{Partition: "write-prefix"}},
@@ -2447,9 +2090,6 @@ func TestPolicyAuthorizerEnt(t *testing.T) {
 				{name: "deny-prefix.service:read.denied", prefix: "foo", check: checkDenyServiceRead, entCtx: &AuthorizerContext{Partition: "deny-prefix"}},
 				{name: "deny-prefix.service:write.denied", prefix: "foo", check: checkDenyServiceWrite, entCtx: &AuthorizerContext{Partition: "deny-prefix"}},
 				{name: "deny-prefix.service:writeany.denied", check: checkDenyServiceWriteAny, entCtx: &AuthorizerContext{Partition: "deny-prefix"}},
-				{name: "deny-prefix.identity:read.denied", prefix: "foo", check: checkDenyIdentityRead, entCtx: &AuthorizerContext{Partition: "deny-prefix"}},
-				{name: "deny-prefix.identity:write.denied", prefix: "foo", check: checkDenyIdentityWrite, entCtx: &AuthorizerContext{Partition: "deny-prefix"}},
-				{name: "deny-prefix.identity:writeany.denied", check: checkDenyIdentityWriteAny, entCtx: &AuthorizerContext{Partition: "deny-prefix"}},
 				{name: "deny-prefix.key:read.denied", prefix: "foo", check: checkDenyKeyRead, entCtx: &AuthorizerContext{Partition: "deny-prefix"}},
 				{name: "deny-prefix.key:write.denied", prefix: "foo", check: checkDenyKeyWrite, entCtx: &AuthorizerContext{Partition: "deny-prefix"}},
 				{name: "deny-prefix.session:read.denied", prefix: "foo", check: checkDenySessionRead, entCtx: &AuthorizerContext{Partition: "deny-prefix"}},

@@ -102,48 +102,6 @@ partition_prefix "" {
 }`,
 			},
 		},
-		"workload-identity-template": {
-			templatedPolicy: &ACLTemplatedPolicy{
-				TemplateID:   ACLTemplatedPolicyWorkloadIdentityID,
-				TemplateName: api.ACLTemplatedPolicyWorkloadIdentityName,
-				TemplateVariables: &ACLTemplatedPolicyVariables{
-					Name: "api",
-				},
-			},
-			expectedPolicy: &ACLPolicy{
-				Description: "synthetic policy generated from templated policy: builtin/workload-identity",
-				Rules: `partition "default" {
-	namespace "default" {
-		identity "api" {
-			policy = "write"
-		}
-	}
-}`,
-			},
-		},
-		"workload-identity-template non-defaults": {
-			templatedPolicy: &ACLTemplatedPolicy{
-				TemplateID:   ACLTemplatedPolicyWorkloadIdentityID,
-				TemplateName: api.ACLTemplatedPolicyWorkloadIdentityName,
-				TemplateVariables: &ACLTemplatedPolicyVariables{
-					Name: "api",
-				},
-			},
-			entMeta: &acl.EnterpriseMeta{
-				Namespace: "banana",
-				Partition: "orange",
-			},
-			expectedPolicy: &ACLPolicy{
-				Description: "synthetic policy generated from templated policy: builtin/workload-identity",
-				Rules: `partition "orange" {
-	namespace "banana" {
-		identity "api" {
-			policy = "write"
-		}
-	}
-}`,
-			},
-		},
 		"api-gateway-template": {
 			templatedPolicy: &ACLTemplatedPolicy{
 				TemplateID:   ACLTemplatedPolicyAPIGatewayID,

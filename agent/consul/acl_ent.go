@@ -9,13 +9,13 @@ import (
 	"time"
 
 	"github.com/armon/go-metrics"
+
 	"github.com/hashicorp/go-hclog"
 
 	"github.com/hashicorp/consul/acl"
 	aclglue "github.com/hashicorp/consul/agent/consul/acl-glue"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/proto-public/pbresource"
 	"github.com/hashicorp/consul/proto/private/pbcommon"
 	"github.com/hashicorp/consul/proto/private/pbnamespace"
 	"github.com/hashicorp/consul/proto/private/pbpartition"
@@ -64,15 +64,6 @@ type EnterpriseACLResolverDelegate interface {
 }
 
 func serverPartitionInfo(s *Server) acl.ExportFetcher {
-	if s.useV2Resources {
-		return aclglue.V2ServerExportFetcher(func() pbresource.ResourceServiceClient {
-			// The exports fetcher does not modify the data returned through the client
-			// nor does it perform any writes. Therefore using the unsafe gRPC channel
-			// variant is okay. If the exports fetcher ever changes to mutate the returned
-			// data then we should switch this over to using the memory safe variant.
-			return pbresource.NewResourceServiceClient(s.insecureUnsafeGRPCChan)
-		})
-	}
 	return aclglue.ServerExportFetcher(func() *state.Store {
 		return s.FSM().State()
 	})

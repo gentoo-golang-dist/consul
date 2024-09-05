@@ -3,14 +3,9 @@
 package aclglue
 
 import (
-	"context"
-
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/internal/resource"
-	multicluster "github.com/hashicorp/consul/proto-public/pbmulticluster/v2"
-	"github.com/hashicorp/consul/proto-public/pbresource"
 )
 
 const ComputedExportedServicesName = "global"
@@ -21,58 +16,8 @@ func ServerExportFetcher(storeFn func() *state.Store) acl.ExportFetcher {
 	return &exportFetcher{storeFn}
 }
 
-func V2ServerExportFetcher(clientFn func() pbresource.ResourceServiceClient) acl.ExportFetcher {
-	return &v2ExportFetcher{clientFn: clientFn}
-}
-
 type exportFetcher struct {
 	storeFn func() *state.Store
-}
-
-type v2ExportFetcher struct {
-	clientFn func() pbresource.ResourceServiceClient
-}
-
-func (f *v2ExportFetcher) ExportsForPartition(partition string) acl.ExportedServices {
-	computedExportedServicesId := &pbresource.ID{
-		Name: ComputedExportedServicesName,
-		Tenancy: &pbresource.Tenancy{
-			Partition: partition,
-		},
-		Type: multicluster.ComputedExportedServicesType,
-	}
-
-	if f.clientFn == nil {
-		return acl.ExportedServices{}
-	}
-
-	// Note that res should be considered immutable. If we eventually need mutability in this method
-	// then we should construct the v2ExportFetcher with a different clientFn which will return
-	// a ResourceServiceClient that clones the underlying resources for us.
-	res, err := resource.GetDecodedResource[*multicluster.ComputedExportedServices](context.Background(), f.clientFn(), computedExportedServicesId)
-	if err != nil || res == nil {
-		return acl.ExportedServices{}
-	}
-
-	data := make(map[string]map[string][]string)
-	for _, service := range res.GetData().Services {
-		serviceName := service.TargetRef.Name
-		namespace := service.TargetRef.Tenancy.Namespace
-		partitions := make([]string, 0)
-		_, ok := data[namespace]
-		if !ok {
-			data[namespace] = make(map[string][]string)
-		}
-		for _, consumer := range service.GetConsumers() {
-			if consumer.GetPartition() != "" {
-				partitions = append(partitions, consumer.GetPartition())
-			}
-		}
-		data[namespace][serviceName] = partitions
-	}
-	return acl.ExportedServices{
-		Data: data,
-	}
 }
 
 // ExportsForPartition looks up the config entry for the target partition and returns the list of

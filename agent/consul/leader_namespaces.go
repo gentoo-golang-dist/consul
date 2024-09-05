@@ -9,29 +9,27 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/time/rate"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/hashicorp/consul-licensing/license"
+	memdb "github.com/hashicorp/go-memdb"
+	"github.com/hashicorp/go-multierror"
+	"github.com/hashicorp/serf/serf"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/metadata"
+	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/internal/protoutil"
 	"github.com/hashicorp/consul/internal/resource"
 	"github.com/hashicorp/consul/logging"
 	"github.com/hashicorp/consul/proto-public/pbresource"
-	pbtenancy "github.com/hashicorp/consul/proto-public/pbtenancy/v2beta1"
 	"github.com/hashicorp/consul/proto/private/pbcommon"
 	"github.com/hashicorp/consul/proto/private/pbnamespace"
 	"github.com/hashicorp/consul/proto/private/pbpartition"
-	"github.com/hashicorp/go-multierror"
-	"github.com/hashicorp/serf/serf"
-
-	memdb "github.com/hashicorp/go-memdb"
-	"golang.org/x/time/rate"
-
-	"github.com/hashicorp/consul/agent/structs"
 )
 
 const (
@@ -1128,11 +1126,6 @@ func (s *Server) deleteAllV2ResourcesInScope(ctx context.Context, limiter *rate.
 		}
 		// Only delete resources that are namespace scoped
 		if r.Scope != scope {
-			continue
-		}
-
-		// Only attempt to delete v2 namespaces if the server is configured to use v2 tenancy
-		if !s.useV2Tenancy && resource.EqualType(r.Type, pbtenancy.NamespaceType) {
 			continue
 		}
 
