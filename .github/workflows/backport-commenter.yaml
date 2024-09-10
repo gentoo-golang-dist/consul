@@ -26,7 +26,7 @@ env:
 jobs:
 
   validate-backports-oss:
-    container: hashicorpdev/backport-assistant:0.5.2
+    container: hashicorpdev/backport-assistant:0.5.3
     runs-on: [ self-hosted, linux ]
     permissions:
       id-token: write  # Note: this permission is explicitly required for Vault auth
@@ -56,7 +56,7 @@ jobs:
             --begin-date "${BPA_COMMENTER_BEGIN_DATE}" --add-comment
 
   validate-backports-enterprise:
-    container: hashicorpdev/backport-assistant:0.5.2
+    container: hashicorpdev/backport-assistant:0.5.3
     runs-on: [ self-hosted, linux ]
     # needs to run serially because github search api limits to 30 req/minute.
     # running in parallel will push it over the limit.
