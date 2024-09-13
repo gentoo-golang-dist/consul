@@ -16,8 +16,7 @@ Usage: ${SCRIPT_NAME}  [<options ...>]
 
 Description:
 
-   This script is just a convenience around discover what the Consul
-   version would be if you were to build it.
+   This script updates the Consul changelog and version file. It is generally intended for use during release.
 
 Options:
    -v | --version             Current version of the release
@@ -28,7 +27,7 @@ Options:
 
    -e | --enterprise-only     Only update the enterprise version
 
-   -l | --ce-path             Version is part of a long-term support release
+   -l | --lts                 Version is part of a long-term support release
 
    -h | --help                Print this help text.
 EOF
@@ -154,9 +153,9 @@ function main {
   # Update the version file in the consul-enterprise repo.
   echo -e "${version}" > "./version/VERSION"
   # Update the version file in the consul repo if it is not enterprise only.
-    if [ "${enterprise_only}" -ne 1 ]; then
-        echo -e "${version}" > "${ce_path}/version/VERSION"
-    fi
+  if [ "${enterprise_only}" -ne 1 ]; then
+      echo -e "${version}" > "${ce_path}/version/VERSION"
+  fi
 
   echo -e "Finished updating ${changelog_path} and ${ce_path}/version/VERSION in both consul and consul-enterprise repositories. \n"
   echo -e "Please review changes and commit."
