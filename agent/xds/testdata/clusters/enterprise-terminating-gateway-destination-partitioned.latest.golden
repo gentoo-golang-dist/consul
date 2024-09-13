@@ -1,0 +1,61 @@
+{
+  "nonce": "00000001",
+  "resources": [
+    {
+      "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster",
+      "connectTimeout": "5s",
+      "loadAssignment": {
+        "clusterName": "destination.192-168-0-1.external-IP-TCP.default.part1.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
+        "endpoints": [
+          {
+            "lbEndpoints": [
+              {
+                "endpoint": {
+                  "address": {
+                    "socketAddress": {
+                      "address": "192.168.0.1",
+                      "portValue": 80
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "name": "destination.192-168-0-1.external-IP-TCP.default.part1.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
+      "outlierDetection": {},
+      "type": "STATIC"
+    },
+    {
+      "@type": "type.googleapis.com/envoy.config.cluster.v3.Cluster",
+      "connectTimeout": "5s",
+      "dnsLookupFamily": "V4_ONLY",
+      "dnsRefreshRate": "10s",
+      "loadAssignment": {
+        "clusterName": "destination.api-hashicorp-com.external-hostname-TCP.ns2.part2.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
+        "endpoints": [
+          {
+            "lbEndpoints": [
+              {
+                "endpoint": {
+                  "address": {
+                    "socketAddress": {
+                      "address": "api.hashicorp.com",
+                      "portValue": 8089
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "name": "destination.api-hashicorp-com.external-hostname-TCP.ns2.part2.dc1.internal-v1.11111111-2222-3333-4444-555555555555.consul",
+      "outlierDetection": {},
+      "type": "LOGICAL_DNS"
+    }
+  ],
+  "typeUrl": "type.googleapis.com/envoy.config.cluster.v3.Cluster",
+  "versionInfo": "00000001"
+}
