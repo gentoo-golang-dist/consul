@@ -5,6 +5,7 @@
 
 package topology
 
+//TODO @sarah.alsmiller figure out if we can delete this
 const (
 	DefaultConsulCEImage         = "hashicorp/consul:1.19.0"
 	DefaultConsulEnterpriseImage = "hashicorp/consul-enterprise:1.19.0-ent"

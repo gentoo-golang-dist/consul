@@ -22,6 +22,7 @@ func TestSprawl(t *testing.T) {
 
 	cfg := &topology.Config{
 		Images: topology.Images{
+			// TODO NOT HARDCODE
 			// ConsulEnterprise: "consul-dev:latest",
 			ConsulCE:         "hashicorppreview/consul:1.20-dev",
 			ConsulEnterprise: "hashicorppreview/consul-enterprise:1.20-dev",
