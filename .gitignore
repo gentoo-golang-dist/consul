@@ -72,5 +72,8 @@ terraform.rc
 /go.work.sum
 .docker
 
+# Avoid accidental commits of consul-k8s submodule used by some dev environments
+consul-k8s/
+
 # Ignore hack generated files
 hack/*.token
