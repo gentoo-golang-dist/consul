@@ -1,53 +1,51 @@
 {
-  "versionInfo":  "00000001",
-  "resources":  [
+  "versionInfo": "00000001",
+  "resources": [
     {
-      "@type":  "type.googleapis.com/envoy.config.route.v3.RouteConfiguration",
-      "name":  "foo/local/default/api-app2:http",
-      "virtualHosts":  [
+      "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration",
+      "name": "foo/default/api-app2:http",
+      "virtualHosts": [
         {
-          "name":  "foo/local/default/api-app2:http",
-          "domains":  [
+          "name": "foo/default/api-app2:http",
+          "domains": [
             "*"
           ],
-          "routes":  [
+          "routes": [
             {
-              "match":  {
-                "prefix":  "/"
+              "match": {
+                "prefix": "/"
               },
-              "route":  {
-                "cluster":  "http.api-app2.default.foo.dc1.internal-v1.foo.consul"
+              "route": {
+                "cluster": "http.api-app2.default.foo.dc1.internal-v1.foo.consul"
               }
             }
           ]
         }
-      ],
-      "validateClusters":  true
+      ]
     },
     {
-      "@type":  "type.googleapis.com/envoy.config.route.v3.RouteConfiguration",
-      "name":  "foo/local/default/api-app:http",
-      "virtualHosts":  [
+      "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration",
+      "name": "foo/default/api-app:http",
+      "virtualHosts": [
         {
-          "name":  "foo/local/default/api-app:http",
-          "domains":  [
+          "name": "foo/default/api-app:http",
+          "domains": [
             "*"
           ],
-          "routes":  [
+          "routes": [
             {
-              "match":  {
-                "prefix":  "/"
+              "match": {
+                "prefix": "/"
               },
-              "route":  {
-                "cluster":  "http.api-app.default.foo.dc1.internal-v1.foo.consul"
+              "route": {
+                "cluster": "http.api-app.default.foo.dc1.internal-v1.foo.consul"
               }
             }
           ]
         }
-      ],
-      "validateClusters":  true
+      ]
     }
   ],
-  "typeUrl":  "type.googleapis.com/envoy.config.route.v3.RouteConfiguration",
-  "nonce":  "00000001"
+  "typeUrl": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration",
+  "nonce": "00000001"
 }
