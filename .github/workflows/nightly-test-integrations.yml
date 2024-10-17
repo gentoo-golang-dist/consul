@@ -370,7 +370,8 @@ jobs:
             -- \
             go test \
             -tags "${{ env.GOTAGS }}" \
-            -timeout=20m \
+            -timeout=60m \
+            -p 1 \
             -parallel=2 \
             -json \
             ./... \
