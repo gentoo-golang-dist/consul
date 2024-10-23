@@ -5,11 +5,12 @@ package snapshot
 import (
 	"context"
 	"fmt"
-	"net/url"
 	"os"
 	"strconv"
 
-	"github.com/Azure/azure-storage-blob-go/azblob"
+	"github.com/Azure/azure-sdk-for-go/sdk/azidentity"
+	"github.com/Azure/azure-sdk-for-go/sdk/storage/azblob"
+	"github.com/Azure/azure-sdk-for-go/sdk/storage/azblob/blob"
 	"github.com/Azure/go-autorest/autorest/azure"
 
 	"github.com/hashicorp/go-hclog"
@@ -29,43 +30,40 @@ func NewAzureBlobLibrarian(config *AzureBlobLibrarianConfig, logger hclog.Logger
 		return nil, fmt.Errorf("Error looking up environment: %v", err)
 	}
 
+	serviceURL := fmt.Sprintf("https://%s.blob.core.windows.net/", config.AccountName)
+
+	var client *azblob.Client
+	switch {
+	case config.AccountKey != "":
+		credential, err := azblob.NewSharedKeyCredential(config.AccountName, config.AccountKey)
+		if err != nil {
+			return nil, err
+		}
+
+		client, err = azblob.NewClientWithSharedKeyCredential(serviceURL, credential, nil)
+		if err != nil {
+			return nil, err
+		}
+	case config.SvcPrincipalID != "" && config.SvcPrincipalSecret != "" && config.TenantID != "":
+		credential, err := azidentity.NewClientSecretCredential(config.TenantID, config.SvcPrincipalID, config.SvcPrincipalSecret, nil)
+		if err != nil {
+			return nil, err
+		}
+
+		client, err = azblob.NewClient(serviceURL, credential, nil)
+		if err != nil {
+			return nil, err
+		}
+	default:
+		return nil, fmt.Errorf("account key or service principal credentials must be provided")
+	}
+
 	return &AzureBlobLibrarian{
+		client:      client.ServiceClient().NewContainerClient(config.ContainerName),
 		config:      config,
 		environment: env,
 		logger:      logger.Named(logging.Azure),
 	}, nil
-}
-
-func blobUrl(accountName, storageEndpointSuffix, containerName, fileName string) string {
-	return fmt.Sprintf("https://%s.blob.%s/%s/%s", accountName, storageEndpointSuffix, containerName, fileName)
-}
-
-func getBlockBlobURL(storageEndpointSuffix, accountName, accountKey, containerName, fileName string) (*azblob.BlockBlobURL, error) {
-	u, err := url.Parse(blobUrl(accountName, storageEndpointSuffix, containerName, fileName))
-	if err != nil {
-		return nil, err
-	}
-	credential, err := azblob.NewSharedKeyCredential(accountName, accountKey)
-	if err != nil {
-		return nil, err
-	}
-	blockBlobURL := azblob.NewBlockBlobURL(*u, azblob.NewPipeline(credential, azblob.PipelineOptions{}))
-	return &blockBlobURL, nil
-}
-
-func getContainerURL(storageEndpointSuffix, accountName, accountKey, containerName string) (*azblob.ContainerURL, error) {
-	url, err := url.Parse(blobUrl(accountName, storageEndpointSuffix, containerName, ""))
-	if err != nil {
-		return nil, err
-	}
-	credential, err := azblob.NewSharedKeyCredential(accountName, accountKey)
-	if err != nil {
-		return nil, err
-	}
-	p := azblob.NewPipeline(credential, azblob.PipelineOptions{})
-	containerURL := azblob.NewContainerURL(*url, p)
-
-	return &containerURL, nil
 }
 
 // See Librarian.
@@ -74,55 +72,32 @@ func (l *AzureBlobLibrarian) Create(id SnapshotID, snap *os.File) error {
 	ctx := context.Background()
 	filename := makeConsulKey(id)
 
-	blockBlobURL, err := getBlockBlobURL(l.environment.StorageEndpointSuffix, l.config.AccountName, l.config.AccountKey, l.config.ContainerName, *filename)
-	if err != nil {
-		return err
-	}
-
-	// TODO(rb): since we now have an io.ReadSeeker instead just an io.Reader
-	// is there something simpler we can use here?
-
-	// Perform UploadStreamToBlockBlob
-	// These defaults are taken from Azure example code:
-	// https://github.com/Azure/azure-storage-blob-go/blob/5152f14ace1c6db66bd9cb57840703a8358fa7bc/azblob/zt_examples_test.go#L1126
-	// https://godoc.org/github.com/Azure/azure-storage-blob-go/azblob#UploadStreamToBlockBlob
-	bufferSize := 2 * 1024 * 1024 // Configure the size of the rotating buffers that are used when uploading
-	maxBuffers := 3               // Configure the number of rotating buffers that are used when uploading
-
-	_, err = azblob.UploadStreamToBlockBlob(ctx, snap, *blockBlobURL,
-		azblob.UploadStreamToBlockBlobOptions{BufferSize: bufferSize, MaxBuffers: maxBuffers})
-
+	_, err := l.client.NewBlockBlobClient(*filename).Upload(ctx, snap, nil)
 	if err != nil {
 		l.logger.Error("Attempt to upload to Azure Blob failed", "error", err)
 		return err
 	}
 
 	l.logger.Info("Upload of file to Azure Blob Storage successful", "filename", *filename)
-
 	return nil
 }
 
 // See Librarian.
 func (l *AzureBlobLibrarian) Delete(id SnapshotID) error {
 	ctx := context.Background()
-
 	filename := makeConsulKey(id)
 
-	blockBlobURL, err := getBlockBlobURL(l.environment.StorageEndpointSuffix, l.config.AccountName, l.config.AccountKey, l.config.ContainerName, *filename)
+	var deleteSnapshots = azblob.DeleteSnapshotsOptionTypeInclude
 
-	if err != nil {
-		return err
-	}
-
-	_, err = blockBlobURL.Delete(ctx, azblob.DeleteSnapshotsOptionInclude, azblob.BlobAccessConditions{})
-
+	_, err := l.client.NewBlockBlobClient(*filename).Delete(ctx, &blob.DeleteOptions{
+		DeleteSnapshots: &deleteSnapshots,
+	})
 	if err != nil {
 		l.logger.Error("Attempt to delete Azure Blob failed", "error", err)
 		return err
 	}
 
 	l.logger.Info("Deletion of older snapshot in Azure Blob storage successful", "filename", *filename)
-
 	return nil
 }
 
@@ -131,37 +106,29 @@ func (l *AzureBlobLibrarian) List() (SnapshotIDs, error) {
 	// Do a fetch call to the bucket for SnapshotIDs
 
 	var ids SnapshotIDs
-
 	ctx := context.Background()
 
-	containerURL, err := getContainerURL(l.environment.StorageEndpointSuffix, l.config.AccountName, l.config.AccountKey, l.config.ContainerName)
+	pager := l.client.NewListBlobsFlatPager(&azblob.ListBlobsFlatOptions{})
 
-	if err != nil {
-		return nil, err
-	}
-
-	for marker := (azblob.Marker{}); marker.NotDone(); {
-		// Get a result segment starting with the blob indicated by the current Marker.
-		listBlob, err := containerURL.ListBlobsFlatSegment(ctx, marker, azblob.ListBlobsSegmentOptions{})
-
+	for pager.More() {
+		resp, err := pager.NextPage(ctx)
 		if err != nil {
 			return nil, err
 		}
 
-		// ListBlobs returns the start of the next segment; you MUST use this to get
-		// the next segment (after processing the current result segment).
-		marker = listBlob.NextMarker
+		for _, blobInfo := range resp.Segment.BlobItems {
+			if blobInfo.Name == nil {
+				continue
+			}
 
-		// Process the blobs returned in this result segment (if the segment is empty, the loop body won't execute)
-		for _, blobInfo := range listBlob.Segment.BlobItems {
-			m := keyRegExp.FindStringSubmatch(blobInfo.Name)
+			m := keyRegExp.FindStringSubmatch(*blobInfo.Name)
 			if m == nil {
 				continue
 			}
 
 			var id int64
 			if id, err = strconv.ParseInt(m[1], 10, 64); err != nil {
-				return nil, fmt.Errorf("bad snapshot key %q: %v", blobInfo.Name, err)
+				return nil, fmt.Errorf("bad snapshot key %q: %v", *blobInfo.Name, err)
 			}
 			ids = append(ids, SnapshotID(id))
 		}

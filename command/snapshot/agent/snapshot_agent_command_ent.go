@@ -103,6 +103,9 @@ func (c *cmd) init() {
 	c.flags.Var(&c.cmdConfig.AzureBlob.AccountKey, "azure-blob-account-key", "")
 	c.flags.Var(&c.cmdConfig.AzureBlob.ContainerName, "azure-blob-container-name", "")
 	c.flags.Var(&c.cmdConfig.AzureBlob.Environment, "azure-blob-environment", "Environment to use. Defaults to AZUREPUBLICCLOUD. Other valid environments are AZURECHINACLOUD, AZUREGERMANCLOUD and AZUREUSGOVERNMENTCLOUD.")
+	c.flags.Var(&c.cmdConfig.AzureBlob.SvcPrincipalID, "azure-blob-service-principal-id", "")
+	c.flags.Var(&c.cmdConfig.AzureBlob.SvcPrincipalSecret, "azure-blob-service-principal-secret", "")
+	c.flags.Var(&c.cmdConfig.AzureBlob.TenantID, "azure-blob-tenant-id", "")
 
 	// Google Cloud Storage librarian flags
 	c.flags.Var(&c.cmdConfig.GCS.Bucket, "gcs-bucket", "")
@@ -457,7 +460,10 @@ Config File Options:
           {
             "account_name": "",
             "account_key": "",
-            "container_name": ""
+            "container_name": "",
+            "service_principal_id": "",
+            "service_principal_secret": "",
+            "tenant_id": ""
           },
         ],
         "google_storage": [
@@ -630,7 +636,9 @@ Azure Blob Storage Options (Note: Non-Solaris platforms only):
   These option cannot be used with 'backup_destinations' in a config file.
 
   -azure-blob-account-name       These arguments supply authentication information
-  -azure-blob-account_key               for connecting to Azure Blob storage.
+  -azure-blob-account_key        for connecting to Azure Blob storage. The account name
+  -azure-blob-spn-id             is always required. You must provide either the account
+  -azure-blob-spn-secret         key or a Service Principal (SPN) ID + secret pair.
 
   -azure-blob-container-name     Container to use. Required for Azure blob storage, and setting this
                                         disables local storage.
