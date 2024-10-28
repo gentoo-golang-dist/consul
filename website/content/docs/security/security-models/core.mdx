@@ -27,7 +27,7 @@ environment, but the general mechanisms for a secure Consul deployment revolve a
   ACL token creation.
 
 - **Intentions** - If in use, configure service intentions to use a default-deny policy. If L7 intentions are
-  in use, enable [Mesh request normalization](/consul/docs/connect/config-entries/mesh#request-normalization) 
+  in use, enable [Mesh request normalization](/consul/docs/connect/config-entries/mesh#request-normalization)
   and review your [header match rules](/consul/docs/connect/config-entries/service-intentions#spec-sources-permissions-http-header) to prevent malformed requests from bypassing intentions.
 
 - **Namespaces** <EnterpriseAlert inline /> - Read and write operations can be scoped to a logical namespace to restrict
