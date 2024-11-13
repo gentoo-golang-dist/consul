@@ -559,7 +559,6 @@ func (s *Intention) List(args *structs.IntentionListRequest, reply *structs.Inde
 			// that results they don't have access to have been removed.  If they were
 			// also allowed to run the bexpr filter on the data, they could potentially
 			// infer the specific attributes of data they don't have access to.
-
 			if err := s.srv.filterACL(args.Token, reply); err != nil {
 				return err
 			}
