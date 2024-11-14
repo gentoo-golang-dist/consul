@@ -3388,10 +3388,6 @@ func TestCatalog_NodeServicesList_FilterACL(t *testing.T) {
 	require.NotNil(t, reply.NodeServices)
 	require.Len(t, reply.NodeServices.Services, 1)
 
-	//svc, ok := reply.NodeServices.Services["foo"]
-	//require.True(t, ok)
-	//require.Equal(t, "foo", svc.ID)
-
 	const bexprMatchingUserTokenPermissions = "Service matches `f.*`"
 	const bexpNotMatchingUserTokenPermissions = "Service matches `b.*`"
 
