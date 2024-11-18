@@ -7,8 +7,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/hashicorp/hcl"
 	"github.com/hashicorp/go-hclog"
+	"github.com/hashicorp/hcl"
 
 	"github.com/hashicorp/consul/internal/dnsutil"
 	"github.com/hashicorp/consul/sentinel"
@@ -408,7 +408,7 @@ type decodeTarget struct {
 	Policy `hcl:",squash"`
 }
 
-func decodeRules(rules string, warnOnDuplicateKey bool,conf *Config, meta *EnterprisePolicyMeta) (*Policy, error) {
+func decodeRules(rules string, warnOnDuplicateKey bool, conf *Config, meta *EnterprisePolicyMeta) (*Policy, error) {
 	target := &decodeTarget{}
 
 	err := hcl.DecodeErrorOnDuplicates(target, rules)
