@@ -2581,7 +2581,7 @@ func TestDNS_trimUDPResponse_NoTrim(t *testing.T) {
 func TestDNS_trimUDPResponse_TrimLimit(t *testing.T) {
 	for name, experimentsHCL := range getVersionHCL(true) {
 		t.Run(name, func(t *testing.T) {
-			cfg := loadRuntimeConfig(t, `node_name = "test" data_dir = "a" bind_addr = "127.0.0.1" node_name = "dummy" `+experimentsHCL)
+			cfg := loadRuntimeConfig(t, `node_name = "test" data_dir = "a" bind_addr = "127.0.0.1" `+experimentsHCL)
 
 			req, resp, expected := &dns.Msg{}, &dns.Msg{}, &dns.Msg{}
 			for i := 0; i < cfg.DNSUDPAnswerLimit+1; i++ {
