@@ -407,7 +407,7 @@ type decodeTarget struct {
 	Policy `hcl:",squash"`
 }
 
-func decodeRules(rules string, conf *Config, meta *EnterprisePolicyMeta) (*Policy, error) {
+func decodeRules(rules string, warnOnDuplicateKey bool,conf *Config, meta *EnterprisePolicyMeta) (*Policy, error) {
 	target := &decodeTarget{}
 
 	err := hcl.DecodeErrorOnDuplicates(p, rules)
