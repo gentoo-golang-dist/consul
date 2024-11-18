@@ -1604,7 +1604,7 @@ func TestEnterprise_DecodeRules(t *testing.T) {
 			Namespace: tc.namespace,
 		}
 
-		got, err := decodeRules(tc.rules, conf, meta)
+		got, err := decodeRules(tc.rules, true, conf, meta)
 		if tc.expectErr == "" {
 			require.NoError(t, err)
 			require.Equal(t, tc.expect, got)
