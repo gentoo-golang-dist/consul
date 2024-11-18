@@ -410,7 +410,15 @@ type decodeTarget struct {
 func decodeRules(rules string, conf *Config, meta *EnterprisePolicyMeta) (*Policy, error) {
 	target := &decodeTarget{}
 
-	if err := hcl.Decode(target, rules); err != nil {
+	err := hcl.DecodeErrorOnDuplicates(p, rules)
+	if errIsDuplicateKey(err) && warnOnDuplicateKey {
+		//because the snapshot saves the unparsed rules we have to assume some snapshots exist that shouldn't fail, but
+		// have duplicates
+		if err := hcl.Decode(p, rules); err != nil {
+			hclog.Default().Warn("Warning- Duplicate key in ACL Policy ignored", "errorMessage", err.Error())
+			return nil, fmt.Errorf("Failed to parse ACL rules: %v", err)
+		}
+	} else if err != nil {
 		return nil, fmt.Errorf("Failed to parse ACL rules: %v", err)
 	}
 
