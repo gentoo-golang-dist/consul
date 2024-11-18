@@ -185,10 +185,13 @@ func (s *S3) Merge(dst *S3LibrarianConfig, updatedBy string) {
 }
 
 type AzureBlob struct {
-	AccountName   flags.StringValue `mapstructure:"account_name"`
-	AccountKey    flags.StringValue `mapstructure:"account_key"`
-	ContainerName flags.StringValue `mapstructure:"container_name"`
-	Environment   flags.StringValue `mapstructure:"environment"`
+	AccountName        flags.StringValue `mapstructure:"account_name"`
+	AccountKey         flags.StringValue `mapstructure:"account_key"`
+	ContainerName      flags.StringValue `mapstructure:"container_name"`
+	Environment        flags.StringValue `mapstructure:"environment"`
+	SvcPrincipalID     flags.StringValue `mapstructure:"service_principal_id"`
+	SvcPrincipalSecret flags.StringValue `mapstructure:"service_principal_secret"`
+	TenantID           flags.StringValue `mapstructure:"tenant_id"`
 }
 
 func (a *AzureBlob) Merge(dst *AzureBlobLibrarianConfig, updatedBy string) {
@@ -196,6 +199,9 @@ func (a *AzureBlob) Merge(dst *AzureBlobLibrarianConfig, updatedBy string) {
 	a.AccountKey.Merge(&dst.AccountKey)
 	a.ContainerName.Merge(&dst.ContainerName)
 	a.Environment.Merge(&dst.Environment)
+	a.SvcPrincipalID.Merge(&dst.SvcPrincipalID)
+	a.SvcPrincipalSecret.Merge(&dst.SvcPrincipalSecret)
+	a.TenantID.Merge(&dst.TenantID)
 	dst.LastUpdatedBy = updatedBy
 }
 
