@@ -1503,9 +1503,8 @@ func TestAgent_Checks_ACLFilter(t *testing.T) {
 		resp := httptest.NewRecorder()
 		a.srv.h.ServeHTTP(resp, req)
 		dec := json.NewDecoder(resp.Body)
-		var val map[string]*api.AgentService
-		err := dec.Decode(&val)
-		if err != nil {
+		val := make(map[types.CheckID]*structs.HealthCheck)
+		if err := dec.Decode(&val); err != nil {
 			t.Fatalf("Err: %v", err)
 		}
 		require.Len(t, val, 1)
@@ -1518,9 +1517,8 @@ func TestAgent_Checks_ACLFilter(t *testing.T) {
 		resp := httptest.NewRecorder()
 		a.srv.h.ServeHTTP(resp, req)
 		dec := json.NewDecoder(resp.Body)
-		var val map[string]*api.AgentService
-		err := dec.Decode(&val)
-		if err != nil {
+		val := make(map[types.CheckID]*structs.HealthCheck)
+		if err := dec.Decode(&val); err != nil {
 			t.Fatalf("Err: %v", err)
 		}
 		require.Len(t, val, 0)
@@ -1532,9 +1530,8 @@ func TestAgent_Checks_ACLFilter(t *testing.T) {
 		resp := httptest.NewRecorder()
 		a.srv.h.ServeHTTP(resp, req)
 		dec := json.NewDecoder(resp.Body)
-		var val map[string]*api.AgentService
-		err := dec.Decode(&val)
-		if err != nil {
+		val := make(map[types.CheckID]*structs.HealthCheck)
+		if err := dec.Decode(&val); err != nil {
 			t.Fatalf("Err: %v", err)
 		}
 		require.Len(t, val, 0)
