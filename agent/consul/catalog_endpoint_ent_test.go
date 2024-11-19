@@ -109,147 +109,6 @@ func upsertTestCheck(codec rpc.ClientCodec, secret, datacenter, name, node, node
 	return msgpackrpc.CallWithCodec(codec, "Catalog.Register", &req, &out)
 }
 
-// catalogDeregister is a helper function to setup a request to the Catalog.Deregister endpoint and perform the
-// RPC. With the defaults it will deregister a node.
-func catalogDeregister(codec rpc.ClientCodec, secret, datacenter, node, partition string, modify func(*structs.DeregisterRequest)) error {
-	req := structs.DeregisterRequest{
-		Datacenter:     datacenter,
-		Node:           node,
-		EnterpriseMeta: acl.EnterpriseMeta{Partition: partition},
-		WriteRequest:   structs.WriteRequest{Token: secret},
-	}
-
-	if modify != nil {
-		modify(&req)
-	}
-
-	var out struct{}
-	return msgpackrpc.CallWithCodec(codec, "Catalog.Deregister", &req, &out)
-}
-
-// deleteTestNode is a helper to issue an RPC to Catalog.Deregister to deregister a node
-func deleteTestNode(codec rpc.ClientCodec, secret, datacenter, node, partition string, modify func(*structs.DeregisterRequest)) error {
-	return catalogDeregister(codec, secret, datacenter, node, partition, modify)
-}
-
-// deleteTestService is a helper to issue an RPC to Catalog.Deregister to deregister a service
-func deleteTestService(codec rpc.ClientCodec, secret, datacenter, svc, node, partition string, modify func(*structs.DeregisterRequest)) error {
-	return catalogDeregister(codec, secret, datacenter, node, partition, func(req *structs.DeregisterRequest) {
-		req.ServiceID = svc
-		if modify != nil {
-			modify(req)
-		}
-	})
-}
-
-// deleteTestCheck is a helper to issue an RPC to Catalog.Deregister to deregister a check
-func deleteTestCheck(codec rpc.ClientCodec, secret, datacenter string, check types.CheckID, node, partition string, modify func(*structs.DeregisterRequest)) error {
-	return catalogDeregister(codec, secret, datacenter, node, partition, func(req *structs.DeregisterRequest) {
-		req.CheckID = check
-		if modify != nil {
-			modify(req)
-		}
-	})
-}
-
-// catalogListServices is a helper function to invoke the Catalog.ListServices RPC
-func catalogListServices(codec rpc.ClientCodec, secret, datacenter string, modify func(*structs.DCSpecificRequest)) (*structs.IndexedServices, error) {
-	req := structs.DCSpecificRequest{
-		Datacenter:   "dc1",
-		QueryOptions: structs.QueryOptions{Token: secret},
-	}
-
-	if modify != nil {
-		modify(&req)
-	}
-
-	var out structs.IndexedServices
-	if err := msgpackrpc.CallWithCodec(codec, "Catalog.ListServices", &req, &out); err != nil {
-		return nil, err
-	}
-
-	return &out, nil
-}
-
-// catalogServiceList is a helper function to invoke the Catalog.ListServices RPC
-func catalogServiceList(codec rpc.ClientCodec, secret, datacenter string, modify func(*structs.DCSpecificRequest)) (*structs.IndexedServiceList, error) {
-	req := structs.DCSpecificRequest{
-		Datacenter:   "dc1",
-		QueryOptions: structs.QueryOptions{Token: secret},
-	}
-
-	if modify != nil {
-		modify(&req)
-	}
-
-	var out structs.IndexedServiceList
-	if err := msgpackrpc.CallWithCodec(codec, "Catalog.ServiceList", &req, &out); err != nil {
-		return nil, err
-	}
-
-	return &out, nil
-}
-
-// catalogServiceNodes is a helper function to invoke the Catalog.ServiceNodes RPC
-func catalogServiceNodes(codec rpc.ClientCodec, secret, datacenter, service string, modify func(*structs.ServiceSpecificRequest)) (*structs.IndexedServiceNodes, error) {
-	req := structs.ServiceSpecificRequest{
-		Datacenter:   "dc1",
-		ServiceName:  service,
-		QueryOptions: structs.QueryOptions{Token: secret},
-	}
-
-	if modify != nil {
-		modify(&req)
-	}
-
-	var out structs.IndexedServiceNodes
-	if err := msgpackrpc.CallWithCodec(codec, "Catalog.ServiceNodes", &req, &out); err != nil {
-		return nil, err
-	}
-
-	return &out, nil
-}
-
-// catalogNodeServices is a helper function to invoke the Catalog.NodeServices RPC
-func catalogNodeServices(codec rpc.ClientCodec, secret, datacenter, node string, modify func(*structs.NodeSpecificRequest)) (*structs.IndexedNodeServices, error) {
-	req := structs.NodeSpecificRequest{
-		Datacenter:   "dc1",
-		Node:         node,
-		QueryOptions: structs.QueryOptions{Token: secret},
-	}
-
-	if modify != nil {
-		modify(&req)
-	}
-
-	var out structs.IndexedNodeServices
-	if err := msgpackrpc.CallWithCodec(codec, "Catalog.NodeServices", &req, &out); err != nil {
-		return nil, err
-	}
-
-	return &out, nil
-}
-
-// catalogNodeServiceList is a helper function to invoke the Catalog.NodeServices RPC
-func catalogNodeServiceList(codec rpc.ClientCodec, secret, datacenter, node string, modify func(*structs.NodeSpecificRequest)) (*structs.IndexedNodeServiceList, error) {
-	req := structs.NodeSpecificRequest{
-		Datacenter:   "dc1",
-		Node:         node,
-		QueryOptions: structs.QueryOptions{Token: secret},
-	}
-
-	if modify != nil {
-		modify(&req)
-	}
-
-	var out structs.IndexedNodeServiceList
-	if err := msgpackrpc.CallWithCodec(codec, "Catalog.NodeServiceList", &req, &out); err != nil {
-		return nil, err
-	}
-
-	return &out, nil
-}
-
 // setupEnterpriseCatalogData is used to prime a test agent with some basic namespaces and
 // catalog data that can be used for other testing. The following resources will be created
 // inside the given partition (partition must exist).
@@ -829,27 +688,27 @@ func TestCatalog_ListServices_Enterprise_ACLs(t *testing.T) {
 		{
 			name:         "wrong namespace token",
 			reqNamespace: "foo",
-			token:        makeToken(t, `namespace "bar" { service_prefix "" { policy = "read" } }`),
+			token:        makeToken(t, `namespace "bar" { service_prefix "" { policy = "read" } node_prefix "" { policy = "read" } }`),
 			expectEmpty:  true,
 		},
 		{
 			name:         "correct namespace token",
 			reqNamespace: "bar",
-			token:        makeToken(t, `namespace "bar" { service_prefix "" { policy = "read" } }`),
+			token:        makeToken(t, `namespace "bar" { service_prefix "" { policy = "read" } node_prefix "" { policy = "read" } }`),
 			expectEmpty:  false,
 		},
 		{
 			name:         "wrong partition token",
 			reqNamespace: "bar",
 			reqPartition: "default",
-			token:        makeToken(t, `partition "east" { namespace "bar" { service_prefix "" { policy = "read" } } }`),
+			token:        makeToken(t, `partition "east" { namespace "bar" { service_prefix "" { policy = "read" } node_prefix "" { policy = "read" } } }`),
 			expectEmpty:  true,
 		},
 		{
 			name:         "correct partition token",
 			reqNamespace: "bar",
 			reqPartition: "east",
-			token:        makeToken(t, `partition "east" { namespace "bar" { service_prefix "" { policy = "read" } } }`),
+			token:        makeToken(t, `partition "east" { namespace "bar" { service_prefix "" { policy = "read" } node_prefix "" { policy = "read" } } }`),
 			expectEmpty:  false,
 		},
 		{
@@ -858,7 +717,7 @@ func TestCatalog_ListServices_Enterprise_ACLs(t *testing.T) {
 			reqPartition: "east",
 			// we want to assert only 1 service is returned according to the request's namespace
 			// not the token's privilege
-			token:       makeToken(t, `partition "east" { namespace_prefix "" { service_prefix "" { policy = "read" } } }`),
+			token:       makeToken(t, `partition "east" { namespace_prefix "" { service_prefix "" { policy = "read" } node_prefix "" { policy = "read" } } }`),
 			expectEmpty: false,
 		},
 	}
