@@ -26,7 +26,8 @@
     "braces": "^3.0.0",
     "markdown-it": "^12.3.2",
     "codemirror": "5.58.2",
-    "ansi-html": "0.0.8"
+    "ansi-html": "0.0.8",
+    "json5": "^2.2.3"
   },
   "engines": {
     "node": "18"
