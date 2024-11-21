@@ -319,18 +319,15 @@ func (h *Health) ServiceNodes(args *structs.ServiceSpecificRequest, reply *struc
 				return err
 			}
 
+			raw, err := filter.Execute(thisReply.Nodes)
+			if err != nil {
+				return err
+			}
+			thisReply.Nodes = raw.(structs.CheckServiceNodes)
 
-
-				raw, err := filter.Execute(thisReply.Nodes)
-				if err != nil {
-					return err
-				}
-				thisReply.Nodes = raw.(structs.CheckServiceNodes)
-
-				if err := h.srv.sortNodesByDistanceFrom(args.Source, thisReply.Nodes); err != nil {
-					return err
-				}
-
+			if err := h.srv.sortNodesByDistanceFrom(args.Source, thisReply.Nodes); err != nil {
+				return err
+			}
 
 			*reply = thisReply
 			return nil
