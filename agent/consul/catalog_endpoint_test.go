@@ -10,19 +10,18 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/go-uuid"
-
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
 	"github.com/hashicorp/consul-net-rpc/net/rpc"
+	"github.com/hashicorp/go-uuid"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/acl/resolver"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/lib"
+	"github.com/hashicorp/consul/internal/gossip/librtt"
 	"github.com/hashicorp/consul/lib/stringslice"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
@@ -1275,9 +1274,9 @@ func TestCatalog_ListNodes_DistanceSort(t *testing.T) {
 
 	// Set all but one of the nodes to known coordinates.
 	updates := structs.Coordinates{
-		{Node: "foo", Coord: lib.GenerateCoordinate(2 * time.Millisecond)},
-		{Node: "bar", Coord: lib.GenerateCoordinate(5 * time.Millisecond)},
-		{Node: "baz", Coord: lib.GenerateCoordinate(1 * time.Millisecond)},
+		{Node: "foo", Coord: librtt.GenerateCoordinate(2 * time.Millisecond)},
+		{Node: "bar", Coord: librtt.GenerateCoordinate(5 * time.Millisecond)},
+		{Node: "baz", Coord: librtt.GenerateCoordinate(1 * time.Millisecond)},
 	}
 	if err := s1.fsm.State().CoordinateBatchUpdate(5, updates); err != nil {
 		t.Fatalf("err: %v", err)
@@ -1451,7 +1450,7 @@ func TestCatalog_ListNodes_ACLFilter(t *testing.T) {
 		require.True(t, reply.ResultsFilteredByACLs)
 	})
 
-	t.Run("request with filter that would match only service without any token returns zero results and ResultsFilteredByACLs equal to false", func(t *testing.T) {
+	t.Run("request with filter that would normally match but without any token returns zero results and ResultsFilteredByACLs equal to false", func(t *testing.T) {
 		var reply structs.IndexedNodes
 		args = structs.DCSpecificRequest{
 			Datacenter: "dc1",
@@ -2241,9 +2240,9 @@ func TestCatalog_ListServiceNodes_DistanceSort(t *testing.T) {
 
 	// Set all but one of the nodes to known coordinates.
 	updates := structs.Coordinates{
-		{Node: "foo", Coord: lib.GenerateCoordinate(2 * time.Millisecond)},
-		{Node: "bar", Coord: lib.GenerateCoordinate(5 * time.Millisecond)},
-		{Node: "baz", Coord: lib.GenerateCoordinate(1 * time.Millisecond)},
+		{Node: "foo", Coord: librtt.GenerateCoordinate(2 * time.Millisecond)},
+		{Node: "bar", Coord: librtt.GenerateCoordinate(5 * time.Millisecond)},
+		{Node: "baz", Coord: librtt.GenerateCoordinate(1 * time.Millisecond)},
 	}
 	if err := s1.fsm.State().CoordinateBatchUpdate(9, updates); err != nil {
 		t.Fatalf("err: %v", err)
@@ -3082,7 +3081,7 @@ func TestCatalog_ListServices_FilterACL(t *testing.T) {
 		require.True(t, reply.ResultsFilteredByACLs)
 	})
 
-	t.Run("request with filter that would match only service without any token returns zero results and ResultsFilteredByACLs equal to false", func(t *testing.T) {
+	t.Run("request with filter that would normally match but without any token returns zero results and ResultsFilteredByACLs equal to false", func(t *testing.T) {
 		req := structs.DCSpecificRequest{
 			Datacenter: "dc1",
 			QueryOptions: structs.QueryOptions{
@@ -3205,7 +3204,7 @@ func TestCatalog_ServiceNodes_FilterACL(t *testing.T) {
 		require.True(t, reply.ResultsFilteredByACLs)
 	})
 
-	t.Run("request with filter that would match only service without any token returns zero results and ResultsFilteredByACLs equal to false", func(t *testing.T) {
+	t.Run("request with filter that would normally match but without any token returns zero results and ResultsFilteredByACLs equal to false", func(t *testing.T) {
 		opt = structs.ServiceSpecificRequest{
 			Datacenter:  "dc1",
 			ServiceName: "foo",
@@ -3347,7 +3346,7 @@ func TestCatalog_NodeServices_FilterACL(t *testing.T) {
 		require.True(t, reply.ResultsFilteredByACLs)
 	})
 
-	t.Run("request with filter that would match only service without any token returns zero results and ResultsFilteredByACLs equal to false", func(t *testing.T) {
+	t.Run("request with filter that would normally match but without any token returns zero results and ResultsFilteredByACLs equal to false", func(t *testing.T) {
 		req := structs.NodeSpecificRequest{
 			Datacenter: "dc1",
 			Node:       srv.config.NodeName,
@@ -3426,7 +3425,7 @@ func TestCatalog_NodeServicesList_FilterACL(t *testing.T) {
 		require.True(t, reply.ResultsFilteredByACLs)
 	})
 
-	t.Run("request with filter that would match only service without any token returns zero results and ResultsFilteredByACLs equal to false", func(t *testing.T) {
+	t.Run("request with filter that would normally match but without any token returns zero results and ResultsFilteredByACLs equal to false", func(t *testing.T) {
 		req := structs.NodeSpecificRequest{
 			Datacenter: "dc1",
 			Node:       srv.config.NodeName,
