@@ -829,27 +829,27 @@ func TestCatalog_ListServices_Enterprise_ACLs(t *testing.T) {
 		{
 			name:         "wrong namespace token",
 			reqNamespace: "foo",
-			token:        makeToken(t, `namespace "bar" { service_prefix "" { policy = "read" } }`),
+			token:        makeToken(t, `namespace "bar" { service_prefix "" { policy = "read" }  node_prefix "" { policy = "read" } }`),
 			expectEmpty:  true,
 		},
 		{
 			name:         "correct namespace token",
 			reqNamespace: "bar",
-			token:        makeToken(t, `namespace "bar" { service_prefix "" { policy = "read" } }`),
+			token:        makeToken(t, `namespace "bar" { service_prefix "" { policy = "read" }  node_prefix "" { policy = "read" } }`),
 			expectEmpty:  false,
 		},
 		{
 			name:         "wrong partition token",
 			reqNamespace: "bar",
 			reqPartition: "default",
-			token:        makeToken(t, `partition "east" { namespace "bar" { service_prefix "" { policy = "read" } } }`),
+			token:        makeToken(t, `partition "east" { namespace "bar" { service_prefix "" { policy = "read" }  node_prefix "" { policy = "read" } } }`),
 			expectEmpty:  true,
 		},
 		{
 			name:         "correct partition token",
 			reqNamespace: "bar",
 			reqPartition: "east",
-			token:        makeToken(t, `partition "east" { namespace "bar" { service_prefix "" { policy = "read" } } }`),
+			token:        makeToken(t, `partition "east" { namespace "bar" { service_prefix "" { policy = "read" }  node_prefix "" { policy = "read" } } }`),
 			expectEmpty:  false,
 		},
 		{
@@ -858,7 +858,7 @@ func TestCatalog_ListServices_Enterprise_ACLs(t *testing.T) {
 			reqPartition: "east",
 			// we want to assert only 1 service is returned according to the request's namespace
 			// not the token's privilege
-			token:       makeToken(t, `partition "east" { namespace_prefix "" { service_prefix "" { policy = "read" } } }`),
+			token:       makeToken(t, `partition "east" { namespace_prefix "" { service_prefix "" { policy = "read" }  node_prefix "" { policy = "read" } } }`),
 			expectEmpty: false,
 		},
 	}
@@ -949,27 +949,27 @@ func TestCatalog_ServiceList_Enterprise_ACLs(t *testing.T) {
 		{
 			name:         "wrong namespace token",
 			reqNamespace: "foo",
-			token:        makeToken(t, `namespace "bar" { service_prefix "" { policy = "read" } }`),
+			token:        makeToken(t, `namespace "bar" { service_prefix "" { policy = "read" }  node_prefix "" { policy = "read" } }`),
 			expectEmpty:  true,
 		},
 		{
 			name:         "correct namespace token",
 			reqNamespace: "bar",
-			token:        makeToken(t, `namespace "bar" { service_prefix "" { policy = "read" } }`),
+			token:        makeToken(t, `namespace "bar" { service_prefix "" { policy = "read" }  node_prefix "" { policy = "read" } }`),
 			expectEmpty:  false,
 		},
 		{
 			name:         "wrong partition token",
 			reqNamespace: "bar",
 			reqPartition: "default",
-			token:        makeToken(t, `partition "east" { namespace "bar" { service_prefix "" { policy = "read" } } }`),
+			token:        makeToken(t, `partition "east" { namespace "bar" { service_prefix "" { policy = "read" }  node_prefix "" { policy = "read" } } }`),
 			expectEmpty:  true,
 		},
 		{
 			name:         "correct partition token",
 			reqNamespace: "bar",
 			reqPartition: "east",
-			token:        makeToken(t, `partition "east" { namespace "bar" { service_prefix "" { policy = "read" } } }`),
+			token:        makeToken(t, `partition "east" { namespace "bar" { service_prefix "" { policy = "read" }  node_prefix "" { policy = "read" } } }`),
 			expectEmpty:  false,
 		},
 		{
@@ -978,7 +978,7 @@ func TestCatalog_ServiceList_Enterprise_ACLs(t *testing.T) {
 			reqPartition: "east",
 			// we want to assert only 1 service is returned according to the request's namespace
 			// not the token's privilege
-			token:       makeToken(t, `partition "east" { namespace_prefix "" { service_prefix "" { policy = "read" } } }`),
+			token:       makeToken(t, `partition "east" { namespace_prefix "" { service_prefix "" { policy = "read" }  node_prefix "" { policy = "read" } } }`),
 			expectEmpty: false,
 		},
 	}
