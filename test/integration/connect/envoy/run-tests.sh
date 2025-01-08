@@ -15,7 +15,10 @@ DEBUG=${DEBUG:-}
 XDS_TARGET=${XDS_TARGET:-server}
 
 # ENVOY_VERSION to run each test against
-ENVOY_VERSION=${ENVOY_VERSION:-"1.28.4"}
+if [[ -z "${ENVOY_VERSION:-}" ]]; then
+    echo "please set Envoy version via ENVOY_VERSION"
+    exit 1
+fi
 export ENVOY_VERSION
 
 export DOCKER_BUILDKIT=1
@@ -531,6 +534,10 @@ function run_tests {
     echo "Verifying the alpha peer"
     verify alpha
   fi
+    if is_set $REQUIRE_PARTITIONS; then
+      echo "Verifying the ap1 partition"
+      verify ap1
+    fi
 }
 
 function test_teardown {
@@ -559,8 +566,7 @@ function suite_setup {
     docker run --sysctl net.ipv6.conf.all.disable_ipv6=1 -d --name envoy_workdir_1 \
         $WORKDIR_SNIPPET \
         --net=none \
-        k8s.gcr.io/pause &>/dev/null
-    # TODO(rb): switch back to "${HASHICORP_DOCKER_PROXY}/google/pause" once that is cached
+        registry.k8s.io/pause &>/dev/null
 
     # pre-build the verify container
     echo "Rebuilding 'bats-verify' image..."
@@ -581,7 +587,7 @@ function suite_setup {
 }
 
 function suite_teardown {
-    docker_kill_rm verify-primary verify-secondary verify-alpha
+    docker_kill_rm verify-primary verify-secondary verify-alpha verify-ap1
 
     # this is some hilarious magic
     docker_kill_rm $(grep "^function run_container_" $self_name | \
@@ -609,15 +615,43 @@ function run_container {
   "run_container_$1"
 }
 
+# Run the common service container. By default, uses fortio/fortio.
+#
+# To use mendhak/http-https-echo, set SERVICE_CONTAINER=echo in vars.sh.
+#
+# To provide a custom docker run command for test containers, override
+# common_run_container_service in vars.sh (which will be sourced prior to
+# invocation). Use $(container_name_prev) in the custom function to get
+# the correct effective container name. See common_run_container-fortio
+# for the expected args list.
 function common_run_container_service {
-  local service="$1"
-  local CLUSTER="$2"
-  local httpPort="$3"
-  local grpcPort="$4"
+  local serviceContainer=${SERVICE_CONTAINER:-fortio}
+  local containerName=$(container_name_prev)
 
-  docker run --sysctl net.ipv6.conf.all.disable_ipv6=1 -d --name $(container_name_prev) \
+  case "$serviceContainer" in
+    fortio)
+      common_run_container-fortio "$containerName" "$@"
+      ;;
+    echo)
+      common_run_container-echo "$containerName" "$@"
+      ;;
+    *)
+      echo "Unknown common run container: $runContainer"
+      return 1
+      ;;
+  esac
+}
+
+function common_run_container-fortio {
+  local containerName="$1"
+  local service="$2"
+  local cluster="$3"
+  local httpPort="$4"
+  local grpcPort="$5"
+
+  docker run --sysctl net.ipv6.conf.all.disable_ipv6=1 -d --name $containerName \
     -e "FORTIO_NAME=${service}" \
-    $(network_snippet $CLUSTER) \
+    $(network_snippet $cluster) \
     "${HASHICORP_DOCKER_PROXY}/fortio/fortio" \
     server \
     -http-port ":$httpPort" \
@@ -625,12 +659,31 @@ function common_run_container_service {
     -redirect-port disabled >/dev/null
 }
 
+# Alternative to Fortio, which has limited ability to echo back arbitrary
+# requests (only one pre-determined debug path), and uses Go's net/http, which
+# force-normalizes paths. Useful for verifying HTTP request parameters sent by
+# Envoy to the upstream.
+function common_run_container-echo {
+  local containerName="$1"
+  local cluster="$3"
+  local httpPort="$4"
+
+  # HTTPS_PORT=0 will randomly assign a port number. It must be set, otherwise
+  # multiple containers on same network will fail due to using the same default port.
+  docker run --sysctl net.ipv6.conf.all.disable_ipv6=1 -d --name $containerName \
+    -e "HTTP_PORT=${httpPort}" \
+    -e "HTTPS_PORT=0" \
+    $(network_snippet $cluster) \
+    ${HASHICORP_DOCKER_PROXY}/mendhak/http-https-echo:34 >/dev/null
+}
+
+
 function run_container_s1 {
   common_run_container_service s1 primary 8080 8079
 }
 
 function run_container_s1-ap1 {
-  common_run_container_service s1 ap1 8080 8079
+  common_run_container_service s1-ap1 ap1 8080 8079
 }
 
 function run_container_s2 {
@@ -669,11 +722,11 @@ function run_container_s2-secondary {
 }
 
 function run_container_s2-ap1 {
-  common_run_container_service s2 ap1 8480 8479
+  common_run_container_service s2-ap1 ap1 8480 8479
 }
 
 function run_container_s3-ap1 {
-  common_run_container_service s3 ap1 8580 8579
+  common_run_container_service s3-ap1 ap1 8580 8579
 }
 
 function run_container_s1-alpha {
@@ -724,6 +777,13 @@ function run_container_s1-sidecar-proxy-consul-exec {
     -envoy-version ${ENVOY_VERSION} \
     -- \
     -l trace >/dev/null
+}
+
+function run_container_s4-sidecar-proxy {
+  common_run_container_sidecar_proxy s4 primary
+}
+function run_container_s4-ap1-sidecar-proxy {
+  common_run_container_sidecar_proxy s4 ap1
 }
 
 function run_container_s2-sidecar-proxy {
@@ -818,6 +878,10 @@ function run_container_api-gateway-primary {
 
 function run_container_terminating-gateway-primary {
   common_run_container_gateway terminating-gateway primary
+}
+
+function run_container_terminating-gateway-ap1 {
+  common_run_container_gateway terminating-gateway ap1
 }
 
 function run_container_fake-statsd {

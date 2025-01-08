@@ -188,7 +188,7 @@ func TestAllResourcesFromSnapshot(t *testing.T) {
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshot(t, nil, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name:             "telemetry-collector",
@@ -202,7 +202,7 @@ func TestAllResourcesFromSnapshot(t *testing.T) {
 					ns.Proxy.Config["protocol"] = "grpc"
 				}, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "listener-bind-address",
@@ -211,7 +211,7 @@ func TestAllResourcesFromSnapshot(t *testing.T) {
 					ns.Proxy.Config["bind_address"] = "127.0.0.2"
 				}, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "listener-bind-port",
@@ -220,7 +220,7 @@ func TestAllResourcesFromSnapshot(t *testing.T) {
 					ns.Proxy.Config["bind_port"] = 8888
 				}, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "listener-bind-address-port",
@@ -230,7 +230,7 @@ func TestAllResourcesFromSnapshot(t *testing.T) {
 					ns.Proxy.Config["bind_port"] = 8888
 				}, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "listener-unix-domain-socket",
@@ -242,7 +242,7 @@ func TestAllResourcesFromSnapshot(t *testing.T) {
 					ns.Proxy.Upstreams[0].LocalBindSocketMode = "0640"
 				}, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "listener-max-inbound-connections",
@@ -251,7 +251,7 @@ func TestAllResourcesFromSnapshot(t *testing.T) {
 					ns.Proxy.Config["max_inbound_connections"] = 222
 				}, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "http2-public-listener",
@@ -260,7 +260,7 @@ func TestAllResourcesFromSnapshot(t *testing.T) {
 					ns.Proxy.Config["protocol"] = "http2"
 				}, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "listener-balance-inbound-connections",
@@ -269,7 +269,7 @@ func TestAllResourcesFromSnapshot(t *testing.T) {
 					ns.Proxy.Config["balance_inbound_connections"] = "exact_balance"
 				}, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "listener-balance-outbound-connections-bind-port",
@@ -278,7 +278,7 @@ func TestAllResourcesFromSnapshot(t *testing.T) {
 					ns.Proxy.Upstreams[0].Config["balance_outbound_connections"] = "exact_balance"
 				}, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "http-public-listener",
@@ -287,7 +287,7 @@ func TestAllResourcesFromSnapshot(t *testing.T) {
 					ns.Proxy.Config["protocol"] = "http"
 				}, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "http-public-listener-no-xfcc",
@@ -309,7 +309,7 @@ func TestAllResourcesFromSnapshot(t *testing.T) {
 						},
 					})
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "http-listener-with-timeouts",
@@ -321,7 +321,7 @@ func TestAllResourcesFromSnapshot(t *testing.T) {
 					ns.Proxy.Config["local_idle_timeout_ms"] = 3456
 				}, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "http-upstream",
@@ -330,7 +330,7 @@ func TestAllResourcesFromSnapshot(t *testing.T) {
 					ns.Proxy.Upstreams[0].Config["protocol"] = "http"
 				}, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-upstream-defaults",
@@ -349,7 +349,7 @@ func TestAllResourcesFromSnapshot(t *testing.T) {
 					}
 				}, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 	}
 	tests = append(tests, getConnectProxyDiscoChainTests(false)...)
@@ -390,34 +390,34 @@ func getConnectProxyTransparentProxyGoldenTestCases() []goldenTestCase {
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotTransparentProxy(t)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name:             "transparent-proxy-catalog-destinations-only",
 			create:           proxycfg.TestConfigSnapshotTransparentProxyCatalogDestinationsOnly,
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name:             "transparent-proxy-dial-instances-directly",
 			create:           proxycfg.TestConfigSnapshotTransparentProxyDialDirectly,
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "transparent-proxy-http-upstream",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotTransparentProxyHTTPUpstream(t, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name:             "transparent-proxy-with-resolver-redirect-upstream",
 			create:           proxycfg.TestConfigSnapshotTransparentProxyResolverRedirectUpstream,
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name:             "transparent-proxy-terminating-gateway",
 			create:           proxycfg.TestConfigSnapshotTransparentProxyTerminatingGatewayCatalogDestinationsOnly,
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name:   "transparent-proxy-destination",
@@ -445,27 +445,27 @@ func getConnectProxyTransparentProxyGoldenTestCases() []goldenTestCase {
 }
 
 func getConnectProxyDiscoChainTests(enterprise bool) []goldenTestCase {
-	return []goldenTestCase{
+	cases := []goldenTestCase{
 		{
 			name: "connect-proxy-with-chain",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "simple", false, nil, nil)
+				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "simple", enterprise, nil, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-with-chain-external-sni",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "external-sni", false, nil, nil)
+				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "external-sni", enterprise, nil, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-with-chain-and-failover",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
-				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "failover", false, nil, nil)
+				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "failover", enterprise, nil, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-exported-to-peers",
@@ -481,16 +481,15 @@ func getConnectProxyDiscoChainTests(enterprise bool) []goldenTestCase {
 					},
 				})
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "custom-upstream-default-chain",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "default", enterprise, func(ns *structs.NodeService) {
-					ns.Proxy.Upstreams[0].Config["envoy_cluster_json"] =
-						customAppClusterJSON(t, customClusterJSONOptions{
-							Name: "myservice",
-						})
+					ns.Proxy.Upstreams[0].Config["envoy_cluster_json"] = customAppClusterJSON(t, customClusterJSONOptions{
+						Name: "myservice",
+					})
 				}, nil)
 			},
 			// TODO(proxystate): requires custom cluster work
@@ -503,14 +502,14 @@ func getConnectProxyDiscoChainTests(enterprise bool) []goldenTestCase {
 					ns.Proxy.Upstreams[0].Config["protocol"] = "http2"
 				}, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-with-chain-and-overrides",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "simple-with-overrides", enterprise, nil, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-with-chain-and-failover",
@@ -589,23 +588,22 @@ func getConnectProxyDiscoChainTests(enterprise bool) []goldenTestCase {
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "splitter-with-resolver-redirect-multidc", enterprise, nil, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-lb-in-resolver",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "lb-resolver", enterprise, nil, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-with-default-chain-and-custom-cluster",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "default", enterprise, func(ns *structs.NodeService) {
-					ns.Proxy.Upstreams[0].Config["envoy_cluster_json"] =
-						customAppClusterJSON(t, customClusterJSONOptions{
-							Name: "myservice",
-						})
+					ns.Proxy.Upstreams[0].Config["envoy_cluster_json"] = customAppClusterJSON(t, customClusterJSONOptions{
+						Name: "myservice",
+					})
 				}, nil)
 			},
 			// TODO(proxystate): requires custom cluster work
@@ -616,42 +614,52 @@ func getConnectProxyDiscoChainTests(enterprise bool) []goldenTestCase {
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "splitter-overweight", enterprise, nil, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-with-chain-and-splitter",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "chain-and-splitter", enterprise, nil, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
+		},
+		{
+			name: "connect-proxy-with-chain-and-splitter-and-mesh-validate-clusters",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				cfgSnap := proxycfg.TestConfigSnapshotDiscoveryChain(t, "chain-and-splitter", enterprise, nil, nil)
+				cfgSnap.ConnectProxy.MeshConfig = &structs.MeshConfigEntry{
+					ValidateClusters: true,
+				}
+				return cfgSnap
+			},
 		},
 		{
 			name: "connect-proxy-with-grpc-router",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "grpc-router", enterprise, nil, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-with-chain-and-router",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "chain-and-router", enterprise, nil, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-route-to-lb-resolver",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "redirect-to-lb-node", enterprise, nil, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-resolver-with-lb",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "resolver-with-lb", enterprise, nil, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "custom-upstream-ignored-with-disco-chain",
@@ -667,10 +675,9 @@ func getConnectProxyDiscoChainTests(enterprise bool) []goldenTestCase {
 
 						uid := proxycfg.NewUpstreamID(&ns.Proxy.Upstreams[i])
 
-						ns.Proxy.Upstreams[i].Config["envoy_listener_json"] =
-							customListenerJSON(t, customListenerJSONOptions{
-								Name: uid.EnvoyID() + ":custom-upstream",
-							})
+						ns.Proxy.Upstreams[i].Config["envoy_listener_json"] = customListenerJSON(t, customListenerJSONOptions{
+							Name: uid.EnvoyID() + ":custom-upstream",
+						})
 					}
 				}, nil)
 			},
@@ -680,7 +687,7 @@ func getConnectProxyDiscoChainTests(enterprise bool) []goldenTestCase {
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "simple", enterprise, nil, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-with-http-chain",
@@ -696,7 +703,7 @@ func getConnectProxyDiscoChainTests(enterprise bool) []goldenTestCase {
 					},
 				)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-with-http2-chain",
@@ -712,7 +719,7 @@ func getConnectProxyDiscoChainTests(enterprise bool) []goldenTestCase {
 					},
 				)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-with-grpc-chain",
@@ -728,9 +735,17 @@ func getConnectProxyDiscoChainTests(enterprise bool) []goldenTestCase {
 					},
 				)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 	}
+
+	if enterprise {
+		for i := range cases {
+			cases[i].name = "enterprise-" + cases[i].name
+		}
+	}
+
+	return cases
 }
 
 func getMeshGatewayGoldenTestCases() []goldenTestCase {
@@ -896,6 +911,7 @@ func getMeshGatewayGoldenTestCases() []goldenTestCase {
 		},
 	}
 }
+
 func getMeshGatewayPeeringGoldenTestCases() []goldenTestCase {
 	return []goldenTestCase{
 		{
@@ -1426,7 +1442,6 @@ func getAPIGatewayGoldenTestCases(t *testing.T) []goldenTestCase {
 							},
 						},
 					}
-
 				}, []structs.BoundRoute{
 					&structs.TCPRouteConfigEntry{
 						Name: "tcp-route",
@@ -1596,7 +1611,8 @@ func getAPIGatewayGoldenTestCases(t *testing.T) []goldenTestCase {
 								{Kind: structs.HTTPRoute, Name: "backend-route"},
 								{Kind: structs.HTTPRoute, Name: "frontend-route"},
 								{Kind: structs.HTTPRoute, Name: "generic-route"},
-							}},
+							},
+						},
 					}
 				},
 					[]structs.BoundRoute{
@@ -1646,7 +1662,7 @@ func getExposePathGoldenTestCases() []goldenTestCase {
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotExposeConfig(t, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "downstream-service-with-unix-sockets",
@@ -1659,7 +1675,7 @@ func getExposePathGoldenTestCases() []goldenTestCase {
 					ns.Proxy.LocalServiceSocketPath = "/tmp/downstream_proxy.sock"
 				}, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "expose-paths-new-cluster-http2",
@@ -1673,7 +1689,7 @@ func getExposePathGoldenTestCases() []goldenTestCase {
 					}
 				})
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name:   "expose-checks",
@@ -1683,12 +1699,12 @@ func getExposePathGoldenTestCases() []goldenTestCase {
 					return "192.0.2.1"
 				})
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name:             "expose-paths-grpc-new-cluster-http1",
 			create:           proxycfg.TestConfigSnapshotGRPCExposeHTTP1,
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			// NOTE: if IPv6 is not supported in the kernel per
@@ -1735,10 +1751,9 @@ func getCustomConfigurationGoldenTestCases(enterprise bool) []goldenTestCase {
 			name: "custom-upstream-default-chain",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "default", enterprise, func(ns *structs.NodeService) {
-					ns.Proxy.Upstreams[0].Config["envoy_cluster_json"] =
-						customAppClusterJSON(t, customClusterJSONOptions{
-							Name: "myservice",
-						})
+					ns.Proxy.Upstreams[0].Config["envoy_cluster_json"] = customAppClusterJSON(t, customClusterJSONOptions{
+						Name: "myservice",
+					})
 				}, nil)
 			},
 			// TODO(proxystate): requires custom cluster work
@@ -1748,10 +1763,9 @@ func getCustomConfigurationGoldenTestCases(enterprise bool) []goldenTestCase {
 			name: "custom-local-app",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshot(t, func(ns *structs.NodeService) {
-					ns.Proxy.Config["envoy_local_cluster_json"] =
-						customAppClusterJSON(t, customClusterJSONOptions{
-							Name: "mylocal",
-						})
+					ns.Proxy.Config["envoy_local_cluster_json"] = customAppClusterJSON(t, customClusterJSONOptions{
+						Name: "mylocal",
+					})
 				}, nil)
 			},
 			// TODO(proxystate): requires custom cluster work
@@ -1761,10 +1775,9 @@ func getCustomConfigurationGoldenTestCases(enterprise bool) []goldenTestCase {
 			name: "custom-upstream",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshot(t, func(ns *structs.NodeService) {
-					ns.Proxy.Upstreams[0].Config["envoy_cluster_json"] =
-						customAppClusterJSON(t, customClusterJSONOptions{
-							Name: "myservice",
-						})
+					ns.Proxy.Upstreams[0].Config["envoy_cluster_json"] = customAppClusterJSON(t, customClusterJSONOptions{
+						Name: "myservice",
+					})
 				}, nil)
 			},
 			// TODO(proxystate): requires custom cluster work
@@ -1775,12 +1788,11 @@ func getCustomConfigurationGoldenTestCases(enterprise bool) []goldenTestCase {
 			overrideGoldenName: "custom-upstream", // should be the same
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshot(t, func(ns *structs.NodeService) {
-					ns.Proxy.Upstreams[0].Config["envoy_cluster_json"] =
-						customAppClusterJSON(t, customClusterJSONOptions{
-							Name: "myservice",
-							// Attempt to override the TLS context should be ignored
-							TLSContext: `"allowRenegotiation": false`,
-						})
+					ns.Proxy.Upstreams[0].Config["envoy_cluster_json"] = customAppClusterJSON(t, customClusterJSONOptions{
+						Name: "myservice",
+						// Attempt to override the TLS context should be ignored
+						TLSContext: `"allowRenegotiation": false`,
+					})
 				}, nil)
 			},
 			// TODO(proxystate): requires custom cluster work
@@ -1791,7 +1803,6 @@ func getCustomConfigurationGoldenTestCases(enterprise bool) []goldenTestCase {
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshot(t, func(ns *structs.NodeService) {
 					for i := range ns.Proxy.Upstreams {
-
 						switch ns.Proxy.Upstreams[i].DestinationName {
 						case "db":
 							if ns.Proxy.Upstreams[i].Config == nil {
@@ -1803,10 +1814,9 @@ func getCustomConfigurationGoldenTestCases(enterprise bool) []goldenTestCase {
 							// Triggers an override with the presence of the escape hatch listener
 							ns.Proxy.Upstreams[i].DestinationType = structs.UpstreamDestTypePreparedQuery
 
-							ns.Proxy.Upstreams[i].Config["envoy_cluster_json"] =
-								customClusterJSON(t, customClusterJSONOptions{
-									Name: uid.EnvoyID() + ":custom-upstream",
-								})
+							ns.Proxy.Upstreams[i].Config["envoy_cluster_json"] = customClusterJSON(t, customClusterJSONOptions{
+								Name: uid.EnvoyID() + ":custom-upstream",
+							})
 
 						// Also test that http2 options are triggered.
 						// A separate upstream without an override is required to test
@@ -1832,7 +1842,7 @@ func getCustomConfigurationGoldenTestCases(enterprise bool) []goldenTestCase {
 					ns.Proxy.Upstreams[0].Config["connect_timeout_ms"] = 2345
 				}, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "custom-passive-healthcheck",
@@ -1847,7 +1857,7 @@ func getCustomConfigurationGoldenTestCases(enterprise bool) []goldenTestCase {
 					}
 				}, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "custom-passive-healthcheck-zero-consecutive_5xx",
@@ -1862,7 +1872,7 @@ func getCustomConfigurationGoldenTestCases(enterprise bool) []goldenTestCase {
 					}
 				}, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "custom-max-inbound-connections",
@@ -1871,7 +1881,7 @@ func getCustomConfigurationGoldenTestCases(enterprise bool) []goldenTestCase {
 					ns.Proxy.Config["max_inbound_connections"] = 3456
 				}, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "custom-limits-max-connections-only",
@@ -1892,7 +1902,7 @@ func getCustomConfigurationGoldenTestCases(enterprise bool) []goldenTestCase {
 					}
 				}, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "custom-limits-set-to-zero",
@@ -1911,7 +1921,7 @@ func getCustomConfigurationGoldenTestCases(enterprise bool) []goldenTestCase {
 					}
 				}, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "custom-limits",
@@ -1930,16 +1940,15 @@ func getCustomConfigurationGoldenTestCases(enterprise bool) []goldenTestCase {
 					}
 				}, nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-with-default-chain-and-custom-cluster",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshotDiscoveryChain(t, "default", enterprise, func(ns *structs.NodeService) {
-					ns.Proxy.Upstreams[0].Config["envoy_cluster_json"] =
-						customAppClusterJSON(t, customClusterJSONOptions{
-							Name: "myservice",
-						})
+					ns.Proxy.Upstreams[0].Config["envoy_cluster_json"] = customAppClusterJSON(t, customClusterJSONOptions{
+						Name: "myservice",
+					})
 				}, nil)
 			},
 			// TODO(proxystate): requires custom cluster work
@@ -1949,10 +1958,9 @@ func getCustomConfigurationGoldenTestCases(enterprise bool) []goldenTestCase {
 			name: "custom-public-listener",
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshot(t, func(ns *structs.NodeService) {
-					ns.Proxy.Config["envoy_public_listener_json"] =
-						customListenerJSON(t, customListenerJSONOptions{
-							Name: "custom-public-listen",
-						})
+					ns.Proxy.Config["envoy_public_listener_json"] = customListenerJSON(t, customListenerJSONOptions{
+						Name: "custom-public-listen",
+					})
 				}, nil)
 			},
 		},
@@ -1961,10 +1969,9 @@ func getCustomConfigurationGoldenTestCases(enterprise bool) []goldenTestCase {
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshot(t, func(ns *structs.NodeService) {
 					ns.Proxy.Config["protocol"] = "http"
-					ns.Proxy.Config["envoy_public_listener_json"] =
-						customHTTPListenerJSON(t, customHTTPListenerJSONOptions{
-							Name: "custom-public-listen",
-						})
+					ns.Proxy.Config["envoy_public_listener_json"] = customHTTPListenerJSON(t, customHTTPListenerJSONOptions{
+						Name: "custom-public-listen",
+					})
 				}, nil)
 			},
 		},
@@ -1973,11 +1980,10 @@ func getCustomConfigurationGoldenTestCases(enterprise bool) []goldenTestCase {
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshot(t, func(ns *structs.NodeService) {
 					ns.Proxy.Config["protocol"] = "http"
-					ns.Proxy.Config["envoy_public_listener_json"] =
-						customHTTPListenerJSON(t, customHTTPListenerJSONOptions{
-							Name:                      "custom-public-listen",
-							HTTPConnectionManagerName: httpConnectionManagerNewName,
-						})
+					ns.Proxy.Config["envoy_public_listener_json"] = customHTTPListenerJSON(t, customHTTPListenerJSONOptions{
+						Name:                      "custom-public-listen",
+						HTTPConnectionManagerName: httpConnectionManagerNewName,
+					})
 				}, nil)
 			},
 		},
@@ -1986,10 +1992,9 @@ func getCustomConfigurationGoldenTestCases(enterprise bool) []goldenTestCase {
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshot(t, func(ns *structs.NodeService) {
 					ns.Proxy.Config["protocol"] = "http"
-					ns.Proxy.Config["envoy_public_listener_json"] =
-						customListenerJSON(t, customListenerJSONOptions{
-							Name: "custom-public-listen",
-						})
+					ns.Proxy.Config["envoy_public_listener_json"] = customListenerJSON(t, customListenerJSONOptions{
+						Name: "custom-public-listen",
+					})
 				}, nil)
 			},
 		},
@@ -1998,12 +2003,11 @@ func getCustomConfigurationGoldenTestCases(enterprise bool) []goldenTestCase {
 			overrideGoldenName: "custom-public-listener", // should be the same
 			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
 				return proxycfg.TestConfigSnapshot(t, func(ns *structs.NodeService) {
-					ns.Proxy.Config["envoy_public_listener_json"] =
-						customListenerJSON(t, customListenerJSONOptions{
-							Name: "custom-public-listen",
-							// Attempt to override the TLS context should be ignored
-							TLSContext: `"allowRenegotiation": false`,
-						})
+					ns.Proxy.Config["envoy_public_listener_json"] = customListenerJSON(t, customListenerJSONOptions{
+						Name: "custom-public-listen",
+						// Attempt to override the TLS context should be ignored
+						TLSContext: `"allowRenegotiation": false`,
+					})
 				}, nil)
 			},
 		},
@@ -2014,6 +2018,58 @@ func getCustomConfigurationGoldenTestCases(enterprise bool) []goldenTestCase {
 					ns.Proxy.Config["protocol"] = "http"
 					ns.Proxy.Config["envoy_listener_tracing_json"] = customTraceJSON(t)
 				}, nil)
+			},
+		},
+		{
+			// Same as below case, but keeps the recommended default value of InsecureDisablePathNormalization
+			// to show that the inverse value is reflected in xDS `normalize_path` config.
+			name: "connect-proxy-with-mesh-config-request-normalization-all-envoy-options-enabled",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				cfgSnap := proxycfg.TestConfigSnapshot(t, func(ns *structs.NodeService) {
+					// Ensure public inbound listener has HTTP filter so normalization applies.
+					ns.Proxy.Config["protocol"] = "http"
+					// Ensure outbound HTTP listener has HTTP filter so we can observe normalization is not applied.
+					ns.Proxy.Upstreams[0].Config["protocol"] = "http"
+				}, nil)
+				cfgSnap.ConnectProxy.MeshConfig = &structs.MeshConfigEntry{
+					HTTP: &structs.MeshHTTPConfig{
+						Incoming: &structs.MeshDirectionalHTTPConfig{
+							RequestNormalization: &structs.RequestNormalizationMeshConfig{
+								InsecureDisablePathNormalization: false,
+								MergeSlashes:                     true,
+								PathWithEscapedSlashesAction:     "UNESCAPE_AND_FORWARD",
+								HeadersWithUnderscoresAction:     "REJECT_REQUEST",
+							},
+						},
+					},
+				}
+				return cfgSnap
+			},
+		},
+		{
+			// Same as above case, but inverts the recommended default value of InsecureDisablePathNormalization
+			// to show that the value is respected when explicitly set (does not set `normalize_path`).
+			name: "connect-proxy-with-mesh-config-request-normalization-all-consul-options",
+			create: func(t testinf.T) *proxycfg.ConfigSnapshot {
+				cfgSnap := proxycfg.TestConfigSnapshot(t, func(ns *structs.NodeService) {
+					// Ensure public inbound listener has HTTP filter so normalization applies.
+					ns.Proxy.Config["protocol"] = "http"
+					// Ensure outbound HTTP listener has HTTP filter so we can observe normalization is not applied.
+					ns.Proxy.Upstreams[0].Config["protocol"] = "http"
+				}, nil)
+				cfgSnap.ConnectProxy.MeshConfig = &structs.MeshConfigEntry{
+					HTTP: &structs.MeshHTTPConfig{
+						Incoming: &structs.MeshDirectionalHTTPConfig{
+							RequestNormalization: &structs.RequestNormalizationMeshConfig{
+								InsecureDisablePathNormalization: true, // note: this is the opposite of the recommended default
+								MergeSlashes:                     true,
+								PathWithEscapedSlashesAction:     "UNESCAPE_AND_FORWARD",
+								HeadersWithUnderscoresAction:     "REJECT_REQUEST",
+							},
+						},
+					},
+				}
+				return cfgSnap
 			},
 		},
 	}
@@ -3002,7 +3058,7 @@ func getTLSGoldenTestCases() []goldenTestCase {
 					},
 				})
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-with-tls-outgoing-min-version",
@@ -3022,7 +3078,7 @@ func getTLSGoldenTestCases() []goldenTestCase {
 					},
 				})
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-with-tls-outgoing-max-version",
@@ -3042,7 +3098,7 @@ func getTLSGoldenTestCases() []goldenTestCase {
 					},
 				})
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-with-tls-outgoing-cipher-suites",
@@ -3065,7 +3121,7 @@ func getTLSGoldenTestCases() []goldenTestCase {
 					},
 				})
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-with-tls-incoming-min-version",
@@ -3085,7 +3141,7 @@ func getTLSGoldenTestCases() []goldenTestCase {
 					},
 				})
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-with-tls-incoming-max-version",
@@ -3105,7 +3161,7 @@ func getTLSGoldenTestCases() []goldenTestCase {
 					},
 				})
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-with-tls-incoming-cipher-suites",
@@ -3128,7 +3184,7 @@ func getTLSGoldenTestCases() []goldenTestCase {
 					},
 				})
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-with-tproxy-and-permissive-mtls",
@@ -3140,7 +3196,7 @@ func getTLSGoldenTestCases() []goldenTestCase {
 				},
 					nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 		{
 			name: "connect-proxy-without-tproxy-and-permissive-mtls",
@@ -3150,7 +3206,7 @@ func getTLSGoldenTestCases() []goldenTestCase {
 				},
 					nil)
 			},
-			alsoRunTestForV2: true,
+			alsoRunTestForV2: false,
 		},
 	}
 }
