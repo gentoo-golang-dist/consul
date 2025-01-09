@@ -49,7 +49,7 @@ require (
 	github.com/hashicorp/consul-awsauth v0.0.0-20220713182709-05ac1c5c2706
 	github.com/hashicorp/consul-licensing v0.2.1-0.20230411180742-b861ace4356e
 	github.com/hashicorp/consul-net-rpc v0.0.0-20221205195236-156cfab66a69
-	github.com/hashicorp/consul/api v1.28.4
+	github.com/hashicorp/consul/api v1.28.5
 	github.com/hashicorp/consul/envoyextensions v0.6.2
 	github.com/hashicorp/consul/proto-public v0.6.1
 	github.com/hashicorp/consul/sdk v0.16.0
