@@ -2,8 +2,6 @@ module github.com/hashicorp/consul/test/integration/consul-container
 
 go 1.22.12
 
-toolchain go1.23.5
-
 require (
 	fortio.org/fortio v1.54.0
 	github.com/avast/retry-go v3.0.0+incompatible
