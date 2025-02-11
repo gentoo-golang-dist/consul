@@ -2,8 +2,6 @@ module github.com/hashicorp/consul/test-integ
 
 go 1.22.12
 
-toolchain go1.23.5
-
 require (
 	github.com/google/go-cmp v0.6.0
 	github.com/hashicorp/consul v1.16.1
