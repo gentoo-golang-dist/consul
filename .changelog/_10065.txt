@@ -1,0 +1,3 @@
+```release-note:improvement
+snapshot agent: **(Enterprise only)**  Implement Service Principal Auth for snapshot agent on azure.
+```
