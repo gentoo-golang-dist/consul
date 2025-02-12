@@ -1,7 +1,7 @@
 // Copyright (c) HashiCorp, Inc.
 // SPDX-License-Identifier: BUSL-1.1
 
-//go:build darwin || freebsd || netbsd || openbsd
+//go:build freebsd || netbsd || openbsd
 
 package logging
 
