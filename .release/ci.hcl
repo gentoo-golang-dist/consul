@@ -3,7 +3,7 @@
 
 schema = "1"
 
-project "consul" {
+project "consul-enterprise" {
   team = "consul core"
   slack {
     # feed-consul-ci
@@ -11,7 +11,7 @@ project "consul" {
   }
   github {
     organization = "hashicorp"
-    repository = "consul"
+    repository = "consul-enterprise"
     release_branches = [
       "main",
       "release/**",
@@ -40,6 +40,7 @@ event "prepare" {
     on = "fail"
   }
 }
+
 
 ## These are promotion and post-publish events
 ## they should be added to the end of the file after the verify event stanza.
@@ -113,19 +114,6 @@ event "promote-production-packaging" {
     organization = "hashicorp"
     repository = "crt-workflows-common"
     workflow = "promote-production-packaging"
-  }
-
-  notification {
-    on = "always"
-  }
-}
-
-event "post-publish-website" {
-  depends = ["promote-production-packaging"]
-  action "post-publish-website" {
-    organization = "hashicorp"
-    repository = "crt-workflows-common"
-    workflow = "post-publish-website"
   }
 
   notification {
