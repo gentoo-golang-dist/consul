@@ -2,7 +2,6 @@ module github.com/hashicorp/consul/testing/deployer
 
 go 1.23.6
 
-
 require (
 	github.com/avast/retry-go v3.0.0+incompatible
 	github.com/google/go-cmp v0.6.0
