@@ -2,8 +2,6 @@ module github.com/hashicorp/consul/troubleshoot
 
 go 1.23.6
 
-toolchain go1.24.1
-
 replace (
 	github.com/hashicorp/consul/api => ../api
 	github.com/hashicorp/consul/envoyextensions => ../envoyextensions

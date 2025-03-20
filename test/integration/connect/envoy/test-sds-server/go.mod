@@ -2,8 +2,6 @@ module test-sds-server
 
 go 1.23.0
 
-toolchain go1.24.1
-
 require (
 	github.com/envoyproxy/go-control-plane v0.11.1
 	github.com/hashicorp/consul v1.18.1
