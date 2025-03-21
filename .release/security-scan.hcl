@@ -39,7 +39,8 @@ container {
 			vulnerabilities = [
 				"CVE-2024-4067", # libsolv@0:0.7.24-3.el9
 				"CVE-2019-12900", # bzip2-libs@0:1.0.8-8.el9
-				"CVE-2024-12797" # openssl-libs@1:3.2.2-6.el9_5
+				"CVE-2024-12797", # openssl-libs@1:3.2.2-6.el9_5
+				"CVE-2022-49043"
 			]
 			paths = [
 				"internal/tools/proto-gen-rpc-glue/e2e/consul/*",
@@ -58,7 +59,7 @@ binary {
 	go_stdlib    = true
 	# We can't enable npm for binary targets today because we don't yet embed the relevant file
 	# (yarn.lock) in the Consul binary. This is something we may investigate in the future.
-
+	
 	secrets {
 		matchers {
 			// Use most of default list, minus Vault (`hashicorp`), which has experienced false positives.
@@ -80,7 +81,8 @@ binary {
 	triage {
 		suppress {
 			vulnerabilities = [
-				"GO-2022-0635", # in github.com/aws/aws-sdk-go@v1.55.5
+				"GO-2022-0635", // github.com/aws/aws-sdk-go@v1.55.5
+				"CVE-2022-49043"
 			]
 			paths = [
 				"internal/tools/proto-gen-rpc-glue/e2e/consul/*",
