@@ -243,9 +243,9 @@ func validateSessionChecksTxn(tx ReadTxn, session *structs.Session) error {
 		}
 
 		// Verify that the check is not in critical state
-		status := check.(*structs.HealthCheck).Status
-		if status == api.HealthCritical {
-			return fmt.Errorf("Check '%s' is in %s state", checkID, status)
+		healthCheck := check.(*structs.HealthCheck)
+		if healthCheck.Status == api.HealthCritical && healthCheck.Type != "session" {
+			return fmt.Errorf("Check '%s' is in %s state", checkID, healthCheck.Status)
 		}
 	}
 
@@ -268,9 +268,9 @@ func validateSessionChecksTxn(tx ReadTxn, session *structs.Session) error {
 		}
 
 		// Verify that the check is not in critical state
-		status := check.(*structs.HealthCheck).Status
-		if status == api.HealthCritical {
-			return fmt.Errorf("Check '%s' is in %s state", serviceCheck.ID, status)
+		healthCheck := check.(*structs.HealthCheck)
+		if healthCheck.Status == api.HealthCritical && healthCheck.Type != "session" {
+			return fmt.Errorf("Check '%s' is in %s state", serviceCheck.ID, healthCheck.Status)
 		}
 	}
 
@@ -295,7 +295,7 @@ func validateSessionChecksTxn(tx ReadTxn, session *structs.Session) error {
 		}
 
 		// Verify that the check is not in critical state
-		if nodeCheck.Status == api.HealthCritical {
+		if nodeCheck.Status == api.HealthCritical && nodeCheck.Type != "session" {
 			return fmt.Errorf("Check '%s' is in %s state", checkID, nodeCheck.Status)
 		}
 	}
