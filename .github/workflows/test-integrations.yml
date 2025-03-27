@@ -401,7 +401,9 @@ jobs:
         run: datadog-ci junit upload --service "$GITHUB_REPOSITORY" $TEST_RESULTS_DIR/results.xml
 
   compatibility-integration-test:
-    runs-on: ${{ fromJSON(needs.setup.outputs.compute-xl) }} # NOTE: do not change without tuning the -p and -parallel flags in go test.
+    # runs-on: ${{ fromJSON(needs.setup.outputs.compute-xl) }} # NOTE: do not change without tuning the -p and -parallel flags in go test.
+    # Hardcoding, since runner updates are not yet available
+    runs-on: [self-hosted, ubuntu-22.04-x64, image=previous]
     needs:
       - setup
       - get-go-version
