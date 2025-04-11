@@ -262,6 +262,15 @@ func (s *Server) processDelta(stream ADSDeltaStream, reqCh <-chan *envoy_discove
 			}
 			snapshot = cs
 
+			// check if the kind is licensed
+			ok, err := s.hasCapability(snapshot.Kind)
+			if err != nil {
+				return status.Errorf(codes.Internal, "failed to check the license capability: %v", err)
+			}
+			if !ok {
+				return status.Error(codes.PermissionDenied, fmt.Sprintf("Service kind '%s' is not licensed", cs.Kind))
+			}
+
 			newRes, err := getEnvoyConfiguration(snapshot, logger, s.CfgFetcher)
 			if err != nil {
 				return status.Errorf(codes.Unavailable, "failed to generate all xDS resources from the snapshot: %v", err)

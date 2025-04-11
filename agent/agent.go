@@ -961,6 +961,9 @@ func (a *Agent) configureXDSServer(proxyWatcher xds.ProxyWatcher, server *consul
 			return a.delegate.ResolveTokenAndDefaultMeta(id, nil, nil)
 		},
 		a,
+		func(kind structs.ServiceKind) (bool, error) {
+			return a.baseDeps.hasXDSCapability(kind)
+		},
 	)
 	a.xdsServer.Register(a.externalGRPCServer)
 }

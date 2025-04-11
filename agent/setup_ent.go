@@ -5,6 +5,8 @@ package agent
 import (
 	"crypto/ed25519"
 	"fmt"
+	"github.com/hashicorp/consul-licensing/license"
+	"github.com/hashicorp/consul/agent/structs"
 	"time"
 
 	autoconf "github.com/hashicorp/consul/agent/auto-config"
@@ -52,5 +54,23 @@ func initEnterpriseAutoConfig(d consul.EnterpriseDeps, cfg *config.RuntimeConfig
 		LicensePollMaxTime:    cfg.LicensePollMaxTime,
 		LicenseUpdateBaseTime: cfg.LicenseUpdateBaseTime,
 		LicenseUpdateMaxTime:  cfg.LicenseUpdateMaxTime,
+	}
+}
+
+// hasXDSCapability checks if the given service kind is allowed
+func (b *BaseDeps) hasXDSCapability(kind structs.ServiceKind) (bool, error) {
+	sm := b.LicenseManager.HasFeature(license.FeatureServiceMesh)
+	switch kind {
+	case structs.ServiceKindMeshGateway:
+		// mesh gateway is always allowed
+		return true, nil
+	case structs.ServiceKindConnectProxy,
+		structs.ServiceKindTerminatingGateway,
+		structs.ServiceKindIngressGateway,
+		structs.ServiceKindAPIGateway:
+		// only available with service mesh license
+		return sm, nil
+	default:
+		return false, fmt.Errorf("unknown service kind '%s'", kind)
 	}
 }

@@ -87,6 +87,9 @@ type ProxyWatcher interface {
 	Watch(proxyID structs.ServiceID, nodeName string, token string) (<-chan *proxycfg.ConfigSnapshot, limiter.SessionTerminatedChan, proxycfg.SrcTerminatedChan, context.CancelFunc, error)
 }
 
+// XDSCapabilityCheckerFunc is a function that checks if the xDS server has the capability to run a particular service kind.
+type XDSCapabilityCheckerFunc func(kind structs.ServiceKind) (bool, error)
+
 // Server represents a gRPC server that can handle xDS requests from Envoy. All
 // of it's public members must be set before the gRPC server is started.
 //
@@ -109,6 +112,8 @@ type Server struct {
 	ResourceMapMutateFn func(resourceMap *xdscommon.IndexedResources)
 
 	activeStreams *activeStreamCounters
+
+	hasCapability XDSCapabilityCheckerFunc
 }
 
 // activeStreamCounters tracks various stream-related metrics.
@@ -149,6 +154,7 @@ func NewServer(
 	proxyWatcher ProxyWatcher,
 	resolveTokenSecret ACLResolverFunc,
 	cfgFetcher configfetcher.ConfigFetcher,
+	hasCapability XDSCapabilityCheckerFunc,
 ) *Server {
 	return &Server{
 		NodeName:           nodeName,
@@ -158,6 +164,7 @@ func NewServer(
 		CfgFetcher:         cfgFetcher,
 		AuthCheckFrequency: DefaultAuthCheckFrequency,
 		activeStreams:      &activeStreamCounters{},
+		hasCapability:      hasCapability,
 	}
 }
 
