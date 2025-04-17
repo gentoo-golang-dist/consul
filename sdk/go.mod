@@ -2,8 +2,6 @@ module github.com/hashicorp/consul/sdk
 
 go 1.23.0
 
-toolchain go1.23.7
-
 require (
 	github.com/hashicorp/go-cleanhttp v0.5.2
 	github.com/hashicorp/go-hclog v1.5.0

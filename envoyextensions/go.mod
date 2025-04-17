@@ -2,8 +2,6 @@ module github.com/hashicorp/consul/envoyextensions
 
 go 1.23.0
 
-toolchain go1.23.7
-
 replace (
 	github.com/hashicorp/consul/api => ../api
 	github.com/hashicorp/consul/proto-public => ../proto-public
