@@ -582,8 +582,11 @@ type CheckType struct {
 	// mog: func-to=structs.DurationFromProto func-from=structs.DurationToProto
 	DeregisterCriticalServiceAfter *durationpb.Duration `protobuf:"bytes,19,opt,name=DeregisterCriticalServiceAfter,proto3" json:"DeregisterCriticalServiceAfter,omitempty"`
 	// mog: func-to=int func-from=int32
-	OutputMaxSize int32  `protobuf:"varint,25,opt,name=OutputMaxSize,proto3" json:"OutputMaxSize,omitempty"`
-	SessionName   string `protobuf:"bytes,35,opt,name=SessionName,proto3" json:"SessionName,omitempty"`
+	OutputMaxSize int32 `protobuf:"varint,25,opt,name=OutputMaxSize,proto3" json:"OutputMaxSize,omitempty"`
+	// The session name of the session, which is associated with the common parent node of the session and this check.
+	// This association helps in managing the session and its related state of the checks.
+	// e.g. if the session is deleted/invalidated the state of this check shall be marked critical.
+	SessionName string `protobuf:"bytes,35,opt,name=SessionName,proto3" json:"SessionName,omitempty"`
 }
 
 func (x *CheckType) Reset() {
