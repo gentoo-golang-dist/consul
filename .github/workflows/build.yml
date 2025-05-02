@@ -22,7 +22,7 @@ jobs:
     uses: ./.github/workflows/reusable-get-go-version.yml
 
   set-product-version:
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-22.04
     outputs:
       product-version: ${{ steps.set-product-version.outputs.product-version }}
       base-product-version: ${{ steps.set-product-version.outputs.base-product-version }}
@@ -52,7 +52,7 @@ jobs:
           " >> "$GITHUB_OUTPUT"
   validate-outputs:
     needs: set-product-version
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - name: Validate Outputs
         run: |
@@ -64,7 +64,7 @@ jobs:
           echo "Ldflags: ${{ needs.set-product-version.outputs.shared-ldflags }}"
   generate-metadata-file:
     needs: set-product-version
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-22.04
     outputs:
       filepath: ${{ steps.generate-metadata-file.outputs.filepath }}
     steps:
@@ -84,9 +84,14 @@ jobs:
 
   build:
     needs:
-    - set-product-version
-    - get-go-version
-    runs-on: ubuntu-20.04 # temporarily use GH runner until our runners support 20.04
+      - set-product-version
+      - get-go-version
+    services:
+      registry:
+        image: registry:2
+        ports:
+          - 5000:5000
+    runs-on: ubuntu-22.04 # temporarily use GH runner until our runners support 20.04
     strategy:
       matrix:
         include:
@@ -109,6 +114,7 @@ jobs:
     name: Go ${{ needs.get-go-version.outputs.go-version }} ${{ matrix.goos }} ${{ matrix.goarch }} ${{ matrix.fips }} build
     steps:
       - uses: actions/checkout@0ad4b8fadaa221de15dcec353f45205ec38ea70b # v4.1.4
+
       # TODO: Add this to OSS as a conditional
       - name: Setup Git
         run: git config --global url."https://${{ secrets.ELEVATED_GITHUB_TOKEN }}:@github.com".insteadOf "https://github.com"
@@ -142,6 +148,10 @@ jobs:
         if: ${{ matrix.goarch == 'arm64' && matrix.fips == '.fips1402' }}
         run: |
           sudo apt-get update --allow-releaseinfo-change-suite --allow-releaseinfo-change-version && sudo apt-get install -y gcc-aarch64-linux-gnu
+          sudo apt install -y libc-bin
+          sudo apt install -y binutils
+          echo "`````" $(file /lib/x86_64-linux-gnu/libc.so.6 || true) "`````"
+          echo "----" $(ldd --version || true) "----"
 
       - name: Windows FIPS Go build
         if: ${{ matrix.goos == 'windows' && matrix.fips == '.fips1402' }}
@@ -178,8 +188,163 @@ jobs:
             go version
             GOEXPERIMENT=cngcrypto go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o "$BIN_PATH" -trimpath -buildvcs=false
 
-      - name: Go Build
-        if: ${{ matrix.goos != 'windows' || matrix.fips != '.fips1402' }}
+      - name: Build ubuntu-focal-builder image
+        if: ${{ matrix.goos != 'windows' && matrix.fips == '.fips1402' }}
+        uses: docker/build-push-action@548776e8d0d44ea63feed0c8a944e6235fc63eee # v6
+        with:
+          platforms: linux/amd64 # we only ever build amd64 images because we always run on amd64 runners and cross-compile inside the container if needed
+          context: .github/containers/ubuntu/
+          build-args: |
+            GO_VERSION=${{ needs.get-go-version.outputs.go-version }}
+          push: true
+          tags: localhost:5000/ubuntu-focal-builder:${{ github.sha }}
+
+      - name: Go non-windows Build FIPS
+        if: ${{ matrix.goos != 'windows' && matrix.fips == '.fips1402' }}
+        uses: hashicorp/actions-go-build@make-clean-flag-optional
+        env:
+          PRODUCT_VERSION: ${{ needs.set-product-version.outputs.product-version }}
+          PRERELEASE_VERSION: ${{ needs.set-product-version.outputs.pre-version }}
+          GO_ENV: "${{ matrix.env }}"
+          GO_VERSION: ${{ needs.get-go-version.outputs.go-version }}
+          GOLDFLAGS: "${{needs.set-product-version.outputs.shared-ldflags}}"
+          BINARY_PATH: "dist/${{ env.PKG_NAME }}"
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          GOTAGS: ${{ matrix.gotags }}
+        with:
+          product_name: consul-enterprise
+          zip_name: consul_${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
+          product_version: ${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}
+          go_version: ${{ env.GO_VERSION }}
+          os: ${{ matrix.goos }}
+          arch: ${{ matrix.goarch }}
+          reproducible: nope
+          clean: false
+          instructions: |-
+            mkdir -p /build/dist
+            mkdir -p .release/linux/package/usr/share/doc/$PKG_NAME
+            # Create a script file to run inside Docker with detailed logging
+            cat > docker_build_script.sh << 'EOF'
+            #!/bin/bash
+            set -x  # Print each command before execution
+            
+            echo "====== Environment inside container ======"
+            env | sort
+            git config --global url."https://${GITHUB_TOKEN}:@github.com/".insteadOf "https://github.com/"
+            
+            if [ -n "$ELEVATED_GITHUB_TOKEN" ]; then
+              echo "Configuring Git with elevated GitHub token for authentication..."
+              git config --global url."https://${ELEVATED_GITHUB_TOKEN}:x-oauth-basic@github.com/".insteadOf "https://github.com/"
+              git config --global url."https://${ELEVATED_GITHUB_TOKEN}:x-oauth-basic@github.com/".insteadOf "git@github.com:"
+            else
+              echo "WARNING: ELEVATED_GITHUB_TOKEN not provided. Private repository access may fail."
+              exit 1
+            fi
+             echo "Configuring Git for private repositories..."
+            
+            # Use .netrc for Git authentication - more reliable than url rewriting
+            cat > /tmp/.netrc << EON
+              machine github.com
+              login oauth2
+              password $ELEVATED_GITHUB_TOKEN
+            EON
+            
+            # Set permissions and tell Git where to find it
+            chmod 600 /tmp/.netrc
+            export HOME=/tmp
+            
+            # Verify Git can access a private repository
+            echo "Testing Git authentication..."
+            git ls-remote https://github.com/hashicorp/consul.git HEAD || {
+              echo "Failed to authenticate with GitHub. Check token permissions."
+              exit 1
+            }
+            
+            # Ensure GOPRIVATE is set in the container
+            export GOPRIVATE=${GOPRIVATE:-github.com/hashicorp}
+            
+            # Show Go environment (excluding sensitive info)
+            go env | grep -v -E '(TOKEN|PASSWORD|SECRET|KEY)'
+            echo "========================================"
+            
+            echo "====== Starting build process ======"
+            
+            # Download required files
+            echo "Downloading EULA and Terms files..."
+            curl -v -o /build/EULA.txt https://eula.hashicorp.com/EULA.txt
+            curl -v -o /build/TermsOfEvaluation.txt https://eula.hashicorp.com/TermsOfEvaluation.txt
+            
+            echo "Creating doc directories..."
+            mkdir -p /build/.release/linux/package/usr/share/doc/$PKG_NAME
+            
+            echo "Copying license files..."
+            cp /build/EULA.txt /build/.release/linux/package/usr/share/doc/$PKG_NAME/EULA.txt
+            cp /build/TermsOfEvaluation.txt /build/.release/linux/package/usr/share/doc/$PKG_NAME/TermsOfEvaluation.txt
+            rm /build/EULA.txt
+            rm /build/TermsOfEvaluation.txt
+            echo "====== Starting Go build ======"
+            echo "Go Environment: $GO_ENV"
+            echo "Go Tags: $GOTAGS"
+            echo "Gold Flags: $GOLDFLAGS"
+            echo "Binary will be output to: /build/$BINARY_PATH"
+            ls -la /build
+            ls -la /build/dist
+            # Executing the build command with detailed output
+            BUILD_CMD="$GO_ENV go build -v -ldflags \"$GOLDFLAGS\" -tags=$GOTAGS -o \"/build/$BINARY_PATH\" -trimpath -buildvcs=false"
+            echo "Build command: $BUILD_CMD"
+            
+            # Use eval to properly execute the command
+            eval "$BUILD_CMD"
+            BUILD_STATUS=$?
+            echo "======Binary exists - Checking package DL dependencies======"
+            readelf -sW /build/dist/consul | grep GLIBC_ || echo "No GLIBC symbols found."
+            echo "Go build exit status: $BUILD_STATUS"
+            
+            if [ $BUILD_STATUS -ne 0 ]; then
+            echo "ERROR: Go build failed with status $BUILD_STATUS"
+            # Display more diagnostic information
+            echo "Go version:"
+            go version
+            echo "Go environment:"
+            go env
+            exit $BUILD_STATUS
+            fi
+            
+            echo "====== Listing build output ======"
+            ls -la /build/
+            ls -la /build/dist/
+            echo "====== Build process completed successfully ======"
+            EOF
+            
+            # Make the script executable
+            chmod +x docker_build_script.sh
+            
+            ESCAPED_GOLDFLAGS=$(echo "${{env.GOLDFLAGS}}" | sed 's/"/\\"/g')
+            echo "Running Docker container..."
+            docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            --env HOME=/tmp \
+            --env PRODUCT_VERSION=${{env.PRODUCT_VERSION}} \
+            --env PRERELEASE_VERSION=${{env.PRERELEASE_VERSION}} \
+            --env GOLDFLAGS="$ESCAPED_GOLDFLAGS" \
+            --env BINARY_PATH=${{env.BINARY_PATH}} \
+            --env GOOS=${{env.GOOS}} \
+            --env GOARCH=${{env.GOARCH}} \
+            --env GOTAGS=${{env.GOTAGS}} \
+            --env GO_ENV="${{env.GO_ENV}}" \
+            --env PKG_NAME=${{env.PKG_NAME}} \
+            --env GOPRIVATE="github.com/hashicorp" \
+            --env ELEVATED_GITHUB_TOKEN=${{ secrets.ELEVATED_GITHUB_TOKEN }} \
+            -v "$(pwd)":/build \
+            -w /build \
+            localhost:5000/ubuntu-focal-builder:${{ github.sha }} \
+            /build/docker_build_script.sh
+            ls -la ./dist
+            ls -la  .release/linux/package/usr/share/doc/${{env.PKG_NAME}}        
+
+      - name: Go Build non-FIPS
+        if: ${{matrix.fips != '.fips1402' }}
         env:
           PRODUCT_VERSION: ${{ needs.set-product-version.outputs.product-version }}
           PRERELEASE_VERSION: ${{ needs.set-product-version.outputs.pre-version }}
@@ -252,10 +417,10 @@ jobs:
 
   build-s390x:
     needs:
-    - set-product-version
-    - get-go-version
+      - set-product-version
+      - get-go-version
     if: ${{ endsWith(github.repository, '-enterprise') }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     strategy:
       matrix:
         include:
@@ -322,12 +487,13 @@ jobs:
             # Do not include LICENSE.txt as it only applies to CE
             go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o "$BIN_PATH" -trimpath -buildvcs=false
 
+
   build-docker:
     name: Docker ${{ matrix.arch }} ${{ matrix.fips }} build
     needs:
       - set-product-version
       - build
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-22.04
     strategy:
       matrix:
         include:
@@ -403,7 +569,7 @@ jobs:
     needs:
       - set-product-version
       - build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     strategy:
       matrix:
         arch: ["amd64"]
@@ -436,14 +602,16 @@ jobs:
             docker.io/hashicorppreview/${{ env.repo }}:${{ env.minor_dev_tag }}-ubi
             docker.io/hashicorppreview/${{ env.repo }}:${{ env.minor_dev_tag }}-ubi-${{ github.sha }}
           smoke_test: .github/scripts/verify_docker.sh v${{ env.version }}
-          redhat_tag: quay.io/redhat-isv-containers/60f9fdbec3a80eac643abedf:${{env.version}}-ubi
+          #WARNING: sometimes when CE syncs this value is overriden. The hash below should be 60f9f939c3a80eac643abede
+          # NOT 60f9fdbec3a80eac643abedf! The release will publish to the wrong repository if the incorrect value is set
+          redhat_tag: quay.io/redhat-isv-containers/60f9f939c3a80eac643abede:${{env.version}}-ubi
 
   build-docker-ubi-dockerhub-fips:
     name: Docker Build FIPS UBI Image for DockerHub
     needs:
       - set-product-version
       - build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     strategy:
       matrix:
         arch: ["amd64"]
@@ -475,13 +643,15 @@ jobs:
             docker.io/hashicorppreview/${{ env.repo }}-fips:${{ env.minor_dev_tag }}-ubi
             docker.io/hashicorppreview/${{ env.repo }}-fips:${{ env.minor_dev_tag }}-ubi-${{ github.sha }}
           smoke_test: .github/scripts/verify_docker.sh v${{ env.version }}
-          redhat_tag: quay.io/redhat-isv-containers/60f9fdbec3a80eac643abedf:${{env.version}}-ubi
+          #WARNING: sometimes when CE syncs this value is overriden. The hash below should be 6486ac3a536d31a0e8e666e0
+          # NOT 60f9fdbec3a80eac643abedf! The release will publish to the wrong repository if the incorrect value is set
+          redhat_tag: quay.io/redhat-isv-containers/6486ac3a536d31a0e8e666e0:${{env.version}}-ubi # note this project ID is different for consul-enterprise-fips
 
   verify-linux:
     needs:
       - set-product-version
       - build
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-22.04
     strategy:
       matrix:
         include:
@@ -522,7 +692,7 @@ jobs:
     needs:
       - build
       - set-product-version
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-22.04
     strategy:
       matrix:
         include:
@@ -565,14 +735,14 @@ jobs:
     needs:
       - build
       - set-product-version
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-22.04
     strategy:
       matrix:
         include:
           - { arch: "i386" }
           - { arch: "x86_64" }
           - { arch: "x86_64", fips: ".fips1402", pkg_suffix: "-fips"}
-        # TODO(eculver): re-enable when there is a smaller verification container available
+          # TODO(eculver): re-enable when there is a smaller verification container available
           # - { arch: "armv7hl" }
           # - { arch: "aarch64" }
     env:
