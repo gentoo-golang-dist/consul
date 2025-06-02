@@ -25,12 +25,12 @@ func (s *Server) LANSegmentAddr(name string) string {
 	for _, segment := range s.config.Segments {
 		if segment.Name == name {
 			conf := segment.SerfConfig.MemberlistConfig
-			return fmt.Sprintf("%s:%d", conf.BindAddr, conf.BindPort)
+			return net.JoinHostPort(conf.BindAddr, strconv.Itoa(conf.BindPort))
 		}
 	}
 
-	return fmt.Sprintf("%s:%d", s.config.SerfLANConfig.MemberlistConfig.BindAddr,
-		s.config.SerfLANConfig.MemberlistConfig.BindPort)
+	conf := s.config.SerfLANConfig.MemberlistConfig
+	return net.JoinHostPort(conf.BindAddr, strconv.Itoa(conf.BindPort))
 }
 
 // LANSegments returns a map of LAN segments by name.
@@ -96,7 +96,7 @@ func (s *Server) setupSegments(config *Config, rpcListeners map[string]net.Liste
 		s.segmentLAN[segment.Name] = mgr
 		s.logger.Info("Started listener for LAN segment",
 			"name", segment.Name,
-			"address", fmt.Sprintf("%s:%d", segment.Bind, segment.SerfConfig.MemberlistConfig.BindPort),
+			"address", net.JoinHostPort(segment.Bind, strconv.Itoa(segment.SerfConfig.MemberlistConfig.BindPort)),
 		)
 	}
 

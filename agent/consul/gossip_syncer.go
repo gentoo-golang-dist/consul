@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/hashicorp/go-hclog"
@@ -205,7 +206,7 @@ func addrWithRPCPort(s *metadata.Server) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("%s:%d", addr, port), nil
+	return net.JoinHostPort(addr, strconv.Itoa(port)), nil
 }
 
 // syncGossipAreasAndBlock syncs the current state store areas with the gossip
