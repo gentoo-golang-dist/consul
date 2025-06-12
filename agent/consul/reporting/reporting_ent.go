@@ -86,6 +86,13 @@ func (rm *ReportingManager) StartReportingAgent() error {
 		return err
 	}
 	rm.logger.Info("reporting agent is started")
+
+	// Write initial metrics to the reporting store and export licensing data
+	if err := rm.writeMetrics(); err != nil {
+		rm.logger.Error("failed to write metrics for reporting store", "error", err)
+		return nil
+	}
+	rm.logger.Info("exported initial metrics")
 	return nil
 }
 
@@ -131,6 +138,7 @@ func (rm *ReportingManager) StopReportingAgent() error {
 	if rm.EntDeps.CAgent == nil {
 		return nil
 	}
+
 	err := rm.EntDeps.CAgent.Shutdown()
 	if err != nil {
 		rm.logger.Error("failed to shutdown reporting agent", "error", err)

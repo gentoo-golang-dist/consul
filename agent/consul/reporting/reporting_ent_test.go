@@ -82,11 +82,13 @@ func Test_StartReportingAgent_NonLeader(t *testing.T) {
 
 func Test_StartReportingAgent_Leader(t *testing.T) {
 	mockServer := reportingmock.NewServerDelegate(t)
-	mockServer.EXPECT().IsLeader().Return(true).Once()
+	mockServer.EXPECT().IsLeader().Return(true).Twice()
 	mockServer.EXPECT().GetSystemMetadata(SystemMetadataReportingProcessID).Return(TestProcessID, nil).Once()
 	mockState := reportingmock.NewStateDelegate(t)
 
 	rm := NewReportingManager(hclog.NewNullLogger(), EntDeps{LicenseManager: mockLicenseManager(t)}, mockServer, mockState)
+	mockState.EXPECT().NodeUsage().Return(uint64(1), state.NodeUsage{Nodes: 5}, nil).Once()
+	mockState.EXPECT().ServiceUsage(mock.Anything, false).Return(uint64(1), structs.ServiceUsage{BillableServiceInstances: 10}, nil).Once()
 
 	err := rm.StartReportingAgent()
 	require.NoError(t, err)
@@ -133,7 +135,7 @@ func Test_StartReportingAgent_SetSystemMetadataKey_Failed(t *testing.T) {
 
 func Test_StartReportingAgent_New_ProcessID(t *testing.T) {
 	mockServer := reportingmock.NewServerDelegate(t)
-	mockServer.EXPECT().IsLeader().Return(true).Once()
+	mockServer.EXPECT().IsLeader().Return(true).Twice()
 	mockServer.EXPECT().GetSystemMetadata(SystemMetadataReportingProcessID).Return("", nil).Once()
 	mockServer.EXPECT().SetSystemMetadataKey(SystemMetadataReportingProcessID, mock.AnythingOfType("string")).
 		Return(nil).
@@ -144,6 +146,8 @@ func Test_StartReportingAgent_New_ProcessID(t *testing.T) {
 	mockLM := mockLicenseManager(t)
 
 	rm := NewReportingManager(logger, EntDeps{LicenseManager: mockLM}, mockServer, mockState)
+	mockState.EXPECT().NodeUsage().Return(uint64(1), state.NodeUsage{Nodes: 5}, nil).Once()
+	mockState.EXPECT().ServiceUsage(mock.Anything, false).Return(uint64(1), structs.ServiceUsage{BillableServiceInstances: 10}, nil).Once()
 
 	err := rm.StartReportingAgent()
 	require.NoError(t, err)
@@ -154,7 +158,7 @@ func Test_StartReportingAgent_New_ProcessID(t *testing.T) {
 
 func Test_StartReportingAgent_Use_Existing_ProcessID(t *testing.T) {
 	mockServer := reportingmock.NewServerDelegate(t)
-	mockServer.EXPECT().IsLeader().Return(true).Once()
+	mockServer.EXPECT().IsLeader().Return(true).Twice()
 	mockServer.EXPECT().GetSystemMetadata(SystemMetadataReportingProcessID).Return(TestProcessID, nil).Once()
 
 	mockState := reportingmock.NewStateDelegate(t)
@@ -163,7 +167,8 @@ func Test_StartReportingAgent_Use_Existing_ProcessID(t *testing.T) {
 	mockLM := mockLicenseManager(t)
 
 	rm := NewReportingManager(logger, EntDeps{LicenseManager: mockLM}, mockServer, mockState)
-
+	mockState.EXPECT().NodeUsage().Return(uint64(1), state.NodeUsage{Nodes: 5}, nil).Once()
+	mockState.EXPECT().ServiceUsage(mock.Anything, false).Return(uint64(1), structs.ServiceUsage{BillableServiceInstances: 10}, nil).Once()
 	err := rm.StartReportingAgent()
 	require.NoError(t, err)
 
@@ -246,7 +251,7 @@ func Test_writeMetrics(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			mockServer := reportingmock.NewServerDelegate(t)
-			mockServer.EXPECT().IsLeader().Return(true).Times(2)
+			mockServer.EXPECT().IsLeader().Return(true).Times(3)
 			mockServer.EXPECT().GetSystemMetadata(SystemMetadataReportingProcessID).Return(TestProcessID, nil).Once()
 
 			mockState := reportingmock.NewStateDelegate(t)
@@ -255,12 +260,12 @@ func Test_writeMetrics(t *testing.T) {
 				Return(uint64(1), state.NodeUsage{
 					Nodes: tc.numberOfNodes,
 				}, nil).
-				Once()
+				Twice()
 			mockState.EXPECT().ServiceUsage(memdb.WatchSet(nil), false).
 				Return(uint64(1), structs.ServiceUsage{
 					BillableServiceInstances: tc.numberOfServices,
 				}, nil).
-				Once()
+				Twice()
 
 			rm := NewReportingManager(hclog.NewNullLogger(), EntDeps{LicenseManager: mockLicenseManager(t)}, mockServer, mockState)
 
@@ -305,7 +310,7 @@ func Test_writeMetrics_state_store_exception(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			mockServer := reportingmock.NewServerDelegate(t)
-			mockServer.EXPECT().IsLeader().Return(true).Times(2)
+			mockServer.EXPECT().IsLeader().Return(true).Times(3)
 			mockServer.EXPECT().GetSystemMetadata(SystemMetadataReportingProcessID).
 				Return(TestProcessID, nil).Once()
 
@@ -315,20 +320,20 @@ func Test_writeMetrics_state_store_exception(t *testing.T) {
 					Return(uint64(1), state.NodeUsage{
 						Nodes: 0,
 					}, tc.nodeUsageError).
-					Once()
+					Twice()
 			} else {
 				mockState.EXPECT().NodeUsage().
 					Return(uint64(1), state.NodeUsage{
 						Nodes: 1,
 					}, nil).
-					Once()
+					Twice()
 			}
 			if tc.serviceInstancesError != nil {
-				mockState.EXPECT().ServiceUsage(memdb.WatchSet(nil), false).
+				mockState.EXPECT().ServiceUsage(mock.Anything, false).
 					Return(uint64(1), structs.ServiceUsage{
 						BillableServiceInstances: 0,
 					}, tc.serviceInstancesError).
-					Once()
+					Twice()
 			}
 
 			rm := NewReportingManager(hclog.NewNullLogger(), EntDeps{LicenseManager: mockLicenseManager(t)}, mockServer, mockState)

@@ -1,0 +1,3 @@
+```release-note:bug
+license: (Enterprise only) Fixed issue where usage metrics are not written to the snapshot to export the license data.
+```
