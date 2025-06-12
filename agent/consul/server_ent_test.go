@@ -1304,6 +1304,9 @@ func TestAgent_ReloadConfig_Reporting_SetCAgent(t *testing.T) {
 					mockServer.EXPECT().GetSystemMetadata(reporting.SystemMetadataReportingProcessID).
 						Return("01GY641JC86Z5AS62CRRYXE8NB", nil).
 						Once()
+					mockServer.EXPECT().IsLeader().
+						Return(tc.isLeader).
+						Once()
 				}
 			}
 
