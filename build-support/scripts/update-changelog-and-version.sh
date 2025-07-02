@@ -136,7 +136,7 @@ function main {
   # If this is an Ent-only patch release (the corresponding CE branch is no longer active),
   # the header should include "Enterprise" (e.g. "## 1.17.4 Enterprise (Mar 26, 2024)").
   if [ "${enterprise_only}" -eq 1 ]; then
-    header+=" Enterprise"
+    header+="+ent"
   fi
   header+=" ($(date +'%B %d, %Y'))"
   # If this is an LTS release, a callout between the header and the first subheader
@@ -153,9 +153,7 @@ function main {
   # Update the version file in the consul-enterprise repo.
   echo -e "${version}" > "./version/VERSION"
   # Update the version file in the consul repo if it is not enterprise only.
-  if [ "${enterprise_only}" -ne 1 ]; then
-      echo -e "${version}" > "${ce_path}/version/VERSION"
-  fi
+  echo -e "${version}" > "${ce_path}/version/VERSION"
 
   echo -e "Finished updating ${changelog_path} and ${ce_path}/version/VERSION in both consul and consul-enterprise repositories. \n"
   echo -e "Please review changes and commit."
