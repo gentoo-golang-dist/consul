@@ -1891,7 +1891,7 @@ func Test_hostnameEndpoints_Partitions(t *testing.T) {
 						Datacenter: "dc1",
 						Partition:  "west",
 					},
-					Service: structs.TestNodeServiceMeshGatewayWithAddrs(t,
+					Service: structs.TestNodeServiceMeshGatewayWithAddrs(
 						"10.0.1.1", 8443,
 						structs.ServiceAddress{},
 						structs.ServiceAddress{Address: "123.us-west-1.elb.notaws.com", Port: 443}),
@@ -1902,7 +1902,7 @@ func Test_hostnameEndpoints_Partitions(t *testing.T) {
 						Datacenter: "dc1",
 						Partition:  "west",
 					},
-					Service: structs.TestNodeServiceMeshGatewayWithAddrs(t,
+					Service: structs.TestNodeServiceMeshGatewayWithAddrs(
 						"10.0.2.2", 8443,
 						structs.ServiceAddress{},
 						structs.ServiceAddress{Address: "123.us-west-2.elb.notaws.com", Port: 443}),
@@ -1920,7 +1920,7 @@ func Test_hostnameEndpoints_Partitions(t *testing.T) {
 						Datacenter: "dc1",
 						Partition:  "west",
 					},
-					Service: structs.TestNodeServiceMeshGatewayWithAddrs(t,
+					Service: structs.TestNodeServiceMeshGatewayWithAddrs(
 						"gateway.mydomain", 8443,
 						structs.ServiceAddress{},
 						structs.ServiceAddress{Address: "123.us-west-1.elb.notaws.com", Port: 443}),
@@ -1931,7 +1931,7 @@ func Test_hostnameEndpoints_Partitions(t *testing.T) {
 						Datacenter: "dc1",
 						Partition:  "west",
 					},
-					Service: structs.TestNodeServiceMeshGatewayWithAddrs(t,
+					Service: structs.TestNodeServiceMeshGatewayWithAddrs(
 						"10.0.2.2", 8443,
 						structs.ServiceAddress{},
 						structs.ServiceAddress{Address: "123.us-west-2.elb.notaws.com", Port: 443}),
@@ -1944,7 +1944,7 @@ func Test_hostnameEndpoints_Partitions(t *testing.T) {
 						Datacenter: "dc1",
 						Partition:  "west",
 					},
-					Service: structs.TestNodeServiceMeshGatewayWithAddrs(t,
+					Service: structs.TestNodeServiceMeshGatewayWithAddrs(
 						"gateway.mydomain", 8443,
 						structs.ServiceAddress{},
 						structs.ServiceAddress{Address: "123.us-west-1.elb.notaws.com", Port: 443}),
@@ -1960,7 +1960,7 @@ func Test_hostnameEndpoints_Partitions(t *testing.T) {
 						Node:       "mesh-gateway",
 						Datacenter: "dc1",
 					},
-					Service: structs.TestNodeServiceMeshGatewayWithAddrs(t,
+					Service: structs.TestNodeServiceMeshGatewayWithAddrs(
 						"gateway.mydomain", 8443,
 						structs.ServiceAddress{},
 						structs.ServiceAddress{Address: "8.8.8.8", Port: 443}),
@@ -1970,7 +1970,7 @@ func Test_hostnameEndpoints_Partitions(t *testing.T) {
 						Node:       "mesh-gateway",
 						Datacenter: "dc1",
 					},
-					Service: structs.TestNodeServiceMeshGatewayWithAddrs(t,
+					Service: structs.TestNodeServiceMeshGatewayWithAddrs(
 						"10.0.2.2", 8443,
 						structs.ServiceAddress{},
 						structs.ServiceAddress{Address: "123.us-west-2.elb.notaws.com", Port: 443}),
@@ -1982,7 +1982,7 @@ func Test_hostnameEndpoints_Partitions(t *testing.T) {
 						Node:       "mesh-gateway",
 						Datacenter: "dc1",
 					},
-					Service: structs.TestNodeServiceMeshGatewayWithAddrs(t,
+					Service: structs.TestNodeServiceMeshGatewayWithAddrs(
 						"10.0.2.2", 8443,
 						structs.ServiceAddress{},
 						structs.ServiceAddress{Address: "123.us-west-2.elb.notaws.com", Port: 443}),
@@ -1999,7 +1999,7 @@ func Test_hostnameEndpoints_Partitions(t *testing.T) {
 						Datacenter: "dc1",
 						Partition:  "west",
 					},
-					Service: structs.TestNodeServiceMeshGatewayWithAddrs(t,
+					Service: structs.TestNodeServiceMeshGatewayWithAddrs(
 						"gateway.mydomain", 8443,
 						structs.ServiceAddress{},
 						structs.ServiceAddress{Address: "8.8.8.8", Port: 443}),
@@ -2010,7 +2010,7 @@ func Test_hostnameEndpoints_Partitions(t *testing.T) {
 						Datacenter: "dc1",
 						Partition:  "west",
 					},
-					Service: structs.TestNodeServiceMeshGatewayWithAddrs(t,
+					Service: structs.TestNodeServiceMeshGatewayWithAddrs(
 						"10.0.2.2", 8443,
 						structs.ServiceAddress{},
 						structs.ServiceAddress{Address: "123.us-west-2.elb.notaws.com", Port: 443}),
@@ -2023,7 +2023,7 @@ func Test_hostnameEndpoints_Partitions(t *testing.T) {
 						Datacenter: "dc1",
 						Partition:  "west",
 					},
-					Service: structs.TestNodeServiceMeshGatewayWithAddrs(t,
+					Service: structs.TestNodeServiceMeshGatewayWithAddrs(
 						"10.0.2.2", 8443,
 						structs.ServiceAddress{},
 						structs.ServiceAddress{Address: "123.us-west-2.elb.notaws.com", Port: 443}),
