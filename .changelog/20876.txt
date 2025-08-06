@@ -1,3 +1,3 @@
 ```release-note:bug
-connect: Handling of ACL (Access Control List) errors when blocking query timeouts are reached in Consul Connect
+connect: handle Access Control List errors when blocking query timeouts are reached in Consul Connect
 ```
