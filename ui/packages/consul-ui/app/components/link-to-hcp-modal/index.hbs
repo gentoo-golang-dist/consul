@@ -24,21 +24,21 @@
                              @color="secondary">Learn more
           </Hds::Link::Inline>
         </G.HelperText>
-        <G.Radio::Field @id="accessMode-management" checked @value={{this.AccessLevel.GLOBALREADWRITE}} {{on "change"
+        <G.RadioField @id="accessMode-management" checked @value={{this.AccessLevel.GLOBALREADWRITE}} {{on "change"
                                                                                                              this.onAccessModeChanged}}
                         as |F|>
           <F.Label>Read/write</F.Label>
           <F.HelperText>HCP Consul Central can perform write operations on your cluster (i.e. cluster peering).
           </F.HelperText>
-        </G.Radio::Field>
-        <G.Radio::Field @id="accessMode-readonly" @value={{this.AccessLevel.GLOBALREADONLY}} {{on "change"
+        </G.RadioField>
+        <G.RadioField @id="accessMode-readonly" @value={{this.AccessLevel.GLOBALREADONLY}} {{on "change"
                                                                                                   this.onAccessModeChanged}}
                         as |F|>
           <F.Label>Read-only</F.Label>
           <F.HelperText>HCP Consul Central can only read information from your cluster. Read-only requires an ACL token
             with the “builtin/global-read-only” policy in the next step.
           </F.HelperText>
-        </G.Radio::Field>
+        </G.RadioField>
         {{#if (and this.isReadOnlyAccessLevelSelected (not (can "read acls")))}}
           <G.Error data-test-link-to-hcp-modal-access-level-options-error>ACLs are disabled on this cluster and are required for read-only access.</G.Error>
         {{/if}}
