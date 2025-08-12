@@ -469,24 +469,16 @@ jobs:
 #          GOLDFLAGS: "${{needs.set-product-version.outputs.shared-ldflags}}"
 #        uses: hashicorp/actions-go-build@b9e2cfba3013adccdc112b01cba922d83c78fac5 # v1.1.1
 #        with:
-#          product_name: consul-enterprise
-#          zip_name: consul_${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
-#          product_version: ${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}
+#          product_name: ${{ env.PKG_NAME }}
+#          product_version: ${{ needs.set-product-version.outputs.product-version }}
 #          go_version: ${{ needs.get-go-version.outputs.go-version }}
 #          os: ${{ matrix.goos }}
 #          arch: ${{ matrix.goarch }}
 #          reproducible: nope
 #          clean: false
 #          instructions: |-
-#            curl -o $TARGET_DIR/EULA.txt https://eula.hashicorp.com/EULA.txt
-#            curl -o $TARGET_DIR//TermsOfEvaluation.txt https://eula.hashicorp.com/TermsOfEvaluation.txt
-#            # Do not include LICENSE.txt as it only applies to CE
-#            mkdir -p .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}
-#            cp $TARGET_DIR/EULA.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/EULA.txt
-#            cp $TARGET_DIR/TermsOfEvaluation.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/TermsOfEvaluation.txt
-#            # Do not include LICENSE.txt as it only applies to CE
-#            go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o "$BIN_PATH" -trimpath -buildvcs=false
-#
+#            cp LICENSE $TARGET_DIR/LICENSE.txt
+#            go build -ldflags="$GOLDFLAGS" -o "$BIN_PATH" -trimpath -buildvcs=false
 
   build-docker:
     name: Docker ${{ matrix.arch }} ${{ matrix.fips }} build

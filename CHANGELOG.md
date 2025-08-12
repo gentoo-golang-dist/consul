@@ -52,8 +52,8 @@ IMPROVEMENTS:
 
 FEATURES:
 
-* config: add UseSNI flag in remote JSONWebKeySet
-  agent: send TLS SNI in remote JSONWebKeySet [[GH-22177](https://github.com/hashicorp/consul/issues/22177)]
+* config: add UseSNI flag in remote JSONWebKeySet 
+* agent: send TLS SNI in remote JSONWebKeySet [[GH-22177](https://github.com/hashicorp/consul/issues/22177)]
 * v2: remove HCP Link integration [[GH-21883](https://github.com/hashicorp/consul/issues/21883)]
 
 IMPROVEMENTS:

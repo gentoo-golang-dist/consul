@@ -283,19 +283,19 @@ consul-server-0                                1/1     Running   0          3m
 consul-webhook-cert-manager-74467cdd8d-88m6j   1/1     Running   0          3m
 ```
 
-Inspect the status of the Consul server pods called `consul-server-<X>` and whether they are running successfully. You can use typical Consul troubleshooting commands like `consul members` through `kubectl` in the following format: 
+Inspect the status of the Consul server pods called `consul-server-<X>` and whether they are running successfully. You can use typical Consul troubleshooting commands like `consul members` through `kubectl` in the following format:
 
 <CodeBlockConfig hideClipboard>
 
 ```shell-session
-kubectl exec <POD-NAME> -c <CONTAINER-NAME> -- <CONSUL-COMMAND> 
+kubectl exec <POD-NAME> -c <CONTAINER-NAME> -- <CONSUL-COMMAND>
 ```
 
 </CodeBlockConfig>
 
 For example, to return the current members of the cluster, run:
 
-```shell-session 
+```shell-session
 kubectl exec consul-server-0 -c consul -- consul members
 ```
 
@@ -312,7 +312,7 @@ $ oc import-image hashicorp/consul:1.21.0-ubi --from=registry.connect.redhat.com
 imagestream.image.openshift.io/consul imported
 ```
 
-The list of possible images to cache locally includes `consul`, `consul-k8s-control-plane` and `consul-dataplane`. 
+The list of possible images to cache locally includes `consul`, `consul-k8s-control-plane` and `consul-dataplane`.
 
 If the image registry has invalid HTTPS certificate, or is hosted over HTTP, use the `--insecure=true` flag when you import images. Similarly, if the image registry is overloaded and you need to extend the request timeout, use the `--request-timeout` flag and a unit of time. For example, to raise the timeout to five minutes, use `--request-timeout=5m`.
 

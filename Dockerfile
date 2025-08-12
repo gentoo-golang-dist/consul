@@ -226,6 +226,7 @@ CMD ["agent", "-dev", "-client", "0.0.0.0"]
 
 # Red Hat UBI-based image
 # This target is used to build a Consul image for use on OpenShift
+
 # Please avoid copy the LICENSE file from CE to ENT.
 FROM registry.access.redhat.com/ubi9-minimal:9.6 as ubi
 

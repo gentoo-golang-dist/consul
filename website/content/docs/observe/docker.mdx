@@ -12,21 +12,21 @@ This page describes the configuration process for service mesh observability fea
 ## Overview
 
 In this tutorial, you will create a local Consul service mesh and observability
-stack using Docker Compose. You will then explore your Consul service mesh with 
+stack using Docker Compose. You will then explore your Consul service mesh with
 the observability suite.
 
-The complexity of a service mesh environment requires advanced mechanisms to 
-determine where services are running, the traffic patterns of the data flowing, 
-and the health of the connections between them. Having this information makes 
+The complexity of a service mesh environment requires advanced mechanisms to
+determine where services are running, the traffic patterns of the data flowing,
+and the health of the connections between them. Having this information makes
 it easier to not only understand failures occurring in your
-deployments, but also gives you the granularity needed to identify more subtle 
-failures within your network such as performance degradation, packet loss, 
+deployments, but also gives you the granularity needed to identify more subtle
+failures within your network such as performance degradation, packet loss,
 memory pressure, etc.
 
 True service mesh observability consist of three core elements: metrics, logs
 and traces. To explore each of these elements, you will create an observability
-suite comprised of Prometheus (metrics), Loki (logs), Tempo (traces), and Grafana 
-(visualization). Your Consul service mesh will host an example microservice 
+suite comprised of Prometheus (metrics), Loki (logs), Tempo (traces), and Grafana
+(visualization). Your Consul service mesh will host an example microservice
 application that will exhibit the ingress, API, and web layers. As you access
 the application; metrics, logs, and traces will be sent to your observability
 stack for you to explore.
@@ -85,7 +85,7 @@ $ cd learn-consul-docker/datacenter-deploy-observability
 
 ## Environment overview
 
-The observability suite provides insight into the metrics, logs, and traces that occur 
+The observability suite provides insight into the metrics, logs, and traces that occur
 throughout the Consul service mesh. This diagram illustrates the components of the
 observability suite and Consul service mesh that you will create in this tutorial.
 
@@ -121,13 +121,13 @@ Extra runs will not need you to download the image again and should only take a 
 
 </Note>
 
-## Perform testing procedures 
+## Perform testing procedures
 
 Perform the following steps of each section to explore the elements involved in the service mesh and observability suite.
 
 ### Explore the Consul UI
 
-Navigate to [http://localhost:8500/](http://localhost:8500/) on your browser to access the Consul UI. Consul will navigate to the services tab by default. 
+Navigate to [http://localhost:8500/](http://localhost:8500/) on your browser to access the Consul UI. Consul will navigate to the services tab by default.
 
 ![Image of Nodes page in Consul UI.](/img/docker/observability_consul_services.png 'There is a navigation bar at the top of the page with multiple options. The Nodes tab is selected. In the main area of the screen, three Consul servers and one Consul client are shown as healthy nodes. One of the Consul servers is marked as a leader node.')
 
@@ -168,8 +168,8 @@ Grafana is pre-configured with Prometheus, Loki, and Tempo as data sources. Thes
 Navigate to [http://localhost:3000/explore](http://localhost:3000/explore).
 
 Execute a search with these parameters: `{container_name="web"} |= "trace_id"`
-     
-Open one of the log lines, locate the `TraceID` field, then click the nearby `Tempo` link to jump directly from logs to traces. 
+
+Open one of the log lines, locate the `TraceID` field, then click the nearby `Tempo` link to jump directly from logs to traces.
 
 ![Image of linked logs and traces in Grafana UI.](/img/docker/observability_grafana_logs_traces.png 'There are two panes within the window: a left and right pane. In the left pane, the Loki logs are shown, with one of its entries selected. On the right pane, a Tempo traces graph is shown. The Tempo traces graph shows communication details between the three services, ingress, web, and api.')
 
@@ -234,10 +234,10 @@ Removing image grafana/loki:2.1.0
 ## Next steps
 
 In this tutorial, you learned how to deploy and configure a local Consul service mesh and observability
-stack using Docker Compose. You also learned how to explore your Consul service mesh with the 
+stack using Docker Compose. You also learned how to explore your Consul service mesh with the
 open source observability suite. Finally, you learned how to clean up your Docker environment.
 
-You can continue learning the concepts of a secure Consul datacenter by completing the [deploy a secure Consul datacenter with Docker Compose tutorial](/consul/tutorials/docker/docker-compose-datacenter). This will teach you the concepts of Access Control Lists (ACLs), gossip encryption, and transport encryption. 
+You can continue learning the concepts of a secure Consul datacenter by completing the [deploy a secure Consul datacenter with Docker Compose tutorial](/consul/tutorials/docker/docker-compose-datacenter). This will teach you the concepts of Access Control Lists (ACLs), gossip encryption, and transport encryption.
 
 You can also extend your Consul skills by exploring the following tutorials:
 
