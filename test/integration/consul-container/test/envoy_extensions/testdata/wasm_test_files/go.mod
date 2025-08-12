@@ -1,6 +1,6 @@
 module main
 
-go 1.23.8
+go 1.23.12
 
 require github.com/tetratelabs/proxy-wasm-go-sdk v0.21.0
 
