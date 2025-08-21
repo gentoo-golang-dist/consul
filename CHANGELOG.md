@@ -1,3 +1,29 @@
+## 1.18.14 Enterprise (August 13, 2025)
+
+Enterprise LTS: Consul Enterprise 1.18 is a Long-Term Support (LTS) release.
+
+SECURITY:
+
+* security: Update Go to 1.23.12 to address CVE-2025-47906 [[GH-22547](https://github.com/hashicorp/consul/issues/22547)]
+
+IMPROVEMENTS:
+
+* ui: Replaced internal code editor with HDS (HashiCorp Design System) code editor and code block components for improved accessibility and maintainability across the Consul UI. [[GH-22513](https://github.com/hashicorp/consul/issues/22513)]
+
+BUG FIXES:
+
+* cli: capture pprof when ACL is enabled and a token with operator:read is used, even if enable_debug config is not explicitly set. [[GH-22552](https://github.com/hashicorp/consul/issues/22552)]
+* connect: handle Access Control List errors when blocking query timeouts are reached in Consul Connect [[GH-20876](https://github.com/hashicorp/consul/issues/20876)]
+
+## 1.18.13 Enterprise (July 28, 2025)
+
+Enterprise LTS: Consul Enterprise 1.18 is a Long-Term Support (LTS) release.
+
+SECURITY:
+
+* Bump Dockerfile base image to `alpine:3.22`. [[GH-10870](https://github.com/hashicorp/consul-enterprise/issues/10870)]
+* build(deps): bump golang.org/x/sync from 0.12.0 to 0.15.0 [[GH-10788](https://github.com/hashicorp/consul-enterprise/issues/10788)]
+
 ## 1.18.12 Enterprise (June 18, 2025)
 
 Enterprise LTS: Consul Enterprise 1.18 is a Long-Term Support (LTS) release.
