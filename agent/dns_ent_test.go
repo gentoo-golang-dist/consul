@@ -655,7 +655,7 @@ func TestDNS_Enterprise_LookupNodeInSameNonDefaultPartition(t *testing.T) {
 	`)
 	defer clientInNonDefaultPartition.Shutdown()
 	addr := fmt.Sprintf("127.0.0.1:%d", server.Config.SerfPortLAN)
-	_, err = clientInNonDefaultPartition.Agent.JoinLAN([]string{addr}, &entMeta)
+	_, err = clientInNonDefaultPartition.JoinLAN([]string{addr}, &entMeta)
 	require.NoError(t, err)
 	testrpc.WaitForTestAgent(t, clientInNonDefaultPartition.RPC, "dc1")
 
@@ -733,7 +733,7 @@ func TestDNS_Enterprise_SamenessLocalPartitionDefaulting(t *testing.T) {
 	`)
 	defer clientInNonDefaultPartition.Shutdown()
 	addr := fmt.Sprintf("127.0.0.1:%d", server.Config.SerfPortLAN)
-	_, err = clientInNonDefaultPartition.Agent.JoinLAN([]string{addr}, &entMeta)
+	_, err = clientInNonDefaultPartition.JoinLAN([]string{addr}, &entMeta)
 	require.NoError(t, err)
 	testrpc.WaitForTestAgent(t, clientInNonDefaultPartition.RPC, "dc1")
 
@@ -1217,7 +1217,7 @@ func TestDNS_SamenessFailover(t *testing.T) {
 		m.SetQuestion("web-proxy.service.non-existent.sg.consul.", dns.TypeSRV)
 		c := new(dns.Client)
 		reply, _, _ := c.Exchange(m, a.DNSAddr())
-		require.Equal(t, dns.RcodeNameError, reply.MsgHdr.Rcode)
+		require.Equal(t, dns.RcodeNameError, reply.Rcode)
 		require.Len(t, reply.Answer, 0)
 	})
 
@@ -1226,7 +1226,7 @@ func TestDNS_SamenessFailover(t *testing.T) {
 		m.SetQuestion("web-proxy.service.sg1.sg.alpha.ap.consul.", dns.TypeSRV)
 		c := new(dns.Client)
 		reply, _, _ := c.Exchange(m, a.DNSAddr())
-		require.Equal(t, dns.RcodeNameError, reply.MsgHdr.Rcode)
+		require.Equal(t, dns.RcodeNameError, reply.Rcode)
 		require.Len(t, reply.Answer, 0)
 	})
 
@@ -1235,7 +1235,7 @@ func TestDNS_SamenessFailover(t *testing.T) {
 		m.SetQuestion(dnsPathSg, dns.TypeSRV)
 		c := new(dns.Client)
 		reply, _, _ := c.Exchange(m, a.DNSAddr())
-		require.Equal(t, dns.RcodeNameError, reply.MsgHdr.Rcode)
+		require.Equal(t, dns.RcodeNameError, reply.Rcode)
 		require.Len(t, reply.Answer, 0)
 
 		// now that it has failed enable DefaultForFailover for other steps

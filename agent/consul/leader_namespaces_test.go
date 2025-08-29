@@ -212,35 +212,35 @@ func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
 
 	// add 1 resource of every type that is namespaced
 	policy, err := upsertTestCustomizedPolicy(codec, TestDefaultInitialManagementToken, "dc1", func(p *structs.ACLPolicy) {
-		p.EnterpriseMeta.Namespace = "foo"
+		p.Namespace = "foo"
 	})
 	require.NoError(t, err)
 
 	role, err := upsertTestCustomizedRole(codec, TestDefaultInitialManagementToken, "dc1", func(r *structs.ACLRole) {
-		r.EnterpriseMeta.Namespace = "foo"
+		r.Namespace = "foo"
 	})
 	require.NoError(t, err)
 
 	token, err := upsertTestToken(codec, TestDefaultInitialManagementToken, "dc1", func(t *structs.ACLToken) {
-		t.EnterpriseMeta.Namespace = "foo"
+		t.Namespace = "foo"
 	})
 	require.NoError(t, err)
 
 	method, err := upsertTestCustomizedAuthMethod(codec, TestDefaultInitialManagementToken, "dc1", func(method *structs.ACLAuthMethod) {
-		method.EnterpriseMeta.Namespace = "foo"
+		method.Namespace = "foo"
 	})
 	require.NoError(t, err)
 
 	rule, err := upsertTestCustomizedBindingRule(codec, TestDefaultInitialManagementToken, "dc1", func(rule *structs.ACLBindingRule) {
 		rule.AuthMethod = method.Name
-		rule.EnterpriseMeta.Namespace = "foo"
+		rule.Namespace = "foo"
 		rule.BindType = structs.BindingRuleBindTypeService
 		rule.BindName = "test-service"
 	})
 	require.NoError(t, err)
 
 	kv, err := upsertTestDirEntry(codec, TestDefaultInitialManagementToken, "dc1", func(ent *structs.DirEntry) {
-		ent.EnterpriseMeta.Namespace = "foo"
+		ent.Namespace = "foo"
 	})
 	require.NoError(t, err)
 
@@ -264,18 +264,18 @@ func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
 
 	session, err := upsertTestSession(codec, TestDefaultInitialManagementToken, "dc1", func(s *structs.Session) {
 		s.Node = svcNode
-		s.EnterpriseMeta.Namespace = "foo"
+		s.Namespace = "foo"
 	})
 	require.NoError(t, err)
 
 	cfg, err := upsertTestConfigEntry(codec, TestDefaultInitialManagementToken, "dc1", structs.ServiceDefaults, func(cfg structs.ConfigEntry) {
-		cfg.(*structs.ServiceConfigEntry).EnterpriseMeta.Namespace = "foo"
+		cfg.(*structs.ServiceConfigEntry).Namespace = "foo"
 	})
 	require.NoError(t, err)
 
 	svcName := "test-service"
 	err = upsertTestService(codec, TestDefaultInitialManagementToken, "dc1", svcName, svcNode, "default", func(s *structs.NodeService) {
-		s.EnterpriseMeta.Namespace = "foo"
+		s.Namespace = "foo"
 	})
 	require.NoError(t, err)
 
@@ -283,7 +283,7 @@ func TestLeader_DeferredNamespaceDeletion(t *testing.T) {
 	err = upsertTestCheck(codec, TestDefaultInitialManagementToken, "dc1", checkName, svcNode, "default", func(c *structs.HealthCheck) {
 		c.ServiceID = svcName
 		c.ServiceName = svcName
-		c.EnterpriseMeta.Namespace = "foo"
+		c.Namespace = "foo"
 	})
 	require.NoError(t, err)
 
@@ -459,7 +459,7 @@ func TestLeader_DeferredNamespaceDeletion_GraphValidationErrorDuringDeletion(t *
 	cfg1, err := upsertTestConfigEntry(codec, TestDefaultInitialManagementToken, "dc1",
 		structs.ServiceDefaults, func(raw structs.ConfigEntry) {
 			cfg := raw.(*structs.ServiceConfigEntry)
-			cfg.EnterpriseMeta.Namespace = "ns1"
+			cfg.Namespace = "ns1"
 			cfg.Protocol = "http"
 		})
 	require.NoError(t, err)
@@ -467,7 +467,7 @@ func TestLeader_DeferredNamespaceDeletion_GraphValidationErrorDuringDeletion(t *
 	cfg2, err := upsertTestConfigEntry(codec, TestDefaultInitialManagementToken, "dc1",
 		structs.ServiceSplitter, func(raw structs.ConfigEntry) {
 			cfg := raw.(*structs.ServiceSplitterConfigEntry)
-			cfg.EnterpriseMeta.Namespace = "ns1"
+			cfg.Namespace = "ns1"
 			cfg.Splits = []structs.ServiceSplit{
 				{
 					Weight: 100,
@@ -591,68 +591,68 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 
 	// add 1 resource of every type that is namespaced
 	policy, err := upsertTestCustomizedPolicy(codec, TestDefaultInitialManagementToken, "dc1", func(p *structs.ACLPolicy) {
-		p.EnterpriseMeta.Namespace = "foo"
+		p.Namespace = "foo"
 	})
 	require.NoError(t, err)
 	policyPart, err := upsertTestCustomizedPolicy(codec, TestDefaultInitialManagementToken, "dc1", func(p *structs.ACLPolicy) {
-		p.EnterpriseMeta.Namespace = "default"
-		p.EnterpriseMeta.Partition = "part1"
+		p.Namespace = "default"
+		p.Partition = "part1"
 	})
 	require.NoError(t, err)
 
 	role, err := upsertTestCustomizedRole(codec, TestDefaultInitialManagementToken, "dc1", func(r *structs.ACLRole) {
-		r.EnterpriseMeta.Namespace = "foo"
+		r.Namespace = "foo"
 	})
 	require.NoError(t, err)
 	rolePart, err := upsertTestCustomizedRole(codec, TestDefaultInitialManagementToken, "dc1", func(r *structs.ACLRole) {
-		r.EnterpriseMeta.Namespace = "default"
-		r.EnterpriseMeta.Partition = "part1"
+		r.Namespace = "default"
+		r.Partition = "part1"
 	})
 	require.NoError(t, err)
 
 	token, err := upsertTestToken(codec, TestDefaultInitialManagementToken, "dc1", func(t *structs.ACLToken) {
-		t.EnterpriseMeta.Namespace = "foo"
+		t.Namespace = "foo"
 	})
 	require.NoError(t, err)
 	tokenPart, err := upsertTestToken(codec, TestDefaultInitialManagementToken, "dc1", func(t *structs.ACLToken) {
-		t.EnterpriseMeta.Namespace = "default"
-		t.EnterpriseMeta.Partition = "part1"
+		t.Namespace = "default"
+		t.Partition = "part1"
 	})
 	require.NoError(t, err)
 
 	method, err := upsertTestCustomizedAuthMethod(codec, TestDefaultInitialManagementToken, "dc1", func(method *structs.ACLAuthMethod) {
-		method.EnterpriseMeta.Namespace = "foo"
+		method.Namespace = "foo"
 	})
 	require.NoError(t, err)
 	methodPart, err := upsertTestCustomizedAuthMethod(codec, TestDefaultInitialManagementToken, "dc1", func(method *structs.ACLAuthMethod) {
-		method.EnterpriseMeta.Namespace = "default"
-		method.EnterpriseMeta.Partition = "part1"
+		method.Namespace = "default"
+		method.Partition = "part1"
 	})
 	require.NoError(t, err)
 
 	rule, err := upsertTestCustomizedBindingRule(codec, TestDefaultInitialManagementToken, "dc1", func(rule *structs.ACLBindingRule) {
 		rule.AuthMethod = method.Name
-		rule.EnterpriseMeta.Namespace = "foo"
+		rule.Namespace = "foo"
 		rule.BindType = structs.BindingRuleBindTypeService
 		rule.BindName = "test-service"
 	})
 	require.NoError(t, err)
 	rulePart, err := upsertTestCustomizedBindingRule(codec, TestDefaultInitialManagementToken, "dc1", func(rule *structs.ACLBindingRule) {
 		rule.AuthMethod = methodPart.Name
-		rule.EnterpriseMeta.Namespace = "default"
-		rule.EnterpriseMeta.Partition = "part1"
+		rule.Namespace = "default"
+		rule.Partition = "part1"
 		rule.BindType = structs.BindingRuleBindTypeService
 		rule.BindName = "test-service"
 	})
 	require.NoError(t, err)
 
 	kv, err := upsertTestDirEntry(codec, TestDefaultInitialManagementToken, "dc1", func(ent *structs.DirEntry) {
-		ent.EnterpriseMeta.Namespace = "foo"
+		ent.Namespace = "foo"
 	})
 	require.NoError(t, err)
 	kvPart, err := upsertTestDirEntry(codec, TestDefaultInitialManagementToken, "dc1", func(ent *structs.DirEntry) {
-		ent.EnterpriseMeta.Namespace = "default"
-		ent.EnterpriseMeta.Partition = "part1"
+		ent.Namespace = "default"
+		ent.Partition = "part1"
 	})
 	require.NoError(t, err)
 
@@ -687,23 +687,23 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 
 	session, err := upsertTestSession(codec, TestDefaultInitialManagementToken, "dc1", func(s *structs.Session) {
 		s.Node = svcNode
-		s.EnterpriseMeta.Namespace = "foo"
+		s.Namespace = "foo"
 	})
 	require.NoError(t, err)
 	sessionPart, err := upsertTestSession(codec, TestDefaultInitialManagementToken, "dc1", func(s *structs.Session) {
 		s.Node = svcNode
-		s.EnterpriseMeta.Namespace = "default"
-		s.EnterpriseMeta.Partition = "part1"
+		s.Namespace = "default"
+		s.Partition = "part1"
 	})
 	require.NoError(t, err)
 
 	cfg, err := upsertTestConfigEntry(codec, TestDefaultInitialManagementToken, "dc1", structs.ServiceDefaults, func(cfg structs.ConfigEntry) {
-		cfg.(*structs.ServiceConfigEntry).EnterpriseMeta.Namespace = "foo"
+		cfg.(*structs.ServiceConfigEntry).Namespace = "foo"
 	})
 	require.NoError(t, err)
 	cfgPart, err := upsertTestConfigEntry(codec, TestDefaultInitialManagementToken, "dc1", structs.ServiceDefaults, func(cfg structs.ConfigEntry) {
-		cfg.(*structs.ServiceConfigEntry).EnterpriseMeta.Namespace = "default"
-		cfg.(*structs.ServiceConfigEntry).EnterpriseMeta.Partition = "part1"
+		cfg.(*structs.ServiceConfigEntry).Namespace = "default"
+		cfg.(*structs.ServiceConfigEntry).Partition = "part1"
 	})
 	require.NoError(t, err)
 
@@ -715,11 +715,11 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 	nodeID := upsertTestResourcePartitionScope(t, s1Client, nodeName, "part1", "")
 
 	err = upsertTestService(codec, TestDefaultInitialManagementToken, "dc1", svcName, svcNode, "default", func(s *structs.NodeService) {
-		s.EnterpriseMeta.Namespace = "foo"
+		s.Namespace = "foo"
 	})
 	require.NoError(t, err)
 	err = upsertTestService(codec, TestDefaultInitialManagementToken, "dc1", svcName, svcNode, "part1", func(s *structs.NodeService) {
-		s.EnterpriseMeta.Namespace = "default"
+		s.Namespace = "default"
 	})
 	require.NoError(t, err)
 
@@ -727,13 +727,13 @@ func TestLeader_DeferredNamespaceDeletion_Partitions(t *testing.T) {
 	err = upsertTestCheck(codec, TestDefaultInitialManagementToken, "dc1", checkName, svcNode, "default", func(c *structs.HealthCheck) {
 		c.ServiceID = svcName
 		c.ServiceName = svcName
-		c.EnterpriseMeta.Namespace = "foo"
+		c.Namespace = "foo"
 	})
 	require.NoError(t, err)
 	err = upsertTestCheck(codec, TestDefaultInitialManagementToken, "dc1", checkName, svcNode, "part1", func(c *structs.HealthCheck) {
 		c.ServiceID = svcName
 		c.ServiceName = svcName
-		c.EnterpriseMeta.Namespace = "default"
+		c.Namespace = "default"
 	})
 	require.NoError(t, err)
 

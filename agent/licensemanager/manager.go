@@ -246,7 +246,7 @@ func (mgr *LicenseManager) Run(ctx context.Context) error {
 			if license.ExpirationTime.After(time.Now()) {
 				mgr.logger.Warn("license close to expiration",
 					"expiration_time", license.ExpirationTime.Round(time.Second),
-					"time_left", license.ExpirationTime.Sub(time.Now()).Round(time.Second).String(),
+					"time_left", time.Until(license.ExpirationTime).Round(time.Second).String(),
 				)
 			} else {
 				mgr.logger.Error("license expired", "expiration_time", license.ExpirationTime.Round(time.Second))

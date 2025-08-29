@@ -33,11 +33,11 @@ func TestGetEnvoyBootstrapParamsEnt_Success(t *testing.T) {
 	require.NoError(t, store.PartitionWrite(2, &pbpartition.Partition{Name: partition}))
 	require.NoError(t, store.NamespaceWrite(2, &pbnamespace.Namespace{Name: namespace, Partition: partition}, true))
 
-	registerReq := testRegisterRequestProxy(t)
-	registerReq.Service.EnterpriseMeta.Partition = partition
-	registerReq.Service.EnterpriseMeta.Namespace = namespace
-	registerReq.EnterpriseMeta.Partition = partition
-	registerReq.EnterpriseMeta.Namespace = namespace
+	registerReq := testRegisterRequestProxy()
+	registerReq.Service.Partition = partition
+	registerReq.Service.Namespace = namespace
+	registerReq.Partition = partition
+	registerReq.Namespace = namespace
 	err := store.EnsureRegistration(1, registerReq)
 	require.NoError(t, err)
 
@@ -74,8 +74,8 @@ func TestGetEnvoyBootstrapParamsEnt_Success(t *testing.T) {
 
 	require.Equal(t, registerReq.Service.Proxy.DestinationServiceName, resp.Service)
 	require.Equal(t, serverDC, resp.Datacenter)
-	require.Equal(t, registerReq.EnterpriseMeta.PartitionOrDefault(), resp.Partition)
-	require.Equal(t, registerReq.EnterpriseMeta.NamespaceOrDefault(), resp.Namespace)
+	require.Equal(t, registerReq.PartitionOrDefault(), resp.Partition)
+	require.Equal(t, registerReq.NamespaceOrDefault(), resp.Namespace)
 	require.Contains(t, resp.Config.Fields, proxyConfigKey)
 	require.Equal(t, structpb.NewStringValue(proxyConfigValue), resp.Config.Fields[proxyConfigKey])
 }
@@ -93,11 +93,11 @@ func TestGetEnvoyBootstrapParamsEnt_NotFoundError(t *testing.T) {
 		require.NoError(t, store.PartitionWrite(2, &pbpartition.Partition{Name: partition}))
 		require.NoError(t, store.NamespaceWrite(2, &pbnamespace.Namespace{Name: namespace, Partition: partition}, true))
 
-		registerReq := testRegisterRequestProxy(t)
-		registerReq.Service.EnterpriseMeta.Partition = partition
-		registerReq.Service.EnterpriseMeta.Namespace = namespace
-		registerReq.EnterpriseMeta.Partition = partition
-		registerReq.EnterpriseMeta.Namespace = namespace
+		registerReq := testRegisterRequestProxy()
+		registerReq.Service.Partition = partition
+		registerReq.Service.Namespace = namespace
+		registerReq.Partition = partition
+		registerReq.Namespace = namespace
 		err := store.EnsureRegistration(1, registerReq)
 		require.NoError(t, err)
 

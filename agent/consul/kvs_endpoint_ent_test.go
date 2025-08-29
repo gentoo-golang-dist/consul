@@ -1029,7 +1029,7 @@ func TestKVS_Enterprise_InferNamespace(t *testing.T) {
 		require.Len(t, out.Entries, 1, "KV Entries: %+v", out.Entries)
 		require.Equal(t, "infer", out.Entries[0].Key)
 		require.Equal(t, []byte("bar"), out.Entries[0].Value)
-		require.Equal(t, "foo", out.Entries[0].EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", out.Entries[0].Namespace)
 	})
 
 	t.Run("List", func(t *testing.T) {
@@ -1043,7 +1043,7 @@ func TestKVS_Enterprise_InferNamespace(t *testing.T) {
 		require.Len(t, out.Entries, 1, "KV Entries: %+v", out.Entries)
 		require.Equal(t, "infer", out.Entries[0].Key)
 		require.Equal(t, []byte("bar"), out.Entries[0].Value)
-		require.Equal(t, "foo", out.Entries[0].EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", out.Entries[0].Namespace)
 	})
 
 	t.Run("ListKeys", func(t *testing.T) {
@@ -1873,8 +1873,8 @@ partition "east" {
 		require.Len(t, out.Entries, 1, "KV Entries: %+v", out.Entries)
 		require.Equal(t, "infer", out.Entries[0].Key)
 		require.Equal(t, []byte("bar"), out.Entries[0].Value)
-		require.Equal(t, "east", out.Entries[0].EnterpriseMeta.Partition)
-		require.Equal(t, "default", out.Entries[0].EnterpriseMeta.Namespace)
+		require.Equal(t, "east", out.Entries[0].Partition)
+		require.Equal(t, "default", out.Entries[0].Namespace)
 	})
 
 	t.Run("List", func(t *testing.T) {
@@ -1888,8 +1888,8 @@ partition "east" {
 		require.Len(t, out.Entries, 1, "KV Entries: %+v", out.Entries)
 		require.Equal(t, "infer", out.Entries[0].Key)
 		require.Equal(t, []byte("bar"), out.Entries[0].Value)
-		require.Equal(t, "east", out.Entries[0].EnterpriseMeta.Partition)
-		require.Equal(t, "default", out.Entries[0].EnterpriseMeta.Namespace)
+		require.Equal(t, "east", out.Entries[0].Partition)
+		require.Equal(t, "default", out.Entries[0].Namespace)
 	})
 
 	t.Run("ListKeys", func(t *testing.T) {

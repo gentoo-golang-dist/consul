@@ -524,9 +524,7 @@ func TestFilter_PatchFilters(t *testing.T) {
 // TODO: These are duplicates of the ones in the local rate limiting tests
 func deepCopyProto[T proto.Message](src []T) []T {
 	dst := make([]T, len(src))
-	for i, v := range src {
-		dst[i] = v
-	}
+	copy(dst, src)
 	return dst
 }
 

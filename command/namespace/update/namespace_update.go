@@ -157,12 +157,8 @@ func (c *cmd) Run(args []string) int {
 	// merge acls or overwrite.
 	if c.mergeACLs && ns.ACLs != nil {
 		if acls != nil {
-			for _, link := range acls.PolicyDefaults {
-				ns.ACLs.PolicyDefaults = append(ns.ACLs.PolicyDefaults, link)
-			}
-			for _, link := range acls.RoleDefaults {
-				ns.ACLs.RoleDefaults = append(ns.ACLs.RoleDefaults, link)
-			}
+			ns.ACLs.PolicyDefaults = append(ns.ACLs.PolicyDefaults, acls.PolicyDefaults...)
+			ns.ACLs.RoleDefaults = append(ns.ACLs.RoleDefaults, acls.RoleDefaults...)
 		}
 	} else {
 		ns.ACLs = acls

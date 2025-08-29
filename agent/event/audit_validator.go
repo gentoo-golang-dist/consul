@@ -52,7 +52,7 @@ func (n *AuditValidator) Process(ctx context.Context, e *eventlogger.Event) (*ev
 		n.recordFailure(true, e, err)
 		reject = true
 	}
-	if p.Timestamp == emptyTime {
+	if p.Timestamp.Equal(emptyTime) {
 		err := fmt.Errorf("payload.timestamp must not be the zero value, timestamp=%v", p.Timestamp)
 		result = multierror.Append(result, err)
 		n.recordFailure(true, e, err)

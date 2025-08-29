@@ -582,7 +582,7 @@ namespace "foo" {
 		t.Fatalf("err: %v", err)
 	}
 
-	arg.WriteRequest.Token = fooToken.SecretID
+	arg.Token = fooToken.SecretID
 	err = msgpackrpc.CallWithCodec(codec, "Session.Apply", &arg, &id)
 	if acl.IsErrPermissionDenied(err) {
 		t.Fatalf("err: %v", err)
@@ -873,7 +873,7 @@ func TestSessions_Enterprise_InferNamespace(t *testing.T) {
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Session.Get", &request, &out))
 		require.Len(t, out.Sessions, 1, "Sessions: %+v", out.Sessions)
 		require.Equal(t, "infer", out.Sessions[0].Name)
-		require.Equal(t, "foo", out.Sessions[0].EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", out.Sessions[0].Namespace)
 	})
 
 	t.Run("List", func(t *testing.T) {
@@ -886,7 +886,7 @@ func TestSessions_Enterprise_InferNamespace(t *testing.T) {
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Session.List", &request, &out))
 		require.Len(t, out.Sessions, 1, "Sessions: %+v", out.Sessions)
 		require.Equal(t, "infer", out.Sessions[0].Name)
-		require.Equal(t, "foo", out.Sessions[0].EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", out.Sessions[0].Namespace)
 	})
 
 	t.Run("NodeSessions", func(t *testing.T) {
@@ -900,7 +900,7 @@ func TestSessions_Enterprise_InferNamespace(t *testing.T) {
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Session.NodeSessions", &request, &out))
 		require.Len(t, out.Sessions, 1, "Sessions: %+v", out.Sessions)
 		require.Equal(t, "infer", out.Sessions[0].Name)
-		require.Equal(t, "foo", out.Sessions[0].EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", out.Sessions[0].Namespace)
 	})
 
 	t.Run("Renew", func(t *testing.T) {
@@ -916,6 +916,6 @@ func TestSessions_Enterprise_InferNamespace(t *testing.T) {
 		// field only gets set when the session was found (meaning that the ent meta was matched)
 		require.Len(t, out.Sessions, 1, "Sessions: %+v", out.Sessions)
 		require.Equal(t, "infer", out.Sessions[0].Name)
-		require.Equal(t, "foo", out.Sessions[0].EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", out.Sessions[0].Namespace)
 	})
 }

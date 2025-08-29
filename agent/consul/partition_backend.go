@@ -61,7 +61,7 @@ func (b *partitionBackend) Forward(info structs.RPCInfo, f func(*grpc.ClientConn
 }
 
 func (b *partitionBackend) ResolveToken(token string) (partition.ACLAuthorizer, error) {
-	return b.srv.ACLResolver.ResolveToken(token)
+	return b.srv.ResolveToken(token)
 }
 
 func (b *partitionBackend) Store() partition.Store {

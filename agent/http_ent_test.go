@@ -401,9 +401,7 @@ func (t *mockResponseWriter) Write(resp []byte) (int, error) {
 	return 0, nil
 }
 
-func (t *mockResponseWriter) WriteHeader(statusCode int) {
-	return
-}
+func (t *mockResponseWriter) WriteHeader(statusCode int) {}
 
 func mockLicenseManager(t *testing.T) *licensemanager.LicenseManager {
 	publicKey, privateKey, err := ed25519.GenerateKey(rand.Reader)

@@ -637,14 +637,14 @@ func TestIntention_Enterprise_Check_ACLEnforcement(t *testing.T) {
 			SourceType:      structs.IntentionSourceConsul,
 		},
 	}
-	req.QueryOptions.Token = barToken.SecretID
+	req.Token = barToken.SecretID
 	var resp structs.IntentionQueryCheckResponse
 
 	err = msgpackrpc.CallWithCodec(codec, "Intention.Check", req, &resp)
 	require.Error(t, err)
 	require.True(t, acl.IsErrPermissionDenied(err))
 
-	req.QueryOptions.Token = fooToken.SecretID
+	req.Token = fooToken.SecretID
 	err = msgpackrpc.CallWithCodec(codec, "Intention.Check", req, &resp)
 	require.NoError(t, err)
 	// denied because there are no intentions and the default ACL policy is deny
@@ -1442,7 +1442,7 @@ func TestIntentionGet_Enterprise_ACL(t *testing.T) {
 		ixn.Intention.DestinationPartition = "west"
 		ixn.Intention.DestinationNS = "bar"
 		ixn.Intention.DestinationName = "foobar"
-		ixn.WriteRequest.Token = "root"
+		ixn.Token = "root"
 
 		// Create
 		var reply string
@@ -1666,7 +1666,7 @@ func TestIntentionMatch_Enterprise_ACL(t *testing.T) {
 			ixn.Intention.DestinationPartition = v[0]
 			ixn.Intention.DestinationNS = v[1]
 			ixn.Intention.DestinationName = v[2]
-			ixn.WriteRequest.Token = "root"
+			ixn.Token = "root"
 
 			// Create
 			var reply string

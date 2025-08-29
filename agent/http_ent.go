@@ -19,6 +19,7 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/event"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/private/pbcommon"
 	"github.com/hashicorp/consul/proto/private/pbnamespace"
 	"github.com/hashicorp/consul/proto/private/pbpartition"
 )
@@ -102,7 +103,6 @@ func (e *EnterpriseResponseWriter) WriteHeader(statusCode int) {
 	if e.httpCode == 0 {
 		e.httpCode = statusCode
 	}
-	return
 }
 
 // Write writes the payload to the writer
@@ -471,4 +471,12 @@ func (s *HTTPHandlers) uiTemplateDataTransform(data map[string]interface{}) erro
 	data["NamespacesEnabled"] = s.agent.baseDeps.LicenseManager.FeatureCheck(license.FeatureNamespaces, false, false) == nil
 	data["SSOEnabled"] = s.agent.baseDeps.LicenseManager.FeatureCheck(license.FeatureSSO, false, false) == nil
 	return nil
+}
+
+// parseConsistencyReadRequest is used to parse the ?consistent query param.
+func parseConsistencyReadRequest(resp http.ResponseWriter, req *http.Request, b *pbcommon.ReadRequest) {
+	query := req.URL.Query()
+	if _, ok := query["consistent"]; ok {
+		b.RequireConsistent = true
+	}
 }

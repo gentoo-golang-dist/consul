@@ -139,7 +139,7 @@ func TestAutoConfig_LicenseRetrieval(t *testing.T) {
 		node_name = "test-node"
 	`)
 
-	mcfg.Config.EnterpriseConfig.LicenseWaiter = &retry.Waiter{MinFailures: 2, MaxWait: time.Millisecond}
+	mcfg.LicenseWaiter = &retry.Waiter{MinFailures: 2, MaxWait: time.Millisecond}
 
 	mcfg.tokens.On("AgentToken").Return("test").Times(0)
 	mcfg.serverProvider.On("FindLANServer").Return(nil).Times(3)
@@ -209,7 +209,7 @@ func TestAutoConfig_LicenseRetrieval_ServerProvider(t *testing.T) {
 		node_name = "test-node"
 	`)
 
-	mcfg.Config.EnterpriseConfig.LicenseWaiter = &retry.Waiter{MinFailures: 2, MaxWait: time.Millisecond}
+	mcfg.LicenseWaiter = &retry.Waiter{MinFailures: 2, MaxWait: time.Millisecond}
 
 	mcfg.tokens.On("AgentToken").Return("test").Times(0)
 	mcfg.serverProvider.On("FindLANServer").Return(&metadata.Server{
@@ -283,10 +283,10 @@ func TestAutoConfig_LicenseMonitor(t *testing.T) {
 		node_name = "test-node"
 	`)
 
-	mcfg.Config.EnterpriseConfig.LicensePollBaseTime = 6 * time.Hour
-	mcfg.Config.EnterpriseConfig.LicensePollMaxTime = 24 * time.Hour
-	mcfg.Config.EnterpriseConfig.LicenseUpdateBaseTime = 1 * time.Millisecond
-	mcfg.Config.EnterpriseConfig.LicenseUpdateMaxTime = 1 * time.Millisecond
+	mcfg.LicensePollBaseTime = 6 * time.Hour
+	mcfg.LicensePollMaxTime = 24 * time.Hour
+	mcfg.LicenseUpdateBaseTime = 1 * time.Millisecond
+	mcfg.LicenseUpdateMaxTime = 1 * time.Millisecond
 
 	// create a context for running the license monitor within
 	monitorCtx, cancel := context.WithCancel(testutil.TestContext(t))

@@ -30,7 +30,7 @@ func (m *Internal) ExportingPartitions(args *structs.ServiceSpecificRequest, rep
 	if args.ServiceName == "" {
 		return fmt.Errorf("Must provide a service name")
 	}
-	if args.EnterpriseMeta.Partition == "" {
+	if args.Partition == "" {
 		return fmt.Errorf("Must provide a partition name")
 	}
 

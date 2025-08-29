@@ -62,7 +62,7 @@ func (h *Health) getArgsForSamenessGroupMembers(args *structs.ServiceSpecificReq
 		// If we are looking for a partition member, add that as the ap
 		// otherwise use the provided ap
 		if sgm.Partition != "" {
-			sgArg.EnterpriseMeta.Partition = sgm.Partition
+			sgArg.Partition = sgm.Partition
 		}
 
 		// Only one of dc or peer can be used.

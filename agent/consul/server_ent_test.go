@@ -1318,7 +1318,7 @@ func TestAgent_ReloadConfig_Reporting_SetCAgent(t *testing.T) {
 			// Check config is updated after reload
 			require.Equal(t, tc.rc.Reporting.License.Enabled, s.config.Reporting.License.Enabled)
 
-			require.Equal(t, tc.cAgentIsNil, s.reportingManager.EntDeps.CAgent == nil)
+			require.Equal(t, tc.cAgentIsNil, s.reportingManager.CAgent == nil)
 			mockServer.AssertExpectations(t)
 		})
 	}

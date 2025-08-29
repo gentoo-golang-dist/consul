@@ -100,7 +100,7 @@ func kvsListEntriesTxn(
 }
 
 func insertKVTxn(tx WriteTxn, entry *structs.DirEntry, updateMax bool, restore bool) error {
-	entry.EnterpriseMeta.Normalize()
+	entry.Normalize()
 
 	if err := validateNamespaceExistenceInPartition(tx, entry.EnterpriseMeta, restore); err != nil {
 		return fmt.Errorf("cannot insert KV entry into invalid namespace: %v", err)

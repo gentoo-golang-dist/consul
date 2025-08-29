@@ -332,8 +332,8 @@ func ServiceNameFromString(input string) ServiceName {
 func (s ServiceList) Less(i, j int) bool {
 	a, b := s[i], s[j]
 
-	if !a.EnterpriseMeta.IsSame(&b.EnterpriseMeta) {
-		return a.EnterpriseMeta.LessThan(&b.EnterpriseMeta)
+	if !a.IsSame(&b.EnterpriseMeta) {
+		return a.LessThan(&b.EnterpriseMeta)
 	}
 
 	return a.Name < b.Name
@@ -344,7 +344,7 @@ func (cid CheckID) String() string {
 }
 
 func (hc *HealthCheck) Validate() error {
-	if hc.ServiceID == "" && hc.ServiceName == "" && hc.EnterpriseMeta.NamespaceOrDefault() != acl.DefaultNamespaceName {
+	if hc.ServiceID == "" && hc.ServiceName == "" && hc.NamespaceOrDefault() != acl.DefaultNamespaceName {
 		return fmt.Errorf("Node level check cannot be defined in a non-default namespace")
 	}
 	return nil
@@ -405,7 +405,7 @@ func (ns *NodeService) WithNormalizedUpstreams() *NodeService {
 	if ns == nil {
 		return nil
 	}
-	var out *NodeService = ns.DeepCopy()
+	var out = ns.DeepCopy()
 	if !ns.IsSidecarProxy() {
 		return out
 	}
@@ -415,13 +415,13 @@ func (ns *NodeService) WithNormalizedUpstreams() *NodeService {
 			if us.DestinationPeer != "" {
 				// Peer services should not have their namespace overwritten.
 				// Accessing a peer in another partition is not allowed, so we should default to the local partition.
-				us.DestinationPartition = out.EnterpriseMeta.PartitionOrDefault()
+				us.DestinationPartition = out.PartitionOrDefault()
 			} else {
 				if us.DestinationPartition == "" {
-					us.DestinationPartition = out.EnterpriseMeta.PartitionOrDefault()
+					us.DestinationPartition = out.PartitionOrDefault()
 				}
 				if us.DestinationNamespace == "" {
-					us.DestinationNamespace = out.EnterpriseMeta.NamespaceOrDefault()
+					us.DestinationNamespace = out.NamespaceOrDefault()
 				}
 			}
 		}

@@ -49,11 +49,12 @@ func main() {
 
 	testKind = strings.TrimSpace(strings.ToLower(testKind))
 	var searchTestKind common.UnitTestKind
-	if testKind == "testserver" {
+	switch testKind {
+	case "testserver":
 		searchTestKind = common.UnitTestKindTestServer
-	} else if testKind == "testagent" {
+	case "testagent":
 		searchTestKind = common.UnitTestKindTestAgent
-	} else {
+	default:
 		fmt.Println("Invalid test kind:", testKind)
 		fmt.Println("Test kind must be either 'TestServer' or 'TestAgent'")
 		os.Exit(1)

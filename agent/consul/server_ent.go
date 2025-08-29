@@ -541,7 +541,7 @@ func (s *Server) updateReportingConfig(config ReloadableConfig) {
 }
 
 func getEnterpriseReportingDeps(deps Deps) reporting.EntDeps {
-	return reporting.EntDeps{LicenseManager: deps.EnterpriseDeps.LicenseManager}
+	return reporting.EntDeps{LicenseManager: deps.LicenseManager}
 }
 
 // Same as CE version but with the addition of LicenseManager.

@@ -27,8 +27,8 @@ func TestJWTProviderConfigEntry_ValidateAndNormalize_Ent(t *testing.T) {
 						URI:                 "https://example.com/.well-known/jwks.json",
 						RetryPolicy: &JWKSRetryPolicy{
 							RetryPolicyBackOff: &RetryPolicyBackOff{
-								BaseInterval: tenSeconds,
-								MaxInterval:  hundredSeconds,
+								BaseInterval: shortInterval,
+								MaxInterval:  longInterval,
 							},
 						},
 						JWKSCluster: &JWKSCluster{

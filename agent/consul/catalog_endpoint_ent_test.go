@@ -132,16 +132,16 @@ func setupEnterpriseCatalogData(t *testing.T, codec rpc.ClientCodec, secret, dc,
 	}
 
 	assignFooNSToService := func(svc *structs.NodeService) {
-		svc.EnterpriseMeta.Namespace = "foo"
+		svc.Namespace = "foo"
 	}
 	assignBarNSToService := func(svc *structs.NodeService) {
-		svc.EnterpriseMeta.Namespace = "bar"
+		svc.Namespace = "bar"
 	}
 	assignFooNSToCheck := func(chk *structs.HealthCheck) {
-		chk.EnterpriseMeta.Namespace = "foo"
+		chk.Namespace = "foo"
 	}
 	assignBarNSToCheck := func(chk *structs.HealthCheck) {
-		chk.EnterpriseMeta.Namespace = "bar"
+		chk.Namespace = "bar"
 	}
 
 	// insert the test namespace
@@ -280,7 +280,7 @@ func TestCatalog_Enterprise_InferNamespace(t *testing.T) {
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Catalog.ListServices", &request, &out))
 		require.Len(t, out.Services, 1, "Services: %+v", out.Services)
 		require.Contains(t, out.Services, "db")
-		require.Equal(t, "foo", out.EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", out.Namespace)
 	})
 
 	t.Run("ServiceNodes", func(t *testing.T) {
@@ -677,10 +677,10 @@ func TestCatalog_ListServices_Enterprise_ACLs(t *testing.T) {
 			require.Len(t, indexedServices.Services, 1)
 			require.Contains(t, indexedServices.Services, "web")
 			if tc.reqPartition != "" {
-				require.Equal(t, tc.reqPartition, indexedServices.EnterpriseMeta.Partition)
+				require.Equal(t, tc.reqPartition, indexedServices.Partition)
 			}
 			if tc.reqNamespace != "" {
-				require.Equal(t, tc.reqNamespace, indexedServices.EnterpriseMeta.Namespace)
+				require.Equal(t, tc.reqNamespace, indexedServices.Namespace)
 			}
 		}
 	}
@@ -797,10 +797,10 @@ func TestCatalog_ServiceList_Enterprise_ACLs(t *testing.T) {
 			svc := indexedServices.Services[0]
 			require.Equal(t, "web", svc.Name)
 			if tc.reqPartition != "" {
-				require.Equal(t, tc.reqPartition, svc.EnterpriseMeta.Partition)
+				require.Equal(t, tc.reqPartition, svc.Partition)
 			}
 			if tc.reqNamespace != "" {
-				require.Equal(t, tc.reqNamespace, svc.EnterpriseMeta.Namespace)
+				require.Equal(t, tc.reqNamespace, svc.Namespace)
 			}
 		}
 	}

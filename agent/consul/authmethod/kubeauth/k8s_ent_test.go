@@ -193,8 +193,8 @@ func TestK8SAuthConfig_JSONParse(t *testing.T) {
 	var out Config
 
 	require.NoError(t, lib.UnmarshalJSON([]byte(input), &out))
-	require.True(t, out.enterpriseConfig.MapNamespaces)
-	require.Equal(t, map[string]string{"foo": "bar"}, out.enterpriseConfig.ConsulNamespaceOverrides)
+	require.True(t, out.MapNamespaces)
+	require.Equal(t, map[string]string{"foo": "bar"}, out.ConsulNamespaceOverrides)
 
 	reqInput := fmt.Sprintf(`{"Name": "test-k8s", "Type": "kubernetes", "Config": %s}`, input)
 

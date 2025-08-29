@@ -1418,7 +1418,7 @@ func TestStore_IntentionTopology_Enterprise(t *testing.T) {
 
 		for _, svc := range services {
 			node := "foo"
-			if svc.EnterpriseMeta.Partition == "with-namespaces" {
+			if svc.Partition == "with-namespaces" {
 				node = "bar"
 			}
 			require.NoError(t, s.EnsureService(idx, node, &svc))
@@ -1609,7 +1609,7 @@ func TestStore_IntentionTopology_Enterprise_LegacyIntentions(t *testing.T) {
 
 		for _, svc := range services {
 			node := "foo"
-			if svc.EnterpriseMeta.Partition == "with-namespaces" {
+			if svc.Partition == "with-namespaces" {
 				node = "bar"
 			}
 			require.NoError(t, s.EnsureService(idx, node, &svc))

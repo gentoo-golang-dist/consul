@@ -16,12 +16,12 @@ func (s *SamenessGroupConfigEntry) Validate() error {
 	if s.Name == "" {
 		return fmt.Errorf("sameness groups must have a name defined")
 	}
-	if !s.EnterpriseMeta.InDefaultNamespace() {
+	if !s.InDefaultNamespace() {
 		return fmt.Errorf("sameness groups must reside in the default namespace")
 	}
 
 	includesLocal := s.IncludeLocal
-	partition := s.EnterpriseMeta.PartitionOrDefault()
+	partition := s.PartitionOrDefault()
 
 	allMembers := s.AllMembers()
 
@@ -82,9 +82,7 @@ func (s *SamenessGroupConfigEntry) AllMembers() []SamenessGroupMember {
 		members = append(members, SamenessGroupMember{Partition: s.PartitionOrDefault()})
 	}
 
-	for _, member := range s.Members {
-		members = append(members, member)
-	}
+	members = append(members, s.Members...)
 
 	return members
 }

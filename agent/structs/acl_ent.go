@@ -224,8 +224,8 @@ type InternalOIDCAuthMethods []*InternalOIDCAuthMethod
 
 func (methods InternalOIDCAuthMethods) Sort() {
 	sort.Slice(methods, func(i, j int) bool {
-		ns1 := methods[i].EnterpriseMeta.NamespaceOrDefault()
-		ns2 := methods[j].EnterpriseMeta.NamespaceOrDefault()
+		ns1 := methods[i].NamespaceOrDefault()
+		ns2 := methods[j].NamespaceOrDefault()
 		switch {
 		case ns1 == acl.DefaultNamespaceName && ns2 != acl.DefaultNamespaceName:
 			return true

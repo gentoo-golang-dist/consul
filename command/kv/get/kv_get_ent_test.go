@@ -5,7 +5,6 @@ package get
 import (
 	"context"
 	"encoding/base64"
-	"fmt"
 	"strings"
 	"testing"
 
@@ -295,7 +294,7 @@ func TestKVGetCommand_RecurseBase64_Namespaced(t *testing.T) {
 		}
 
 		// Store keys with the same name but different value in default ns
-		pair.Value = []byte(fmt.Sprintf("not Hello World"))
+		pair.Value = []byte("not Hello World")
 		if _, err := client.KV().Put(pair, nil); err != nil {
 			t.Fatalf("err: %#v", err)
 		}
@@ -640,7 +639,7 @@ func TestKVGetCommand_RecurseBase64_Partitioned(t *testing.T) {
 		}
 
 		// Store keys with the same name but different value in default ns
-		pair.Value = []byte(fmt.Sprintf("not Hello World"))
+		pair.Value = []byte("not Hello World")
 		if _, err := client.KV().Put(pair, nil); err != nil {
 			t.Fatalf("err: %#v", err)
 		}

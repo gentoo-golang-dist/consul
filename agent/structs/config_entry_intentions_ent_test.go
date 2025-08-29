@@ -171,7 +171,7 @@ func TestEnterprise_ServiceIntentionsConfigEntry(t *testing.T) {
 				},
 			},
 			check: func(t *testing.T, entry *ServiceIntentionsConfigEntry) {
-				assert.Equal(t, "other", entry.EnterpriseMeta.Partition)
+				assert.Equal(t, "other", entry.Partition)
 				assert.Equal(t, []*SourceIntention{
 					{
 						Name: "foo",

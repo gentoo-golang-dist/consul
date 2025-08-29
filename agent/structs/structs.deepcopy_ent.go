@@ -7,7 +7,7 @@ package structs
 
 // DeepCopy generates a deep copy of *APIGatewayJWTRequirement
 func (o *APIGatewayJWTRequirement) DeepCopy() *APIGatewayJWTRequirement {
-	var cp APIGatewayJWTRequirement = *o
+	var cp = *o
 	if o.Providers != nil {
 		for i := range o.Providers {
 			if o.Providers[i] != nil {
@@ -20,7 +20,7 @@ func (o *APIGatewayJWTRequirement) DeepCopy() *APIGatewayJWTRequirement {
 
 // DeepCopy generates a deep copy of *JWTFilter
 func (o *JWTFilter) DeepCopy() *JWTFilter {
-	var cp JWTFilter = *o
+	var cp = *o
 
 	if o.Providers != nil {
 		for i := range o.Providers {
@@ -33,7 +33,7 @@ func (o *JWTFilter) DeepCopy() *JWTFilter {
 }
 
 func (o *APIGatewayJWTProvider) DeepCopy() *APIGatewayJWTProvider {
-	var cp APIGatewayJWTProvider = *o
+	var cp = *o
 	if o.VerifyClaims != nil {
 		for i := range o.VerifyClaims {
 			if o.VerifyClaims[i] != nil {
@@ -45,7 +45,7 @@ func (o *APIGatewayJWTProvider) DeepCopy() *APIGatewayJWTProvider {
 }
 
 func (o *APIGatewayJWTClaimVerification) DeepCopy() *APIGatewayJWTClaimVerification {
-	var cp APIGatewayJWTClaimVerification = *o
+	var cp = *o
 	if o.Path != nil {
 		cp.Path = make([]string, len(o.Path))
 		copy(cp.Path, o.Path)

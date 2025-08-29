@@ -70,5 +70,5 @@ func (t *Store) enterpriseAgentToken() string {
 // loadEnterpriseTokens will load all static enterprise specific tokens
 // into the token store
 func loadEnterpriseTokens(store *Store, cfg Config) {
-	store.UpdateServiceProviderTokens(cfg.EnterpriseConfig.ACLServiceProviderTokens)
+	store.UpdateServiceProviderTokens(cfg.ACLServiceProviderTokens)
 }

@@ -119,7 +119,7 @@ func TestLoad_IntegrationWithFlags_Enterprise(t *testing.T) {
 				// rt.LeaveOnTerm = false
 				// rt.SkipLeaveOnInt = true
 				// rt.RPCConfig.EnableStreaming = true
-				rt.AutoConfig.Authorizer.AuthMethod.EnterpriseMeta.Partition = "foo"
+				rt.AutoConfig.Authorizer.AuthMethod.Partition = "foo"
 			},
 		},
 		{

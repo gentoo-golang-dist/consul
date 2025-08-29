@@ -24,14 +24,14 @@ func TestExportingPartitions(t *testing.T) {
 	rpc.On("RPC", mock.Anything, "Internal.ExportingPartitions", mock.Anything, mock.Anything).Return(nil).
 		Run(func(args mock.Arguments) {
 			req := args.Get(2).(*structs.ServiceSpecificRequest)
-			require.Equal(t, uint64(24), req.QueryOptions.MinQueryIndex)
-			require.Equal(t, 1*time.Second, req.QueryOptions.MaxQueryTime)
+			require.Equal(t, uint64(24), req.MinQueryIndex)
+			require.Equal(t, 1*time.Second, req.MaxQueryTime)
 			require.True(t, req.AllowStale)
 			require.Equal(t, "foo", req.ServiceName)
 
 			reply := args.Get(3).(*structs.IndexedPartitionNames)
 			reply.Partitions = []string{"ap1", "ap2", "ap3"}
-			reply.QueryMeta.Index = 48
+			reply.Index = 48
 			resp = reply
 		})
 
