@@ -37,15 +37,6 @@ container {
 	triage {
 		suppress {
 			vulnerabilities = [
-				"CVE-2024-4067", # libsolv@0:0.7.24-3.el9
-				"CVE-2019-12900", # bzip2-libs@0:1.0.8-8.el9
-				"CVE-2024-12797", # openssl-libs@1:3.2.2-6.el9_5
-				"CVE-2022-49043",
-				"CVE-2024-58251",
-				"CVE-2025-31498",
-				"CVE-2025-46394",
-				"CVE-2025-30258",
-				"CVE-2024-53427", # suppressing this CVE as no fix available yet.
 			]
 			paths = [
 				"internal/tools/proto-gen-rpc-glue/e2e/consul/*",
@@ -86,8 +77,6 @@ binary {
 	triage {
 		suppress {
 			vulnerabilities = [
-				"GO-2022-0635", // github.com/aws/aws-sdk-go@v1.55.5
-				"CVE-2022-49043"
 			]
 			paths = [
 				"internal/tools/proto-gen-rpc-glue/e2e/consul/*",
