@@ -58,5 +58,5 @@ jobs:
         with:
           working-directory: ${{ matrix.directory }}
           version: ${{ env.GOLANGCI_LINT_VERSION }}
-          args: --build-tags="${{ env.GOTAGS }}" -v
+          args: --timeout=20m --build-tags="${{ env.GOTAGS }}" -v
           skip-cache: true

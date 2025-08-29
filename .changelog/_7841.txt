@@ -1,0 +1,3 @@
+```release-note:bug
+federation: **(Enterprise Only)** Fixed an issue where namespace reconciliation could result into the secondary having dangling instances of namespaces marked for deletion
+```

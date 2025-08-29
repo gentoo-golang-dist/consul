@@ -1,0 +1,3 @@
+```release-note:bug
+connect: Use net.JoinHostPort for host:port formatting for IPv6 compatibility.
+```

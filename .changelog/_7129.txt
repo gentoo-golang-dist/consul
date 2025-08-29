@@ -1,0 +1,3 @@
+```release-note:bug
+dns: **(Enterprise only)** Fix bug where sameness group queries did not correctly inherit the agent's partition.
+```

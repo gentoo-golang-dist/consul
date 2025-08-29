@@ -1,0 +1,6 @@
+{
+    "TemplateName": "builtin/nomad-client",
+    "Schema": "",
+    "Template": "agent_prefix \"\" {\n  policy = \"read\"\n}\nnamespace \"{{.Namespace}}\" {\n  node_prefix \"\" {\n    policy = \"read\"\n  }\n  service_prefix \"\" {\n    policy = \"write\"\n  }\n  key_prefix \"\" {\n    policy = \"read\"\n  }\n}",
+    "Description": "Gives the token or role permissions required for integration with a nomad client."
+}
