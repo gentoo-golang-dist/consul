@@ -288,7 +288,7 @@ func IsMSPTokenIdentity(ident ACLIdentity) bool {
 }
 
 func (id *MSPTokenIdentity) ID() string {
-	return fmt.Sprintf(id.accessorID)
+	return id.accessorID
 }
 
 func (id *MSPTokenIdentity) SecretToken() string {
