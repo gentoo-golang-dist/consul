@@ -537,7 +537,7 @@ func TestConfig_Apply_Enterprise(t *testing.T) {
 		_, err = a.srv.ConfigApply(resp, req)
 		require.NoError(t, err)
 		if resp.Code != 200 {
-			t.Fatalf(resp.Body.String())
+			t.Fatalf("unexpected response code: %s", resp.Body.String())
 		}
 	}
 
@@ -592,7 +592,7 @@ func TestConfig_Apply_Enterprise(t *testing.T) {
 		_, err = a.srv.ConfigApply(resp, req)
 		require.NoError(t, err)
 		if resp.Code != 200 {
-			t.Fatalf(resp.Body.String())
+			t.Fatalf("unexpected response code: %s", resp.Body.String())
 		}
 	}
 
