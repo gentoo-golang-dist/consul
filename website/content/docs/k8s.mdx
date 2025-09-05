@@ -14,13 +14,13 @@ This section documents the official integrations between Consul and Kubernetes.
 
 ## Use Cases
 
-**Consul Service Mesh**:
+**Consul Service Mesh**: 
 Consul can automatically inject the [Consul Service Mesh](/consul/docs/connect)
 sidecar into pods so that they can accept and establish encrypted
 and authorized network connections with mutual TLS. And because Consul Service Mesh
 can run anywhere, pods and external services can communicate with each other over a fully encrypted connection.
 
-**Service sync to enable Kubernetes and non-Kubernetes services to communicate**:
+**Service sync to enable Kubernetes and non-Kubernetes services to communicate**: 
 Consul can sync Kubernetes services with its own service registry. This service sync allows
 Kubernetes services to use Kubernetes' native service discovery capabilities to discover
 and connect to external services registered in Consul, and for external services
@@ -32,7 +32,11 @@ Kubernetes can leverage Consul.
 
 ## Version compatibility
 
-The following table describes the compatibility between Consul and Kubernetes versions.
+The following table lists versions of Kubernetes across the three major cloud providers and the currently supported Consul versions they have been tested with.
+
+@include 'tables/compatibility/k8s/providers.mdx'
+
+The following table describes the general compatibility between Consul and Kubernetes versions.
 
 @include 'tables/compatibility/k8s/version.mdx'
 

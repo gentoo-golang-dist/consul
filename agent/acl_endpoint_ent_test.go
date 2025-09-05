@@ -439,7 +439,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 
 	testRole, err := upsertTestRole(a.RPC, TestDefaultInitialManagementToken, "dc1")
 	require.NoError(t, err)
-	require.Equal(t, "default", testRole.EnterpriseMeta.NamespaceOrDefault())
+	require.Equal(t, "default", testRole.NamespaceOrDefault())
 
 	t.Run("namespace-not-found", func(t *testing.T) {
 		body := &structs.ACLToken{
@@ -484,7 +484,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 		require.True(t, ok)
 		require.NotEmpty(t, token.AccessorID)
 		require.NotEmpty(t, token.SecretID)
-		require.Equal(t, "foo", token.EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", token.Namespace)
 	})
 
 	t.Run("ns-in-body", func(t *testing.T) {
@@ -510,7 +510,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 		require.True(t, ok)
 		require.NotEmpty(t, token.AccessorID)
 		require.NotEmpty(t, token.SecretID)
-		require.Equal(t, "foo", token.EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", token.Namespace)
 	})
 }
 
@@ -2250,7 +2250,7 @@ func TestACLEndpoint_Enterprise_ListByAuthMethod_partitioned(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, tokens, 2)
 		for _, token := range tokens {
-			require.Equal(t, token.EnterpriseMeta.Partition, "team-foo")
+			require.Equal(t, token.Partition, "team-foo")
 		}
 	})
 
@@ -2264,8 +2264,8 @@ func TestACLEndpoint_Enterprise_ListByAuthMethod_partitioned(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, tokens, 2)
 		for _, token := range tokens {
-			require.Equal(t, token.EnterpriseMeta.Partition, "default")
-			require.Equal(t, token.EnterpriseMeta.Namespace, "default")
+			require.Equal(t, token.Partition, "default")
+			require.Equal(t, token.Namespace, "default")
 		}
 	})
 
@@ -2274,8 +2274,8 @@ func TestACLEndpoint_Enterprise_ListByAuthMethod_partitioned(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, tokens, 1)
 		for _, token := range tokens {
-			require.Equal(t, token.EnterpriseMeta.Partition, "team-bar")
-			require.Equal(t, token.EnterpriseMeta.Namespace, "default")
+			require.Equal(t, token.Partition, "team-bar")
+			require.Equal(t, token.Namespace, "default")
 		}
 	})
 

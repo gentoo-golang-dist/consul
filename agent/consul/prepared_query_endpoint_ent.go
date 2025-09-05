@@ -38,7 +38,7 @@ func querySameness(q queryServer,
 	}
 
 	// Attempt the first target
-	if targets != nil && len(targets) >= 1 {
+	if len(targets) >= 1 {
 		err := targetSelector(q, query, args, targets[0], reply)
 
 		if err == nil && len(reply.Nodes) > 0 {

@@ -459,7 +459,7 @@ disable_remote_exec        = true
 disable_update_check       = true
 `
 
-	namePrefix := fmt.Sprintf("%s", dcName)
+	namePrefix := dcName
 	if segment != nil {
 		namePrefix = fmt.Sprintf("%s-%s", namePrefix, segment.Name)
 	}

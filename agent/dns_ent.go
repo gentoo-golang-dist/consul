@@ -19,7 +19,7 @@ type enterpriseDNSConfig struct {
 }
 
 func getEnterpriseDNSConfig(conf *config.RuntimeConfig) enterpriseDNSConfig {
-	return enterpriseDNSConfig{PreferNamespace: conf.EnterpriseRuntimeConfig.DNSPreferNamespace}
+	return enterpriseDNSConfig{PreferNamespace: conf.DNSPreferNamespace}
 }
 
 // parseLocality can parse namespace, partition, peer name, or datacenter from a DNS query's labels.
@@ -39,9 +39,9 @@ func (d *DNSServer) parseLocality(labels []string, cfg *dnsRequestConfig) (query
 		for i := 0; i < len(labels); i += 2 {
 			switch labels[i+1] {
 			case "ns":
-				locality.EnterpriseMeta.Namespace = labels[i]
+				locality.Namespace = labels[i]
 			case "ap":
-				locality.EnterpriseMeta.Partition = labels[i]
+				locality.Partition = labels[i]
 			case "dc":
 				locality.datacenter = labels[i]
 			case "peer":
@@ -52,7 +52,7 @@ func (d *DNSServer) parseLocality(labels []string, cfg *dnsRequestConfig) (query
 				// <namespace>.<datacenter>.
 				if len(labels) == 2 {
 					locality.peerOrDatacenter = labels[1]
-					locality.EnterpriseMeta.Namespace = labels[0]
+					locality.Namespace = labels[0]
 					return locality, true
 				} else {
 					return queryLocality{}, false
@@ -68,7 +68,7 @@ func (d *DNSServer) parseLocality(labels []string, cfg *dnsRequestConfig) (query
 
 	case 1:
 		if cfg.PreferNamespace {
-			locality.EnterpriseMeta.Namespace = labels[0]
+			locality.Namespace = labels[0]
 		} else {
 			locality.peerOrDatacenter = labels[0]
 		}

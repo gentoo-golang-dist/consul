@@ -123,6 +123,7 @@ CMD ["agent", "-dev", "-client", "0.0.0.0"]
 
 # Production docker image that uses CI built binaries.
 # Remember, this image cannot be built locally.
+
 # Please avoid copy the LICENSE file from CE to ENT
 FROM docker.mirror.hashicorp.services/alpine:3.22 as default
 

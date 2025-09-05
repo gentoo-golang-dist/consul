@@ -95,13 +95,13 @@ func (a *Agent) initEnterprise(consulCfg *consul.Config) error {
 		Log: a.logger,
 		AuditConfig: event.AuditConfig{
 			Log:        a.logger,
-			Enabled:    a.config.EnterpriseRuntimeConfig.AuditEnabled,
-			Sinks:      a.config.EnterpriseRuntimeConfig.AuditSinks,
-			RPCEnabled: a.config.EnterpriseRuntimeConfig.AuditRPCEnabled,
+			Enabled:    a.config.AuditEnabled,
+			Sinks:      a.config.AuditSinks,
+			RPCEnabled: a.config.AuditRPCEnabled,
 		},
 	}
 
-	if a.config.EnterpriseRuntimeConfig.AuditEnabled {
+	if a.config.AuditEnabled {
 		salt, err := getOrGenerateAuditConfigSalt(a.config, a.logger)
 		if err == nil {
 			eCfg.AuditConfig.AuditSalt = salt
@@ -133,12 +133,12 @@ func (a *Agent) reloadEnterprise(conf *config.RuntimeConfig) error {
 		Log: a.logger,
 		AuditConfig: event.AuditConfig{
 			Log:        a.logger,
-			Enabled:    conf.EnterpriseRuntimeConfig.AuditEnabled,
-			Sinks:      conf.EnterpriseRuntimeConfig.AuditSinks,
-			RPCEnabled: conf.EnterpriseRuntimeConfig.AuditRPCEnabled,
+			Enabled:    conf.AuditEnabled,
+			Sinks:      conf.AuditSinks,
+			RPCEnabled: conf.AuditRPCEnabled,
 		},
 	}
-	if a.config.EnterpriseRuntimeConfig.AuditEnabled {
+	if a.config.AuditEnabled {
 		salt, err := getOrGenerateAuditConfigSalt(a.config, a.logger)
 		if err == nil {
 			eConf.AuditConfig.AuditSalt = salt
@@ -173,7 +173,7 @@ func validateFIPSConfig(c *config.RuntimeConfig) error {
 	if version.GetFIPSInfo() == "" {
 		return nil
 	}
-	if c.AutoConfig.Enabled == true {
+	if c.AutoConfig.Enabled {
 		return nil
 	} else {
 		missingFields := make([]string, 0)

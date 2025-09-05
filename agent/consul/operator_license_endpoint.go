@@ -61,7 +61,7 @@ func (op *Operator) LicenseGet(args *structs.LicenseGetRequest, reply *api.Licen
 		return err
 	}
 
-	authz, err := op.srv.ACLResolver.ResolveToken(args.Token)
+	authz, err := op.srv.ResolveToken(args.Token)
 	if err != nil {
 		return err
 	}

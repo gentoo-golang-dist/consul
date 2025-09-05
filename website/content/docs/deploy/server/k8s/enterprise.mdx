@@ -14,11 +14,11 @@ This topic describes how to install Consul Enterprise on Kubernetes using the He
 Find the license file that you received in your welcome email. It should have a `.hclic` extension. You will use the contents of this file to create a Kubernetes secret before installing the Helm chart.
 
 <Note>
-
+  
 If you cannot find your `.hclic` file, please contact your sales team or Technical Account Manager.
 
 </Note>
-
+  
 
 ## Create Kubernetes secret
 
@@ -72,7 +72,7 @@ global:
 
 If you are using a Consul version older than 1.10, use the following configuration with the name and key of the secret you just created. These values are required on top of your normal configuration.
 
-You must set `server.enterpriseLicense.enableLicenseAutoload` to `false`.
+You must set `server.enterpriseLicense.enableLicenseAutoload` to `false`. 
 
 <CodeBlockConfig filename="values.yaml" highlight="3-6">
 
@@ -98,6 +98,8 @@ Now, install Consul Enterprise on your Kubernetes cluster using the updated Helm
 ```shell-session
 $ helm install --wait hashicorp hashicorp/consul --values values.yaml
 ```
+
+@include 'alerts/k8s-namespace.mdx'
 
 ## Verify installation
 

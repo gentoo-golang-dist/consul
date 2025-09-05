@@ -65,9 +65,9 @@ func reconcileEntry(readEntry readEntryFunc, logger hclog.Logger, _ context.Cont
 	}
 
 	// Entry is updated, apply the new config
-	switch entry.(type) {
+	switch entry := entry.(type) {
 	case *structs.RateLimitIPConfigEntry:
-		config := configEntryToIPLimitConfig(entry.(*structs.RateLimitIPConfigEntry))
+		config := configEntryToIPLimitConfig(entry)
 		updater.UpdateIPConfig(config)
 	}
 	return nil

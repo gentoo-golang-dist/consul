@@ -8,9 +8,7 @@ import (
 
 // NotifyLicenseUpdate is needed to satisfy being an Agent.delegate. For clients
 // though we can ignore the license updates.
-func (c *Client) NotifyLicenseUpdate() {
-	return
-}
+func (c *Client) NotifyLicenseUpdate() {}
 
 // LicenseCheck is needed to satisfy being an Agent.delegate. For clients
 // we just need to periodically check if network segments are licensed. If

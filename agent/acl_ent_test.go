@@ -18,9 +18,7 @@ import (
 	"github.com/hashicorp/consul/types"
 )
 
-func (a *TestACLAgent) NotifyLicenseUpdate() {
-	return
-}
+func (a *TestACLAgent) NotifyLicenseUpdate() {}
 
 func (a *TestACLAgent) LicenseCheck() {}
 

@@ -615,9 +615,7 @@ func makeTestRoutes() []*envoy_route_v3.Route {
 
 func deepCopyProto[T proto.Message](src []T) []T {
 	dst := make([]T, len(src))
-	for i, v := range src {
-		dst[i] = v
-	}
+	copy(dst, src)
 	return dst
 }
 

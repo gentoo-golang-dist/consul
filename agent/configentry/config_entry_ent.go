@@ -15,6 +15,6 @@ import (
 func (c *KindName) Normalize() {
 	c.EnterpriseMeta.Normalize()
 	if c.Kind == structs.ProxyDefaults {
-		c.EnterpriseMeta.Namespace = pbnamespace.DefaultName
+		c.Namespace = pbnamespace.DefaultName
 	}
 }

@@ -162,7 +162,7 @@ In this section, you will view your Consul services with the CLI, UI, and/or API
 <Tabs>
 <Tab heading="CLI">
 
-Open a separate terminal window and expose the Consul server with `kubectl port-forward` using the `consul-ui` service name as the target.
+Open a separate terminal window and expose the Consul server with `kubectl port-forward` using the `consul-ui` service name as the target. 
 
 ```shell-session
 $ kubectl port-forward svc/consul-ui --namespace consul 8501:443
@@ -177,7 +177,7 @@ consul
 
 Agents run in either server or client mode. Server agents store all state information, including service and node IP addresses, health checks, and configuration. Client agents are lightweight processes that make up the majority of the datacenter. They report service health status to the server agents. Clients must run on every pod where services are running.
 
-Run the CLI command `consul members` to return the list of Consul agents in your environment.
+Run the CLI command `consul members` to return the list of Consul agents in your environment. 
 
 ```shell-session
 $ consul members
@@ -195,7 +195,7 @@ $ echo $CONSUL_HTTP_TOKEN
 fe0dd5c3-f2e1-81e8-cde8-49d26cee5efc
 ```
 
-Open a separate terminal window and expose the Consul UI with `kubectl port-forward` using the `consul-ui` service name as the target.
+Open a separate terminal window and expose the Consul UI with `kubectl port-forward` using the `consul-ui` service name as the target. 
 
 ```shell-session
 $ kubectl port-forward svc/consul-ui --namespace consul 8501:443
@@ -215,16 +215,16 @@ After successfully authenticating with your ACL token, you are now able to view 
 
 ![Consul UI Post Authentication](/img/k8s/deploy/kubernetes-gs-deploy_consul_ui_post_authentication.png 'Consul UI post authentication')
 
-On the left navigation pane, click on **Nodes**.
+On the left navigation pane, click on **Nodes**. 
 
 Agents run in either server or client mode. Server agents store all state information, including service and node IP addresses, health checks, and configuration. Client agents are lightweight processes that make up the majority of the datacenter. They report service health status to the server agents. Clients must run on every pod where services are running.
-
+ 
 ![Consul UI Post Authentication](/img/k8s/deploy/kubernetes-gs-deploy_consul_view_nodes.png 'Consul UI post authentication')
 
 </Tab>
 <Tab heading="API">
 
-Open a separate terminal window and expose the Consul server with `kubectl port-forward` using the `consul-ui` service name as the target.
+Open a separate terminal window and expose the Consul server with `kubectl port-forward` using the `consul-ui` service name as the target. 
 
 ```shell-session
 $ kubectl port-forward svc/consul-ui --namespace consul 8501:443
@@ -238,7 +238,7 @@ $ curl -k \
     $CONSUL_HTTP_ADDR/v1/catalog/services
 ```
 
-Sample output:
+Sample output: 
 
 ```json hideClipboard
 {"consul":[]}

@@ -99,13 +99,14 @@ func prefixIndexFromQueryWithPeerWildcardable(v Query) ([]byte, error) {
 	b.String(v.PartitionOrDefault())
 
 	peername := v.PeerOrEmpty()
-	if peername == "" {
+	switch peername {
+	case "":
 		b.String(strings.ToLower(structs.LocalPeerKeyword))
-	} else if peername == "*" {
+	case "*":
 		// use b.Raw so we don't add null terminator to prefix
 		b.Raw([]byte("peer:"))
 		return b.Bytes(), nil
-	} else {
+	default:
 		b.String(strings.ToLower("peer:" + peername))
 	}
 

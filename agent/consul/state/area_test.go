@@ -98,7 +98,7 @@ func TestStateStore_AreaSetUpdateGet(t *testing.T) {
 	}
 
 	// Check that the area has been updated.
-	expect.RaftIndex.ModifyIndex = 2
+	expect.ModifyIndex = 2
 	expect.UseTLS = true
 	if !reflect.DeepEqual(result, expect) {
 		t.Fatalf("bad: %#v", result)

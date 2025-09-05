@@ -3871,7 +3871,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 			require.NoError(t, err)
 			require.Len(t, services, 1)
 			require.Equal(t, "api-sidecar-proxy", services[0].ServiceName)
-			require.Equal(t, "foo", services[0].EnterpriseMeta.Namespace)
+			require.Equal(t, "foo", services[0].Namespace)
 		})
 	})
 
@@ -3887,7 +3887,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 			require.NoError(t, err)
 			require.Len(t, services, 1)
 			require.Equal(t, "api", services[0].ServiceName)
-			require.Equal(t, "foo", services[0].EnterpriseMeta.Namespace)
+			require.Equal(t, "foo", services[0].Namespace)
 		})
 	})
 
@@ -3903,7 +3903,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 			require.NoError(t, err)
 			require.Len(t, services, 1)
 			require.Equal(t, "api", services[0].ServiceName)
-			require.Equal(t, "foo", services[0].EnterpriseMeta.Namespace)
+			require.Equal(t, "foo", services[0].Namespace)
 		})
 	})
 
@@ -3956,7 +3956,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 			_, service, err := s.NodeService(nil, "test-node", "redis", &fooMeta, "")
 			require.NoError(t, err)
 			require.NotNil(t, service)
-			require.Equal(t, "foo", service.EnterpriseMeta.Namespace)
+			require.Equal(t, "foo", service.Namespace)
 			require.Equal(t, "redis", service.Service)
 		})
 	})
@@ -3975,7 +3975,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 			// should NOT contain bar/db as that lives on test-node2
 			require.Len(t, services.Services, 1)
 			require.Contains(t, services.Services, "redis")
-			require.Equal(t, "bar", services.Services["redis"].EnterpriseMeta.Namespace)
+			require.Equal(t, "bar", services.Services["redis"].Namespace)
 		})
 	})
 
@@ -4039,7 +4039,7 @@ func TestStateStore_Enterprise_Catalog_ReadOnly(t *testing.T) {
 			require.NoError(t, err)
 			require.NotNil(t, check)
 			require.Equal(t, types.CheckID("redis-chk"), check.CheckID)
-			require.Equal(t, "bar", check.EnterpriseMeta.Namespace)
+			require.Equal(t, "bar", check.Namespace)
 		})
 	})
 

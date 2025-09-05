@@ -189,8 +189,6 @@ func TestGossipSyncer_updateArea(t *testing.T) {
 		if !tlsEnabled {
 			r.Fatal("tls not enabled for router")
 		}
-
-		return
 	})
 }
 

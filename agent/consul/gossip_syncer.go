@@ -131,7 +131,7 @@ func (s *Server) gossipSerfConfig(areaID types.AreaID) (*serf.Config, chan serf.
 	config.Tags["vsn_max"] = fmt.Sprintf("%d", ProtocolVersionMax)
 	config.Tags["build"] = s.config.Build
 
-	if s.ACLResolver.ACLsEnabled() {
+	if s.ACLsEnabled() {
 		config.Tags["acls"] = string(structs.ACLModeEnabled)
 	} else {
 		config.Tags["acls"] = string(structs.ACLModeDisabled)

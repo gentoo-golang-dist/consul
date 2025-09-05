@@ -76,7 +76,7 @@ func (a *ACL) OIDCAuthURL(args *structs.ACLOIDCAuthURLRequest, reply *structs.AC
 	}
 
 	auth := args.Auth
-	auth.EnterpriseMeta.Normalize()
+	auth.Normalize()
 
 	if err := a.srv.validateEnterpriseRequest(&auth.EnterpriseMeta, true); err != nil {
 		return err
@@ -145,7 +145,7 @@ func (a *ACL) OIDCCallback(args *structs.ACLOIDCCallbackRequest, reply *structs.
 	}
 
 	auth := args.Auth
-	auth.EnterpriseMeta.Normalize()
+	auth.Normalize()
 
 	if err := a.srv.validateEnterpriseRequest(&auth.EnterpriseMeta, true); err != nil {
 		return err
@@ -221,8 +221,8 @@ func enterpriseAuthMethodValidation(method *structs.ACLAuthMethod, validator aut
 		return nil
 	}
 
-	method.EnterpriseMeta.Normalize()
-	if method.EnterpriseMeta.NamespaceOrDefault() != pbnamespace.DefaultName {
+	method.Normalize()
+	if method.NamespaceOrDefault() != pbnamespace.DefaultName {
 		return fmt.Errorf("Invalid Auth Method: NamespaceRules are only allowed in default namespace")
 	}
 

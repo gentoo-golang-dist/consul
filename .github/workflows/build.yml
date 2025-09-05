@@ -479,6 +479,7 @@ jobs:
 #          instructions: |-
 #            cp LICENSE $TARGET_DIR/LICENSE.txt
 #            go build -ldflags="$GOLDFLAGS" -o "$BIN_PATH" -trimpath -buildvcs=false
+
   build-docker:
     name: Docker ${{ matrix.arch }} ${{ matrix.fips }} build
     needs:

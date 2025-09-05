@@ -43,7 +43,7 @@ $ gcloud auth activate-service-account --key-file="<path-to/my-consul-service-ac
 
 ### Create a GKE cluster
 
-You need at least a three node GKE cluster to deploy Consul using the official Consul Helm chart or the Consul K8S CLI.  Create a three node cluster on GKE by following the the [GKE documentation](https://cloud.google.com/kubernetes-engine/docs/how-to/creating-a-cluster).
+You need at least a three node GKE cluster to deploy Consul using the official Consul Helm chart or the Consul K8S CLI.  Create a three node cluster on GKE by following the the [GKE documentation](https://cloud.google.com/kubernetes-engine/docs/how-to/creating-a-cluster). 
 
 ### Configure kubectl to talk to your cluster
 
@@ -200,7 +200,7 @@ consul
 
 Agents run in either server or client mode. Server agents store all state information, including service and node IP addresses, health checks, and configuration. Client agents are lightweight processes that make up the majority of the datacenter. They report service health status to the server agents. Clients must run on every pod where services are running.
 
-Run the CLI command `consul members` to return the list of Consul agents in your environment.
+Run the CLI command `consul members` to return the list of Consul agents in your environment. 
 
 ```shell-session
 $ consul members
@@ -240,10 +240,10 @@ After successfully authenticating with your ACL token, you are now able to view 
 
 ![Consul UI Post Authentication](/img/k8s/deploy/kubernetes-gs-deploy_consul_ui_post_authentication.png 'Consul UI post authentication')
 
-On the left navigation pane, click on **Nodes**.
+On the left navigation pane, click on **Nodes**. 
 
 Agents run in either server or client mode. Server agents store all state information, including service and node IP addresses, health checks, and configuration. Client agents are lightweight processes that make up the majority of the datacenter. They report service health status to the server agents. Clients must run on every pod where services are running.
-
+ 
 ![Consul UI Nodes](/img/k8s/deploy/kubernetes-eks-aws-consul_view_nodes.png 'Consul UI Nodes')
 
 </Tab>
@@ -257,7 +257,7 @@ $ curl -k \
     $CONSUL_HTTP_ADDR/v1/catalog/services
 ```
 
-Sample output:
+Sample output: 
 
 ```json hideClipboard
 {"consul":[]}

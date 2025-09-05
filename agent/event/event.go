@@ -31,10 +31,7 @@ type Eventer struct {
 
 // NewEventer takes configuration and creates an Eventer.
 func NewEventer(cfg Config) (*Eventer, error) {
-	var e Eventer
-
-	// Allocate our Eventer
-	e = Eventer{
+	var e = Eventer{
 		AuditConfig: cfg.AuditConfig,
 		ctx:         context.Background(),
 		Log:         cfg.Log,

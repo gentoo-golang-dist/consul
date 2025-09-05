@@ -89,7 +89,7 @@ func TestServer_Subscribe_IntegrationWithBackend_WithNamespaces(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(logError(t, conn.Close))
 
-	chEvents := make(chan eventOrError, 0)
+	chEvents := make(chan eventOrError)
 	var snapshotEvents []*pbsubscribe.Event
 
 	testutil.RunStep(t, "setup a client and subscribe to a topic", func(t *testing.T) {

@@ -26,7 +26,7 @@ func (c *entCache) GetValidator(method *structs.ACLAuthMethod) (uint64, Validato
 	c.lock.RLock()
 	defer c.lock.RUnlock()
 
-	key := fmt.Sprintf("%s/%s", method.EnterpriseMeta.PartitionOrDefault(), method.EnterpriseMeta.NamespaceOrDefault())
+	key := fmt.Sprintf("%s/%s", method.PartitionOrDefault(), method.NamespaceOrDefault())
 	nsCache, ok := c.caches[key]
 	if ok {
 		return nsCache.GetValidator(method)
@@ -39,7 +39,7 @@ func (c *entCache) PutValidatorIfNewer(method *structs.ACLAuthMethod, validator 
 	c.lock.Lock()
 	defer c.lock.Unlock()
 
-	key := fmt.Sprintf("%s/%s", method.EnterpriseMeta.PartitionOrDefault(), method.EnterpriseMeta.NamespaceOrDefault())
+	key := fmt.Sprintf("%s/%s", method.PartitionOrDefault(), method.NamespaceOrDefault())
 	nsCache, ok := c.caches[key]
 	if !ok {
 		nsCache = newCache()

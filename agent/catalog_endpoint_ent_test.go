@@ -318,7 +318,7 @@ func TestCatalog_Enterprise_RegisterDeregister(t *testing.T) {
 	t.Run("check-deregister-ns-payload", func(t *testing.T) {
 		require.NoError(t, doDeregistration(t, func(r *structs.DeregisterRequest) {
 			r.CheckID = "api-chk"
-			r.EnterpriseMeta.Namespace = "foo"
+			r.Namespace = "foo"
 		}, nil))
 
 		requireCheckExistenceInNamespace(t, "api-chk", false)
@@ -343,7 +343,7 @@ func TestCatalog_Enterprise_RegisterDeregister(t *testing.T) {
 	t.Run("service-deregister-ns-payload", func(t *testing.T) {
 		require.NoError(t, doDeregistration(t, func(r *structs.DeregisterRequest) {
 			r.ServiceID = "api"
-			r.EnterpriseMeta.Namespace = "foo"
+			r.Namespace = "foo"
 		}, nil))
 
 		requireServiceExistenceInNamespace(t, "api", false)
@@ -360,25 +360,25 @@ func TestCatalog_Enterprise_RegisterDeregister(t *testing.T) {
 
 func genServiceNamespaceSetter(ns string) func(*structs.NodeService) {
 	return func(svc *structs.NodeService) {
-		svc.EnterpriseMeta.Namespace = ns
+		svc.Namespace = ns
 	}
 }
 
 func genCheckNamespaceSetter(ns string) func(*structs.HealthCheck) {
 	return func(chk *structs.HealthCheck) {
-		chk.EnterpriseMeta.Namespace = ns
+		chk.Namespace = ns
 	}
 }
 
 func genCheckPartitionSetter(partition string) func(*structs.HealthCheck) {
 	return func(chk *structs.HealthCheck) {
-		chk.EnterpriseMeta.Partition = partition
+		chk.Partition = partition
 	}
 }
 
 func genServicePartitionSetter(partition string) func(*structs.NodeService) {
 	return func(svc *structs.NodeService) {
-		svc.EnterpriseMeta.Partition = partition
+		svc.Partition = partition
 	}
 }
 

@@ -450,7 +450,7 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 		require.NotNil(t, rpolicy)
 		require.Equal(t, uint64(200), idx)
 		require.Equal(t, "test-policy", rpolicy.Name)
-		require.Equal(t, "foo", rpolicy.EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", rpolicy.Namespace)
 
 		// use default namespace - shouldn't be found
 		_, rpolicy, err = s.ACLPolicyGetByName(nil, "test-policy", nil)
@@ -731,7 +731,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 		require.NotNil(t, rrole)
 		require.Equal(t, uint64(200), idx)
 		require.Equal(t, "test-role", rrole.Name)
-		require.Equal(t, "foo", rrole.EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", rrole.Namespace)
 
 		// use default namespace - shouldn't be found
 		_, rrole, err = s.ACLRoleGetByName(nil, "test-role", nil)
@@ -1376,8 +1376,8 @@ func TestACLBindingRule_Enterprise(t *testing.T) {
 		require.NotNil(t, rrule)
 		require.Equal(t, uint64(200), idx)
 		require.Equal(t, "test", rrule.AuthMethod)
-		require.Equal(t, "foo", rrule.EnterpriseMeta.Namespace)
-		require.Equal(t, "default", rrule.EnterpriseMeta.Partition)
+		require.Equal(t, "foo", rrule.Namespace)
+		require.Equal(t, "default", rrule.Partition)
 
 		// use default namespace - shouldn't be found
 		_, rrule, err = s.ACLBindingRuleGetByID(nil, testBindingRuleID_A, &acl.EnterpriseMeta{Namespace: "default"})
@@ -1699,14 +1699,14 @@ func TestACLToken_Enterprise(t *testing.T) {
 		require.NotNil(t, rtoken)
 		require.Equal(t, uint64(200), idx)
 		require.Equal(t, accessor, rtoken.AccessorID)
-		require.Equal(t, "foo", rtoken.EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", rtoken.Namespace)
 
 		idx, rtoken, err = s.ACLTokenGetByAccessor(nil, accessor, nil)
 		require.NoError(t, err)
 		require.NotNil(t, rtoken)
 		require.Equal(t, uint64(200), idx)
 		require.Equal(t, secret, rtoken.SecretID)
-		require.Equal(t, "foo", rtoken.EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", rtoken.Namespace)
 
 		// use default namespace - shouldn't be found
 		_, rtoken, err = s.ACLTokenGetBySecret(nil, secret, &defaultMeta)
@@ -2297,14 +2297,14 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 		require.NotNil(t, rtoken)
 		require.Equal(t, uint64(200), idx)
 		require.Equal(t, accessor, rtoken.AccessorID)
-		require.Equal(t, "team-foo", rtoken.EnterpriseMeta.Partition)
+		require.Equal(t, "team-foo", rtoken.Partition)
 
 		idx, rtoken, err = s.ACLTokenGetByAccessor(nil, accessor, nil)
 		require.NoError(t, err)
 		require.NotNil(t, rtoken)
 		require.Equal(t, uint64(200), idx)
 		require.Equal(t, secret, rtoken.SecretID)
-		require.Equal(t, "team-foo", rtoken.EnterpriseMeta.Partition)
+		require.Equal(t, "team-foo", rtoken.Partition)
 
 		// use default partition - shouldn't be found
 		_, rtoken, err = s.ACLTokenGetBySecret(nil, secret, &defaultMeta)

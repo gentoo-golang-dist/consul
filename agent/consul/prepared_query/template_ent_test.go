@@ -18,7 +18,7 @@ func TestTemplate_Enterprise_Compile(t *testing.T) {
 	query.Template.Type = structs.QueryTemplateTypeNamePrefixMatch
 	query.Template.Regexp = "^([^.]*).([^.]*)$"
 	query.Service.Service = "${match(1)}"
-	query.Service.EnterpriseMeta.Namespace = "${match(2)}"
+	query.Service.Namespace = "${match(2)}"
 	ct, err := Compile(query)
 	require.NoError(t, err)
 	require.True(t, IsTemplate(query), "should be a template")

@@ -30,7 +30,7 @@ func (s *HTTPHandlers) operatorAreaCreate(resp http.ResponseWriter, req *http.Re
 	s.parseToken(req, &args.Token)
 	if err := decodeBody(req.Body, &args.Area); err != nil {
 		resp.WriteHeader(http.StatusBadRequest)
-		resp.Write([]byte(fmt.Sprintf("Request decode failed: %v", err)))
+		fmt.Fprintf(resp, "Request decode failed: %v", err)
 		return nil, nil
 	}
 
@@ -65,7 +65,7 @@ func (s *HTTPHandlers) operatorAreaUpdate(areaID types.AreaID, resp http.Respons
 	s.parseToken(req, &args.Token)
 	if err := decodeBody(req.Body, &args.Area); err != nil {
 		resp.WriteHeader(http.StatusBadRequest)
-		resp.Write([]byte(fmt.Sprintf("Request decode failed: %v", err)))
+		fmt.Fprintf(resp, "Request decode failed: %v", err)
 		return nil, nil
 	}
 
@@ -163,7 +163,7 @@ func (s *HTTPHandlers) operatorAreaMembers(areaID types.AreaID, resp http.Respon
 }
 
 // operatorAreaDelete deletes a network area.
-func (s *HTTPHandlers) operatorAreaDelete(areaID types.AreaID, resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+func (s *HTTPHandlers) operatorAreaDelete(areaID types.AreaID, req *http.Request) (interface{}, error) {
 	var args structs.AreaRequest
 	args.Op = structs.AreaDelete
 	args.Area = &structs.Area{ID: areaID}
@@ -185,7 +185,7 @@ func (s *HTTPHandlers) operatorAreaJoin(areaID types.AreaID, resp http.ResponseW
 	s.parseToken(req, &args.Token)
 	if err := decodeBody(req.Body, &args.Join); err != nil {
 		resp.WriteHeader(http.StatusBadRequest)
-		resp.Write([]byte(fmt.Sprintf("Request decode failed: %v", err)))
+		fmt.Fprintf(resp, "Request decode failed: %v", err)
 		return nil, nil
 	}
 
@@ -236,7 +236,7 @@ func (s *HTTPHandlers) OperatorAreaSpecific(resp http.ResponseWriter, req *http.
 		return s.operatorAreaGet(areaID, resp, req)
 
 	case req.Method == "DELETE":
-		return s.operatorAreaDelete(areaID, resp, req)
+		return s.operatorAreaDelete(areaID, req)
 
 	case req.Method == "PUT":
 		return s.operatorAreaUpdate(areaID, resp, req)

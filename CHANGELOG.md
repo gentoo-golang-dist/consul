@@ -1,4 +1,4 @@
-## 1.21.4 Enterprise (August 13, 2025)
+## 1.21.4 (August 13, 2025)
 
 SECURITY:
 
@@ -12,7 +12,7 @@ BUG FIXES:
 
 * cli: capture pprof when ACL is enabled and a token with operator:read is used, even if enable_debug config is not explicitly set. [[GH-22552](https://github.com/hashicorp/consul/issues/22552)]
 
-## 1.21.3 Enterprise (July 28, 2025)
+## 1.21.3 (July 18, 2025)
 
 IMPROVEMENTS:
 
@@ -22,6 +22,7 @@ BUG FIXES:
 
 * cli: validate IP address in service registration to prevent invalid IPs in service and tagged addresses. [[GH-22467](https://github.com/hashicorp/consul/issues/22467)]
 * ui: display IPv6 addresses with proper bracketed formatting [[GH-22423](https://github.com/hashicorp/consul/issues/22423)]
+
 
 ## 1.21.2 (June 17, 2025)
 
@@ -66,8 +67,8 @@ IMPROVEMENTS:
 
 FEATURES:
 
-* config: add UseSNI flag in remote JSONWebKeySet 
-* agent: send TLS SNI in remote JSONWebKeySet [[GH-22177](https://github.com/hashicorp/consul/issues/22177)]
+* config: add UseSNI flag in remote JSONWebKeySet
+agent: send TLS SNI in remote JSONWebKeySet [[GH-22177](https://github.com/hashicorp/consul/issues/22177)]
 * v2: remove HCP Link integration [[GH-21883](https://github.com/hashicorp/consul/issues/21883)]
 
 IMPROVEMENTS:
@@ -2027,7 +2028,6 @@ BUG FIXES:
 * peering: Fixes a bug that can lead to peering service deletes impacting the state of local services [[GH-16570](https://github.com/hashicorp/consul/issues/16570)]
 * peering: Fixes a bug where the importing partition was not added to peered failover targets, which causes issues when the importing partition is a non-default partition. [[GH-16675](https://github.com/hashicorp/consul/issues/16675)]
 * raft_logstore: Fixes a bug where restoring a snapshot when using the experimental WAL storage backend causes a panic. [[GH-16647](https://github.com/hashicorp/consul/issues/16647)]
-* snapshot agent: **(Enterprise only)** Ensure ACL token used by snapshot agent has been replicated to follower nodes.
 * ui: fix PUT token request with adding missed AccessorID property to requestBody [[GH-16660](https://github.com/hashicorp/consul/issues/16660)]
 * ui: fix rendering issues on Overview and empty-states by addressing isHTMLSafe errors [[GH-16574](https://github.com/hashicorp/consul/issues/16574)]
 
@@ -2042,7 +2042,6 @@ BUG FIXES:
 * peering: Fix issue resulting in prepared query failover to cluster peers never un-failing over. [[GH-16729](https://github.com/hashicorp/consul/issues/16729)]
 * peering: Fixes a bug that can lead to peering service deletes impacting the state of local services [[GH-16570](https://github.com/hashicorp/consul/issues/16570)]
 * peering: Fixes a bug where the importing partition was not added to peered failover targets, which causes issues when the importing partition is a non-default partition. [[GH-16693](https://github.com/hashicorp/consul/issues/16693)]
-* snapshot agent: **(Enterprise only)** Ensure ACL token used by snapshot agent has been replicated to follower nodes.
 * ui: fix PUT token request with adding missed AccessorID property to requestBody [[GH-16660](https://github.com/hashicorp/consul/issues/16660)]
 
 ## 1.15.1 (March 7, 2023)

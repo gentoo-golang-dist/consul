@@ -12,7 +12,7 @@ func (s *Server) LicenseCheck() {
 	}
 
 	_, areas, _ := s.fsm.State().AreaList(nil)
-	if areas != nil && len(areas) > 0 {
+	if len(areas) > 0 {
 		s.licenseManager.FeatureCheck(license.FeatureAdvancedFederation, true, true)
 	}
 }

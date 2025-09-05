@@ -276,7 +276,7 @@ func catalogInsertNode(tx WriteTxn, node *structs.Node) error {
 
 func catalogInsertService(tx WriteTxn, svc *structs.ServiceNode) error {
 	// ensure that the Namespace is always non-empty within the state store
-	svc.EnterpriseMeta.Normalize()
+	svc.Normalize()
 
 	// Insert the service and update the index
 	if err := tx.Insert(tableServices, svc); err != nil {
@@ -470,7 +470,7 @@ func catalogListChecksByNode(tx ReadTxn, q Query) (memdb.ResultIterator, error) 
 }
 
 func catalogInsertCheck(tx WriteTxn, chk *structs.HealthCheck, idx uint64) error {
-	chk.EnterpriseMeta.Normalize()
+	chk.Normalize()
 
 	// Insert the check
 	if err := tx.Insert(tableChecks, chk); err != nil {
@@ -485,7 +485,7 @@ func catalogInsertCheck(tx WriteTxn, chk *structs.HealthCheck, idx uint64) error
 }
 
 func validateRegisterRequestTxn(tx ReadTxn, args *structs.RegisterRequest, restore bool) (*acl.EnterpriseMeta, error) {
-	args.EnterpriseMeta.Normalize()
+	args.Normalize()
 
 	var (
 		partitions = make(map[string]struct{})
@@ -493,7 +493,7 @@ func validateRegisterRequestTxn(tx ReadTxn, args *structs.RegisterRequest, resto
 	)
 	if args.Service != nil {
 		args.Service.Merge(&args.EnterpriseMeta)
-		args.Service.EnterpriseMeta.Normalize()
+		args.Service.Normalize()
 
 		// ensure the partition of the service being registered exists
 		ap := args.Service.PartitionOrDefault()
@@ -521,7 +521,7 @@ func validateRegisterRequestTxn(tx ReadTxn, args *structs.RegisterRequest, resto
 
 	validateCheck := func(chk *structs.HealthCheck) error {
 		chk.Merge(&args.EnterpriseMeta)
-		chk.EnterpriseMeta.Normalize()
+		chk.Normalize()
 
 		// ensure the partition of the check being registered exists
 		ap := chk.PartitionOrDefault()

@@ -131,11 +131,11 @@ func (r *RateLimitIPConfigEntry) Normalize() error {
 	if r == nil {
 		return nil
 	}
-	if r.EnterpriseMeta.Namespace == "" {
-		r.EnterpriseMeta.Namespace = DefaultNamespaceName
+	if r.Namespace == "" {
+		r.Namespace = DefaultNamespaceName
 	}
-	if r.EnterpriseMeta.Partition == "" {
-		r.EnterpriseMeta.Partition = DefaultPartitionName
+	if r.Partition == "" {
+		r.Partition = DefaultPartitionName
 	}
 	h, err := HashConfigEntry(r)
 	if err != nil {
@@ -208,10 +208,10 @@ func validateNonNegativeFieldVals(r *RateLimitIPConfigEntry) error {
 	return r.ForEachCategory(func(name string, v *ReadWriteRatesConfig) error {
 		if v != nil {
 			if v.ReadRate < 0 {
-				return errors.New(fmt.Sprintf("Read rate in %s can not be negative", name))
+				return fmt.Errorf("Read rate in %s can not be negative", name)
 			}
 			if v.WriteRate < 0 {
-				return errors.New(fmt.Sprintf("Write rate in %s can not be negative", name))
+				return fmt.Errorf("Write rate in %s can not be negative", name)
 			}
 		}
 		return nil

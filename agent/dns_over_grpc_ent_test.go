@@ -293,7 +293,7 @@ func TestDNS_Enterprise_PartitionedServicesOverGRPC(t *testing.T) {
 					dnsContext := tc.getContext(ctx)
 
 					conn, err := grpc.DialContext(context.Background(),
-						fmt.Sprintf("%s:%d", a.Agent.AdvertiseAddrLAN(), a.Config.GRPCPort),
+						fmt.Sprintf("%s:%d", a.AdvertiseAddrLAN(), a.Config.GRPCPort),
 						grpc.WithTransportCredentials(insecure.NewCredentials()))
 					require.NoError(t, err)
 					t.Cleanup(func() {
@@ -333,7 +333,7 @@ func upsertServiceCheckAndNode(t *testing.T, serviceName, nodeName, nodeAddress,
 		}))
 	require.NoError(t, upsertTestService(a.RPC,
 		writeToken.SecretID, dc, serviceName, nodeName, namespace.Partition, func(req *structs.NodeService) {
-			req.EnterpriseMeta.Namespace = namespace.Name
+			req.Namespace = namespace.Name
 			req.Address = serviceAddress
 		}))
 	require.NoError(t, upsertTestCheck(a.RPC, writeToken.SecretID,

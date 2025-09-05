@@ -99,7 +99,7 @@ func sessionDeleteWithSession(tx WriteTxn, session *structs.Session, idx uint64)
 }
 
 func insertSessionTxn(tx WriteTxn, session *structs.Session, idx uint64, updateMax bool, restore bool) error {
-	session.EnterpriseMeta.Normalize()
+	session.Normalize()
 
 	if err := validateNamespaceExistenceInPartition(tx, session.EnterpriseMeta, restore); err != nil {
 		return fmt.Errorf("cannot insert session into invalid namespace: %v", err)
@@ -418,9 +418,7 @@ func (s *Store) SessionListAll(ws memdb.WatchSet) (uint64, structs.Sessions, err
 	// add partition to the watchSet
 	ws.Add(iter.WatchCh())
 
-	var idx uint64
-
-	idx = maxIndexTxn(tx, tableSessions)
+	var idx = maxIndexTxn(tx, tableSessions)
 	var result structs.Sessions
 	for entry := iter.Next(); entry != nil; entry = iter.Next() {
 		partition, _ := entry.(*pbpartition.Partition)

@@ -481,7 +481,7 @@ func TestACLEndpoint_Enterprise_Bootstrap(t *testing.T) {
 	}
 	var out structs.ACLToken
 	require.NoError(t, msgpackrpc.CallWithCodec(codec, "ACL.BootstrapTokens", &arg, &out))
-	require.Equal(t, pbnamespace.DefaultName, out.EnterpriseMeta.Namespace)
+	require.Equal(t, pbnamespace.DefaultName, out.Namespace)
 }
 
 func TestACLEndpoint_Bootstrap_MSPDisabled(t *testing.T) {
@@ -535,7 +535,7 @@ func TestACLEndpoint_Bootstrap_MSPDisabled(t *testing.T) {
 	require.NoError(t, msgpackrpc.CallWithCodec(codec, "ACL.TokenSet", &req, &out))
 	require.Len(t, out.Policies, 1)
 	require.Equal(t, structs.ACLPolicyGlobalManagementID, out.Policies[0].ID)
-	require.Equal(t, pbnamespace.DefaultName, out.EnterpriseMeta.Namespace)
+	require.Equal(t, pbnamespace.DefaultName, out.Namespace)
 }
 
 func TestACLEndpoint_BootstrapTokens_MSPNotDisabled(t *testing.T) {
@@ -573,7 +573,7 @@ func TestACLEndpoint_BootstrapTokens_MSPNotDisabled(t *testing.T) {
 	// The configuration to automatically disable the ACL bootstrapping endpoints when
 	// an MSP token is configuration was turned off so this should be allowed.
 	require.NoError(t, msgpackrpc.CallWithCodec(codec, "ACL.BootstrapTokens", &arg, &out))
-	require.Equal(t, pbnamespace.DefaultName, out.EnterpriseMeta.Namespace)
+	require.Equal(t, pbnamespace.DefaultName, out.Namespace)
 }
 
 func TestACLEndpoint_Bootstrap_MSPNotDisabled(t *testing.T) {
@@ -694,7 +694,7 @@ func TestACLEndpoint_Enterprise_TokenRead_ACL(t *testing.T) {
 			TokenIDType: structs.ACLTokenAccessor,
 		}
 
-		req.QueryOptions.Token = tc.usingToken
+		req.Token = tc.usingToken
 
 		if tc.ns != "" {
 			req.Namespace = tc.ns
@@ -1226,7 +1226,7 @@ func TestACLEndpoint_Enterprise_TokenClone(t *testing.T) {
 		require.NoError(t, err)
 		require.NotEmpty(t, resp.AccessorID)
 		require.NotEmpty(t, resp.SecretID)
-		require.Equal(t, "foo", resp.EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", resp.Namespace)
 	})
 
 	t.Run("infer-namespace", func(t *testing.T) {
@@ -1244,7 +1244,7 @@ func TestACLEndpoint_Enterprise_TokenClone(t *testing.T) {
 		require.NoError(t, err)
 		require.NotEmpty(t, resp.AccessorID)
 		require.NotEmpty(t, resp.SecretID)
-		require.Equal(t, "foo", resp.EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", resp.Namespace)
 	})
 }
 
@@ -1317,7 +1317,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 
 	testRole, err := upsertTestRole(s.codec, TestDefaultInitialManagementToken, "dc1")
 	require.NoError(t, err)
-	require.Equal(t, "default", testRole.EnterpriseMeta.NamespaceOrDefault())
+	require.Equal(t, "default", testRole.NamespaceOrDefault())
 
 	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultInitialManagementToken, "dc1")
 	require.NoError(t, err)
@@ -1482,7 +1482,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 				Namespace: "default",
 				Partition: "alpha"},
 		}
-		reqRead.QueryOptions.Token = rogue1
+		reqRead.Token = rogue1
 		respRead := structs.ACLTokenResponse{}
 		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenRead", &reqRead, &respRead)
 
@@ -1548,7 +1548,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 				Namespace: "default",
 				Partition: "alpha"},
 		}
-		reqRead.QueryOptions.Token = rogue1
+		reqRead.Token = rogue1
 		respRead := structs.ACLTokenResponse{}
 		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenRead", &reqRead, &respRead)
 
@@ -1620,7 +1620,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 				Namespace: "default",
 				Partition: "alpha"},
 		}
-		reqRead.QueryOptions.Token = rogue1
+		reqRead.Token = rogue1
 		respRead := structs.ACLTokenResponse{}
 		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenRead", &reqRead, &respRead)
 
@@ -1702,7 +1702,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 		require.NoError(t, err)
 		require.NotEmpty(t, resp.AccessorID)
 		require.NotEmpty(t, resp.SecretID)
-		require.Equal(t, "foo", resp.EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", resp.Namespace)
 	})
 
 	// TODO Unsure what the admin partition version of this looks like.
@@ -1725,7 +1725,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 		require.NoError(t, err)
 		require.NotEmpty(t, resp.AccessorID)
 		require.NotEmpty(t, resp.SecretID)
-		require.Equal(t, "foo", resp.EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", resp.Namespace)
 	})
 
 	t.Run("enforce Datacenter on service identity", func(t *testing.T) {
@@ -2115,7 +2115,7 @@ func TestACLEndpoint_Enterprise_PolicyRead_ACL(t *testing.T) {
 			PolicyID:   tc.policyId,
 		}
 
-		req.QueryOptions.Token = tc.usingToken
+		req.Token = tc.usingToken
 
 		if tc.ns != "" {
 			req.Namespace = tc.ns
@@ -2584,7 +2584,7 @@ func TestACLEndpoint_Enterprise_PolicySet(t *testing.T) {
 		_, got, err := s.srv.fsm.State().ACLTokenGetBySecret(nil, localManagementSecret, nil)
 		require.NoError(t, err)
 		require.NotNil(t, got)
-		require.Empty(t, got.EnterpriseMeta.Partition, "this test requires that the partition not be normalized to be valid")
+		require.Empty(t, got.Partition, "this test requires that the partition not be normalized to be valid")
 
 		// Use that token to create a policy that also lacks a partition.
 		req := structs.ACLPolicySetRequest{
@@ -3040,7 +3040,7 @@ func TestACLEndpoint_Enterprise_RoleRead_ACL(t *testing.T) {
 			RoleID:     tc.roleId,
 		}
 
-		req.QueryOptions.Token = tc.usingToken
+		req.Token = tc.usingToken
 
 		if tc.ns != "" {
 			req.Namespace = tc.ns
@@ -3974,7 +3974,7 @@ func TestACLEndpoint_Enterprise_AuthMethodRead_ACL(t *testing.T) {
 			AuthMethodName: tc.authMethodName,
 		}
 
-		req.QueryOptions.Token = tc.usingToken
+		req.Token = tc.usingToken
 
 		if tc.ns != "" {
 			req.Namespace = tc.ns
@@ -4037,7 +4037,7 @@ func TestACLEndpoint_Enterprise_AuthMethodRead_ACL(t *testing.T) {
 									testcaseAclBase: base,
 									authMethodName:  targetAuthMethodMap[target_ap][target_ns].Name,
 								}
-								test.testcaseAclBase.expectErr = "Permission denied"
+								test.expectErr = "Permission denied"
 							}
 
 							t.Run(name, func(t *testing.T) {
@@ -4311,7 +4311,7 @@ func TestACLEndpoint_Enterprise_AuthMethodSet(t *testing.T) {
 		require.Equal(t, "foo", fooMethod.Namespace)
 
 		req.AuthMethod.Namespace = "bar"
-		req.WriteRequest.Token = writeTokenMap["default"]["bar"].SecretID
+		req.Token = writeTokenMap["default"]["bar"].SecretID
 
 		barMethod := structs.ACLAuthMethod{}
 
@@ -4862,7 +4862,7 @@ func TestACLEndpoint_Enterprise_BindingRuleRead_ACL(t *testing.T) {
 			BindingRuleID: tc.bindingRuleId,
 		}
 
-		req.QueryOptions.Token = tc.usingToken
+		req.Token = tc.usingToken
 
 		if tc.ns != "" {
 			req.Namespace = tc.ns
