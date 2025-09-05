@@ -179,12 +179,36 @@ type testServerScenario struct {
 	errCh  <-chan error
 }
 
+// A mock license checker
+type mockLicenseChecker struct {
+	// implicitly all kinds are allowed unless explicitly denied
+	allowed map[structs.ServiceKind]bool
+}
+
+func (m *mockLicenseChecker) hasXDSCapability(kind structs.ServiceKind) (bool, error) {
+	if allowed, ok := m.allowed[kind]; ok {
+		return allowed, nil
+	}
+	// Mock behavior: allow all service kinds
+	return true, nil
+}
+
+// deny a specific service kind
+func (m *mockLicenseChecker) Deny(kind structs.ServiceKind) {
+	m.allowed[kind] = true
+}
+
+func (m *mockLicenseChecker) Reset() {
+	m.allowed = map[structs.ServiceKind]bool{}
+}
+
 func newTestServerDeltaScenario(
 	t *testing.T,
 	resolveTokenSecret ACLResolverFunc,
 	proxyID string,
 	token string,
 	authCheckFrequency time.Duration,
+	licenseChecker *mockLicenseChecker,
 ) *testServerScenario {
 	mgr := newTestManager()
 	envoy := NewTestEnvoy(t, proxyID, token)
@@ -201,12 +225,21 @@ func newTestServerDeltaScenario(
 		metrics.NewGlobal(cfg, sink)
 	})
 
+	if licenseChecker == nil {
+		licenseChecker = &mockLicenseChecker{
+			allowed: map[structs.ServiceKind]bool{},
+		}
+	}
+
 	s := NewServer(
 		"node-123",
 		testutil.Logger(t),
 		mgr,
 		resolveTokenSecret,
 		nil, /*cfgFetcher ConfigFetcher*/
+		func(kind structs.ServiceKind) (bool, error) {
+			return licenseChecker.hasXDSCapability(kind)
+		},
 	)
 	if authCheckFrequency > 0 {
 		s.AuthCheckFrequency = authCheckFrequency

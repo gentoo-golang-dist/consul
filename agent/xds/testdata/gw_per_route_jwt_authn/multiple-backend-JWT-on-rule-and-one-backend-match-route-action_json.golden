@@ -1,0 +1,117 @@
+{
+  "weightedClusters": {
+    "clusters": [
+      {
+        "name": "bender.default.dc1.somethingelse.consul",
+        "typedPerFilterConfig": {
+          "envoy.filters.http.jwt_authn": {
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.jwt_authn.v3.PerRouteConfig",
+            "requirementName": "l1.route./bender.bender"
+          },
+          "envoy.filters.http.rbac": {
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBACPerRoute",
+            "rbac": {
+              "rules": {
+                "policies": {
+                  "l1.route./bender.bender": {
+                    "permissions": [
+                      {
+                        "andRules": {
+                          "rules": [
+                            {
+                              "metadata": {
+                                "filter": "envoy.filters.http.jwt_authn",
+                                "path": [
+                                  {
+                                    "key": "jwt_payload_local"
+                                  },
+                                  {
+                                    "key": "iss"
+                                  }
+                                ],
+                                "value": {
+                                  "stringMatch": {
+                                    "exact": "local"
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "metadata": {
+                                "filter": "envoy.filters.http.jwt_authn",
+                                "path": [
+                                  {
+                                    "key": "jwt_payload_local"
+                                  },
+                                  {
+                                    "key": "role"
+                                  }
+                                ],
+                                "value": {
+                                  "stringMatch": {
+                                    "exact": "superuser"
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ],
+                    "principals": [
+                      {
+                        "andIds": {
+                          "ids": [
+                            {
+                              "metadata": {
+                                "filter": "envoy.filters.http.jwt_authn",
+                                "path": [
+                                  {
+                                    "key": "jwt_payload_local"
+                                  },
+                                  {
+                                    "key": "iss"
+                                  }
+                                ],
+                                "value": {
+                                  "stringMatch": {
+                                    "exact": "local"
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "metadata": {
+                                "filter": "envoy.filters.http.jwt_authn",
+                                "path": [
+                                  {
+                                    "key": "jwt_payload_local"
+                                  },
+                                  {
+                                    "key": "role"
+                                  }
+                                ],
+                                "value": {
+                                  "stringMatch": {
+                                    "exact": "superuser"
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "nibbler.default.dc1.somethingelse.consul"
+      }
+    ]
+  }
+}

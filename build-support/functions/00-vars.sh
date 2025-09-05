@@ -44,5 +44,6 @@ else
    SED_EXT="-r"
 fi
 
-# TODO(spatel): CE refactor
-CONSUL_BINARY_TYPE=oss
+CONSUL_BINARY_TYPE=ent
+
+CONSUL_NO_WEBSITE_UPDATE=1

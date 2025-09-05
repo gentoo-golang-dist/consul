@@ -1,0 +1,3 @@
+```release-note:bug
+acls: Fix ACL bug that can result in sidecar proxies having incorrect endpoints.
+```

@@ -1,0 +1,5 @@
+Consul v1.98.0
+Revision a8dne83d47a5f875b60e241c5555a9dneiifn95u
+Build Date 2022-06-01T13:18:45Z
+FIPS: FIPS 140-2 Enabled, crypto module somemodule
+Protocol 2 spoken by default, understands 1 to 3 (agent will automatically use protocol >2 when speaking to compatible agents)

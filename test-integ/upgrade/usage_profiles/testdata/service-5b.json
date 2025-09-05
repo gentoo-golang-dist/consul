@@ -1,0 +1,148 @@
+{
+  "name": "shared-msp-base-health",
+  "port": 0,
+  "tags": [
+      "shard:kubemaster",
+      "msp_host_kind:mspworker",
+      "availability_tier:A100",
+      "host_type:mspworker"
+  ],
+  "id": "shared-msp-base-health",
+  "checks": [
+      {
+          "name": "containerd healthcheck",
+          "checkid": "containerd-health",
+          "args": [
+              "/bin/sh",
+              "-c",
+              "exit 0"
+          ],
+          "interval": "30s",
+          "status": "passing"
+      },
+      {
+          "name": "kubelet healthcheck",
+          "checkid": "kubelet-health",
+          "http": "http://127.0.0.1:8500/v1/agent/services",
+          "interval": "30s",
+          "status": "passing"
+      },
+      {
+          "name": "node-problem-detector healthcheck",
+          "checkid": "node-problem-detector-health",
+          "http": "http://127.0.0.1:8500/v1/agent/services",
+          "interval": "30s",
+          "status": "passing"
+      },
+      {
+          "name": "credentials-proxy healthcheck",
+          "checkid": "credentials-proxy-health",
+          "args": [
+              "/bin/sh",
+              "-c",
+              "exit 0"
+          ],
+          "interval": "30s",
+          "status": "passing"
+      },
+      {
+          "name": "consul-proxy healthcheck",
+          "checkid": "consul-proxy-health",
+          "http": "http://127.0.0.1:8500/v1/agent/services",
+          "interval": "60s",
+          "status": "passing"
+      },
+      {
+          "name": "host envoy healthcheck",
+          "checkid": "host-envoy-health",
+          "http": "http://127.0.0.1:8500/v1/agent/services",
+          "header": {
+              "Host": [
+                  "envoy-config-healthcheck"
+              ]
+          },
+          "interval": "30s",
+          "status": "passing"
+      },
+      {
+          "name": "envoy-config-srv healthcheck",
+          "checkid": "envoy-config-srv-health",
+          "http": "http://127.0.0.1:8500/v1/agent/services",
+          "interval": "30s",
+          "status": "passing"
+      },
+      {
+          "name": "eni unavailable",
+          "checkid": "eni-unavailable",
+          "args": [
+              "/bin/sh",
+              "-c",
+              "exit 0"
+          ],
+          "interval": "30s",
+          "status": "passing"
+      },
+      {
+          "name": "feature-flag-cache-downloader health",
+          "checkid": "feature-flag-cache-downloader-health",
+          "args": [
+              "/bin/sh",
+              "-c",
+              "exit 0"
+          ],
+          "interval": "30s",
+          "status": "passing"
+      },
+      {
+          "name": "kube-node-protector health",
+          "checkid": "kube-node-protector-health",
+          "http": "http://127.0.0.1:8500/v1/agent/services",
+          "interval": "30s",
+          "status": "passing"
+      },
+      {
+          "name": "containerd pod sandbox creation health",
+          "checkid": "containerd-pod-sandbox-creation-health",
+          "args": [
+              "/bin/sh",
+              "-c",
+              "exit 0"
+          ],
+          "interval": "30s",
+          "status": "passing"
+      },
+      {
+          "name": "vsocket healthcheck",
+          "checkid": "vsocket-healthcheck",
+          "args": [
+              "/bin/sh",
+              "-c",
+              "exit 0"
+          ],
+          "interval": "30s",
+          "status": "passing"
+      },
+      {
+          "name": "msp-vector-daemonset health",
+          "checkid": "msp-vector-daemonset-health",
+          "args": [
+              "/bin/sh",
+              "-c",
+              "exit 0"
+          ],
+          "interval": "30s",
+          "status": "passing"
+      },
+      {
+          "name": "vector healthcheck",
+          "checkid": "vector-health",
+          "args": [
+              "/bin/sh",
+              "-c",
+              "exit 0"
+          ],
+          "interval": "30s",
+          "status": "passing"
+      }
+  ]
+}

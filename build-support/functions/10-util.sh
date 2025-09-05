@@ -163,7 +163,7 @@ function parse_version {
    # Get the main version out of the source file
    version_main=$(awk '$1 == "Version" && $2 == "=" { gsub(/"/, "", $3); print $3 }' < ${vfile})
    release_main=$(awk '$1 == "VersionPrerelease" && $2 == "=" { gsub(/"/, "", $3); print $3 }' < ${vfile})
-
+   metadata_main=$(awk '$1 == "VersionMetadata" && $2 == "=" { gsub(/"/, "", $3); print $3 }' < "${vfile}")
 
    # try to determine the version if we have build tags
    for tag in "$GOTAGS"
@@ -174,13 +174,16 @@ function parse_version {
          then
             version_main=$(awk '$1 == "Version" && $2 == "=" { gsub(/"/, "", $3); print $3 }' < ${vfile})
             release_main=$(awk '$1 == "VersionPrerelease" && $2 == "=" { gsub(/"/, "", $3); print $3 }' < ${vfile})
+            metadata_main=$(awk '$1 == "VersionMetadata" && $2 == "=" { gsub(/"/, "", $3); print $3 }' < "${vfile}")
          fi
       done
    done
 
    local version="${version_main}"
+   local metadata="${metadata_main}"
 
    local rel_ver=""
+  
    if is_set "${include_release}"
    then
       # Default to pre-release from the source
@@ -191,30 +194,34 @@ function parse_version {
       then
          rel_ver="dev"
       fi
-
-      # Add the release to the version
-      if test -n "${rel_ver}" -a -n "${git_commit}"
-      then
-         rel_ver="${rel_ver} (${git_commit})"
-      fi
    fi
 
-   if test -n "${rel_ver}"
+   if test -z "${rel_ver}" &&  is_set "${omit_version}" 
+   then 
+      return 1 
+   fi 
+
+   if is_set "${omit_version}" 
    then
-      if is_set "${omit_version}"
-      then
-         echo "${rel_ver}" | tr -d "'"
-      else
-         echo "${version}-${rel_ver}" | tr -d "'"
-      fi
+      echo "${rel_ver}" | tr -d "'"
       return 0
-   elif ! is_set "${omit_version}"
-   then
-      echo "${version}" | tr -d "'"
-      return 0
-   else
-      return 1
+   fi 
+   # if release version has pre-release set in version_ent.go
+   if test -n "${rel_ver}" 
+   then 
+      version="${version}-${rel_ver}"
+   fi 
+   # if metadata is set, metadata is appended to version in version_ent.go
+   if test -n "${metadata}" 
+   then 
+      version="${version}+${metadata}"
    fi
+
+   if test -n "${rel_ver}" -a -n "${git_commit}"
+   then
+      version="${version} (${git_commit})"
+   fi
+   echo "${version}" | tr -d "'"
 }
 
 function get_version {

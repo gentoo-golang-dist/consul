@@ -95,6 +95,7 @@ func parseACLAuthMethodEnterpriseMeta(req *http.Request, _ *structs.ACLAuthMetho
 	return nil
 }
 
+// enterpriseRequest is a no-op for the enterprise implementation. we call the original handler with the default params.
 func (s *HTTPHandlers) enterpriseRequest(w http.ResponseWriter, req *http.Request, handler func(http.ResponseWriter, *http.Request)) {
 	// no special handling for CE. Calling the default handler with default params.
 	handler(w, req)

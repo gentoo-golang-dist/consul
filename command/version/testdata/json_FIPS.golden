@@ -1,0 +1,12 @@
+{
+   "Version": "1.98.0",
+   "Revision": "a8dne83d47a5f875b60e241c5555a9dneiifn95u",
+   "Prerelease": "",
+   "FIPS": "FIPS 140-2 Enabled, crypto module somemodule",
+   "BuildDate": "2022-06-01T13:18:45Z",
+   "RPC": {
+      "Default": 2,
+      "Min": 1,
+      "Max": 3
+   }
+}

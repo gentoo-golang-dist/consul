@@ -1,0 +1,20 @@
+{
+    "name": "envoy-control-srv-c200",
+    "port": 8081,
+    "tags": [
+        "grpc",
+        "host_type:envoycontrol",
+        "exclude_from_service_mesh"
+    ],
+    "ID": "envoy-control-srv-c200",
+    "checks": [
+        {
+            "grpc": "qa-envoycontrol--1234567.southeast.consul.io:8081",
+            "grpc_use_tls": true,
+            "tls_skip_verify": false,
+            "status": "passing",
+            "interval": "3600s"
+        }
+    ],
+    "meta": {}
+}
