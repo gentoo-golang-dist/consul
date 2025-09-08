@@ -402,7 +402,7 @@ func TestAgent_Enterprise_Services(t *testing.T) {
 			ap:         "ap1",
 			agent:      defaultAgent,
 			expectCode: http.StatusBadRequest,
-			expectErr:  `request targets partition "ap1" which does not match agent partition "default"`,
+			expectErr:  `request targets partition does not match agent partition`,
 		},
 		{
 			name:       "ap1 agent with initial management token in defaulted ns and ap",
@@ -410,7 +410,7 @@ func TestAgent_Enterprise_Services(t *testing.T) {
 			agent:      ap1Agent,
 			ap:         "default",
 			expectCode: http.StatusBadRequest,
-			expectErr:  `request targets partition "default" which does not match agent partition "ap1"`,
+			expectErr:  `request targets partition does not match agent partition`,
 		},
 		{
 			name:       "ap1 agent with initial management token in ap1",
@@ -696,7 +696,7 @@ func TestAgent_Enterprise_Service(t *testing.T) {
 			agent:      ap1Agent,
 			token:      TestDefaultInitialManagementToken,
 			expectCode: http.StatusBadRequest,
-			expectErr:  `request targets partition "default" which does not match agent partition "ap1"`,
+			expectErr:  `request targets partition does not match agent partition`,
 		},
 		{
 			name:       "default agent cannot read ap1/web",
@@ -704,7 +704,7 @@ func TestAgent_Enterprise_Service(t *testing.T) {
 			agent:      defaultAgent,
 			token:      TestDefaultInitialManagementToken,
 			expectCode: http.StatusBadRequest,
-			expectErr:  `request targets partition "ap1" which does not match agent partition "default"`,
+			expectErr:  `request targets partition does not match agent partition`,
 		},
 		{
 			name:       "wildcard partition fails",
@@ -923,7 +923,7 @@ func TestAgent_Enterprise_RegisterService(t *testing.T) {
 			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
 			expectCode: http.StatusBadRequest,
-			expectErr:  `request targets partition "ap1" which does not match agent partition "default"`,
+			expectErr:  `request targets partition does not match agent partition`,
 		},
 		{
 			name:       "ap1 agent with initial management token in default",
@@ -931,7 +931,7 @@ func TestAgent_Enterprise_RegisterService(t *testing.T) {
 			ap:         "default",
 			agent:      ap1Agent,
 			expectCode: http.StatusBadRequest,
-			expectErr:  `request targets partition "default" which does not match agent partition "ap1"`,
+			expectErr:  `request targets partition does not match agent partition`,
 		},
 		{
 			name:       "ap1 agent with ap2 token in ap1",
@@ -947,7 +947,7 @@ func TestAgent_Enterprise_RegisterService(t *testing.T) {
 			token:      svcWriteAp2.SecretID,
 			agent:      ap1Agent,
 			expectCode: http.StatusBadRequest,
-			expectErr:  `request targets partition "ap2" which does not match agent partition "ap1"`,
+			expectErr:  `request targets partition does not match agent partition`,
 		},
 		{
 			name:       "ap1 agent write to ap1-foo with ap1 token fails",
@@ -1144,7 +1144,7 @@ func TestAgent_Enterprise_DeregisterService(t *testing.T) {
 			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
 			expectCode: http.StatusBadRequest,
-			expectErr:  `request targets partition "ap1" which does not match agent partition "default"`,
+			expectErr:  `request targets partition does not match agent partition`,
 		},
 		{
 			name:       "ap1 agent with initial management token in default",
@@ -1152,7 +1152,7 @@ func TestAgent_Enterprise_DeregisterService(t *testing.T) {
 			ap:         "default",
 			agent:      ap1Agent,
 			expectCode: http.StatusBadRequest,
-			expectErr:  `request targets partition "default" which does not match agent partition "ap1"`,
+			expectErr:  `request targets partition does not match agent partition`,
 		},
 		{
 			name:       "ap1 agent with ap2 token in ap1",
@@ -1168,7 +1168,7 @@ func TestAgent_Enterprise_DeregisterService(t *testing.T) {
 			token:      svcWriteAp2.SecretID,
 			agent:      ap1Agent,
 			expectCode: http.StatusBadRequest,
-			expectErr:  `request targets partition "ap2" which does not match agent partition "ap1"`,
+			expectErr:  `request targets partition does not match agent partition`,
 		},
 		{
 			name:       "ap1 agent write to ap1-foo with ap1 token fails",
@@ -1393,7 +1393,7 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 			ap:         "ap1",
 			agent:      defaultAgent,
 			expectCode: http.StatusBadRequest,
-			expectErr:  `request targets partition "ap1" which does not match agent partition "default"`,
+			expectErr:  `request targets partition does not match agent partition`,
 		},
 		{
 			name:       "ap1 agent with initial management token in defaulted ns and ap",
@@ -1401,7 +1401,7 @@ func TestAgent_Enterprise_ServiceMaintenance(t *testing.T) {
 			ap:         "default",
 			agent:      ap1Agent,
 			expectCode: http.StatusBadRequest,
-			expectErr:  `request targets partition "default" which does not match agent partition "ap1"`,
+			expectErr:  `request targets partition does not match agent partition`,
 		},
 		{
 			name:       "ap1 agent with initial management token in ap1",
@@ -1697,7 +1697,7 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 			ap:         "ap1",
 			agent:      defaultAgent,
 			expectCode: http.StatusBadRequest,
-			expectErr:  `request targets partition "ap1" which does not match agent partition "default"`,
+			expectErr:  `request targets partition does not match agent partition`,
 		},
 		{
 			name:       "ap1 agent with initial management token in defaulted ns and ap",
@@ -1705,7 +1705,7 @@ func TestAgent_Enterprise_Checks(t *testing.T) {
 			ap:         "default",
 			agent:      ap1Agent,
 			expectCode: http.StatusBadRequest,
-			expectErr:  `request targets partition "default" which does not match agent partition "ap1"`,
+			expectErr:  `request targets partition does not match agent partition`,
 		},
 		{
 			name:       "ap1 agent with initial management token in ap1",
@@ -2005,7 +2005,7 @@ func TestAgent_Enterprise_RegisterCheck(t *testing.T) {
 			token:      TestDefaultInitialManagementToken,
 			agent:      ap1Agent,
 			expectCode: http.StatusBadRequest,
-			expectErr:  `request targets partition "default" which does not match agent partition "ap1"`,
+			expectErr:  `request targets partition does not match agent partition`,
 		},
 		{
 			name:       "default agent write to ap1 fails",
@@ -2014,7 +2014,7 @@ func TestAgent_Enterprise_RegisterCheck(t *testing.T) {
 			token:      TestDefaultInitialManagementToken,
 			agent:      defaultAgent,
 			expectCode: http.StatusBadRequest,
-			expectErr:  `request targets partition "ap1" which does not match agent partition "default"`,
+			expectErr:  `request targets partition does not match agent partition`,
 		},
 		{
 			name:       "ap1 agent write to ap1 with ap2 token fails",
@@ -2032,7 +2032,7 @@ func TestAgent_Enterprise_RegisterCheck(t *testing.T) {
 			token:      svcWriteAp2.SecretID,
 			agent:      ap1Agent,
 			expectCode: http.StatusBadRequest,
-			expectErr:  `request targets partition "ap2" which does not match agent partition "ap1"`,
+			expectErr:  `request targets partition does not match agent partition`,
 		},
 		{
 			name:       "ap1 agent write to ap1-foo with ap1 token fails",
@@ -2250,7 +2250,7 @@ func TestAgent_Enterprise_DeregisterCheck(t *testing.T) {
 			id:         "api:health",
 			agent:      defaultAgent,
 			expectCode: http.StatusBadRequest,
-			expectErr:  `request targets partition "ap1" which does not match agent partition "default"`,
+			expectErr:  `request targets partition does not match agent partition`,
 		},
 		{
 			name:       "default agent with initial management token can deregister node check",
@@ -2309,7 +2309,7 @@ func TestAgent_Enterprise_DeregisterCheck(t *testing.T) {
 			id:         "api:health",
 			agent:      ap1Agent,
 			expectCode: 400,
-			expectErr:  `request targets partition "ap2" which does not match agent partition "ap1"`,
+			expectErr:  `request targets partition does not match agent partition`,
 		},
 		{
 			name:       "ap1 agent with ap1 token write to ap1 foo fails",
