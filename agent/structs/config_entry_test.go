@@ -10,12 +10,12 @@ import (
 	"time"
 
 	"github.com/google/go-cmp/cmp"
-	"github.com/hashicorp/hcl"
 	"github.com/mitchellh/copystructure"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul-net-rpc/go-msgpack/codec"
+	"github.com/hashicorp/hcl"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/cache"
@@ -3278,6 +3278,30 @@ func TestServiceConfigEntry(t *testing.T) {
 				MutualTLSMode: MutualTLSMode("invalid-mtls-mode"),
 			},
 			validateErr: `Invalid MutualTLSMode "invalid-mtls-mode". Must be one of "", "strict", or "permissive".`,
+		},
+		"validate: valid MaxRequestHeadersKB in service-defaults": {
+			entry: &ServiceConfigEntry{
+				Kind:                ServiceDefaults,
+				Name:                "web",
+				Protocol:            "http",
+				MaxRequestHeadersKB: uintPointer(96),
+			},
+		},
+		"validate: zero MaxRequestHeadersKB in service-defaults": {
+			entry: &ServiceConfigEntry{
+				Kind:                ServiceDefaults,
+				Name:                "web",
+				Protocol:            "http",
+				MaxRequestHeadersKB: uintPointer(0),
+			},
+		},
+		"validate: MaxRequestHeadersKB with TCP protocol": {
+			entry: &ServiceConfigEntry{
+				Kind:                ServiceDefaults,
+				Name:                "web",
+				Protocol:            "tcp",
+				MaxRequestHeadersKB: uintPointer(96),
+			},
 		},
 	}
 	testConfigEntryNormalizeAndValidate(t, cases)
