@@ -141,6 +141,8 @@ ENV PRODUCT_NAME=$BIN_NAME
 # TARGETOS and TARGETARCH are set automatically when --platform is provided.
 ARG TARGETOS TARGETARCH
 
+ARG LICENSE_DIR
+
 LABEL org.opencontainers.image.authors="Consul Team <consul@hashicorp.com>" \
       org.opencontainers.image.url="https://www.consul.io/" \
       org.opencontainers.image.documentation="https://developer.hashicorp.com/docs" \
@@ -186,6 +188,7 @@ RUN addgroup $BIN_NAME && \
     adduser -S -G $BIN_NAME $BIN_NAME
 COPY dist/$TARGETOS/$TARGETARCH/$BIN_NAME /bin/
 
+COPY $LICENSE_DIR /usr/share/doc/$PRODUCT_NAME/
 
 RUN mkdir -p /consul/data && \
     mkdir -p /consul/config && \
@@ -244,6 +247,8 @@ ENV PRODUCT_NAME=$BIN_NAME
 # TARGETOS and TARGETARCH are set automatically when --platform is provided.
 ARG TARGETOS TARGETARCH
 
+ARG LICENSE_DIR
+
 LABEL org.opencontainers.image.authors="Consul Team <consul@hashicorp.com>" \
       org.opencontainers.image.url="https://www.consul.io/" \
       org.opencontainers.image.documentation="https://developer.hashicorp.com/consul/docs" \
@@ -262,8 +267,10 @@ LABEL org.opencontainers.image.authors="Consul Team <consul@hashicorp.com>" \
       description="Consul is a datacenter runtime that provides service discovery, configuration, and orchestration." \
       version=${PRODUCT_VERSION}
 
+COPY $LICENSE_DIR /usr/share/doc/$PRODUCT_NAME/
+
 # Copy license for Red Hat certification.
-COPY LICENSE /licenses/mozilla.txt
+COPY $LICENSE_DIR/ /licenses/
 
 # Set up certificates and base tools.
 # dumb-init is downloaded directly from GitHub because there's no RPM package.
@@ -282,11 +289,6 @@ RUN set -eux && \
 RUN groupadd $BIN_NAME && \
     adduser --uid 100 --system -g $BIN_NAME $BIN_NAME
 COPY dist/$TARGETOS/$TARGETARCH/$BIN_NAME /bin/
-
-# Include EULA and Terms of Eval
-RUN mkdir -p /usr/share/doc/consul && \
-    curl -o /usr/share/doc/consul/EULA.txt https://eula.hashicorp.com/EULA.txt && \
-    curl -o /usr/share/doc/consul/TermsOfEvaluation.txt https://eula.hashicorp.com/TermsOfEvaluation.txt
 
 # The /consul/data dir is used by Consul to store state. The agent will be started
 # with /consul/config as the configuration directory so you can add additional
