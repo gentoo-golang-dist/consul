@@ -4,6 +4,7 @@ package ssoauth
 
 import (
 	"context"
+	"crypto/subtle"
 	"errors"
 	"fmt"
 
@@ -78,7 +79,7 @@ func (v *Validator) OIDCCallback(ctx context.Context, state, code, clientNonce s
 	// If a client_nonce was provided at the start of the auth process as part
 	// of the auth_url request, require that it is present and matching during
 	// the callback phase.
-	if payload.clientNonce != "" && clientNonce != payload.clientNonce {
+	if payload.clientNonce != "" && subtle.ConstantTimeCompare([]byte(clientNonce), []byte(payload.clientNonce)) != 1 {
 		return nil, nil, nil, errors.New("invalid client_nonce")
 	}
 
