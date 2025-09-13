@@ -161,6 +161,7 @@ jobs:
           GO_VERSION: ${{ needs.get-go-version.outputs.go-version }}
           CGO_ENABLED: "1"
           GOLDFLAGS: "${{needs.set-product-version.outputs.shared-ldflags}}"
+          LICENSE_DIR: "${{ steps.select-license.outputs.license-path }}/Softcopy"
         uses: hashicorp/actions-go-build@b9e2cfba3013adccdc112b01cba922d83c78fac5 # v1.1.1
         with:
           product_name: consul-enterprise
@@ -180,10 +181,6 @@ jobs:
             export PATH=$HOME/go/bin:$PATH
             curl -o $TARGET_DIR/EULA.txt https://eula.hashicorp.com/EULA.txt
             curl -o $TARGET_DIR//TermsOfEvaluation.txt https://eula.hashicorp.com/TermsOfEvaluation.txt
-            # Do not include LICENSE.txt as it only applies to CE
-            mkdir -p .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}
-            cp $TARGET_DIR/EULA.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/EULA.txt
-            cp $TARGET_DIR/TermsOfEvaluation.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/TermsOfEvaluation.txt
             # Do not include LICENSE.txt as it only applies to CE
             go version
             GOEXPERIMENT=cngcrypto go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o "$BIN_PATH" -trimpath -buildvcs=false
@@ -223,7 +220,6 @@ jobs:
           clean: false
           instructions: |-
             mkdir -p /build/dist
-            mkdir -p .release/linux/package/usr/share/doc/$PKG_NAME
             # Create a script file to run inside Docker with detailed logging
             cat > docker_build_script.sh << 'EOF'
             #!/bin/bash
@@ -341,7 +337,7 @@ jobs:
             localhost:5000/ubuntu-focal-builder:${{ github.sha }} \
             /build/docker_build_script.sh
             ls -la ./dist
-            ls -la  .release/linux/package/usr/share/doc/${{env.PKG_NAME}}        
+            ls -la .release/linux/package/usr/share/doc/${{env.PKG_NAME}}
 
       - name: Go Build non-FIPS
         if: ${{matrix.fips != '.fips1402' }}
@@ -350,6 +346,7 @@ jobs:
           PRERELEASE_VERSION: ${{ needs.set-product-version.outputs.pre-version }}
           CGO_ENABLED: "0"
           GOLDFLAGS: "${{needs.set-product-version.outputs.shared-ldflags}}"
+          LICENSE_DIR: "${{ steps.select-license.outputs.license-path }}/Softcopy"
         uses: hashicorp/actions-go-build@b9e2cfba3013adccdc112b01cba922d83c78fac5 # v1.1.1
         with:
           product_name: consul-enterprise
@@ -364,10 +361,6 @@ jobs:
             curl -o $TARGET_DIR/EULA.txt https://eula.hashicorp.com/EULA.txt
             curl -o $TARGET_DIR//TermsOfEvaluation.txt https://eula.hashicorp.com/TermsOfEvaluation.txt
             # Do not include LICENSE.txt as it only applies to CE
-            mkdir -p .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}
-            cp $TARGET_DIR/EULA.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/EULA.txt
-            cp $TARGET_DIR/TermsOfEvaluation.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/TermsOfEvaluation.txt
-            # Do not include LICENSE.txt as it only applies to CE
             ${{ matrix.env }} go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o "$BIN_PATH" -trimpath -buildvcs=false
 
       - name: Copy license file
@@ -377,6 +370,16 @@ jobs:
         run: |
           mkdir -p "$LICENSE_DIR"
           cp LICENSE "$LICENSE_DIR/LICENSE.txt"
+
+      # Copy license documents for Linux packages
+      - name: Copy enterprise license files
+        if: ${{ endsWith(github.repository, '-enterprise') }}
+        env:
+          LICENSE_DST: ".release/linux/package/usr/share/doc/${{ env.PKG_NAME }}"
+          LICENSE_SRC: ${{ steps.select-license.outputs.license-path }}
+        run: |
+          mkdir -p "$LICENSE_DST"
+          cp -R "$LICENSE_SRC" "$LICENSE_DST"/
 
       - name: Package
         if: ${{ matrix.goos == 'linux' }}
@@ -478,16 +481,9 @@ jobs:
           reproducible: nope
           clean: false
           instructions: |-
-            curl -o $TARGET_DIR/EULA.txt https://eula.hashicorp.com/EULA.txt
-            curl -o $TARGET_DIR//TermsOfEvaluation.txt https://eula.hashicorp.com/TermsOfEvaluation.txt
-            # Do not include LICENSE.txt as it only applies to CE
-            mkdir -p .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}
-            cp $TARGET_DIR/EULA.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/EULA.txt
-            cp $TARGET_DIR/TermsOfEvaluation.txt .release/linux/package/usr/share/doc/${{ env.PKG_NAME }}/TermsOfEvaluation.txt
-            # Do not include LICENSE.txt as it only applies to CE
-            go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o "$BIN_PATH" -trimpath -buildvcs=false
-
-
+              # cp -R "$LICENSE_DIR" "$TARGET_DIR"
+              # Do not include LICENSE.txt as it only applies to CE
+              go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o "$BIN_PATH" -trimpath -buildvcs=false
   build-docker:
     name: Docker ${{ matrix.arch }} ${{ matrix.fips }} build
     needs:
@@ -509,6 +505,11 @@ jobs:
       simple-version: "${{ needs.set-product-version.outputs.product-version }}"
     steps:
       - uses: actions/checkout@0ad4b8fadaa221de15dcec353f45205ec38ea70b # v4.1.4
+
+      - uses: hashicorp-forge/actions-pao-tool/select-license@6997f7457c338e008506005cc370e7b02f7fb421 # v1.0.3
+        id: select-license
+        with:
+          arch: ${{ matrix.arch }}
 
       # This naming convention will be used ONLY for per-commit dev images
       - name: Set docker dev tag
@@ -537,6 +538,8 @@ jobs:
           target: default
           arch: ${{matrix.arch}}
           zip_artifact_name: ${{ env.PKG_NAME }}_${{ env.version }}_linux_${{ matrix.arch }}.zip
+          extra_build_args: |
+            LICENSE_DIR="${{ steps.select-license.outputs.license-path }}/Softcopy"
           tags: |
             docker.io/hashicorp/${{env.repo}}:${{env.version}}
             public.ecr.aws/hashicorp/${{env.repo}}:${{env.version}}
@@ -554,6 +557,8 @@ jobs:
           target: default-fips # duplicate target to distinguish FIPS builds in CRT machinery
           arch: ${{matrix.arch}}
           zip_artifact_name: ${{ env.PKG_NAME }}_${{ env.version }}_linux_${{ matrix.arch }}.zip
+          extra_build_args: |
+            LICENSE_DIR="${{ steps.select-license.outputs.license-path }}/Softcopy"
           tags: |
             docker.io/hashicorp/${{env.repo}}-fips:${{env.version}}
             public.ecr.aws/hashicorp/${{env.repo}}-fips:${{env.version}}
@@ -580,6 +585,11 @@ jobs:
     steps:
       - uses: actions/checkout@0ad4b8fadaa221de15dcec353f45205ec38ea70b # v4.1.4
 
+      - uses: hashicorp-forge/actions-pao-tool/select-license@6997f7457c338e008506005cc370e7b02f7fb421 # v1.0.3
+        id: select-license
+        with:
+          arch: ${{ matrix.arch }}
+
       # This naming convention will be used ONLY for per-commit dev images
       - name: Set docker dev tag
         run: |
@@ -593,6 +603,8 @@ jobs:
           version: ${{env.version}}
           target: ubi
           arch: ${{ matrix.arch }}
+          extra_build_args: |
+            LICENSE_DIR="${{ steps.select-license.outputs.license-path }}/Softcopy"
           tags: |
             docker.io/hashicorp/${{env.repo}}:${{env.version}}-ubi
             public.ecr.aws/hashicorp/${{env.repo}}:${{env.version}}-ubi
@@ -622,6 +634,11 @@ jobs:
     steps:
       - uses: actions/checkout@0ad4b8fadaa221de15dcec353f45205ec38ea70b # v4.1.4
 
+      - uses: hashicorp-forge/actions-pao-tool/select-license@6997f7457c338e008506005cc370e7b02f7fb421 # v1.0.3
+        id: select-license
+        with:
+          arch: ${{ matrix.arch }}
+
       # This naming convention will be used ONLY for per-commit dev images
       - name: Set docker dev tag
         run: |
@@ -634,6 +651,8 @@ jobs:
           version: ${{env.version}}
           target: ubi-fips
           arch: ${{ matrix.arch }}
+          extra_build_args: |
+            LICENSE_DIR="${{ steps.select-license.outputs.license-path }}/Softcopy"
           tags: |
             docker.io/hashicorp/${{env.repo}}-fips:${{env.version}}-ubi
             public.ecr.aws/hashicorp/${{env.repo}}-fips:${{env.version}}-ubi
