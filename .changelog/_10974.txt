@@ -1,0 +1,3 @@
+```release-note:security
+security:: **(Enterprise only)**  fix potential race condition in partition CRUD.
+```

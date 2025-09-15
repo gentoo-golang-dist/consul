@@ -13,9 +13,8 @@ import (
 	"github.com/hashicorp/consul/proto/private/pbpartition"
 )
 
-var fn func(resp http.ResponseWriter, req *http.Request, name string) (interface{}, error)
-
 func (s *HTTPHandlers) PartitionCRUD(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+	var fn func(resp http.ResponseWriter, req *http.Request, name string) (interface{}, error)
 
 	switch req.Method {
 	case "GET":
