@@ -283,7 +283,9 @@ func (v *VaultProvider) renewToken(ctx context.Context, watcher *vaultapi.Lifeti
 				})
 				if err != nil {
 					v.logger.Error("Error starting token renewal process")
-					go watcher.Start()
+					if watcher != nil {
+						go watcher.Start()
+					}
 					continue
 				}
 			}

@@ -116,6 +116,12 @@ func (s *HTTPHandlers) partitionWrite(resp http.ResponseWriter, req *http.Reques
 	}
 
 	p, err := s.agent.rpcClientPartitions.Write(req.Context(), &args)
+	if err != nil {
+		return nil, err
+	}
+	if p == nil {
+		return nil, HTTPError{StatusCode: http.StatusBadRequest, Reason: "Partition write returned nil response"}
+	}
 	return p.ToAPI(), err
 }
 
