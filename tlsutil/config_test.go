@@ -17,9 +17,10 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/yamux"
-	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/types"
@@ -1692,11 +1693,6 @@ func certChain(t *testing.T, certs ...string) []*x509.Certificate {
 		result = append(result, cert)
 	}
 	return result
-}
-
-func startRPCTLSServer(t *testing.T, c *Configurator) (net.Conn, <-chan error) {
-	client, errc, _ := startTLSServer(c.IncomingRPCConfig())
-	return client, errc
 }
 
 func startALPNRPCTLSServer(t *testing.T, config *Config, alpnProtos []string) (net.Conn, <-chan error) {

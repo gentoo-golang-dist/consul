@@ -1019,10 +1019,9 @@ func (s *ResourceGenerator) injectConnectFilters(cfgSnap *proxycfg.ConfigSnapsho
 
 	for idx := range listener.FilterChains {
 		// Insert our authz filter before any others
-		listener.FilterChains[idx].Filters =
-			append([]*envoy_listener_v3.Filter{
-				authzFilter,
-			}, listener.FilterChains[idx].Filters...)
+		listener.FilterChains[idx].Filters = append([]*envoy_listener_v3.Filter{
+			authzFilter,
+		}, listener.FilterChains[idx].Filters...)
 	}
 	return nil
 }
@@ -1629,7 +1628,6 @@ func (s *ResourceGenerator) makeTerminatingGatewayListener(
 	name, addr string,
 	port int,
 ) (*envoy_listener_v3.Listener, error) {
-
 	listenerOpts := makeListenerOpts{
 		name:       name,
 		accessLogs: cfgSnap.Proxy.AccessLogs,
@@ -1715,7 +1713,7 @@ func (s *ResourceGenerator) makeTerminatingGatewayListener(
 			)
 		}
 
-		var dest *structs.DestinationConfig = &svcConfig.Destination
+		dest := &svcConfig.Destination
 
 		opts := terminatingGatewayFilterChainOpts{
 			service:          svc,

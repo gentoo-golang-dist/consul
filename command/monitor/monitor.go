@@ -8,9 +8,10 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/mitchellh/cli"
+
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/command/flags"
-	"github.com/mitchellh/cli"
 )
 
 // cmd is a Command implementation that queries a running
@@ -82,14 +83,11 @@ func (c *cmd) Run(args []string) int {
 	go func() {
 		defer close(eventDoneCh)
 	OUTER:
-		for {
-			select {
-			case log := <-logCh:
-				if log == "" {
-					break OUTER
-				}
-				c.UI.Info(log)
+		for log := range logCh {
+			if log == "" {
+				break OUTER
 			}
+			c.UI.Info(log)
 		}
 
 		c.lock.Lock()

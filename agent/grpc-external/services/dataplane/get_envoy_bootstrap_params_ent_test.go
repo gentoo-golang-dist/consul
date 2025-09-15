@@ -6,12 +6,13 @@ import (
 	"context"
 	"testing"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/structpb"
+
+	"github.com/hashicorp/go-hclog"
 
 	"github.com/hashicorp/consul/acl"
 	external "github.com/hashicorp/consul/agent/grpc-external"
@@ -28,12 +29,11 @@ const (
 )
 
 func TestGetEnvoyBootstrapParamsEnt_Success(t *testing.T) {
-
 	store := testutils.TestStateStore(t, nil)
 	require.NoError(t, store.PartitionWrite(2, &pbpartition.Partition{Name: partition}))
 	require.NoError(t, store.NamespaceWrite(2, &pbnamespace.Namespace{Name: namespace, Partition: partition}, true))
 
-	registerReq := testRegisterRequestProxy(t)
+	registerReq := testRegisterRequestProxy()
 	registerReq.Service.EnterpriseMeta.Partition = partition
 	registerReq.Service.EnterpriseMeta.Namespace = namespace
 	registerReq.EnterpriseMeta.Partition = partition
@@ -93,7 +93,7 @@ func TestGetEnvoyBootstrapParamsEnt_NotFoundError(t *testing.T) {
 		require.NoError(t, store.PartitionWrite(2, &pbpartition.Partition{Name: partition}))
 		require.NoError(t, store.NamespaceWrite(2, &pbnamespace.Namespace{Name: namespace, Partition: partition}, true))
 
-		registerReq := testRegisterRequestProxy(t)
+		registerReq := testRegisterRequestProxy()
 		registerReq.Service.EnterpriseMeta.Partition = partition
 		registerReq.Service.EnterpriseMeta.Namespace = namespace
 		registerReq.EnterpriseMeta.Partition = partition

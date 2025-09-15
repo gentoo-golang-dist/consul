@@ -6,10 +6,11 @@ package configentry
 import (
 	"fmt"
 
-	"github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/go-memdb"
 	"github.com/imdario/mergo"
 	"github.com/mitchellh/copystructure"
+
+	"github.com/hashicorp/go-hclog"
+	"github.com/hashicorp/go-memdb"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
@@ -168,7 +169,7 @@ func MergeServiceConfig(defaults *structs.ServiceConfigResponse, service *struct
 		// If the defaults did not fully normalize tenancy stuff, take care of
 		// that now too.
 		psn := us.Upstream // only normalize the copy
-		psn.ServiceName.EnterpriseMeta.Normalize()
+		psn.ServiceName.Normalize()
 
 		// Normalize the partition field specially.
 		if psn.Peer != "" {

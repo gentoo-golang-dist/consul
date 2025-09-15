@@ -220,9 +220,7 @@ func (s *HTTPHandlers) handler() http.Handler {
 	// handlePProf takes the given pattern and pprof handler
 	// and wraps it to add authorization and metrics
 	handlePProf := func(pattern string, handler http.HandlerFunc) {
-
 		wrapper := func(resp http.ResponseWriter, req *http.Request) {
-
 			// If enableDebug register wrapped pprof handlers
 			if !s.agent.enableDebug.Load() && s.checkACLDisabled() {
 				resp.WriteHeader(http.StatusNotFound)
@@ -413,7 +411,7 @@ func (s *HTTPHandlers) wrap(handler endpoint, methods []string) http.HandlerFunc
 				"from", req.RemoteAddr,
 				"error", err,
 			)
-			//set response type to plain to prevent XSS
+			// set response type to plain to prevent XSS
 			resp.Header().Set(contentTypeHeader, plainContentType)
 			resp.WriteHeader(http.StatusInternalServerError)
 			return
@@ -446,7 +444,7 @@ func (s *HTTPHandlers) wrap(handler endpoint, methods []string) http.HandlerFunc
 				"from", req.RemoteAddr,
 				"error", errMsg,
 			)
-			//set response type to plain to prevent XSS
+			// set response type to plain to prevent XSS
 			resp.Header().Set(contentTypeHeader, plainContentType)
 			resp.WriteHeader(http.StatusForbidden)
 			fmt.Fprint(resp, errMsg)
@@ -644,7 +642,7 @@ func (s *HTTPHandlers) wrap(handler endpoint, methods []string) http.HandlerFunc
 					resp.Header().Add("X-Consul-Reason", errPayload.Reason)
 				}
 			} else {
-				//set response type to plain to prevent XSS
+				// set response type to plain to prevent XSS
 				resp.Header().Set(contentTypeHeader, plainContentType)
 				handleErr(err)
 				return
@@ -657,7 +655,7 @@ func (s *HTTPHandlers) wrap(handler endpoint, methods []string) http.HandlerFunc
 		if contentType == "application/json" {
 			buf, err = s.marshalJSON(req, obj)
 			if err != nil {
-				//set response type to plain to prevent XSS
+				// set response type to plain to prevent XSS
 				resp.Header().Set(contentTypeHeader, plainContentType)
 				handleErr(err)
 				return
@@ -827,7 +825,8 @@ func stringToReadableDurationFunc() mapstructure.DecodeHookFunc {
 	return func(
 		f reflect.Type,
 		t reflect.Type,
-		data interface{}) (interface{}, error) {
+		data interface{},
+	) (interface{}, error) {
 		var v api.ReadableDuration
 		if t != reflect.TypeOf(v) {
 			return data, nil
@@ -1134,7 +1133,6 @@ func (s *HTTPHandlers) parseTokenInternal(req *http.Request, token *string) {
 	}
 
 	*token = ""
-	return
 }
 
 func (s *HTTPHandlers) parseTokenFromHeaders(req *http.Request, token *string) bool {
@@ -1180,9 +1178,7 @@ func (s *HTTPHandlers) parseTokenWithDefault(req *http.Request, token *string) {
 	s.parseTokenInternal(req, token) // parseTokenInternal modifies *token
 	if token != nil && *token == "" {
 		*token = s.agent.tokens.UserToken()
-		return
 	}
-	return
 }
 
 // parseToken is used to parse the ?token query param or the X-Consul-Token header or

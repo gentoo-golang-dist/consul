@@ -13,14 +13,15 @@ import (
 	"time"
 
 	"github.com/google/go-cmp/cmp/cmpopts"
-	"github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/go-uuid"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/sync/errgroup"
 	gogrpc "google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/durationpb"
+
+	"github.com/hashicorp/go-hclog"
+	"github.com/hashicorp/go-uuid"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/rate"
@@ -120,7 +121,7 @@ func TestServer_Subscribe_IntegrationWithBackend(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(logError(t, conn.Close))
 
-	chEvents := make(chan eventOrError, 0)
+	chEvents := make(chan eventOrError)
 	var snapshotEvents []*pbsubscribe.Event
 
 	testutil.RunStep(t, "setup a client and subscribe to a topic", func(t *testing.T) {
@@ -535,7 +536,7 @@ func TestServer_Subscribe_IntegrationWithBackend_ForwardToDC(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(logError(t, connLocal.Close))
 
-	chEvents := make(chan eventOrError, 0)
+	chEvents := make(chan eventOrError)
 	var snapshotEvents []*pbsubscribe.Event
 
 	testutil.RunStep(t, "setup a client and subscribe to a topic", func(t *testing.T) {
@@ -801,7 +802,7 @@ node "node1" {
 	t.Cleanup(logError(t, conn.Close))
 	streamClient := pbsubscribe.NewStateChangeSubscriptionClient(conn)
 
-	chEvents := make(chan eventOrError, 0)
+	chEvents := make(chan eventOrError)
 
 	testutil.RunStep(t, "setup a client, subscribe to a topic, and receive a snapshot", func(t *testing.T) {
 		streamHandle, err := streamClient.Subscribe(ctx, &pbsubscribe.SubscribeRequest{
@@ -888,7 +889,7 @@ node "node1" {
 		})
 		require.NoError(t, err)
 
-		chEvents := make(chan eventOrError, 0)
+		chEvents := make(chan eventOrError)
 		go recvEvents(chEvents, streamHandle)
 
 		require.True(t, getEvent(t, chEvents).GetEndOfSnapshot())
@@ -953,7 +954,7 @@ node "node1" {
 	require.NoError(t, err)
 	t.Cleanup(logError(t, conn.Close))
 
-	chEvents := make(chan eventOrError, 0)
+	chEvents := make(chan eventOrError)
 
 	testutil.RunStep(t, "setup a client and subscribe to a topic", func(t *testing.T) {
 		streamClient := pbsubscribe.NewStateChangeSubscriptionClient(conn)
@@ -993,7 +994,7 @@ node "node1" {
 	})
 
 	// Re-subscribe because the previous test step terminated the stream.
-	chEvents = make(chan eventOrError, 0)
+	chEvents = make(chan eventOrError)
 	streamClient := pbsubscribe.NewStateChangeSubscriptionClient(conn)
 	streamHandle, err := streamClient.Subscribe(ctx, &pbsubscribe.SubscribeRequest{
 		Topic: pbsubscribe.Topic_ServiceHealth,

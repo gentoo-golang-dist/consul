@@ -73,7 +73,7 @@ func TestMutateAndValidate_OwnerValidation(t *testing.T) {
 				WithV2Tenancy(v2tenancy).
 				Run(t)
 
-			for desc, tc := range ownerValidationTestCases(t) {
+			for desc, tc := range ownerValidationTestCases() {
 				t.Run(desc, func(t *testing.T) {
 					run(t, client, tc)
 				})
@@ -121,7 +121,7 @@ func TestMutateAndValidate_Success(t *testing.T) {
 				WithV2Tenancy(v2tenancy).
 				Run(t)
 
-			for desc, tc := range mavOrWriteSuccessTestCases(t) {
+			for desc, tc := range mavOrWriteSuccessTestCases() {
 				t.Run(desc, func(t *testing.T) {
 					run(t, client, tc)
 				})
@@ -161,7 +161,7 @@ func TestMutateAndValidate_Mutate(t *testing.T) {
 }
 
 func TestMutateAndValidate_Tenancy_NotFound(t *testing.T) {
-	for desc, tc := range mavOrWriteTenancyNotFoundTestCases(t) {
+	for desc, tc := range mavOrWriteTenancyNotFoundTestCases() {
 		t.Run(desc, func(t *testing.T) {
 			client := svctest.NewResourceServiceBuilder().
 				WithV2Tenancy(true).
@@ -183,7 +183,7 @@ func TestMutateAndValidate_Tenancy_NotFound(t *testing.T) {
 }
 
 func TestMutateAndValidate_TenancyMarkedForDeletion_Fails(t *testing.T) {
-	for desc, tc := range mavOrWriteTenancyMarkedForDeletionTestCases(t) {
+	for desc, tc := range mavOrWriteTenancyMarkedForDeletionTestCases() {
 		t.Run(desc, func(t *testing.T) {
 			server := testServer(t)
 			client := testClient(t, server)

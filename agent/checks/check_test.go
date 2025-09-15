@@ -857,9 +857,7 @@ func isInvalidCertificateError(err string) bool {
 }
 
 func mockTCPServer(network string) net.Listener {
-	var (
-		addr string
-	)
+	var addr string
 
 	if network == `tcp6` {
 		addr = `[::1]:0`
@@ -1129,16 +1127,14 @@ func TestStatusHandlerMaintainWarningStatusWhenCheckIsFlapping(t *testing.T) {
 
 func TestCheckTCPCritical(t *testing.T) {
 	t.Parallel()
-	var tcpServer net.Listener = mockTCPServer(`tcp`)
+	tcpServer := mockTCPServer(`tcp`)
 	expectTCPStatus(t, `127.0.0.1:0`, api.HealthCritical)
 	tcpServer.Close()
 }
 
 func TestCheckTCPPassing(t *testing.T) {
 	t.Parallel()
-	var (
-		tcpServer net.Listener
-	)
+	var tcpServer net.Listener
 
 	tcpServer = mockTCPServer(`tcp`)
 	expectTCPStatus(t, tcpServer.Addr().String(), api.HealthPassing)
@@ -1160,7 +1156,6 @@ func sendResponse(conn *net.UDPConn, addr *net.UDPAddr) {
 }
 
 func mockUDPServer(ctx context.Context, network string, port int) {
-
 	b := make([]byte, 1024)
 	addr := fmt.Sprintf(`127.0.0.1:%d`, port)
 
@@ -1204,7 +1199,6 @@ func mockUDPServer(ctx context.Context, network string, port int) {
 		close(chClose)
 	}
 	wg.Wait()
-	return
 }
 
 func expectUDPStatus(t *testing.T, udp string, status string) {
@@ -1270,6 +1264,7 @@ func TestCheckUDPTimeoutPassing(t *testing.T) {
 	go mockUDPServer(ctx, `udp`, port)
 	expectUDPTimeout(t, serverUrl, api.HealthPassing) // Should pass since timeout is handled as success, from specification
 }
+
 func TestCheckUDPCritical(t *testing.T) {
 	t.Parallel()
 
@@ -1314,7 +1309,7 @@ func TestCheckH2PING(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.desc, func(t *testing.T) {
-			handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { return })
+			handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})
 			server := httptest.NewUnstartedServer(handler)
 			server.EnableHTTP2 = true
 			server.Config.ReadTimeout = tt.connTimeout
@@ -1412,6 +1407,7 @@ func TestCheckH2PING_TLS_BadVerify(t *testing.T) {
 		}
 	})
 }
+
 func TestCheckH2PINGInvalidListener(t *testing.T) {
 	t.Parallel()
 
@@ -1449,7 +1445,6 @@ func TestCheckH2PINGInvalidListener(t *testing.T) {
 		if !strings.Contains(notif.Output(cid), expectedOutput) {
 			r.Fatalf("should have included output %s: %v", expectedOutput, notif.OutputMap())
 		}
-
 	})
 }
 
