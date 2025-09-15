@@ -14,11 +14,12 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/mitchellh/cli"
+
 	"github.com/hashicorp/consul/agent"
 	"github.com/hashicorp/consul/agent/exec"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/command/flags"
-	"github.com/mitchellh/cli"
 )
 
 const (
@@ -122,7 +123,7 @@ func (c *cmd) run(args []string, lu **LockUnlock) int {
 
 	// Check the limit
 	if c.limit <= 0 {
-		c.UI.Error(fmt.Sprintf("Lock holder limit must be positive"))
+		c.UI.Error("Lock holder limit must be positive")
 		return 1
 	}
 

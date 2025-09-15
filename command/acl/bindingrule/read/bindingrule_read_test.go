@@ -4,19 +4,19 @@
 package bindingruleread
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 
-	"github.com/hashicorp/consul/agent"
-	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/testrpc"
-	"github.com/hashicorp/go-uuid"
 	"github.com/mitchellh/cli"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/go-uuid"
+
+	"github.com/hashicorp/consul/agent"
 	// activate testing auth method
 	_ "github.com/hashicorp/consul/agent/consul/authmethod/testauth"
+	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/testrpc"
 )
 
 func TestBindingRuleReadCommand_noTabs(t *testing.T) {
@@ -124,7 +124,7 @@ func TestBindingRuleReadCommand(t *testing.T) {
 		require.Empty(t, ui.ErrorWriter.String())
 
 		output := ui.OutputWriter.String()
-		require.Contains(t, output, fmt.Sprintf("test rule"))
+		require.Contains(t, output, "test rule")
 		require.Contains(t, output, id)
 	})
 
@@ -145,7 +145,7 @@ func TestBindingRuleReadCommand(t *testing.T) {
 		require.Empty(t, ui.ErrorWriter.String())
 
 		output := ui.OutputWriter.String()
-		require.Contains(t, output, fmt.Sprintf("test rule"))
+		require.Contains(t, output, "test rule")
 		require.Contains(t, output, id)
 	})
 
@@ -167,7 +167,7 @@ func TestBindingRuleReadCommand(t *testing.T) {
 		require.Empty(t, ui.ErrorWriter.String())
 
 		output := ui.OutputWriter.String()
-		require.Contains(t, output, fmt.Sprintf("test rule"))
+		require.Contains(t, output, "test rule")
 		require.Contains(t, output, id)
 	})
 }

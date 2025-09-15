@@ -7,9 +7,10 @@ import (
 	"flag"
 	"fmt"
 
-	"github.com/hashicorp/consul/command/flags"
 	"github.com/mitchellh/cli"
 	"github.com/ryanuber/columnize"
+
+	"github.com/hashicorp/consul/command/flags"
 )
 
 func New(ui cli.Ui) *cmd {
@@ -53,7 +54,7 @@ func (c *cmd) Run(args []string) int {
 	}
 
 	if len(ixns) == 0 {
-		c.UI.Error(fmt.Sprintf("There are no intentions."))
+		c.UI.Error("There are no intentions.")
 		return 2
 	}
 

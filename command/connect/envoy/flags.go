@@ -10,8 +10,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/go-sockaddr/template"
+
+	"github.com/hashicorp/consul/api"
 )
 
 const defaultGatewayPort int = 8443
@@ -85,7 +86,8 @@ type ServiceAddressMapValue struct {
 func (s *ServiceAddressMapValue) String() string {
 	buf := new(strings.Builder)
 	for k, v := range s.value {
-		buf.WriteString(fmt.Sprintf("%v=%v:%d,", k, v.Address, v.Port))
+		addr := net.JoinHostPort(v.Address, strconv.Itoa(v.Port))
+		fmt.Fprintf(buf, "%v=%v,", k, addr)
 	}
 	return buf.String()
 }

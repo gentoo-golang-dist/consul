@@ -4,7 +4,6 @@
 package bindingruledelete
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 
@@ -12,11 +11,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/agent"
-	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/testrpc"
-
 	// activate testing auth method
 	_ "github.com/hashicorp/consul/agent/consul/authmethod/testauth"
+	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/testrpc"
 )
 
 func TestBindingRuleDeleteCommand_noTabs(t *testing.T) {
@@ -129,7 +127,7 @@ func TestBindingRuleDeleteCommand(t *testing.T) {
 		require.Empty(t, ui.ErrorWriter.String())
 
 		output := ui.OutputWriter.String()
-		require.Contains(t, output, fmt.Sprintf("deleted successfully"))
+		require.Contains(t, output, "deleted successfully")
 		require.Contains(t, output, id)
 
 		rule, _, err := client.ACL().BindingRuleRead(
@@ -157,7 +155,7 @@ func TestBindingRuleDeleteCommand(t *testing.T) {
 		require.Empty(t, ui.ErrorWriter.String())
 
 		output := ui.OutputWriter.String()
-		require.Contains(t, output, fmt.Sprintf("deleted successfully"))
+		require.Contains(t, output, "deleted successfully")
 		require.Contains(t, output, id)
 
 		rule, _, err := client.ACL().BindingRuleRead(

@@ -8,9 +8,10 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/mitchellh/cli"
+
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/command/flags"
-	"github.com/mitchellh/cli"
 )
 
 func New(ui cli.Ui) *cmd {
@@ -45,7 +46,7 @@ func (c *cmd) Run(args []string) int {
 
 	args = c.flags.Args()
 	if len(args) != 2 {
-		c.UI.Error(fmt.Sprintf("Error: command requires exactly two arguments: src and dst"))
+		c.UI.Error("Error: command requires exactly two arguments: src and dst")
 		return 2
 	}
 

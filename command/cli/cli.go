@@ -7,9 +7,8 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/olekukonko/tablewriter"
-
 	mcli "github.com/mitchellh/cli"
+	"github.com/olekukonko/tablewriter"
 )
 
 // Ui implements the mitchellh/cli.Ui interface, while exposing the underlying
@@ -33,11 +32,11 @@ type BasicUI struct {
 }
 
 func (b *BasicUI) Stdout() io.Writer {
-	return b.BasicUi.Writer
+	return b.Writer
 }
 
 func (b *BasicUI) Stderr() io.Writer {
-	return b.BasicUi.ErrorWriter
+	return b.ErrorWriter
 }
 
 func (b *BasicUI) HeaderOutput(s string) {

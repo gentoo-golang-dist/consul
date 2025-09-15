@@ -4,9 +4,10 @@
 package config
 
 import (
+	"github.com/mitchellh/cli"
+
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/command/flags"
-	"github.com/mitchellh/cli"
 )
 
 func New() *cmd {
@@ -95,7 +96,7 @@ func KindSpecificWriteWarning(reqEntry api.ConfigEntry) string {
 			return WarningProxyDefaultsPermissiveMTLS
 		}
 	case *api.MeshConfigEntry:
-		if req.AllowEnablingPermissiveMutualTLS == true {
+		if req.AllowEnablingPermissiveMutualTLS {
 			return WarningMeshAllowEnablingPermissiveMutualTLS
 		}
 	}

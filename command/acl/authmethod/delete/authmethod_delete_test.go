@@ -4,20 +4,19 @@
 package authmethoddelete
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 
-	"github.com/hashicorp/go-uuid"
 	"github.com/mitchellh/cli"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hashicorp/consul/agent"
-	"github.com/hashicorp/consul/api"
-	"github.com/hashicorp/consul/testrpc"
+	"github.com/hashicorp/go-uuid"
 
+	"github.com/hashicorp/consul/agent"
 	// activate testing auth method
 	_ "github.com/hashicorp/consul/agent/consul/authmethod/testauth"
+	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/testrpc"
 )
 
 func TestAuthMethodDeleteCommand_noTabs(t *testing.T) {
@@ -117,7 +116,7 @@ func TestAuthMethodDeleteCommand(t *testing.T) {
 		require.Empty(t, ui.ErrorWriter.String())
 
 		output := ui.OutputWriter.String()
-		require.Contains(t, output, fmt.Sprintf("deleted successfully"))
+		require.Contains(t, output, "deleted successfully")
 		require.Contains(t, output, name)
 
 		method, _, err := client.ACL().AuthMethodRead(

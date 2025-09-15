@@ -8,8 +8,9 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/hashicorp/consul/command/flags"
 	"github.com/mitchellh/cli"
+
+	"github.com/hashicorp/consul/command/flags"
 )
 
 func New(ui cli.Ui) *cmd {
@@ -71,7 +72,7 @@ func (c *cmd) Run(args []string) int {
 		return 1
 	}
 
-	c.UI.Output(fmt.Sprintf("Intention deleted."))
+	c.UI.Output("Intention deleted.")
 	return 0
 }
 

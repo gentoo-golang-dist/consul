@@ -5,17 +5,18 @@ package roleread
 
 import (
 	"encoding/json"
-	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/mitchellh/cli"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/go-uuid"
 
 	"github.com/hashicorp/consul/agent"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/testrpc"
-	"github.com/hashicorp/go-uuid"
-	"github.com/mitchellh/cli"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestRoleReadCommand_noTabs(t *testing.T) {
@@ -123,7 +124,7 @@ func TestRoleReadCommand(t *testing.T) {
 		require.Empty(t, ui.ErrorWriter.String())
 
 		output := ui.OutputWriter.String()
-		require.Contains(t, output, fmt.Sprintf("test-role"))
+		require.Contains(t, output, "test-role")
 		require.Contains(t, output, role.ID)
 	})
 
@@ -156,7 +157,7 @@ func TestRoleReadCommand(t *testing.T) {
 		require.Empty(t, ui.ErrorWriter.String())
 
 		output := ui.OutputWriter.String()
-		require.Contains(t, output, fmt.Sprintf("test-role"))
+		require.Contains(t, output, "test-role")
 		require.Contains(t, output, role.ID)
 	})
 
@@ -189,7 +190,7 @@ func TestRoleReadCommand(t *testing.T) {
 		require.Empty(t, ui.ErrorWriter.String())
 
 		output := ui.OutputWriter.String()
-		require.Contains(t, output, fmt.Sprintf("test-role"))
+		require.Contains(t, output, "test-role")
 		require.Contains(t, output, role.ID)
 	})
 }
@@ -245,7 +246,7 @@ func TestRoleReadCommand_JSON(t *testing.T) {
 		require.Empty(t, ui.ErrorWriter.String())
 
 		output := ui.OutputWriter.String()
-		require.Contains(t, output, fmt.Sprintf("test-role"))
+		require.Contains(t, output, "test-role")
 		require.Contains(t, output, role.ID)
 
 		var jsonOutput json.RawMessage
