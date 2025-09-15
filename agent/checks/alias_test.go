@@ -17,7 +17,6 @@ import (
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/types"
-	//"github.com/stretchr/testify/require"
 )
 
 // Test that we do a backoff on error.
@@ -592,7 +591,7 @@ func TestCheckAlias_localInitialStatus(t *testing.T) {
 
 	notify := newMockAliasNotify()
 	// We fake a local service web to ensure check if passing works
-	notify.Notify.AddServiceID(structs.ServiceID{ID: "web"})
+	notify.AddServiceID(structs.ServiceID{ID: "web"})
 	chkID := structs.NewCheckID(types.CheckID("foo"), nil)
 	rpc := &mockRPC{}
 	chk := &CheckAlias{

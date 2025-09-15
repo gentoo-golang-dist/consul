@@ -10,9 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/go-hclog"
 
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/consul/stream"
@@ -535,7 +536,7 @@ type mockSession struct {
 
 func newMockSession(t *testing.T) *mockSession {
 	m := &mockSession{}
-	m.Mock.Test(t)
+	m.Test(t)
 
 	t.Cleanup(func() { m.AssertExpectations(t) })
 

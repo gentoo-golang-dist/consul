@@ -20,10 +20,11 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/go-hclog"
+
 	"github.com/hashicorp/consul/agent/hcp/client"
 	"github.com/hashicorp/consul/agent/hcp/config"
 	"github.com/hashicorp/consul/version"
-	"github.com/hashicorp/go-hclog"
 )
 
 const (
@@ -281,7 +282,7 @@ func TestTelemetryConfigProvider_UpdateConfig(t *testing.T) {
 			require.NotNil(t, interval, 1)
 			sv := interval.Counters[tc.metricKey]
 			assert.NotNil(t, sv.AggregateSample)
-			require.Equal(t, sv.AggregateSample.Count, 1)
+			require.Equal(t, sv.Count, 1)
 		})
 	}
 }

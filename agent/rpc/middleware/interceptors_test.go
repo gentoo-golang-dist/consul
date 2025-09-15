@@ -13,10 +13,12 @@ import (
 	"time"
 
 	"github.com/armon/go-metrics"
-	"github.com/hashicorp/consul/agent/consul/rate"
-	"github.com/hashicorp/go-hclog"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/go-hclog"
+
+	"github.com/hashicorp/consul/agent/consul/rate"
 )
 
 // obs holds all the things we want to assert on that we recorded correctly in our tests.
@@ -268,7 +270,7 @@ func TestRequestRecorder(t *testing.T) {
 			o := store.get(key)
 
 			require.Equal(t, o.key, metricRPCRequest)
-			require.LessOrEqual(t, o.elapsed, float32(time.Now().Sub(start).Microseconds())/1000)
+			require.LessOrEqual(t, o.elapsed, float32(time.Since(start).Microseconds())/1000)
 			require.Equal(t, o.labels, tc.expectedLabels)
 
 		})

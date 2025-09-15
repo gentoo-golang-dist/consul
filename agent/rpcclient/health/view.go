@@ -10,11 +10,12 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/hashicorp/go-bexpr"
+
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/agent/submatview"
 	"github.com/hashicorp/consul/proto/private/pbservice"
 	"github.com/hashicorp/consul/proto/private/pbsubscribe"
-	"github.com/hashicorp/go-bexpr"
 )
 
 func NewMaterializerRequest(srvReq structs.ServiceSpecificRequest) func(index uint64) *pbsubscribe.SubscribeRequest {
@@ -24,8 +25,8 @@ func NewMaterializerRequest(srvReq structs.ServiceSpecificRequest) func(index ui
 			Subject: &pbsubscribe.SubscribeRequest_NamedSubject{
 				NamedSubject: &pbsubscribe.NamedSubject{
 					Key:       srvReq.ServiceName,
-					Namespace: srvReq.EnterpriseMeta.NamespaceOrEmpty(),
-					Partition: srvReq.EnterpriseMeta.PartitionOrEmpty(),
+					Namespace: srvReq.NamespaceOrEmpty(),
+					Partition: srvReq.PartitionOrEmpty(),
 					PeerName:  srvReq.PeerName,
 				},
 			},

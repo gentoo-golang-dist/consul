@@ -144,7 +144,7 @@ func (c *cmd) Run(args []string) int {
 // printNodes accepts a list of nodes and prints information in a tabular
 // format about the nodes.
 func printNodes(nodes []*api.Node, detailed bool) (string, error) {
-	var result []string = detailedNodes(nodes, detailed)
+	result := detailedNodes(nodes, detailed)
 
 	return columnize.Format(result, &columnize.Config{Delim: string([]byte{0x1f})}), nil
 }
@@ -169,8 +169,9 @@ func (c *cmd) Help() string {
 	return c.help
 }
 
-const synopsis = "Lists all nodes in the given datacenter"
-const help = `
+const (
+	synopsis = "Lists all nodes in the given datacenter"
+	help     = `
 Usage: consul catalog nodes [options]
 
   Retrieves the list nodes registered in a given datacenter. By default, the
@@ -199,3 +200,4 @@ Usage: consul catalog nodes [options]
 
   For a full list of options and examples, please see the Consul documentation.
 `
+)

@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/hashicorp/go-hclog"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/consul/discoverychain"
@@ -17,7 +19,6 @@ import (
 	"github.com/hashicorp/consul/agent/xds/config"
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/proto/private/pbpeering"
-	"github.com/hashicorp/go-hclog"
 )
 
 // TODO(ingress): Can we think of a better for this bag of data?
@@ -568,7 +569,7 @@ func (c *ConfigSnapshot) GetMeshGatewayEndpoints(key GatewayKey) structs.CheckSe
 	maxModifyIndex := func(vals structs.CheckServiceNodes) uint64 {
 		var max uint64
 		for _, v := range vals {
-			if i := v.Service.RaftIndex.ModifyIndex; i > max {
+			if i := v.Service.ModifyIndex; i > max {
 				max = i
 			}
 		}

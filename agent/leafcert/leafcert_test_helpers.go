@@ -184,12 +184,12 @@ func (s *TestSigner) SignCert(ctx context.Context, req *structs.CASignRequest) (
 	var serviceID *connect.SpiffeIDService
 	var workloadID *connect.SpiffeIDWorkloadIdentity
 
-	switch spiffeID.(type) {
+	switch spiffeID := spiffeID.(type) {
 	case *connect.SpiffeIDService:
 		isService = true
-		serviceID = spiffeID.(*connect.SpiffeIDService)
+		serviceID = spiffeID
 	case *connect.SpiffeIDWorkloadIdentity:
-		workloadID = spiffeID.(*connect.SpiffeIDWorkloadIdentity)
+		workloadID = spiffeID
 	default:
 		return nil, fmt.Errorf("unexpected spiffeID type %T", spiffeID)
 	}

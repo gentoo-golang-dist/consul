@@ -12,10 +12,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hashicorp/consul/command/cli"
 	mcli "github.com/mitchellh/cli"
 
 	"github.com/hashicorp/consul/agent"
+	"github.com/hashicorp/consul/command/cli"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
@@ -223,11 +223,11 @@ type captureUI struct {
 }
 
 func (c *captureUI) Stdout() io.Writer {
-	return c.MockUi.OutputWriter
+	return c.OutputWriter
 }
 
 func (c *captureUI) Stderr() io.Writer {
-	return c.MockUi.ErrorWriter
+	return c.ErrorWriter
 }
 
 func (c *captureUI) HeaderOutput(s string) {

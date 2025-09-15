@@ -8,9 +8,10 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/go-hclog"
 
 	cachetype "github.com/hashicorp/consul/agent/cache-types"
 	"github.com/hashicorp/consul/agent/local"
@@ -85,7 +86,7 @@ func TestServerHTTPChecks(t *testing.T) {
 
 func newMockServiceHTTPChecks(t *testing.T) *mockServiceHTTPChecks {
 	mock := &mockServiceHTTPChecks{}
-	mock.Mock.Test(t)
+	mock.Test(t)
 
 	t.Cleanup(func() { mock.AssertExpectations(t) })
 

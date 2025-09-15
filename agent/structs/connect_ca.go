@@ -8,12 +8,11 @@ import (
 	"reflect"
 	"time"
 
-	"github.com/hashicorp/consul/lib/stringslice"
-
 	"github.com/mitchellh/mapstructure"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/lib"
+	"github.com/hashicorp/consul/lib/stringslice"
 )
 
 const (
@@ -253,9 +252,7 @@ type IssuedCert struct {
 }
 
 func (i *IssuedCert) Key() string {
-	return fmt.Sprintf("%s",
-		i.SerialNumber,
-	)
+	return i.SerialNumber
 }
 
 // CAOp is the operation for a request related to intentions.
@@ -637,8 +634,6 @@ func ParseDurationFunc() mapstructure.DecodeHookFunc {
 
 func Uint8ToString(bs []uint8) string {
 	b := make([]byte, len(bs))
-	for i, v := range bs {
-		b[i] = v
-	}
+	copy(b, bs)
 	return string(b)
 }

@@ -12,10 +12,9 @@ import (
 	"testing"
 	"time"
 
+	fuzz "github.com/google/gofuzz"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	fuzz "github.com/google/gofuzz"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/cache"
@@ -2808,8 +2807,8 @@ func makeFrank() *frankensteinStruct {
 }
 
 func makeMonster() *monsterStruct {
-	var d time.Duration = 9 * time.Hour
-	var t time.Time = time.Date(2008, 1, 2, 3, 4, 5, 0, time.UTC)
+	var d = 9 * time.Hour
+	var t = time.Date(2008, 1, 2, 3, 4, 5, 0, time.UTC)
 
 	return &monsterStruct{
 		Bool:    true,

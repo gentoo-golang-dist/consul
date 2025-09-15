@@ -13,6 +13,13 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/armon/go-metrics"
+	"github.com/armon/go-metrics/prometheus"
+	"github.com/mitchellh/copystructure"
+
+	"github.com/hashicorp/go-hclog"
+	"github.com/hashicorp/go-multierror"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/acl/resolver"
 	"github.com/hashicorp/consul/agent/structs"
@@ -21,12 +28,6 @@ import (
 	"github.com/hashicorp/consul/lib"
 	"github.com/hashicorp/consul/lib/stringslice"
 	"github.com/hashicorp/consul/types"
-
-	"github.com/armon/go-metrics"
-	"github.com/armon/go-metrics/prometheus"
-	"github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/go-multierror"
-	"github.com/mitchellh/copystructure"
 )
 
 var StateCounters = []prometheus.CounterDefinition{
@@ -617,7 +618,7 @@ func (l *State) AddAliasCheck(checkID structs.CheckID, srcServiceID structs.Serv
 
 // ServiceExists return true if the given service does exists
 func (l *State) ServiceExists(serviceID structs.ServiceID) bool {
-	serviceID.EnterpriseMeta.Normalize()
+	serviceID.Normalize()
 
 	l.Lock()
 	defer l.Unlock()
