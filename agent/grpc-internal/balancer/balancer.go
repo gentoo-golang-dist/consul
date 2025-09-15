@@ -60,12 +60,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	gbalancer "google.golang.org/grpc/balancer"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/connectivity"
 	"google.golang.org/grpc/resolver"
 	"google.golang.org/grpc/status"
+
+	"github.com/hashicorp/go-hclog"
 )
 
 // NewBuilder constructs a new Builder. Calling Register will add the Builder
@@ -203,6 +204,10 @@ func (si *serverInfo) String() string {
 // Close is called by gRPC when the Balancer is no longer needed (e.g. when the
 // ClientConn is closed by the application).
 func (b *balancer) Close() { b.closeFn() }
+
+// ExitIdle instructs the LB policy to reconnect to backends / exit the
+// IDLE state, if appropriate and possible.
+func (b *balancer) ExitIdle() {}
 
 // ResolverError is called by gRPC when the resolver reports an error. It puts
 // the connection into a TRANSIENT_FAILURE state.
