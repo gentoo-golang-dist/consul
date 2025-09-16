@@ -20,28 +20,28 @@ import "private/pbcommon/common.proto";
 service PartitionService {
   rpc Read(PartitionReadRequest) returns (PartitionResponse) {
     option (hashicorp.consul.internal.ratelimit.spec) = {
-      operation_type: OPERATION_TYPE_READ,
+      operation_type: OPERATION_TYPE_READ
       operation_category: OPERATION_CATEGORY_PARTITION
     };
   }
 
   rpc Write(PartitionWriteRequest) returns (Partition) {
     option (hashicorp.consul.internal.ratelimit.spec) = {
-      operation_type: OPERATION_TYPE_WRITE,
+      operation_type: OPERATION_TYPE_WRITE
       operation_category: OPERATION_CATEGORY_PARTITION
     };
   }
 
   rpc Delete(PartitionDeleteRequest) returns (google.protobuf.Empty) {
     option (hashicorp.consul.internal.ratelimit.spec) = {
-      operation_type: OPERATION_TYPE_WRITE,
+      operation_type: OPERATION_TYPE_WRITE
       operation_category: OPERATION_CATEGORY_PARTITION
     };
   }
 
   rpc List(PartitionListRequest) returns (PartitionListResponse) {
     option (hashicorp.consul.internal.ratelimit.spec) = {
-      operation_type: OPERATION_TYPE_READ,
+      operation_type: OPERATION_TYPE_READ
       operation_category: OPERATION_CATEGORY_PARTITION
     };
   }

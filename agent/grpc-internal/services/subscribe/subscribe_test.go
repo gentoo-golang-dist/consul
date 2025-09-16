@@ -1049,7 +1049,7 @@ func logError(t *testing.T, f func() error) func() {
 		t.Helper()
 
 		if err := f(); err != nil {
-			t.Logf(err.Error())
+			t.Log(err.Error())
 		}
 	}
 }

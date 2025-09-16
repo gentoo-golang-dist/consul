@@ -5,7 +5,6 @@ package external
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
@@ -13,13 +12,14 @@ import (
 	middleware "github.com/grpc-ecosystem/go-grpc-middleware"
 	recovery "github.com/grpc-ecosystem/go-grpc-middleware/recovery"
 	"github.com/hashi-derek/grpc-proxy/proxy"
-	"github.com/hashicorp/go-hclog"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/keepalive"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
+
+	"github.com/hashicorp/go-hclog"
 
 	"github.com/hashicorp/consul/agent/consul/rate"
 	agentmiddleware "github.com/hashicorp/consul/agent/grpc-middleware"
@@ -111,7 +111,7 @@ func makeDirector(serverConn *grpc.ClientConn, logger hclog.Logger) func(ctx con
 		logger.Debug("forwarding the request to the consul server", "method", fullMethodName)
 		// throw unimplemented error if the method is not meant to be forwarded
 		if !strings.HasPrefix(fullMethodName, FORWARD_SERVICE_NAME_PREFIX) {
-			return outCtx, nil, status.Errorf(codes.Unimplemented, fmt.Sprintf("Unknown method %s", fullMethodName))
+			return outCtx, nil, status.Errorf(codes.Unimplemented, "Unknown method %s", fullMethodName)
 		}
 
 		return outCtx, serverConn, nil

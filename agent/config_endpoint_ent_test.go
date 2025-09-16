@@ -9,14 +9,13 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/private/pbpartition"
-
-	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/testrpc"
-
-	"github.com/stretchr/testify/require"
 )
 
 // Test that multitenancy works correctly (partitions and namespaces)
@@ -537,7 +536,7 @@ func TestConfig_Apply_Enterprise(t *testing.T) {
 		_, err = a.srv.ConfigApply(resp, req)
 		require.NoError(t, err)
 		if resp.Code != 200 {
-			t.Fatalf(resp.Body.String())
+			t.Fatalf("%s", resp.Body.String())
 		}
 	}
 
@@ -592,7 +591,7 @@ func TestConfig_Apply_Enterprise(t *testing.T) {
 		_, err = a.srv.ConfigApply(resp, req)
 		require.NoError(t, err)
 		if resp.Code != 200 {
-			t.Fatalf(resp.Body.String())
+			t.Fatalf("%s", resp.Body.String())
 		}
 	}
 

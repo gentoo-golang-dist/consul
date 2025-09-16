@@ -697,7 +697,7 @@ func (b *builder) build() (rt RuntimeConfig, err error) {
 	for _, i := range c.AutoEncrypt.IPSAN {
 		ip := net.ParseIP(i)
 		if ip == nil {
-			b.warn(fmt.Sprintf("Cannot parse ip %q from AutoEncrypt.IPSAN", i))
+			b.warn("Cannot parse ip %q from AutoEncrypt.IPSAN", i)
 			continue
 		}
 		autoEncryptIPSAN = append(autoEncryptIPSAN, ip)
@@ -1568,7 +1568,7 @@ func (b *builder) validate(rt RuntimeConfig) error {
 
 	if err := validateRemoteScriptsChecks(rt); err != nil {
 		// TODO: make this an error in a future version
-		b.warn(err.Error())
+		b.warn("%s", err.Error())
 	}
 
 	err := b.validateEnterpriseConfig(rt)
@@ -2439,7 +2439,7 @@ func (b *builder) autoConfigVal(raw AutoConfigRaw, agentPartition string) AutoCo
 	for _, i := range raw.IPSANs {
 		ip := net.ParseIP(i)
 		if ip == nil {
-			b.warn(fmt.Sprintf("Cannot parse ip %q from auto_config.ip_sans", i))
+			b.warn("Cannot parse ip %q from auto_config.ip_sans", i)
 			continue
 		}
 		val.IPSANs = append(val.IPSANs, ip)
