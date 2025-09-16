@@ -464,7 +464,6 @@ func TestHTTPHandlers_AgentMetrics_CACertExpiry_Prometheus(t *testing.T) {
 		require.Contains(t, out, metricsPrefix+"_mesh_active_root_ca_expiry 3.15")
 		require.Contains(t, out, metricsPrefix+"_mesh_active_signing_ca_expiry 3.15")
 	})
-
 }
 
 func TestHTTPHandlers_AgentMetrics_WAL_Prometheus(t *testing.T) {
@@ -534,7 +533,6 @@ func TestHTTPHandlers_AgentMetrics_WAL_Prometheus(t *testing.T) {
 			require.Contains(r, out, metricsPrefix+"_raft_wal_stable_sets")
 			require.Contains(r, out, metricsPrefix+"_raft_wal_tail_truncations")
 		})
-
 	})
 
 	t.Run("server without WAL enabled emits no WAL metrics", func(t *testing.T) {
@@ -564,7 +562,6 @@ func TestHTTPHandlers_AgentMetrics_WAL_Prometheus(t *testing.T) {
 
 		require.NotContains(t, respRec.Body.String(), metricsPrefix+"_raft_wal")
 	})
-
 }
 
 func TestHTTPHandlers_AgentMetrics_LogVerifier_Prometheus(t *testing.T) {
@@ -665,5 +662,4 @@ func TestHTTPHandlers_AgentMetrics_LogVerifier_Prometheus(t *testing.T) {
 
 		require.NotContains(t, respRec.Body.String(), metricsPrefix+"_raft_logstore_verifier")
 	})
-
 }

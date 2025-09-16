@@ -70,7 +70,7 @@ func TestHealth_Enterprise(t *testing.T) {
 
 		require.Len(t, checks, 1)
 		require.Equal(t, types.CheckID("web-chk"), checks[0].CheckID)
-		require.Equal(t, "foo", checks[0].EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", checks[0].Namespace)
 	})
 
 	t.Run("list-nodes-for-service-no-wildcard", func(t *testing.T) {
@@ -97,10 +97,10 @@ func TestHealth_Enterprise(t *testing.T) {
 		require.Equal(t, "test-node", nodes[0].Node.Node)
 		require.NotNil(t, nodes[0].Service)
 		require.Equal(t, "web", nodes[0].Service.Service)
-		require.Equal(t, "bar", nodes[0].Service.EnterpriseMeta.Namespace)
+		require.Equal(t, "bar", nodes[0].Service.Namespace)
 		require.Len(t, nodes[0].Checks, 1)
 		require.Equal(t, types.CheckID("web-chk"), nodes[0].Checks[0].CheckID)
-		require.Equal(t, "bar", nodes[0].Checks[0].EnterpriseMeta.Namespace)
+		require.Equal(t, "bar", nodes[0].Checks[0].Namespace)
 	})
 
 	t.Run("list-nodes-for-connect-service-no-wildcard", func(t *testing.T) {
@@ -180,7 +180,7 @@ func TestHealth_Enterprise(t *testing.T) {
 		// bar/web-chk
 		require.Len(t, checks, 1)
 		require.Equal(t, types.CheckID("web-chk"), checks[0].CheckID)
-		require.Equal(t, "bar", checks[0].EnterpriseMeta.Namespace)
+		require.Equal(t, "bar", checks[0].Namespace)
 	})
 
 	t.Run("list-checks-for-node-multi-ns", func(t *testing.T) {

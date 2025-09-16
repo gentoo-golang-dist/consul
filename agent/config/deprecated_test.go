@@ -140,7 +140,6 @@ enable_acl_replication = true
 
 func TestLoad_DeprecatedConfig_ACLMasterTokens(t *testing.T) {
 	t.Run("top-level fields", func(t *testing.T) {
-
 		opts := LoadOpts{
 			HCL: []string{`
 				data_dir = "/foo"
@@ -166,7 +165,6 @@ func TestLoad_DeprecatedConfig_ACLMasterTokens(t *testing.T) {
 	})
 
 	t.Run("embedded in tokens struct", func(t *testing.T) {
-
 		opts := LoadOpts{
 			HCL: []string{`
 				data_dir = "/foo"
@@ -196,7 +194,6 @@ func TestLoad_DeprecatedConfig_ACLMasterTokens(t *testing.T) {
 	})
 
 	t.Run("both", func(t *testing.T) {
-
 		opts := LoadOpts{
 			HCL: []string{`
 				data_dir = "/foo"

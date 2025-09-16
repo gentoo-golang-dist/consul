@@ -26,11 +26,7 @@ func RegisterTCPRoute(r resource.Registry) {
 var MutateTCPRoute = resource.DecodeAndMutate(mutateTCPRoute)
 
 func mutateTCPRoute(res *DecodedTCPRoute) (bool, error) {
-	changed := false
-
-	if mutateParentRefs(res.Id.Tenancy, res.Data.ParentRefs) {
-		changed = true
-	}
+	changed := mutateParentRefs(res.Id.Tenancy, res.Data.ParentRefs)
 
 	for _, rule := range res.Data.Rules {
 		for _, backend := range rule.BackendRefs {

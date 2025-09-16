@@ -28,9 +28,7 @@ import (
 func SortProxyConfigurations(proxyCfgs []*types.DecodedProxyConfiguration, workloadName string) []*types.DecodedProxyConfiguration {
 	// Shallow-copy proxy configs so that we don't mutate the original slice.
 	proxyCfgsToSort := make([]*types.DecodedProxyConfiguration, len(proxyCfgs))
-	for i, cfg := range proxyCfgs {
-		proxyCfgsToSort[i] = cfg
-	}
+	copy(proxyCfgsToSort, proxyCfgs)
 
 	sorter := proxyCfgsSorter{
 		proxyCfgs:    proxyCfgsToSort,
@@ -74,8 +72,8 @@ func (p proxyCfgsSorter) Less(i, j int) bool {
 	case iMatchesByName && jMatchesByName:
 		fallthrough
 	default:
-		iID := ulid.MustParse(p.proxyCfgs[i].Resource.Id.Uid)
-		jID := ulid.MustParse(p.proxyCfgs[j].Resource.Id.Uid)
+		iID := ulid.MustParse(p.proxyCfgs[i].Id.Uid)
+		jID := ulid.MustParse(p.proxyCfgs[j].Id.Uid)
 		if iID.Time() != jID.Time() {
 			return iID.Time() < jID.Time()
 		} else {

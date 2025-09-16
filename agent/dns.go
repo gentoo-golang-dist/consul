@@ -692,8 +692,10 @@ func (d *DNSServer) parseDatacenter(labels []string, datacenter *string) bool {
 	}
 }
 
-var errECSNotGlobal = fmt.Errorf("ECS response is not global")
-var errNameNotFound = fmt.Errorf("DNS name not found")
+var (
+	errECSNotGlobal = fmt.Errorf("ECS response is not global")
+	errNameNotFound = fmt.Errorf("DNS name not found")
+)
 
 // errNoData is used to indicate no resource records exist for the specified query type.
 // Per the recommendation from Section 2.2 of RFC 2308, the server will return a TYPE 2
@@ -1777,7 +1779,6 @@ func (d *DNSServer) encodeIPAsFqdn(questionName string, lookup serviceLookup, ip
 
 // Craft dns records for a an A record for an IP address
 func makeARecord(qType uint16, ip net.IP, ttl time.Duration) dns.RR {
-
 	var ipRecord dns.RR
 	ipv4 := ip.To4()
 	if ipv4 != nil {
@@ -1973,7 +1974,8 @@ MORE_REC:
 				Ttl:    uint32(ttl / time.Second),
 			},
 			Target: dns.Fqdn(fqdn),
-		}}
+		},
+	}
 	answers = append(answers, additional...)
 
 	return answers, nil

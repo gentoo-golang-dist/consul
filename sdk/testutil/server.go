@@ -31,10 +31,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pkg/errors"
+
 	"github.com/hashicorp/go-cleanhttp"
 	"github.com/hashicorp/go-uuid"
 	"github.com/hashicorp/go-version"
-	"github.com/pkg/errors"
 
 	"github.com/hashicorp/consul/sdk/freeport"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
@@ -310,7 +311,7 @@ func NewTestServerConfigT(t TestingTB, cb ServerConfigCallback) (*TestServer, er
 		prefix := "consul"
 		if t != nil {
 			// Use test name for tmpdir if available
-			prefix = strings.Replace(t.Name(), "/", "_", -1)
+			prefix = strings.ReplaceAll(t.Name(), "/", "_")
 		}
 		tmpdir, err = os.MkdirTemp("", prefix)
 		if err != nil {

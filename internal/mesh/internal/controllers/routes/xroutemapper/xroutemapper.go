@@ -99,7 +99,7 @@ func (m *Mapper) walkRouteBackendBiMappers(fn func(bm *bimapper.Mapper)) {
 func (m *Mapper) TrackComputedRoutes(cr *types.DecodedComputedRoutes) {
 	if cr != nil {
 		refs := refSliceToRefSlice(cr.Data.BoundReferences)
-		m.boundRefMapper.TrackItem(cr.Resource.Id, refs)
+		m.boundRefMapper.TrackItem(cr.Id, refs)
 	}
 }
 
@@ -203,7 +203,7 @@ func mapXRouteToComputedRoutes[T types.XRouteData](res *pbresource.Resource, m *
 
 	// Augment with any bound refs to cover the case where an xRoute used to
 	// have a parentRef to a service and now no longer does.
-	prevRefs := m.boundRefMapper.ItemRefsForLink(dec.Resource.Id)
+	prevRefs := m.boundRefMapper.ItemRefsForLink(dec.Id)
 	for _, ref := range prevRefs {
 		refs = append(refs, ref)
 	}

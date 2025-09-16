@@ -970,7 +970,8 @@ func TestStreamResources_Server_ServiceUpdates(t *testing.T) {
 	})
 
 	testutil.RunStep(t, "register mesh gateway to send proxy updates", func(t *testing.T) {
-		gateway := &structs.CheckServiceNode{Node: &structs.Node{Node: "mgw", Address: "10.1.1.1"},
+		gateway := &structs.CheckServiceNode{
+			Node:    &structs.Node{Node: "mgw", Address: "10.1.1.1"},
 			Service: &structs.NodeService{ID: "gateway-1", Kind: structs.ServiceKindMeshGateway, Service: "gateway", Port: 8443},
 			// TODO: checks
 		}
@@ -1351,7 +1352,9 @@ func TestStreamResources_Server_KeepsConnectionOpenWithHeartbeat(t *testing.T) {
 
 	heartbeatMsg := &pbpeerstream.ReplicationMessage{
 		Payload: &pbpeerstream.ReplicationMessage_Heartbeat_{
-			Heartbeat: &pbpeerstream.ReplicationMessage_Heartbeat{}}}
+			Heartbeat: &pbpeerstream.ReplicationMessage_Heartbeat{},
+		},
+	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -1601,7 +1604,8 @@ func Test_ExportedServicesCount(t *testing.T) {
 		CorrelationID: subExportedServiceList,
 		Result: &pbpeerstream.ExportedServiceList{
 			Services: services,
-		}}
+		},
+	}
 	_, err = makeExportedServiceListResponse(mst, update)
 	require.NoError(t, err)
 	// Test the count and contents separately to ensure the count code path is hit.

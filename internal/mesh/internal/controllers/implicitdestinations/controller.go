@@ -130,7 +130,7 @@ func (r *reconciler) Reconcile(ctx context.Context, rt controller.Runtime, req c
 		Resource: &pbresource.Resource{
 			Id:    req.ID,
 			Data:  newCID,
-			Owner: workloadIdentity.Resource.Id,
+			Owner: workloadIdentity.Id,
 		},
 	})
 	if err != nil {

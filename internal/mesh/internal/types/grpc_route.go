@@ -27,11 +27,7 @@ func RegisterGRPCRoute(r resource.Registry) {
 var MutateGRPCRoute = resource.DecodeAndMutate(mutateGRPCRoute)
 
 func mutateGRPCRoute(res *DecodedGRPCRoute) (bool, error) {
-	changed := false
-
-	if mutateParentRefs(res.Id.Tenancy, res.Data.ParentRefs) {
-		changed = true
-	}
+	changed := mutateParentRefs(res.Id.Tenancy, res.Data.ParentRefs)
 
 	for _, rule := range res.Data.Rules {
 		for _, backend := range rule.BackendRefs {

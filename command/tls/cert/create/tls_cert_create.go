@@ -27,11 +27,11 @@ func New(ui cli.Ui) *cmd {
 
 const (
 	// DirectoryPerms represents read+write+execute for owner, read+execute for group and others (0755)
-	DirectoryPerms = 0755
+	DirectoryPerms = 0o755
 	// PublicFilePerms represents read+write for owner, read-only for group and others (0644)
-	PublicFilePerms = 0644
+	PublicFilePerms = 0o644
 	// PrivateFilePerms represents read+write for owner only (0600)
-	PrivateFilePerms = 0600
+	PrivateFilePerms = 0o600
 )
 
 type cmd struct {
@@ -226,8 +226,9 @@ func (c *cmd) Help() string {
 	return c.help
 }
 
-const synopsis = "Create a new certificate"
-const help = `
+const (
+	synopsis = "Create a new certificate"
+	help     = `
 Usage: consul tls cert create [options]
 
   Create a new certificate
@@ -245,3 +246,4 @@ Usage: consul tls cert create [options]
   ==> Saved dc1-client-consul-0.pem
   ==> Saved dc1-client-consul-0-key.pem
 `
+)

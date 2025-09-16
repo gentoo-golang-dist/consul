@@ -15,8 +15,9 @@ import (
 	"time"
 
 	"github.com/go-jose/go-jose/v3/jwt"
-	"github.com/hashicorp/go-uuid"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/go-uuid"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/authmethod/testauth"
@@ -33,10 +34,7 @@ import (
 
 func isHTTPBadRequest(err error) bool {
 	if err, ok := err.(HTTPError); ok {
-		if err.StatusCode != 400 {
-			return false
-		}
-		return true
+		return err.StatusCode == http.StatusBadRequest
 	}
 	return false
 }

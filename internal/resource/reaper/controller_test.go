@@ -15,7 +15,7 @@ import (
 	"github.com/hashicorp/consul/internal/controller"
 	"github.com/hashicorp/consul/internal/resource"
 	"github.com/hashicorp/consul/internal/resource/demo"
-	"github.com/hashicorp/consul/internal/resource/resourcetest"
+	rtest "github.com/hashicorp/consul/internal/resource/resourcetest"
 	"github.com/hashicorp/consul/proto-public/pbresource"
 	"github.com/hashicorp/consul/sdk/testutil"
 )
@@ -209,14 +209,14 @@ func TestReconcile_RequeueWithDelayWhenSecondPassDelayNotElapsed(t *testing.T) {
 }
 
 func runReaperTestCaseWithTenancies(testCase func(tenancy *pbresource.Tenancy)) {
-	for _, tenancy := range resourcetest.TestTenancies() {
+	for _, tenancy := range rtest.TestTenancies() {
 		testCase(tenancy)
 	}
 }
 
 func setupResourceService(t *testing.T) pbresource.ResourceServiceClient {
 	return svctest.NewResourceServiceBuilder().
-		WithTenancies(resourcetest.TestTenancies()...).
+		WithTenancies(rtest.TestTenancies()...).
 		WithRegisterFns(demo.RegisterTypes).
 		Run(t)
 }

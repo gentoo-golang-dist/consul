@@ -7,22 +7,21 @@ import (
 	"testing"
 	"time"
 
-	"google.golang.org/protobuf/types/known/durationpb"
-
-	"github.com/hashicorp/consul/proto/private/pbcommon"
-	"github.com/hashicorp/consul/proto/private/prototest"
-	"github.com/hashicorp/consul/sdk/testutil"
-
-	"github.com/hashicorp/go-hclog"
 	"github.com/stretchr/testify/require"
 	gogrpc "google.golang.org/grpc"
+	"google.golang.org/protobuf/types/known/durationpb"
+
+	"github.com/hashicorp/go-hclog"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/private/pbcommon"
 	"github.com/hashicorp/consul/proto/private/pbnamespace"
 	"github.com/hashicorp/consul/proto/private/pbpartition"
 	"github.com/hashicorp/consul/proto/private/pbservice"
 	"github.com/hashicorp/consul/proto/private/pbsubscribe"
+	"github.com/hashicorp/consul/proto/private/prototest"
+	"github.com/hashicorp/consul/sdk/testutil"
 )
 
 // TODO(partitions): add a WithPartitions variant
@@ -89,7 +88,7 @@ func TestServer_Subscribe_IntegrationWithBackend_WithNamespaces(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(logError(t, conn.Close))
 
-	chEvents := make(chan eventOrError, 0)
+	chEvents := make(chan eventOrError)
 	var snapshotEvents []*pbsubscribe.Event
 
 	testutil.RunStep(t, "setup a client and subscribe to a topic", func(t *testing.T) {

@@ -7,9 +7,10 @@ import (
 	"fmt"
 	"reflect"
 
+	"golang.org/x/time/rate"
+
 	"github.com/hashicorp/consul/acl"
 	rateh "github.com/hashicorp/consul/agent/consul/rate"
-	"golang.org/x/time/rate"
 )
 
 const (
@@ -62,7 +63,7 @@ type RateLimitIPConfigEntry struct {
 	ReadRate  rate.Limit `alias:"read_rate"`
 	WriteRate rate.Limit `alias:"write_rate"`
 
-	//limits specific to a type of call
+	// limits specific to a type of call
 	ACL             *ReadWriteRatesConfig `json:",omitempty"` //	OperationCategoryACL             OperationCategory = "ACL"
 	Catalog         *ReadWriteRatesConfig `json:",omitempty"` //   OperationCategoryCatalog         OperationCategory = "Catalog"
 	ConfigEntry     *ReadWriteRatesConfig `json:",omitempty"` //   OperationCategoryConfigEntry     OperationCategory = "ConfigEntry"
@@ -100,18 +101,21 @@ func (r *RateLimitIPConfigEntry) SetHash(h uint64) {
 func (r *RateLimitIPConfigEntry) GetKind() string {
 	return RateLimitIPConfig
 }
+
 func (r *RateLimitIPConfigEntry) GetName() string {
 	if r == nil {
 		return ""
 	}
 	return r.Name
 }
+
 func (r *RateLimitIPConfigEntry) GetMeta() map[string]string {
 	if r == nil {
 		return nil
 	}
 	return r.Meta
 }
+
 func (r *RateLimitIPConfigEntry) GetEnterpriseMeta() *acl.EnterpriseMeta {
 	if r == nil {
 		return nil
@@ -119,6 +123,7 @@ func (r *RateLimitIPConfigEntry) GetEnterpriseMeta() *acl.EnterpriseMeta {
 
 	return &r.EnterpriseMeta
 }
+
 func (r *RateLimitIPConfigEntry) GetRaftIndex() *RaftIndex {
 	if r == nil {
 		return &RaftIndex{}
@@ -131,11 +136,11 @@ func (r *RateLimitIPConfigEntry) Normalize() error {
 	if r == nil {
 		return nil
 	}
-	if r.EnterpriseMeta.Namespace == "" {
-		r.EnterpriseMeta.Namespace = DefaultNamespaceName
+	if r.Namespace == "" {
+		r.Namespace = DefaultNamespaceName
 	}
-	if r.EnterpriseMeta.Partition == "" {
-		r.EnterpriseMeta.Partition = DefaultPartitionName
+	if r.Partition == "" {
+		r.Partition = DefaultPartitionName
 	}
 	h, err := HashConfigEntry(r)
 	if err != nil {
@@ -208,10 +213,10 @@ func validateNonNegativeFieldVals(r *RateLimitIPConfigEntry) error {
 	return r.ForEachCategory(func(name string, v *ReadWriteRatesConfig) error {
 		if v != nil {
 			if v.ReadRate < 0 {
-				return errors.New(fmt.Sprintf("Read rate in %s can not be negative", name))
+				return fmt.Errorf("Read rate in %s can not be negative", name)
 			}
 			if v.WriteRate < 0 {
-				return errors.New(fmt.Sprintf("Write rate in %s can not be negative", name))
+				return fmt.Errorf("Write rate in %s can not be negative", name)
 			}
 		}
 		return nil

@@ -75,7 +75,7 @@ func (g *Converter) resourcesFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) erro
 		return err
 	}
 
-	//g.secretsFromSnapshot(cfgSnap)
+	// g.secretsFromSnapshot(cfgSnap)
 	return nil
 }
 
@@ -104,7 +104,7 @@ func (g *Converter) tlsConfigFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) erro
 	// Add upstream peer trust bundles for dialing upstreams in remote peers.
 	upstreamsSnapshot, err := cfgSnap.ToConfigSnapshotUpstreams()
 	if err != nil {
-		if !(cfgSnap.Kind == structs.ServiceKindMeshGateway || cfgSnap.Kind == structs.ServiceKindTerminatingGateway) {
+		if cfgSnap.Kind != structs.ServiceKindMeshGateway && cfgSnap.Kind != structs.ServiceKindTerminatingGateway {
 			return err
 		}
 	}

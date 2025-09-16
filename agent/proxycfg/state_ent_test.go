@@ -8,9 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/time/rate"
+
+	"github.com/hashicorp/go-hclog"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/discoverychain"
@@ -34,6 +35,7 @@ func genVerifyGatewayWatch_Enterprise(expectedDatacenter, expectedPartition stri
 		require.Equal(t, structs.DefaultEnterpriseMetaInPartition(expectedPartition), &reqReal.EnterpriseMeta)
 	}
 }
+
 func genVerifyExportsWatch(expectedPartition, expectedName string) verifyWatchRequest {
 	return func(t testing.TB, request any) {
 		reqReal, ok := request.(*structs.ServiceSpecificRequest)
@@ -53,7 +55,7 @@ func genVerifyLeafWatchWithDNSSANs_Enterprise(expectedService, expectedNamespace
 		require.True(t, ok)
 		require.Equal(t, expectedDatacenter, reqReal.Datacenter)
 		require.Equal(t, expectedService, reqReal.Service)
-		require.Equal(t, expectedNamespace, reqReal.EnterpriseMeta.Namespace)
+		require.Equal(t, expectedNamespace, reqReal.Namespace)
 		require.ElementsMatch(t, expectedDNSSANs, reqReal.DNSSAN)
 	}
 }
@@ -75,7 +77,7 @@ func genVerifyResolvedConfigWatch_Enterprise(expectedService string, expectedNam
 		require.True(t, ok)
 		require.Equal(t, expectedDatacenter, reqReal.Datacenter)
 		require.Equal(t, expectedService, reqReal.Name)
-		require.Equal(t, expectedNamespace, reqReal.EnterpriseMeta.Namespace)
+		require.Equal(t, expectedNamespace, reqReal.Namespace)
 	}
 }
 
@@ -86,7 +88,7 @@ func genVerifyServiceSpecificRequest_Enterprise(expectedService, expectedFilter,
 		require.Equal(t, expectedDatacenter, reqReal.Datacenter)
 		require.Equal(t, expectedService, reqReal.ServiceName)
 		require.True(t, entMeta.Matches(&reqReal.EnterpriseMeta), "invalid ent meta %+v expected %+v", entMeta, reqReal.EnterpriseMeta)
-		require.Equal(t, expectedFilter, reqReal.QueryOptions.Filter)
+		require.Equal(t, expectedFilter, reqReal.Filter)
 		require.Equal(t, connect, reqReal.Connect)
 	}
 }
@@ -98,7 +100,7 @@ func genVerifyResolverWatch_Enterprise(expectedService, expectedNamespace, expec
 		require.Equal(t, expectedDatacenter, reqReal.Datacenter)
 		require.Equal(t, expectedService, reqReal.Name)
 		require.Equal(t, expectedKind, reqReal.Kind)
-		require.Equal(t, expectedNamespace, reqReal.EnterpriseMeta.Namespace)
+		require.Equal(t, expectedNamespace, reqReal.Namespace)
 	}
 }
 

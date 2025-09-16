@@ -11,12 +11,14 @@ import (
 
 	"github.com/dave/dst"
 	"github.com/dave/dst/decorator"
+	"golang.org/x/tools/imports"
+
+	"github.com/hashicorp/go-version"
+
 	"github.com/hashicorp/consul/test/tools/upgrade-test-generator/pkg/common"
 	"github.com/hashicorp/consul/test/tools/upgrade-test-generator/pkg/discover"
 	"github.com/hashicorp/consul/test/tools/upgrade-test-generator/pkg/marker"
 	template "github.com/hashicorp/consul/test/tools/upgrade-test-generator/pkg/template"
-	"github.com/hashicorp/go-version"
-	"golang.org/x/tools/imports"
 )
 
 const (
@@ -49,11 +51,12 @@ func main() {
 
 	testKind = strings.TrimSpace(strings.ToLower(testKind))
 	var searchTestKind common.UnitTestKind
-	if testKind == "testserver" {
+	switch testKind {
+	case "testserver":
 		searchTestKind = common.UnitTestKindTestServer
-	} else if testKind == "testagent" {
+	case "testagent":
 		searchTestKind = common.UnitTestKindTestAgent
-	} else {
+	default:
 		fmt.Println("Invalid test kind:", testKind)
 		fmt.Println("Test kind must be either 'TestServer' or 'TestAgent'")
 		os.Exit(1)
@@ -260,7 +263,7 @@ func writeUpgradeTestFile(out []byte, filename string) error {
 	// create the directory for the file if it doesn't exist
 	dir := filepath.Dir(filename)
 	if _, err := os.Stat(dir); os.IsNotExist(err) {
-		os.MkdirAll(dir, 0755)
+		os.MkdirAll(dir, 0o755)
 	}
 
 	// write the file to disk
@@ -308,7 +311,6 @@ func compareVersionToVersionFile(expectedVersionStr string, versionFilePath stri
 
 // parseVersionStrToSegments parse version string into a slice of numbers
 func parseVersionStrToSegments(versionStr string) ([]int, error) {
-
 	splitStr := strings.Split(versionStr, ".")
 	// strip the patch index from the version
 	if len(splitStr) >= 3 {

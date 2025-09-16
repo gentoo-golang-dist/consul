@@ -59,7 +59,7 @@ func validateNodeHealthStatus(res *DecodedNodeHealthStatus) error {
 	// owner is currently the resource that this NodeHealthStatus applies to. If we
 	// change this to be a parent reference within the NodeHealthStatus.Data then
 	// we could allow for other owners.
-	if res.Resource.Owner == nil {
+	if res.Owner == nil {
 		err = multierror.Append(err, resource.ErrInvalidField{
 			Name:    "owner",
 			Wrapped: resource.ErrMissing,

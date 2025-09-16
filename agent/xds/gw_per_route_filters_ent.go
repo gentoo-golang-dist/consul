@@ -10,7 +10,6 @@ import (
 	envoy_route_v3 "github.com/envoyproxy/go-control-plane/envoy/config/route/v3"
 	envoy_http_jwt_authn_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/jwt_authn/v3"
 	envoy_http_rbac_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/rbac/v3"
-	envoy_rbacext_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/rbac/v3"
 	envoy_matcher_v3 "github.com/envoyproxy/go-control-plane/envoy/type/matcher/v3"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
@@ -224,7 +223,7 @@ func (p perRouteFilterBuilder) makeRBACPerRouteHTTPFilter(match structs.HTTPMatc
 	}
 	rbac.Policies[routeKey] = routePolicy
 
-	cfg := &envoy_rbacext_v3.RBACPerRoute{
+	cfg := &envoy_http_rbac_v3.RBACPerRoute{
 		Rbac: &envoy_http_rbac_v3.RBAC{
 			Rules: rbac,
 		},

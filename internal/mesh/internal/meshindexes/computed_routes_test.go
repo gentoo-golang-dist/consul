@@ -12,7 +12,6 @@ import (
 	"github.com/hashicorp/consul/internal/mesh/internal/types"
 	"github.com/hashicorp/consul/internal/resource"
 	"github.com/hashicorp/consul/internal/resource/resourcetest"
-	rtest "github.com/hashicorp/consul/internal/resource/resourcetest"
 	pbauth "github.com/hashicorp/consul/proto-public/pbauth/v2beta1"
 	pbcatalog "github.com/hashicorp/consul/proto-public/pbcatalog/v2beta1"
 	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v2beta1"
@@ -24,7 +23,7 @@ func TestGetWorkloadIdentitiesFromService(t *testing.T) {
 	tenancy := resource.DefaultNamespacedTenancy()
 
 	build := func(conds ...*pbresource.Condition) *pbresource.Resource {
-		b := rtest.Resource(pbcatalog.ServiceType, "web").
+		b := resourcetest.Resource(pbcatalog.ServiceType, "web").
 			WithTenancy(tenancy).
 			WithData(t, &pbcatalog.Service{})
 		if len(conds) > 0 {

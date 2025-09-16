@@ -5,8 +5,6 @@ package dns
 
 import (
 	"fmt"
-	"github.com/hashicorp/consul/agent/structs"
-	"github.com/hashicorp/consul/internal/dnsutil"
 	"net"
 
 	"github.com/miekg/dns"
@@ -15,6 +13,8 @@ import (
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/config"
+	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/internal/dnsutil"
 	"github.com/hashicorp/consul/logging"
 )
 
@@ -86,8 +86,8 @@ func (d *Server) Shutdown() {
 	if d.Server != nil {
 		d.logger.Info("Stopping server",
 			"protocol", "DNS",
-			"address", d.Server.Addr,
-			"network", d.Server.Net,
+			"address", d.Addr,
+			"network", d.Net,
 		)
 		err := d.Server.Shutdown()
 		if err != nil {
@@ -100,7 +100,7 @@ func (d *Server) Shutdown() {
 // GetAddr is a function to return the server address if is not nil.
 func (d *Server) GetAddr() string {
 	if d.Server != nil {
-		return d.Server.Addr
+		return d.Addr
 	}
 	return ""
 }

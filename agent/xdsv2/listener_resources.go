@@ -243,10 +243,7 @@ func makeEnvoyFilterChainMatch(routerMatch *pbproxystate.Match) *envoy_listener_
 		envoyFilterChainMatch.DestinationPort = routerMatch.DestinationPort
 
 		if len(routerMatch.ServerNames) > 0 {
-			var serverNames []string
-			for _, n := range routerMatch.ServerNames {
-				serverNames = append(serverNames, n)
-			}
+			serverNames := append([]string(nil), routerMatch.ServerNames...)
 			envoyFilterChainMatch.ServerNames = serverNames
 		}
 		if len(routerMatch.PrefixRanges) > 0 {
@@ -274,10 +271,7 @@ func makeEnvoyFilterChainMatch(routerMatch *pbproxystate.Match) *envoy_listener_
 		}
 		if len(routerMatch.AlpnProtocols) > 0 {
 			sort.Strings(routerMatch.AlpnProtocols)
-			var alpnProtocols []string
-			for _, protocol := range routerMatch.AlpnProtocols {
-				alpnProtocols = append(alpnProtocols, protocol)
-			}
+			alpnProtocols := append([]string(nil), routerMatch.AlpnProtocols...)
 			envoyFilterChainMatch.ApplicationProtocols = alpnProtocols
 		}
 	}
@@ -385,7 +379,6 @@ func (pr *ProxyResources) makeL4Filters(l4 *pbproxystate.L4Destination) ([]*envo
 		envoyFilters = append(envoyFilters, tcpFilter)
 	}
 	return envoyFilters, nil
-
 }
 
 // TODO: Forward client cert details will be added as part of L7 listeners task.
@@ -578,7 +571,6 @@ func (pr *ProxyResources) makeEnvoyTLSParameters(defaultParams *pbproxystate.TLS
 	}
 
 	return tlsParams
-
 }
 
 func (pr *ProxyResources) makeEnvoyTransportSocket(ts *pbproxystate.TransportSocket) (*envoy_core_v3.TransportSocket, error) {
@@ -763,7 +755,6 @@ func (pr *ProxyResources) makeEnvoyTransportSocket(ts *pbproxystate.TransportSoc
 	default:
 		return nil, nil
 	}
-
 }
 
 func (pr *ProxyResources) makeEnvoyCertConfig(common *envoy_tls_v3.CommonTlsContext, certificate *pbproxystate.LeafCertificate) error {

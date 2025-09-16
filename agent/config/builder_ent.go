@@ -72,7 +72,7 @@ func (b *builder) BuildEnterpriseRuntimeConfig(rt *RuntimeConfig, c *Config) err
 			}
 		}
 
-		rt.EnterpriseRuntimeConfig.AuditSinks = append(rt.EnterpriseRuntimeConfig.AuditSinks, event.AuditSink{
+		rt.AuditSinks = append(rt.AuditSinks, event.AuditSink{
 			Name:              stringVal(&k),
 			Type:              t,
 			Format:            f,

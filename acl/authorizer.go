@@ -269,7 +269,7 @@ func (a AllowAuthorizer) EventWriteAllowed(name string, ctx *AuthorizerContext) 
 
 // IdentityReadAllowed checks for permission to read a given workload identity,
 func (a AllowAuthorizer) IdentityReadAllowed(name string, ctx *AuthorizerContext) error {
-	if a.Authorizer.IdentityRead(name, ctx) != Allow {
+	if a.IdentityRead(name, ctx) != Allow {
 		return PermissionDeniedByACL(a, ctx, ResourceIdentity, AccessRead, name)
 	}
 	return nil
@@ -277,7 +277,7 @@ func (a AllowAuthorizer) IdentityReadAllowed(name string, ctx *AuthorizerContext
 
 // IdentityReadAllAllowed checks for permission to read all workload identities.
 func (a AllowAuthorizer) IdentityReadAllAllowed(ctx *AuthorizerContext) error {
-	if a.Authorizer.IdentityReadAll(ctx) != Allow {
+	if a.IdentityReadAll(ctx) != Allow {
 		// This is only used to gate certain UI functions right now (e.g metrics)
 		return PermissionDeniedByACL(a, ctx, ResourceIdentity, AccessRead, "all identities") // read
 	}
@@ -287,7 +287,7 @@ func (a AllowAuthorizer) IdentityReadAllAllowed(ctx *AuthorizerContext) error {
 // IdentityWriteAllowed checks for permission to create or update a given
 // workload identity.
 func (a AllowAuthorizer) IdentityWriteAllowed(name string, ctx *AuthorizerContext) error {
-	if a.Authorizer.IdentityWrite(name, ctx) != Allow {
+	if a.IdentityWrite(name, ctx) != Allow {
 		return PermissionDeniedByACL(a, ctx, ResourceIdentity, AccessWrite, name)
 	}
 	return nil
@@ -295,7 +295,7 @@ func (a AllowAuthorizer) IdentityWriteAllowed(name string, ctx *AuthorizerContex
 
 // IdentityWriteAnyAllowed checks for write permission on any workload identity
 func (a AllowAuthorizer) IdentityWriteAnyAllowed(ctx *AuthorizerContext) error {
-	if a.Authorizer.IdentityWriteAny(ctx) != Allow {
+	if a.IdentityWriteAny(ctx) != Allow {
 		return PermissionDeniedByACL(a, ctx, ResourceIdentity, AccessWrite, "any identity")
 	}
 	return nil

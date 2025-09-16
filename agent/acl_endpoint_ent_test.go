@@ -10,8 +10,9 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/hashicorp/go-uuid"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/go-uuid"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/authmethod/testauth"
@@ -73,7 +74,6 @@ func upsertTestCustomizedPolicy(rpc rpcFn, secret string, datacenter string, mod
 	var out structs.ACLPolicy
 
 	err = rpc(context.Background(), "ACL.PolicySet", &arg, &out)
-
 	if err != nil {
 		return nil, err
 	}
@@ -104,7 +104,6 @@ func upsertTestToken(rpc rpcFn, secret, datacenter string, modify func(token *st
 	var out structs.ACLToken
 
 	err := rpc(context.Background(), "ACL.TokenSet", &arg, &out)
-
 	if err != nil {
 		return nil, err
 	}
@@ -153,7 +152,6 @@ func upsertTestNamespaceInPartition(rpc rpcFn, secret, datacenter, name, partiti
 	var out pbnamespace.Namespace
 
 	err := rpc(context.Background(), "Namespace.Write", &arg, &out)
-
 	if err != nil {
 		return nil, err
 	}
@@ -173,7 +171,6 @@ func upsertTestPartition(rpcClient pbpartition.PartitionServiceClient, secret, n
 
 	var out *pbpartition.Partition
 	out, err := rpcClient.Write(context.TODO(), &arg)
-
 	if err != nil {
 		return nil, err
 	}
@@ -208,7 +205,6 @@ func upsertTestCustomizedRole(rpc rpcFn, initialManagementToken string, datacent
 	var out structs.ACLRole
 
 	err = rpc(context.Background(), "ACL.RoleSet", &arg, &out)
-
 	if err != nil {
 		return nil, err
 	}
@@ -408,7 +404,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 
 	testRole, err := upsertTestRole(a.RPC, TestDefaultInitialManagementToken, "dc1")
 	require.NoError(t, err)
-	require.Equal(t, "default", testRole.EnterpriseMeta.NamespaceOrDefault())
+	require.Equal(t, "default", testRole.NamespaceOrDefault())
 
 	t.Run("namespace-not-found", func(t *testing.T) {
 		body := &structs.ACLToken{
@@ -453,7 +449,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 		require.True(t, ok)
 		require.NotEmpty(t, token.AccessorID)
 		require.NotEmpty(t, token.SecretID)
-		require.Equal(t, "foo", token.EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", token.Namespace)
 	})
 
 	t.Run("ns-in-body", func(t *testing.T) {
@@ -479,7 +475,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 		require.True(t, ok)
 		require.NotEmpty(t, token.AccessorID)
 		require.NotEmpty(t, token.SecretID)
-		require.Equal(t, "foo", token.EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", token.Namespace)
 	})
 }
 
@@ -1349,7 +1345,6 @@ func TestACLEndpoint_Enterprise_AuthMethodSet(t *testing.T) {
 		require.True(t, ok)
 		require.Equal(t, "foo", method.Namespace)
 	})
-
 }
 
 func TestACLEndpoint_Enterprise_AuthMethodDelete(t *testing.T) {
@@ -2028,7 +2023,6 @@ func TestACLEndpoint_Enterprise_ListByAuthMethod(t *testing.T) {
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "Cannot list tokens by auth method with the wildcard namespace specifier")
 	})
-
 }
 
 func TestACLEndpoint_Enterprise_ListByAuthMethod_partitioned(t *testing.T) {
@@ -2219,7 +2213,7 @@ func TestACLEndpoint_Enterprise_ListByAuthMethod_partitioned(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, tokens, 2)
 		for _, token := range tokens {
-			require.Equal(t, token.EnterpriseMeta.Partition, "team-foo")
+			require.Equal(t, token.Partition, "team-foo")
 		}
 	})
 
@@ -2233,8 +2227,8 @@ func TestACLEndpoint_Enterprise_ListByAuthMethod_partitioned(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, tokens, 2)
 		for _, token := range tokens {
-			require.Equal(t, token.EnterpriseMeta.Partition, "default")
-			require.Equal(t, token.EnterpriseMeta.Namespace, "default")
+			require.Equal(t, token.Partition, "default")
+			require.Equal(t, token.Namespace, "default")
 		}
 	})
 
@@ -2243,8 +2237,8 @@ func TestACLEndpoint_Enterprise_ListByAuthMethod_partitioned(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, tokens, 1)
 		for _, token := range tokens {
-			require.Equal(t, token.EnterpriseMeta.Partition, "team-bar")
-			require.Equal(t, token.EnterpriseMeta.Namespace, "default")
+			require.Equal(t, token.Partition, "team-bar")
+			require.Equal(t, token.Namespace, "default")
 		}
 	})
 
@@ -2253,7 +2247,6 @@ func TestACLEndpoint_Enterprise_ListByAuthMethod_partitioned(t *testing.T) {
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "Cannot list tokens by auth method with the wildcard namespace specifier")
 	})
-
 }
 
 func TestACLEndpoint_Enterprise_LoginLogout_AlternateNamespace(t *testing.T) {

@@ -967,11 +967,11 @@ func (a *Agent) configureXDSServer(proxyWatcher xds.ProxyWatcher, server *consul
 	// TODO(agentless): rather than asserting the concrete type of delegate, we
 	// should add a method to the Delegate interface to build a ConfigSource.
 	if server != nil {
-		switch proxyWatcher.(type) {
+		switch proxyWatcher := proxyWatcher.(type) {
 		case *proxytracker.ProxyTracker:
 			go func() {
 				<-a.shutdownCh
-				proxyWatcher.(*proxytracker.ProxyTracker).Shutdown()
+				proxyWatcher.Shutdown()
 			}()
 		default:
 			catalogCfg := catalogproxycfg.NewConfigSource(catalogproxycfg.Config{
@@ -2266,7 +2266,6 @@ func (a *Agent) reapServices() {
 			return
 		}
 	}
-
 }
 
 // persistedService is used to wrap a service definition and bundle it
@@ -3514,7 +3513,7 @@ func (a *Agent) ServiceHTTPBasedChecks(serviceID structs.ServiceID) []structs.Ch
 	a.stateLock.Lock()
 	defer a.stateLock.Unlock()
 
-	var chkTypes = make([]structs.CheckType, 0)
+	chkTypes := make([]structs.CheckType, 0)
 	for _, c := range a.checkHTTPs {
 		if c.ServiceID == serviceID {
 			chkTypes = append(chkTypes, c.CheckType())
@@ -4341,10 +4340,8 @@ func revertStaticConfig(oldCfg tlsutil.ProtocolConfig, newCfg tlsutil.ProtocolCo
 	newOldcfg := newCfg
 	newOldcfg.CertFile = oldCfg.CertFile
 	newOldcfg.KeyFile = oldCfg.KeyFile
-	if !reflect.DeepEqual(newOldcfg, oldCfg) {
-		return true
-	}
-	return false
+
+	return !reflect.DeepEqual(newOldcfg, oldCfg)
 }
 
 // reloadConfigInternal is mainly needed for some unit tests. Instead of parsing
@@ -4496,8 +4493,8 @@ func (a *Agent) getRuntimeConfigForDisplay() *config.RuntimeConfig {
 // Callers like the AgentService endpoint will want to return the current result if a hash isn't provided.
 // On the other hand, for cache notifications we always want to block. This avoids an empty first response.
 func (a *Agent) LocalBlockingQuery(alwaysBlock bool, hash string, wait time.Duration,
-	fn func(ws memdb.WatchSet) (string, interface{}, error)) (string, interface{}, error) {
-
+	fn func(ws memdb.WatchSet) (string, interface{}, error),
+) (string, interface{}, error) {
 	// If we are not blocking we can skip tracking and allocating - nil WatchSet
 	// is still valid to call Add on and will just be a no op.
 	var ws memdb.WatchSet

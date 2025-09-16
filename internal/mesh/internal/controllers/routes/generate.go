@@ -88,7 +88,7 @@ func compile(
 			Data: nil, // returning nil signals a delete is requested
 		}
 	}
-	parentServiceID = parentServiceDec.Resource.Id // get ULID out of it
+	parentServiceID = parentServiceDec.Id // get ULID out of it
 
 	boundRefCollector.AddRefOrID(parentServiceRef)
 
@@ -319,7 +319,7 @@ func compile(
 				simpleFailoverPolicy := catalog.SimplifyFailoverPolicy(svc.Data, failoverPolicy.Data)
 				portFailoverConfig, ok := simpleFailoverPolicy.PortConfigs[details.BackendRef.Port]
 				if ok {
-					boundRefCollector.AddRefOrID(failoverPolicy.Resource.Id)
+					boundRefCollector.AddRefOrID(failoverPolicy.Id)
 
 					details.FailoverConfig = compileFailoverConfig(
 						related,
@@ -347,7 +347,7 @@ func compile(
 				simpleDestPolicy := types.SimplifyDestinationPolicy(svc.Data, destPolicy.Data)
 				portDestConfig, ok := simpleDestPolicy.PortConfigs[details.BackendRef.Port]
 				if ok {
-					boundRefCollector.AddRefOrID(destPolicy.Resource.Id)
+					boundRefCollector.AddRefOrID(destPolicy.Id)
 					details.DestinationConfig = portDestConfig
 				}
 			}
@@ -467,7 +467,7 @@ func compileFailoverConfig(
 
 		svc := related.GetService(destSvcRef)
 		if svc != nil {
-			brc.AddRefOrID(svc.Resource.Id)
+			brc.AddRefOrID(svc.Id)
 		}
 
 		var backendTargetName string
@@ -568,7 +568,7 @@ func compileHTTPRouteNode(
 				backendSvc    = serviceGetter.GetService(backendRef.BackendRef.Ref)
 			)
 			if backendSvc != nil {
-				brc.AddRefOrID(backendSvc.Resource.Id)
+				brc.AddRefOrID(backendSvc.Id)
 			}
 			if rPorts, ok := shouldRouteTrafficToBackend(backendSvc, backendRef.BackendRef); ok {
 				// Map virtual port to target port if used.
@@ -637,7 +637,7 @@ func compileGRPCRouteNode(
 				backendSvc    = serviceGetter.GetService(backendRef.BackendRef.Ref)
 			)
 			if backendSvc != nil {
-				brc.AddRefOrID(backendSvc.Resource.Id)
+				brc.AddRefOrID(backendSvc.Id)
 			}
 			if rPorts, ok := shouldRouteTrafficToBackend(backendSvc, backendRef.BackendRef); ok {
 				// Map virtual port to target port if used.
@@ -698,7 +698,7 @@ func compileTCPRouteNode(
 				backendSvc    = serviceGetter.GetService(backendRef.BackendRef.Ref)
 			)
 			if backendSvc != nil {
-				brc.AddRefOrID(backendSvc.Resource.Id)
+				brc.AddRefOrID(backendSvc.Id)
 			}
 			if rPorts, ok := shouldRouteTrafficToBackend(backendSvc, backendRef.BackendRef); ok {
 				// Map virtual port to target port if used.

@@ -45,7 +45,7 @@ func (s *HTTPHandlers) PartitionList(resp http.ResponseWriter, req *http.Request
 	}
 	s.parseToken(req, &args.ReadRequest.Token)
 	s.parseDC(req, &args.TargetDatacenter.Datacenter)
-	parseConsistencyReadRequest(resp, req, args.ReadRequest)
+	parseConsistencyReadRequest(req, args.ReadRequest)
 
 	listResp, err := s.agent.rpcClientPartitions.List(req.Context(), &args)
 	if err != nil {
@@ -69,7 +69,7 @@ func (s *HTTPHandlers) partitionRead(resp http.ResponseWriter, req *http.Request
 	}
 	s.parseToken(req, &args.ReadRequest.Token)
 	s.parseDC(req, &args.TargetDatacenter.Datacenter)
-	parseConsistencyReadRequest(resp, req, args.ReadRequest)
+	parseConsistencyReadRequest(req, args.ReadRequest)
 
 	readResp, err := s.agent.rpcClientPartitions.Read(req.Context(), &args)
 	if err != nil {

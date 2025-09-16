@@ -279,7 +279,7 @@ func (a *Asserter) fortioFetch2Destination(
 ) (body []byte, res *http.Response) {
 	t.Helper()
 
-	err, res := getFortioFetch2DestinationResponse(t, client, addr, dest, path, nil)
+	res, err := getFortioFetch2DestinationResponse(t, client, addr, dest, path, nil)
 	require.NoError(t, err)
 	defer res.Body.Close()
 
@@ -294,7 +294,7 @@ func (a *Asserter) fortioFetch2Destination(
 	return body, res
 }
 
-func getFortioFetch2DestinationResponse(t testutil.TestingTB, client *http.Client, addr string, dest *topology.Destination, path string, headers map[string]string) (error, *http.Response) {
+func getFortioFetch2DestinationResponse(t testutil.TestingTB, client *http.Client, addr string, dest *topology.Destination, path string, headers map[string]string) (*http.Response, error) {
 	var actualURL string
 	if dest.Implied {
 		actualURL = fmt.Sprintf("http://%s--%s--%s.virtual.consul:%d/%s",
@@ -320,7 +320,7 @@ func getFortioFetch2DestinationResponse(t testutil.TestingTB, client *http.Clien
 	}
 	res, err := client.Do(req)
 	require.NoError(t, err)
-	return err, res
+	return res, err
 }
 
 // uses the /fortio/fetch2 endpoint to do a header echo check against an
@@ -362,7 +362,7 @@ func (a *Asserter) FortioFetch2FortioName(
 		client = a.mustGetHTTPClient(t, node.Cluster)
 	)
 
-	var fortioNameRE = regexp.MustCompile(("\nFORTIO_NAME=(.+)\n"))
+	fortioNameRE := regexp.MustCompile(("\nFORTIO_NAME=(.+)\n"))
 	path := "/debug?env=dump"
 
 	retry.RunWith(&retry.Timer{Timeout: 60 * time.Second, Wait: time.Millisecond * 500}, t, func(r *retry.R) {
@@ -395,7 +395,7 @@ func (a *Asserter) FortioFetch2ServiceStatusCodes(t *testing.T, fortioWrk *topol
 	)
 
 	retry.RunWith(&retry.Timer{Timeout: 60 * time.Second, Wait: time.Millisecond * 500}, t, func(r *retry.R) {
-		_, res := getFortioFetch2DestinationResponse(r, client, addr, dest, path, headers)
+		res, _ := getFortioFetch2DestinationResponse(r, client, addr, dest, path, headers)
 		defer res.Body.Close()
 		require.Contains(r, statuses, res.StatusCode)
 	})

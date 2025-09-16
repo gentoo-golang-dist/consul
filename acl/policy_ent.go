@@ -123,41 +123,41 @@ func (p *NamespaceRule) Validate(conf *Config, partialNamespaceName bool) error 
 		return err
 	}
 
-	if len(p.PolicyRules.Agents) > 0 || len(p.PolicyRules.AgentPrefixes) > 0 {
+	if len(p.Agents) > 0 || len(p.AgentPrefixes) > 0 {
 		return fmt.Errorf("Invalid namespace acl policy: agent rules are not allowed in namespaced policies")
 	}
 
-	if len(p.PolicyRules.Events) > 0 || len(p.PolicyRules.EventPrefixes) > 0 {
+	if len(p.Events) > 0 || len(p.EventPrefixes) > 0 {
 		return fmt.Errorf("Invalid namespace acl policy: event rules are not allowed in namespaced policies")
 	}
 
-	if len(p.PolicyRules.PreparedQueries) > 0 || len(p.PolicyRules.PreparedQueryPrefixes) > 0 {
+	if len(p.PreparedQueries) > 0 || len(p.PreparedQueryPrefixes) > 0 {
 		return fmt.Errorf("Invalid namespace acl policy: prepared query rules are not allowed in namespaced policies")
 	}
 
-	if p.PolicyRules.Keyring != "" {
+	if p.Keyring != "" {
 		return fmt.Errorf("Invalid namespace acl policy: keyring rules are not allowed in namespaced policies")
 	}
 
-	if p.PolicyRules.Mesh != "" {
+	if p.Mesh != "" {
 		return fmt.Errorf("Invalid namespace acl policy: mesh rules are not allowed in namespaced policies")
 	}
 
-	if p.PolicyRules.Peering != "" {
+	if p.Peering != "" {
 		return fmt.Errorf("Invalid namespace acl policy: peering rules are not allowed in namespaced policies")
 	}
 
-	if p.PolicyRules.Operator != "" {
+	if p.Operator != "" {
 		return fmt.Errorf("Invalid namespace acl policy: operator rules are not allowed in namespaced policies")
 	}
 
-	for _, nr := range p.PolicyRules.Nodes {
+	for _, nr := range p.Nodes {
 		if nr.Policy == PolicyWrite {
 			return fmt.Errorf("Invalid namespace acl policy: namespace policies may not grant write privileges to nodes")
 		}
 	}
 
-	for _, nr := range p.PolicyRules.NodePrefixes {
+	for _, nr := range p.NodePrefixes {
 		if nr.Policy == PolicyWrite {
 			return fmt.Errorf("Invalid namespace acl policy: namespace policies may not grant write privileges to nodes")
 		}
@@ -215,19 +215,19 @@ func (p *PartitionRule) Validate(conf *Config, partialPartitionName bool) error 
 		}
 	}
 
-	if len(p.PolicyRules.Events) > 0 || len(p.PolicyRules.EventPrefixes) > 0 {
+	if len(p.Events) > 0 || len(p.EventPrefixes) > 0 {
 		return fmt.Errorf("Invalid partition acl policy: event rules are not allowed in partitioned policies")
 	}
 
-	if len(p.PolicyRules.PreparedQueries) > 0 || len(p.PolicyRules.PreparedQueryPrefixes) > 0 {
+	if len(p.PreparedQueries) > 0 || len(p.PreparedQueryPrefixes) > 0 {
 		return fmt.Errorf("Invalid partition acl policy: prepared query rules are not allowed in partitioned policies")
 	}
 
-	if p.PolicyRules.Keyring != "" {
+	if p.Keyring != "" {
 		return fmt.Errorf("Invalid partition acl policy: keyring rules are not allowed in partitioned policies")
 	}
 
-	if p.PolicyRules.Operator != "" {
+	if p.Operator != "" {
 		return fmt.Errorf("Invalid partition acl policy: operator rules are not allowed in partitioned policies")
 	}
 
@@ -413,7 +413,7 @@ func decodeRules(rules string, warnOnDuplicateKey bool, conf *Config, meta *Ente
 
 	err := hcl.DecodeErrorOnDuplicates(target, rules)
 	if errIsDuplicateKey(err) && warnOnDuplicateKey {
-		//because the snapshot saves the unparsed rules we have to assume some snapshots exist that shouldn't fail, but
+		// because the snapshot saves the unparsed rules we have to assume some snapshots exist that shouldn't fail, but
 		// have duplicates
 		if err := hcl.Decode(target, rules); err != nil {
 			hclog.Default().Warn("Warning- Duplicate key in ACL Policy ignored", "errorMessage", err.Error())
@@ -434,7 +434,7 @@ func decodeRules(rules string, warnOnDuplicateKey bool, conf *Config, meta *Ente
 			PolicyRules: p.PolicyRules,
 		}
 
-		p.EnterprisePolicyRules.Namespaces = append(p.EnterprisePolicyRules.Namespaces, nsRule)
+		p.Namespaces = append(p.Namespaces, nsRule)
 		// wipe out the rules at the top level
 		p.PolicyRules = PolicyRules{}
 	}
@@ -456,7 +456,7 @@ func decodeRules(rules string, warnOnDuplicateKey bool, conf *Config, meta *Ente
 			NamespacePrefixes: p.NamespacePrefixes,
 		}
 
-		p.EnterprisePolicyRules.Partitions = append(p.EnterprisePolicyRules.Partitions, partRule)
+		p.Partitions = append(p.Partitions, partRule)
 		// wipe out the rules at the top level
 		p.PolicyRules = PolicyRules{}
 		p.Namespaces = nil
@@ -479,25 +479,25 @@ func errIsDuplicateKey(err error) bool {
 }
 
 func validateTenancyForRule(conf *Config, meta *EnterprisePolicyMeta, p *Policy) error {
-	for _, partRule := range p.EnterprisePolicyRules.Partitions {
+	for _, partRule := range p.Partitions {
 		if err := validateTenancyForPartitionRule(conf, meta, partRule, true); err != nil {
 			return err
 		}
 	}
 
-	for _, partRule := range p.EnterprisePolicyRules.PartitionPrefixes {
+	for _, partRule := range p.PartitionPrefixes {
 		if err := validateTenancyForPartitionRule(conf, meta, partRule, false); err != nil {
 			return err
 		}
 	}
 
-	for _, nsRule := range p.EnterprisePolicyRules.Namespaces {
+	for _, nsRule := range p.Namespaces {
 		if err := validateTenancyForNamespaceRule(conf, meta, nsRule, true); err != nil {
 			return err
 		}
 	}
 
-	for _, nsRule := range p.EnterprisePolicyRules.NamespacePrefixes {
+	for _, nsRule := range p.NamespacePrefixes {
 		if err := validateTenancyForNamespaceRule(conf, meta, nsRule, false); err != nil {
 			return err
 		}

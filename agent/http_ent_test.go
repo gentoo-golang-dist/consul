@@ -17,10 +17,11 @@ import (
 	"unicode"
 
 	"github.com/NYTimes/gziphandler"
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-licensing/v3"
 	"github.com/hashicorp/go-uuid"
-	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/acl/resolver"
@@ -39,7 +40,6 @@ func TestParseEntMeta(t *testing.T) {
 		expectNS        string
 		expectPartition string
 	}{
-
 		{
 			name:     "namespaces/prefer ns query param over header",
 			header:   map[string][]string{"X-Consul-Namespace": {"eng"}},
@@ -187,7 +187,6 @@ func Test_isMachineEndpoint(t *testing.T) {
 		url string
 		is  bool
 	}{
-
 		{
 			url: "http://localhost:8500/v1/session/create?ns=ops",
 			is:  false,
@@ -320,7 +319,6 @@ func TestHTTPHandlers_GetAuditAuth(t *testing.T) {
 	}
 
 	run := func(t *testing.T, tc testCase) {
-
 		d := &delegateMock{}
 		d.On("ResolveTokenAndDefaultMeta", "the-token", (*acl.EnterpriseMeta)(nil), (*acl.AuthorizerContext)(nil)).
 			Once().
@@ -336,7 +334,7 @@ func TestHTTPHandlers_GetAuditAuth(t *testing.T) {
 		require.Equal(t, tc.expected, auth)
 	}
 
-	var testCases = []testCase{
+	testCases := []testCase{
 		{
 			name: "ACL token",
 			identity: &structs.ACLToken{
@@ -402,7 +400,6 @@ func (t *mockResponseWriter) Write(resp []byte) (int, error) {
 }
 
 func (t *mockResponseWriter) WriteHeader(statusCode int) {
-	return
 }
 
 func mockLicenseManager(t *testing.T) *licensemanager.LicenseManager {
@@ -651,7 +648,7 @@ func TestHTTPHandlers_AuditLogs_OnlyOneEntryForStreamEndpoint(t *testing.T) {
 			}
 		}
 		jsonContent = jsonContent + "]"
-		//writing multiple times but only one entry should be there in the audit log
+		// writing multiple times but only one entry should be there in the audit log
 		w.Write([]byte(jsonContent))
 		w.Write([]byte(jsonContent))
 		w.Write([]byte(jsonContent))

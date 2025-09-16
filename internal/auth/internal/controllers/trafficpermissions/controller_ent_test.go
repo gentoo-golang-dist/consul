@@ -7,7 +7,6 @@ import (
 
 	"github.com/hashicorp/consul/internal/controller"
 	"github.com/hashicorp/consul/internal/resource"
-	"github.com/hashicorp/consul/internal/resource/resourcetest"
 	rtest "github.com/hashicorp/consul/internal/resource/resourcetest"
 	pbauth "github.com/hashicorp/consul/proto-public/pbauth/v2beta1"
 	pbmulticluster "github.com/hashicorp/consul/proto-public/pbmulticluster/v2beta1"
@@ -23,7 +22,6 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 	go mgr.Run(suite.ctx)
 
 	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
-
 		// create dead-end traffic permissions
 		p1 := &pbauth.Permission{
 			Sources: []*pbauth.Source{
@@ -79,7 +77,7 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 				},
 			},
 		}
-		samenessGrpRes1 := resourcetest.Resource(pbmulticluster.SamenessGroupType, "sg1").
+		samenessGrpRes1 := rtest.Resource(pbmulticluster.SamenessGroupType, "sg1").
 			WithData(suite.T(), samenessGroupData).
 			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition}).
 			Write(suite.T(), suite.client)
@@ -150,7 +148,7 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 				},
 			},
 		}
-		samenessGrpRes2 := resourcetest.Resource(pbmulticluster.SamenessGroupType, "sg2").
+		samenessGrpRes2 := rtest.Resource(pbmulticluster.SamenessGroupType, "sg2").
 			WithData(suite.T(), samenessGroup2Data).
 			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition}).
 			Write(suite.T(), suite.client)
@@ -175,7 +173,7 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 		suite.requireCTP(ctp, []*pbauth.Permission{modifiedP2}, []*pbauth.Permission{modifiedP1})
 		rtest.RequireOwner(suite.T(), ctp, wi.Id, true)
 
-		//update sameness groups
+		// update sameness groups
 		samenessGroupData1New := &pbmulticluster.SamenessGroup{
 			Members: []*pbmulticluster.SamenessGroupMember{
 				{
@@ -215,12 +213,12 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 			},
 		}
 
-		resourcetest.Resource(pbmulticluster.SamenessGroupType, "sg1").
+		rtest.Resource(pbmulticluster.SamenessGroupType, "sg1").
 			WithData(suite.T(), samenessGroupData1New).
 			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition}).
 			Write(suite.T(), suite.client)
 
-		resourcetest.Resource(pbmulticluster.SamenessGroupType, "sg2").
+		rtest.Resource(pbmulticluster.SamenessGroupType, "sg2").
 			WithData(suite.T(), samenessGroupData2New).
 			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition}).
 			Write(suite.T(), suite.client)
@@ -277,8 +275,8 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 		suite.requireCTP(ctp, []*pbauth.Permission{modifiedP2}, []*pbauth.Permission{modifiedP1})
 		rtest.RequireStatusCondition(suite.T(), ctp, StatusKey, ConditionComputed("wi1", false))
 
-		//delete sameness groups
-		//delete sameness group sg1
+		// delete sameness groups
+		// delete sameness group sg1
 		suite.client.MustDelete(suite.T(), samenessGrpRes1.Id)
 
 		ctp = suite.client.WaitForReconciliation(suite.T(), resource.ReplaceType(pbauth.ComputedTrafficPermissionsType, id), StatusKey)
@@ -300,7 +298,7 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 		tp1 = suite.client.WaitForNewVersion(suite.T(), tp1.Id, tp1.Version)
 		rtest.RequireStatusCondition(suite.T(), tp1, StatusKey, ConditionMissingSamenessGroup(tenancy.Partition, []string{"sg1"}))
 
-		//delete sameness group sg2
+		// delete sameness group sg2
 		suite.client.MustDelete(suite.T(), samenessGrpRes2.Id)
 
 		ctp = suite.client.WaitForReconciliation(suite.T(), resource.ReplaceType(pbauth.ComputedTrafficPermissionsType, id), StatusKey)
@@ -324,8 +322,8 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 		tp2 = suite.client.WaitForNewVersion(suite.T(), tp2.Id, tp2.Version)
 		rtest.RequireStatusCondition(suite.T(), tp2, StatusKey, ConditionMissingSamenessGroup(tenancy.Partition, []string{"sg2"}))
 
-		//Creating Sameness Groups again
-		resourcetest.Resource(pbmulticluster.SamenessGroupType, "sg1").
+		// Creating Sameness Groups again
+		rtest.Resource(pbmulticluster.SamenessGroupType, "sg1").
 			WithData(suite.T(), samenessGroupData).
 			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition}).
 			Write(suite.T(), suite.client)
@@ -366,7 +364,7 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 
 		rtest.RequireStatusCondition(suite.T(), tp2, StatusKey, ConditionMissingSamenessGroup(tenancy.Partition, []string{"sg2"}))
 
-		resourcetest.Resource(pbmulticluster.SamenessGroupType, "sg2").
+		rtest.Resource(pbmulticluster.SamenessGroupType, "sg2").
 			WithData(suite.T(), samenessGroup2Data).
 			WithTenancy(&pbresource.Tenancy{Partition: tenancy.Partition}).
 			Write(suite.T(), suite.client)
@@ -415,7 +413,8 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 					Namespace:    "default",
 					Partition:    "default",
 					Peer:         "local",
-				}},
+				},
+			},
 		}
 		tp1 := rtest.Resource(pbauth.TrafficPermissionsType, "tp1").WithData(suite.T(), &pbauth.TrafficPermissions{
 			Destination: &pbauth.Destination{
@@ -439,7 +438,8 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 					Namespace:    "default",
 					Partition:    "default",
 					Peer:         "local",
-				}},
+				},
+			},
 		}
 		tp2 := rtest.Resource(pbauth.TrafficPermissionsType, "tp2").WithData(suite.T(), &pbauth.TrafficPermissions{
 			Destination: &pbauth.Destination{
@@ -473,7 +473,8 @@ func (suite *controllerSuite) TestReconcile_WorkloadIdentityDelete_ReferencingTr
 					Namespace:    "default",
 					Partition:    "default",
 					Peer:         "local",
-				}},
+				},
+			},
 		}
 		tp1 := rtest.Resource(pbauth.TrafficPermissionsType, "tp1").WithData(suite.T(), &pbauth.TrafficPermissions{
 			Destination: &pbauth.Destination{
@@ -497,7 +498,8 @@ func (suite *controllerSuite) TestReconcile_WorkloadIdentityDelete_ReferencingTr
 					Namespace:    "default",
 					Partition:    "default",
 					Peer:         "local",
-				}},
+				},
+			},
 		}
 		tp2 := rtest.Resource(pbauth.TrafficPermissionsType, "tp2").WithData(suite.T(), &pbauth.TrafficPermissions{
 			Destination: &pbauth.Destination{
@@ -539,7 +541,8 @@ func (suite *controllerSuite) TestReconcile_TrafficPermissionsCreate_Destination
 					Namespace:    "default",
 					Partition:    "default",
 					Peer:         "local",
-				}},
+				},
+			},
 		}
 		tp1 := rtest.Resource(pbauth.TrafficPermissionsType, "tp1").WithTenancy(tenancy).WithData(suite.T(), &pbauth.TrafficPermissions{
 			Destination: &pbauth.Destination{
@@ -556,7 +559,8 @@ func (suite *controllerSuite) TestReconcile_TrafficPermissionsCreate_Destination
 					Namespace:    "default",
 					Partition:    "default",
 					Peer:         "local",
-				}},
+				},
+			},
 		}
 		tp2 := rtest.Resource(pbauth.TrafficPermissionsType, "tp2").WithTenancy(tenancy).WithData(suite.T(), &pbauth.TrafficPermissions{
 			Destination: &pbauth.Destination{
@@ -583,7 +587,8 @@ func (suite *controllerSuite) TestReconcile_TrafficPermissionsCreate_Destination
 					Namespace:    "default",
 					Partition:    "default",
 					Peer:         "local",
-				}},
+				},
+			},
 		}
 		tp3 := rtest.Resource(pbauth.TrafficPermissionsType, "tp3").WithTenancy(tenancy).WithData(suite.T(), &pbauth.TrafficPermissions{
 			Destination: &pbauth.Destination{
@@ -630,7 +635,8 @@ func (suite *controllerSuite) TestReconcile_TrafficPermissionsDelete_Destination
 					Namespace:    "default",
 					Partition:    "default",
 					Peer:         "local",
-				}},
+				},
+			},
 		}
 		tp1 := rtest.Resource(pbauth.TrafficPermissionsType, "tp1").WithData(suite.T(), &pbauth.TrafficPermissions{
 			Destination: &pbauth.Destination{
@@ -649,7 +655,8 @@ func (suite *controllerSuite) TestReconcile_TrafficPermissionsDelete_Destination
 					Namespace:    "default",
 					Partition:    "default",
 					Peer:         "local",
-				}},
+				},
+			},
 		}
 		tp2 := rtest.Resource(pbauth.TrafficPermissionsType, "tp2").WithData(suite.T(), &pbauth.TrafficPermissions{
 			Destination: &pbauth.Destination{
@@ -694,7 +701,8 @@ func (suite *controllerSuite) TestReconcile_TrafficPermissionsDelete_Destination
 					Namespace:    "default",
 					Partition:    "default",
 					Peer:         "local",
-				}},
+				},
+			},
 		}
 		tp1 := rtest.Resource(pbauth.TrafficPermissionsType, "tp1").WithData(suite.T(), &pbauth.TrafficPermissions{
 			Destination: &pbauth.Destination{
@@ -718,7 +726,8 @@ func (suite *controllerSuite) TestReconcile_TrafficPermissionsDelete_Destination
 					Namespace:    "default",
 					Partition:    "default",
 					Peer:         "local",
-				}},
+				},
+			},
 		}
 		tp2 := rtest.Resource(pbauth.TrafficPermissionsType, "tp2").WithData(suite.T(), &pbauth.TrafficPermissions{
 			Destination: &pbauth.Destination{

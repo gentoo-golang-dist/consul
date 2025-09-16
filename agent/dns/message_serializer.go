@@ -110,7 +110,6 @@ func (d messageSerializer) serialize(opts *serializeOptions) (*dns.Msg, error) {
 // appendResultsToDNSResponse builds dns message from the discovery results and
 // appends them to the dns response.
 func (d messageSerializer) appendResultsToDNSResponse(opts *serializeOptions) {
-
 	// Always add the SOA record if requested.
 	if opts.req.Question[0].Qtype == dns.TypeSOA {
 		opts.resp.Answer = append(opts.resp.Answer, opts.dnsRecordMaker.makeSOA(opts.responseDomain, opts.cfg))
@@ -205,9 +204,10 @@ func (d messageSerializer) getAnswerExtraAndNs(opts *getAnswerExtraAndNsOptions)
 	// PTR requests are first since they are a special case of domain overriding question type
 	case parseRequestType(opts.req) == requestTypeIP:
 		ptrTarget := ""
-		if opts.result.Type == discovery.ResultTypeNode {
+		switch opts.result.Type {
+		case discovery.ResultTypeNode:
 			ptrTarget = opts.result.Node.Name
-		} else if opts.result.Type == discovery.ResultTypeService {
+		case discovery.ResultTypeService:
 			ptrTarget = opts.result.Service.Name
 		}
 
@@ -252,11 +252,12 @@ func (d messageSerializer) getAnswerExtraAndNs(opts *getAnswerExtraAndNsOptions)
 // getServiceAndNodeAddresses returns the service and node addresses from a discovery result.
 func (d messageSerializer) getServiceAndNodeAddresses(opts *getAnswerExtraAndNsOptions) (*dnsAddress, *dnsAddress) {
 	addrTranslate := dnsutil.TranslateAddressAcceptDomain
-	if opts.req.Question[0].Qtype == dns.TypeA {
+	switch opts.req.Question[0].Qtype {
+	case dns.TypeA:
 		addrTranslate |= dnsutil.TranslateAddressAcceptIPv4
-	} else if opts.req.Question[0].Qtype == dns.TypeAAAA {
+	case dns.TypeAAAA:
 		addrTranslate |= dnsutil.TranslateAddressAcceptIPv6
-	} else {
+	default:
 		addrTranslate |= dnsutil.TranslateAddressAcceptAny
 	}
 
@@ -280,7 +281,8 @@ func (d messageSerializer) getServiceAndNodeAddresses(opts *getAnswerExtraAndNsO
 
 // getAnswerExtrasForAddressAndTarget creates the dns answer and extra from nodeAddress and serviceAddress dnsAddress pairs.
 func (d messageSerializer) getAnswerExtrasForAddressAndTarget(nodeAddress *dnsAddress,
-	serviceAddress *dnsAddress, opts *getAnswerExtraAndNsOptions) (answer []dns.RR, extra []dns.RR) {
+	serviceAddress *dnsAddress, opts *getAnswerExtraAndNsOptions,
+) (answer []dns.RR, extra []dns.RR) {
 	qName := opts.req.Question[0].Name
 	reqType := parseRequestType(opts.req)
 
@@ -403,7 +405,8 @@ MORE_REC:
 // returns the TXT record in the answer or extra depending on the question type.
 func getAnswerAndExtraTXT(req *dns.Msg, cfg *RouterDynamicConfig, qName string,
 	result *discovery.Result, ttl uint32, domain string, query *discovery.Query,
-	port *discovery.Port, maker dnsRecordMaker) (answer []dns.RR, extra []dns.RR) {
+	port *discovery.Port, maker dnsRecordMaker,
+) (answer []dns.RR, extra []dns.RR) {
 	if !shouldAppendTXTRecord(query, cfg, req) {
 		return
 	}
@@ -543,7 +546,8 @@ func encodeIPAsFqdn(result *discovery.Result, ip net.IP, responseDomain string) 
 
 // canonicalNameForResult returns the canonical name for a discovery result.
 func canonicalNameForResult(resultType discovery.ResultType, target, domain string,
-	tenancy discovery.ResultTenancy, portName string) string {
+	tenancy discovery.ResultTenancy, portName string,
+) string {
 	switch resultType {
 	case discovery.ResultTypeService:
 		if tenancy.Namespace != "" {
@@ -630,7 +634,8 @@ func getTTLForResult(name string, overrideTTL *uint32, query *discovery.Query, c
 
 // serializeToGetAnswerExtraAndNsOptions converts serializeOptions to getAnswerExtraAndNsOptions.
 func serializeToGetAnswerExtraAndNsOptions(opts *serializeOptions,
-	result *discovery.Result, port discovery.Port) *getAnswerExtraAndNsOptions {
+	result *discovery.Result, port discovery.Port,
+) *getAnswerExtraAndNsOptions {
 	return &getAnswerExtraAndNsOptions{
 		port:                        port,
 		result:                      result,

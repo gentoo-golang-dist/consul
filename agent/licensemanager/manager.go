@@ -26,13 +26,10 @@ const (
 	defaultExpirationCheckInterval = 30 * time.Second
 )
 
-var (
-
-	// builtinPublicKeys is the list of public keys to validate a signed license
-	builtinPublicKeys = []string{
-		"mP7CYlXOqUs641EuzMQb2xrnxuaHCZWS0aiTh087T+U=", // Production Key"
-	}
-)
+// builtinPublicKeys is the list of public keys to validate a signed license
+var builtinPublicKeys = []string{
+	"mP7CYlXOqUs641EuzMQb2xrnxuaHCZWS0aiTh087T+U=", // Production Key"
+}
 
 type licenseLog struct {
 	level       string
@@ -128,7 +125,6 @@ func New(logger hclog.Logger, conf *LicensingConfig) (*LicenseManager, error) {
 	}
 
 	validator, err := licensing.NewValidatorFromOptions(opts)
-
 	if err != nil {
 		return nil, err
 	}
@@ -246,7 +242,7 @@ func (mgr *LicenseManager) Run(ctx context.Context) error {
 			if license.ExpirationTime.After(time.Now()) {
 				mgr.logger.Warn("license close to expiration",
 					"expiration_time", license.ExpirationTime.Round(time.Second),
-					"time_left", license.ExpirationTime.Sub(time.Now()).Round(time.Second).String(),
+					"time_left", time.Until(license.ExpirationTime).Round(time.Second).String(),
 				)
 			} else {
 				mgr.logger.Error("license expired", "expiration_time", license.ExpirationTime.Round(time.Second))
@@ -285,7 +281,6 @@ func (mgr *LicenseManager) IsWarning(expirationTime time.Time) (bool, time.Durat
 func (mgr *LicenseManager) SetLicense(signed string) (*license.License, error) {
 	// validate and set the license
 	lic, err := mgr.watcher.SetLicense(signed)
-
 	if err != nil {
 		return nil, err
 	}

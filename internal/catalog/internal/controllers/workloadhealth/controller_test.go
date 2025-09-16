@@ -576,7 +576,7 @@ func (suite *getWorkloadHealthTestSuite) TestListError() {
 	// getWorkloadHealth. When the resource listing fails, we want to
 	// propagate the error which should eventually result in retrying
 	// the operation.
-	suite.controllerSuite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
+	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
 		health, err := getWorkloadHealth(context.Background(), suite.runtime, resourceID(fakeType, "foo", tenancy))
 
 		require.Error(suite.T(), err)
@@ -588,7 +588,7 @@ func (suite *getWorkloadHealthTestSuite) TestListError() {
 func (suite *getWorkloadHealthTestSuite) TestNoHealthStatuses() {
 	// This test's goal is to ensure that when no HealthStatuses are owned by the
 	// workload that the health is assumed to be passing.
-	suite.controllerSuite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
+	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
 		workload := resourcetest.Resource(pbcatalog.WorkloadType, "foo").
 			WithData(suite.T(), workloadData("")).
 			WithTenancy(tenancy).
@@ -606,7 +606,7 @@ func (suite *getWorkloadHealthTestSuite) TestWithStatuses() {
 	// helper method is used to inject multiple statuses in a way such that
 	// the resource service will return them in a predictable order and can
 	// properly exercise the code.
-	suite.controllerSuite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
+	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
 		for value, status := range pbcatalog.Health_name {
 			health := pbcatalog.Health(value)
 			if health == pbcatalog.Health_HEALTH_ANY {
@@ -642,7 +642,7 @@ func (suite *getNodeHealthTestSuite) TestNotfound() {
 	// present in the system results in a the critical health but no error. This situation
 	// could occur when a linked node gets removed without the workloads being modified/removed.
 	// When that occurs we want to steer traffic away from the linked node as soon as possible.
-	suite.controllerSuite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
+	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
 		health, err := getNodeHealth(context.Background(), suite.runtime, resourceID(pbcatalog.NodeType, "not-found", &pbresource.Tenancy{
 			Partition: tenancy.Partition,
 		}))
@@ -654,7 +654,7 @@ func (suite *getNodeHealthTestSuite) TestNotfound() {
 func (suite *getNodeHealthTestSuite) TestReadError() {
 	// This test's goal is to ensure the getNodeHealth propagates unexpected errors from
 	// its resource read call back to the caller.
-	suite.controllerSuite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
+	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
 		health, err := getNodeHealth(context.Background(), suite.runtime, resourceID(fakeType, "not-found", tenancy))
 		require.Error(suite.T(), err)
 		require.Equal(suite.T(), codes.InvalidArgument, status.Code(err))
@@ -666,7 +666,7 @@ func (suite *getNodeHealthTestSuite) TestUnreconciled() {
 	// This test's goal is to ensure that nodes with unreconciled health are deemed
 	// critical. Basically, the workload health controller should defer calculating
 	// the workload health until the associated nodes health is known.
-	suite.controllerSuite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
+	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
 		node := resourcetest.Resource(pbcatalog.NodeType, "unreconciled").
 			WithData(suite.T(), nodeData).
 			WithTenancy(&pbresource.Tenancy{
@@ -689,7 +689,7 @@ func (suite *getNodeHealthTestSuite) TestNoConditions() {
 	// buggy to add an empty status. However it could also indicate some breaking
 	// change went in. Regardless, the code to handle this state is written
 	// and it will be tested here.
-	suite.controllerSuite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
+	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
 		node := resourcetest.Resource(pbcatalog.NodeType, "no-conditions").
 			WithData(suite.T(), nodeData).
 			WithTenancy(&pbresource.Tenancy{
@@ -714,7 +714,7 @@ func (suite *getNodeHealthTestSuite) TestInvalidReason() {
 	// controller to put it into this state. As users or other controllers could
 	// potentially force it into this state by writing the status themselves, it
 	// would be good to ensure the defined behavior works as expected.
-	suite.controllerSuite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
+	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
 		node := resourcetest.Resource(pbcatalog.NodeType, "invalid-reason").
 			WithData(suite.T(), nodeData).
 			WithTenancy(&pbresource.Tenancy{
@@ -742,7 +742,7 @@ func (suite *getNodeHealthTestSuite) TestInvalidReason() {
 func (suite *getNodeHealthTestSuite) TestValidHealth() {
 	// This test aims to ensure that all status that would be reported by the node-health
 	// controller gets accurately detected and returned by the getNodeHealth function.
-	suite.controllerSuite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
+	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
 		for value, healthStr := range pbcatalog.Health_name {
 			health := pbcatalog.Health(value)
 

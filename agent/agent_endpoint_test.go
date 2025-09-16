@@ -437,7 +437,6 @@ func TestAgent_Services_ACLFilter(t *testing.T) {
 	})
 
 	t.Run("limited token", func(t *testing.T) {
-
 		token := testCreateToken(t, a, `
 			service "web" {
 				policy = "read"
@@ -577,8 +576,7 @@ func TestAgent_Service(t *testing.T) {
 	// Mangle the proxy config/upstreams into the expected for with defaults and
 	// API struct types.
 	expectProxy := proxy
-	expectProxy.Upstreams =
-		structs.TestAddDefaultsToUpstreams(t, sidecarProxy.Proxy.Upstreams, *structs.DefaultEnterpriseMetaInDefaultPartition())
+	expectProxy.Upstreams = structs.TestAddDefaultsToUpstreams(t, sidecarProxy.Proxy.Upstreams, *structs.DefaultEnterpriseMetaInDefaultPartition())
 
 	expectedResponse := &api.AgentService{
 		Kind:    api.ServiceKindConnectProxy,
@@ -795,7 +793,6 @@ func TestAgent_Service(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-
 			// Register the basic service to ensure it's in a known state to start.
 			{
 				req, _ := http.NewRequest("PUT", "/v1/agent/service/register", jsonReader(sidecarProxy))
@@ -1099,7 +1096,6 @@ func TestAgent_HealthServiceByID(t *testing.T) {
 		Status:  api.HealthCritical,
 	}
 	err = a.State.AddCheck(nodeCheck, "", false)
-
 	if err != nil {
 		t.Fatalf("Err: %v", err)
 	}
@@ -1351,7 +1347,6 @@ func TestAgent_HealthServiceByName(t *testing.T) {
 		Status:  api.HealthCritical,
 	}
 	err = a.State.AddCheck(nodeCheck, "", false)
-
 	if err != nil {
 		t.Fatalf("Err: %v", err)
 	}
@@ -1487,7 +1482,6 @@ func TestAgent_Checks_ACLFilter(t *testing.T) {
 	})
 
 	t.Run("limited token", func(t *testing.T) {
-
 		token := testCreateToken(t, a, fmt.Sprintf(`
 			service "web" {
 				policy = "read"
@@ -2219,7 +2213,6 @@ func TestAgent_Members_ACLFilter(t *testing.T) {
 	})
 
 	t.Run("limited token", func(t *testing.T) {
-
 		token := testCreateToken(t, a, fmt.Sprintf(`
 			node "%s" {
 				policy = "read"
@@ -4452,12 +4445,10 @@ func testAgent_RegisterService_UnmanagedConnectProxy(t *testing.T, extraHCL stri
 			args.Proxy.Upstreams[i].DestinationType = api.UpstreamDestTypeService
 		}
 		if args.Proxy.Upstreams[i].DestinationNamespace == "" {
-			args.Proxy.Upstreams[i].DestinationNamespace =
-				structs.DefaultEnterpriseMetaInDefaultPartition().NamespaceOrEmpty()
+			args.Proxy.Upstreams[i].DestinationNamespace = structs.DefaultEnterpriseMetaInDefaultPartition().NamespaceOrEmpty()
 		}
 		if args.Proxy.Upstreams[i].DestinationPartition == "" {
-			args.Proxy.Upstreams[i].DestinationPartition =
-				structs.DefaultEnterpriseMetaInDefaultPartition().PartitionOrEmpty()
+			args.Proxy.Upstreams[i].DestinationPartition = structs.DefaultEnterpriseMetaInDefaultPartition().PartitionOrEmpty()
 		}
 	}
 
@@ -4940,7 +4931,6 @@ func testAgent_RegisterServiceDeregisterService_Sidecar(t *testing.T, extraHCL s
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-
 			// Constrain auto ports to 1 available to make it deterministic
 			hcl := `ports {
 				sidecar_min_port = 2222
@@ -5437,7 +5427,6 @@ func testAgent_RegisterServiceDeregisterService_Sidecar_UDP(t *testing.T, extraH
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-
 			// Constrain auto ports to 1 available to make it deterministic
 			hcl := `ports {
 				sidecar_min_port = 2222
@@ -8476,5 +8465,4 @@ func TestAgent_Self_Reload(t *testing.T) {
 	require.NoError(t, dec.Decode(val))
 	require.Equal(t, "debug", val.DebugConfig["Logging"].(map[string]interface{})["LogLevel"])
 	require.Equal(t, float64(200), val.DebugConfig["RaftSnapshotThreshold"].(float64))
-
 }

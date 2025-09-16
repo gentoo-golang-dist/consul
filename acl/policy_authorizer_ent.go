@@ -106,7 +106,7 @@ func newNamespaceAuthorizer(policy *Policy, entConfig *Config) (*namespaceAuthor
 	}
 
 	defaultInserted := false
-	for _, nsRule := range policy.EnterprisePolicyRules.Namespaces {
+	for _, nsRule := range policy.Namespaces {
 		var rules *PolicyRules
 		if nsRule.Namespace == entConfig.GetDefaultNamespaceName() {
 			// need to merge these rules with the un-namespaced rules
@@ -148,10 +148,10 @@ func newNamespaceAuthorizer(policy *Policy, entConfig *Config) (*namespaceAuthor
 
 		leaf := authz.getLeaf(entConfig.GetDefaultNamespaceName())
 		leaf.exact = nsAuthz
-		leaf.exactNSRead = policy.PolicyRules.anyReadAccess()
+		leaf.exactNSRead = policy.anyReadAccess()
 	}
 
-	for _, nsRule := range policy.EnterprisePolicyRules.NamespacePrefixes {
+	for _, nsRule := range policy.NamespacePrefixes {
 		nsAuthz, err := newPolicyAuthorizerFromRules(&nsRule.PolicyRules, entConfig)
 		if err != nil {
 			return nil, err
@@ -159,7 +159,7 @@ func newNamespaceAuthorizer(policy *Policy, entConfig *Config) (*namespaceAuthor
 
 		leaf := authz.getLeaf(nsRule.Namespace)
 		leaf.prefix = nsAuthz
-		leaf.prefixNSRead = nsRule.PolicyRules.anyReadAccess()
+		leaf.prefixNSRead = nsRule.anyReadAccess()
 		if nsRule.Access != "" {
 			leaf.access, err = AccessLevelFromString(nsRule.Access)
 			if err != nil {
@@ -956,7 +956,7 @@ func (n *namespaceAuthorizer) TrafficPermissionsWrite(prefix string, ctx *Author
 
 // NamespaceRead checks for permissions to read or list namespaces
 func (n *namespaceAuthorizer) NamespaceRead(ns string, _ *AuthorizerContext) EnforcementDecision {
-	var decision = Default
+	decision := Default
 
 	// First look for an explicit policy = read via a namespace resource block
 	n.namespaces.WalkPath(ns, func(path string, leafRaw interface{}) bool {
@@ -995,7 +995,7 @@ func (n *namespaceAuthorizer) NamespaceRead(ns string, _ *AuthorizerContext) Enf
 
 // NamespaceWrite checks for permissions to create, update or delete namespaces
 func (n *namespaceAuthorizer) NamespaceWrite(ns string, _ *AuthorizerContext) EnforcementDecision {
-	var decision = Default
+	decision := Default
 
 	n.namespaces.WalkPath(ns, func(path string, leafRaw interface{}) bool {
 		leaf := leafRaw.(*namespaceAuthorizerRadixLeaf)
@@ -1051,7 +1051,7 @@ func newPartitionAuthorizer(policies []*Policy, entConfig *Config) (*partitionAu
 	policy := MergePolicies(policies)
 
 	defaultInserted := false
-	for _, partitionRule := range policy.EnterprisePolicyRules.Partitions {
+	for _, partitionRule := range policy.Partitions {
 		// Initialize the namespace authorizer for this partition.
 		var nsCtx PolicyMerger
 		nsCtx.init()
@@ -1084,7 +1084,7 @@ func newPartitionAuthorizer(policies []*Policy, entConfig *Config) (*partitionAu
 		authz.insertPartitionIntoRadix(entConfig.GetDefaultPartitionName(), nsAuthz, false)
 	}
 
-	for _, partitionRule := range policy.EnterprisePolicyRules.PartitionPrefixes {
+	for _, partitionRule := range policy.PartitionPrefixes {
 		var nsCtx PolicyMerger
 		nsCtx.init()
 		nsCtx.policyRulesMergeContext.merge(&partitionRule.PolicyRules)

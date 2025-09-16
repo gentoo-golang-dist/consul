@@ -13,7 +13,6 @@ import (
 	"github.com/hashicorp/consul/internal/controller/controllertest"
 	"github.com/hashicorp/consul/internal/multicluster"
 	"github.com/hashicorp/consul/internal/resource"
-	"github.com/hashicorp/consul/internal/resource/resourcetest"
 	rtest "github.com/hashicorp/consul/internal/resource/resourcetest"
 	pbcatalog "github.com/hashicorp/consul/proto-public/pbcatalog/v2beta1"
 	"github.com/hashicorp/consul/proto-public/pbresource"
@@ -25,7 +24,7 @@ func TestController(t *testing.T) {
 	// way, verifying the event triggers work in the live code.
 
 	clientRaw := controllertest.NewControllerTestBuilder().
-		WithTenancies(resourcetest.TestTenancies()...).
+		WithTenancies(rtest.TestTenancies()...).
 		WithResourceRegisterFns(types.Register, multicluster.RegisterTypes).
 		WithControllerRegisterFns(func(mgr *controller.Manager) {
 			mgr.Register(FailoverPolicyController(expander.GetSamenessGroupExpander()))
@@ -34,7 +33,7 @@ func TestController(t *testing.T) {
 
 	client := rtest.NewClient(clientRaw)
 
-	for _, tenancy := range resourcetest.TestTenancies() {
+	for _, tenancy := range rtest.TestTenancies() {
 		t.Run(tenancySubTestName(tenancy), func(t *testing.T) {
 			tenancy := tenancy
 

@@ -3,5 +3,5 @@
 package structs
 
 func (req *ConnectAuthorizeRequest) TargetNamespace() string {
-	return req.EnterpriseMeta.NamespaceOrDefault()
+	return req.NamespaceOrDefault()
 }

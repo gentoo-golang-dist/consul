@@ -163,10 +163,10 @@ func (r *reconciler) Reconcile(ctx context.Context, rt controller.Runtime, req c
 	if oldCTPData == nil {
 		// CTP does not yet exist, so we need to make a new one
 		rt.Logger.Trace("creating new computed traffic permissions for workload identity")
-		owner = workloadIdentity.Resource.Id
+		owner = workloadIdentity.Id
 	} else {
 		oldResource = oldCTPData.Resource
-		owner = oldCTPData.Resource.Owner
+		owner = oldCTPData.Owner
 	}
 
 	sgMap, err := r.sgExpander.List(ctx, rt, req)
@@ -278,7 +278,8 @@ func (r *reconciler) Reconcile(ctx context.Context, rt controller.Runtime, req c
 }
 
 func writeComputedStatuses(ctx context.Context, rt controller.Runtime, req controller.Request, ctpResource *pbresource.Resource, isDefault bool,
-	trackedTPs []*pbresource.Resource) error {
+	trackedTPs []*pbresource.Resource,
+) error {
 	for _, tp := range trackedTPs {
 		err := writeStatusWithConditions(ctx, rt, tp,
 			[]*pbresource.Condition{ConditionComputedTrafficPermission()})
@@ -291,8 +292,8 @@ func writeComputedStatuses(ctx context.Context, rt controller.Runtime, req contr
 }
 
 func writeMissingSgStatuses(ctx context.Context, rt controller.Runtime, req controller.Request, allMissing []string, newCTPResource *pbresource.Resource,
-	missing map[resource.ReferenceKey]missingSamenessGroupReferences, tpResources []*pbresource.Resource) error {
-
+	missing map[resource.ReferenceKey]missingSamenessGroupReferences, tpResources []*pbresource.Resource,
+) error {
 	condition := ConditionMissingSamenessGroup(req.ID.Tenancy.Partition, allMissing)
 
 	rt.Logger.Trace("writing missing sameness groups status")
@@ -330,8 +331,8 @@ func writeMissingSgStatuses(ctx context.Context, rt controller.Runtime, req cont
 }
 
 func writeStatusWithConditions(ctx context.Context, rt controller.Runtime, res *pbresource.Resource,
-	conditions []*pbresource.Condition) error {
-
+	conditions []*pbresource.Condition,
+) error {
 	newStatus := &pbresource.Status{
 		ObservedGeneration: res.Generation,
 		Conditions:         conditions,

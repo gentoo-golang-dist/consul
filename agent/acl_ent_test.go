@@ -5,8 +5,9 @@ package agent
 import (
 	"testing"
 
-	"github.com/hashicorp/serf/serf"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/serf/serf"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
@@ -19,7 +20,6 @@ import (
 )
 
 func (a *TestACLAgent) NotifyLicenseUpdate() {
-	return
 }
 
 func (a *TestACLAgent) LicenseCheck() {}

@@ -169,7 +169,7 @@ func (r *reconciler) Reconcile(ctx context.Context, rt controller.Runtime, req c
 				return err
 			}
 		}
-		rt.Logger.Trace("skipping proxy state template generation because workload is not on the mesh", "workload", workload.Resource.Id)
+		rt.Logger.Trace("skipping proxy state template generation because workload is not on the mesh", "workload", workload.Id)
 		return nil
 	}
 
@@ -192,7 +192,7 @@ func (r *reconciler) Reconcile(ctx context.Context, rt controller.Runtime, req c
 	ctpID := &pbresource.ID{
 		Type:    pbauth.ComputedTrafficPermissionsType,
 		Name:    workload.Data.Identity,
-		Tenancy: workload.Resource.Id.Tenancy,
+		Tenancy: workload.Id.Tenancy,
 	}
 	trafficPermissions, err := cache.GetDecoded[*pbauth.ComputedTrafficPermissions](rt.Cache, pbauth.ComputedTrafficPermissionsType, "id", ctpID)
 	if err != nil {
@@ -215,7 +215,7 @@ func (r *reconciler) Reconcile(ctx context.Context, rt controller.Runtime, req c
 
 	workloadIdentityRef := &pbresource.Reference{
 		Name:    workload.Data.Identity,
-		Tenancy: workload.Resource.Id.Tenancy,
+		Tenancy: workload.Id.Tenancy,
 		Type:    pbauth.WorkloadIdentityType,
 	}
 
@@ -260,7 +260,7 @@ func (r *reconciler) Reconcile(ctx context.Context, rt controller.Runtime, req c
 		_, err = rt.Client.Write(ctx, &pbresource.WriteRequest{
 			Resource: &pbresource.Resource{
 				Id:    req.ID,
-				Owner: workload.Resource.Id,
+				Owner: workload.Id,
 				Data:  proxyTemplateData,
 			},
 		})

@@ -16,7 +16,6 @@ import (
 	"github.com/hashicorp/consul/internal/catalog/internal/types"
 	"github.com/hashicorp/consul/internal/controller"
 	"github.com/hashicorp/consul/internal/resource/resourcetest"
-	rtest "github.com/hashicorp/consul/internal/resource/resourcetest"
 	pbcatalog "github.com/hashicorp/consul/proto-public/pbcatalog/v2beta1"
 	"github.com/hashicorp/consul/proto-public/pbresource"
 	"github.com/hashicorp/consul/proto/private/prototest"
@@ -24,9 +23,7 @@ import (
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 )
 
-var (
-	badId = rtest.Resource(&pbresource.Type{Group: "not", Kind: "found", GroupVersion: "vfake"}, "foo").ID()
-)
+var badId = resourcetest.Resource(&pbresource.Type{Group: "not", Kind: "found", GroupVersion: "vfake"}, "foo").ID()
 
 func TestWorkloadsToEndpoints(t *testing.T) {
 	// This test's purpose is to ensure that converting multiple workloads to endpoints
@@ -63,15 +60,15 @@ func TestWorkloadsToEndpoints(t *testing.T) {
 
 	// Build out the workloads.
 	workloads := []*DecodedWorkload{
-		rtest.MustDecode[*pbcatalog.Workload](
+		resourcetest.MustDecode[*pbcatalog.Workload](
 			t,
-			rtest.Resource(pbcatalog.WorkloadType, "foo").
+			resourcetest.Resource(pbcatalog.WorkloadType, "foo").
 				WithData(t, workloadData1).
 				Build()),
 
-		rtest.MustDecode[*pbcatalog.Workload](
+		resourcetest.MustDecode[*pbcatalog.Workload](
 			t,
-			rtest.Resource(pbcatalog.WorkloadType, "bar").
+			resourcetest.Resource(pbcatalog.WorkloadType, "bar").
 				WithData(t, workloadData2).
 				Build()),
 	}
@@ -131,7 +128,7 @@ func TestWorkloadToEndpoint(t *testing.T) {
 		},
 	}
 
-	data := rtest.MustDecode[*pbcatalog.Workload](t, rtest.Resource(pbcatalog.WorkloadType, "foo").
+	data := resourcetest.MustDecode[*pbcatalog.Workload](t, resourcetest.Resource(pbcatalog.WorkloadType, "foo").
 		WithData(t, workload).
 		Build())
 
@@ -182,9 +179,9 @@ func TestWorkloadToEndpoint_AllAddressesFiltered(t *testing.T) {
 		},
 	}
 
-	data := rtest.MustDecode[*pbcatalog.Workload](
+	data := resourcetest.MustDecode[*pbcatalog.Workload](
 		t,
-		rtest.Resource(pbcatalog.WorkloadType, "foo").
+		resourcetest.Resource(pbcatalog.WorkloadType, "foo").
 			WithData(t, workload).
 			Build())
 
@@ -210,9 +207,9 @@ func TestWorkloadToEndpoint_MissingWorkloadProtocol(t *testing.T) {
 		},
 	}
 
-	data := rtest.MustDecode[*pbcatalog.Workload](
+	data := resourcetest.MustDecode[*pbcatalog.Workload](
 		t,
-		rtest.Resource(pbcatalog.WorkloadType, "foo").
+		resourcetest.Resource(pbcatalog.WorkloadType, "foo").
 			WithData(t, workload).
 			Build())
 
@@ -297,11 +294,11 @@ func TestDetermineWorkloadHealth(t *testing.T) {
 
 	cases := map[string]testCase{
 		"no-status": {
-			res:      rtest.Resource(pbcatalog.WorkloadType, "foo").Build(),
+			res:      resourcetest.Resource(pbcatalog.WorkloadType, "foo").Build(),
 			expected: pbcatalog.Health_HEALTH_CRITICAL,
 		},
 		"condition-not-found": {
-			res: rtest.Resource(pbcatalog.WorkloadType, "foo").
+			res: resourcetest.Resource(pbcatalog.WorkloadType, "foo").
 				WithStatus(workloadhealth.ControllerID, &pbresource.Status{
 					Conditions: []*pbresource.Condition{
 						{
@@ -315,7 +312,7 @@ func TestDetermineWorkloadHealth(t *testing.T) {
 			expected: pbcatalog.Health_HEALTH_CRITICAL,
 		},
 		"invalid-reason": {
-			res: rtest.Resource(pbcatalog.WorkloadType, "foo").
+			res: resourcetest.Resource(pbcatalog.WorkloadType, "foo").
 				WithStatus(workloadhealth.ControllerID, &pbresource.Status{
 					Conditions: []*pbresource.Condition{
 						{
@@ -329,7 +326,7 @@ func TestDetermineWorkloadHealth(t *testing.T) {
 			expected: pbcatalog.Health_HEALTH_CRITICAL,
 		},
 		"passing": {
-			res: rtest.Resource(pbcatalog.WorkloadType, "foo").
+			res: resourcetest.Resource(pbcatalog.WorkloadType, "foo").
 				WithStatus(workloadhealth.ControllerID, &pbresource.Status{
 					Conditions: []*pbresource.Condition{
 						{
@@ -343,7 +340,7 @@ func TestDetermineWorkloadHealth(t *testing.T) {
 			expected: pbcatalog.Health_HEALTH_PASSING,
 		},
 		"warning": {
-			res: rtest.Resource(pbcatalog.WorkloadType, "foo").
+			res: resourcetest.Resource(pbcatalog.WorkloadType, "foo").
 				WithStatus(workloadhealth.ControllerID, &pbresource.Status{
 					Conditions: []*pbresource.Condition{
 						{
@@ -357,7 +354,7 @@ func TestDetermineWorkloadHealth(t *testing.T) {
 			expected: pbcatalog.Health_HEALTH_WARNING,
 		},
 		"critical": {
-			res: rtest.Resource(pbcatalog.WorkloadType, "foo").
+			res: resourcetest.Resource(pbcatalog.WorkloadType, "foo").
 				WithStatus(workloadhealth.ControllerID, &pbresource.Status{
 					Conditions: []*pbresource.Condition{
 						{
@@ -371,7 +368,7 @@ func TestDetermineWorkloadHealth(t *testing.T) {
 			expected: pbcatalog.Health_HEALTH_CRITICAL,
 		},
 		"maintenance": {
-			res: rtest.Resource(pbcatalog.WorkloadType, "foo").
+			res: resourcetest.Resource(pbcatalog.WorkloadType, "foo").
 				WithStatus(workloadhealth.ControllerID, &pbresource.Status{
 					Conditions: []*pbresource.Condition{
 						{
@@ -441,7 +438,7 @@ type controllerSuite struct {
 	suite.Suite
 
 	ctx    context.Context
-	client *rtest.Client
+	client *resourcetest.Client
 	rt     controller.Runtime
 
 	ctl       *controller.TestController
@@ -458,7 +455,7 @@ func (suite *controllerSuite) SetupTest() {
 	suite.ctl = controller.NewTestController(ServiceEndpointsController(), client).
 		WithLogger(testutil.Logger(suite.T()))
 	suite.rt = suite.ctl.Runtime()
-	suite.client = rtest.NewClient(suite.rt.Client)
+	suite.client = resourcetest.NewClient(suite.rt.Client)
 }
 
 func (suite *controllerSuite) requireEndpoints(resource *pbresource.Resource, expected ...*pbcatalog.Endpoint) {
@@ -472,7 +469,7 @@ func (suite *controllerSuite) TestReconcile_ServiceNotFound() {
 	// This test really only checks that the Reconcile call will not panic or otherwise error
 	// when the request is for an endpoints object whose corresponding service does not exist.
 	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
-		id := rtest.Resource(pbcatalog.ServiceEndpointsType, "not-found").WithTenancy(tenancy).ID()
+		id := resourcetest.Resource(pbcatalog.ServiceEndpointsType, "not-found").WithTenancy(tenancy).ID()
 
 		// Because the endpoints don't exist, this reconcile call not error but also shouldn't do anything useful.
 		err := suite.ctl.Reconcile(suite.ctx, controller.Request{ID: id})
@@ -487,7 +484,7 @@ func (suite *controllerSuite) TestReconcile_NoSelector_NoEndpoints() {
 	// not attempt to delete them.
 
 	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
-		service := rtest.Resource(pbcatalog.ServiceType, "test").
+		service := resourcetest.Resource(pbcatalog.ServiceType, "test").
 			WithTenancy(tenancy).
 			WithData(suite.T(), &pbcatalog.Service{
 				Ports: []*pbcatalog.ServicePort{
@@ -496,7 +493,7 @@ func (suite *controllerSuite) TestReconcile_NoSelector_NoEndpoints() {
 			}).
 			Write(suite.T(), suite.client)
 
-		endpointsID := rtest.Resource(pbcatalog.ServiceEndpointsType, "test").WithTenancy(tenancy).ID()
+		endpointsID := resourcetest.Resource(pbcatalog.ServiceEndpointsType, "test").WithTenancy(tenancy).ID()
 
 		err := suite.ctl.Reconcile(suite.ctx, controller.Request{ID: endpointsID})
 		require.NoError(suite.T(), err)
@@ -511,7 +508,7 @@ func (suite *controllerSuite) TestReconcile_NoSelector_ManagedEndpoints() {
 	// get deleted.
 
 	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
-		service := rtest.Resource(pbcatalog.ServiceType, "test").
+		service := resourcetest.Resource(pbcatalog.ServiceType, "test").
 			WithTenancy(tenancy).
 			WithData(suite.T(), &pbcatalog.Service{
 				Ports: []*pbcatalog.ServicePort{
@@ -520,7 +517,7 @@ func (suite *controllerSuite) TestReconcile_NoSelector_ManagedEndpoints() {
 			}).
 			Write(suite.T(), suite.client)
 
-		endpoints := rtest.Resource(pbcatalog.ServiceEndpointsType, "test").
+		endpoints := resourcetest.Resource(pbcatalog.ServiceEndpointsType, "test").
 			WithTenancy(tenancy).
 			WithData(suite.T(), &pbcatalog.ServiceEndpoints{}).
 			// this marks these endpoints as under management
@@ -542,7 +539,7 @@ func (suite *controllerSuite) TestReconcile_NoSelector_UnmanagedEndpoints() {
 	// ServiceEndpoints resource that the user would have manually written.
 
 	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
-		service := rtest.Resource(pbcatalog.ServiceType, "test").
+		service := resourcetest.Resource(pbcatalog.ServiceType, "test").
 			WithTenancy(tenancy).
 			WithData(suite.T(), &pbcatalog.Service{
 				Ports: []*pbcatalog.ServicePort{
@@ -551,7 +548,7 @@ func (suite *controllerSuite) TestReconcile_NoSelector_UnmanagedEndpoints() {
 			}).
 			Write(suite.T(), suite.client)
 
-		endpoints := rtest.Resource(pbcatalog.ServiceEndpointsType, "test").
+		endpoints := resourcetest.Resource(pbcatalog.ServiceEndpointsType, "test").
 			WithTenancy(tenancy).
 			WithData(suite.T(), &pbcatalog.ServiceEndpoints{}).
 			Write(suite.T(), suite.client)
@@ -570,7 +567,7 @@ func (suite *controllerSuite) TestReconcile_Managed_NoPreviousEndpoints() {
 	// as expected when there are no pre-existing endpoints.
 
 	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
-		service := rtest.Resource(pbcatalog.ServiceType, "test").
+		service := resourcetest.Resource(pbcatalog.ServiceType, "test").
 			WithTenancy(tenancy).
 			WithData(suite.T(), &pbcatalog.Service{
 				Workloads: &pbcatalog.WorkloadSelector{
@@ -582,9 +579,9 @@ func (suite *controllerSuite) TestReconcile_Managed_NoPreviousEndpoints() {
 			}).
 			Write(suite.T(), suite.client)
 
-		endpointsID := rtest.Resource(pbcatalog.ServiceEndpointsType, "test").WithTenancy(tenancy).ID()
+		endpointsID := resourcetest.Resource(pbcatalog.ServiceEndpointsType, "test").WithTenancy(tenancy).ID()
 
-		rtest.Resource(pbcatalog.WorkloadType, "test-workload").
+		resourcetest.Resource(pbcatalog.WorkloadType, "test-workload").
 			WithTenancy(tenancy).
 			WithData(suite.T(), &pbcatalog.Workload{
 				Addresses: []*pbcatalog.WorkloadAddress{{Host: "127.0.0.1"}},
@@ -619,7 +616,7 @@ func (suite *controllerSuite) TestReconcile_Managed_ExistingEndpoints() {
 	// differs from any prior set of endpoints that the resource gets rewritten.
 
 	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
-		service := rtest.Resource(pbcatalog.ServiceType, "test").
+		service := resourcetest.Resource(pbcatalog.ServiceType, "test").
 			WithTenancy(tenancy).
 			WithData(suite.T(), &pbcatalog.Service{
 				Workloads: &pbcatalog.WorkloadSelector{
@@ -631,13 +628,13 @@ func (suite *controllerSuite) TestReconcile_Managed_ExistingEndpoints() {
 			}).
 			Write(suite.T(), suite.client)
 
-		endpoints := rtest.Resource(pbcatalog.ServiceEndpointsType, "test").
+		endpoints := resourcetest.Resource(pbcatalog.ServiceEndpointsType, "test").
 			WithTenancy(tenancy).
 			WithData(suite.T(), &pbcatalog.ServiceEndpoints{}).
 			WithOwner(service.Id).
 			Write(suite.T(), suite.client)
 
-		rtest.Resource(pbcatalog.WorkloadType, "test-workload").
+		resourcetest.Resource(pbcatalog.WorkloadType, "test-workload").
 			WithTenancy(tenancy).
 			WithData(suite.T(), &pbcatalog.Workload{
 				Addresses: []*pbcatalog.WorkloadAddress{{Host: "127.0.0.1"}},
@@ -677,7 +674,7 @@ func (suite *controllerSuite) TestController() {
 	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
 		// Add a service - there are no workloads so an empty endpoints
 		// object should be created.
-		service := rtest.Resource(pbcatalog.ServiceType, "api").
+		service := resourcetest.Resource(pbcatalog.ServiceType, "api").
 			WithTenancy(tenancy).
 			WithData(suite.T(), &pbcatalog.Service{
 				Workloads: &pbcatalog.WorkloadSelector{
@@ -692,17 +689,17 @@ func (suite *controllerSuite) TestController() {
 		// Wait for the controller to record that the endpoints are being managed
 		res := suite.client.WaitForReconciliation(suite.T(), service.Id, ControllerID)
 		// Check that the services status was updated accordingly
-		rtest.RequireStatusCondition(suite.T(), res, ControllerID, ConditionManaged)
-		rtest.RequireStatusCondition(suite.T(), res, ControllerID, ConditionIdentitiesNotFound)
+		resourcetest.RequireStatusCondition(suite.T(), res, ControllerID, ConditionManaged)
+		resourcetest.RequireStatusCondition(suite.T(), res, ControllerID, ConditionIdentitiesNotFound)
 
 		// Check that the endpoints resource exists and contains 0 endpoints
-		endpointsID := rtest.Resource(pbcatalog.ServiceEndpointsType, "api").WithTenancy(tenancy).ID()
+		endpointsID := resourcetest.Resource(pbcatalog.ServiceEndpointsType, "api").WithTenancy(tenancy).ID()
 		endpoints := suite.client.RequireResourceExists(suite.T(), endpointsID)
 		suite.requireEndpoints(endpoints)
 
 		// Now add a workload that would be selected by the service. Leave
 		// the workload in a state where its health has not been reconciled
-		workload := rtest.Resource(pbcatalog.WorkloadType, "api-1").
+		workload := resourcetest.Resource(pbcatalog.WorkloadType, "api-1").
 			WithTenancy(tenancy).
 			WithData(suite.T(), &pbcatalog.Workload{
 				Addresses: []*pbcatalog.WorkloadAddress{{Host: "127.0.0.1"}},
@@ -766,7 +763,7 @@ func (suite *controllerSuite) TestController() {
 		})
 
 		// Update workload identity and check that the status on the service is updated
-		workload = rtest.Resource(pbcatalog.WorkloadType, "api-1").WithTenancy(tenancy).
+		workload = resourcetest.Resource(pbcatalog.WorkloadType, "api-1").WithTenancy(tenancy).
 			WithData(suite.T(), &pbcatalog.Workload{
 				Addresses: []*pbcatalog.WorkloadAddress{{Host: "127.0.0.1"}},
 				Ports: map[string]*pbcatalog.WorkloadPort{
@@ -796,7 +793,7 @@ func (suite *controllerSuite) TestController() {
 		// rewrite the service to add more selection criteria. This should trigger
 		// reconciliation but shouldn't result in updating the endpoints because
 		// the actual list of currently selected workloads has not changed
-		rtest.Resource(pbcatalog.ServiceType, "api").WithTenancy(tenancy).
+		resourcetest.Resource(pbcatalog.ServiceType, "api").WithTenancy(tenancy).
 			WithData(suite.T(), &pbcatalog.Service{
 				Workloads: &pbcatalog.WorkloadSelector{
 					Prefixes: []string{"api-"},
@@ -815,7 +812,7 @@ func (suite *controllerSuite) TestController() {
 		suite.client.RequireVersionUnchanged(suite.T(), endpointsID, endpoints.Version)
 
 		// Update the service.
-		updatedService := rtest.Resource(pbcatalog.ServiceType, "api").
+		updatedService := resourcetest.Resource(pbcatalog.ServiceType, "api").
 			WithTenancy(tenancy).
 			WithData(suite.T(), &pbcatalog.Service{
 				Workloads: &pbcatalog.WorkloadSelector{
@@ -830,7 +827,7 @@ func (suite *controllerSuite) TestController() {
 
 		// Wait for the endpoints to be regenerated
 		endpoints = suite.client.WaitForNewVersion(suite.T(), endpointsID, endpoints.Version)
-		rtest.RequireOwner(suite.T(), endpoints, updatedService.Id, false)
+		resourcetest.RequireOwner(suite.T(), endpoints, updatedService.Id, false)
 
 		// Delete the endpoints. The controller should bring these back momentarily
 		suite.client.Delete(suite.ctx, &pbresource.DeleteRequest{Id: endpointsID})
@@ -841,7 +838,7 @@ func (suite *controllerSuite) TestController() {
 		})
 
 		// Move the service to having unmanaged endpoints
-		rtest.Resource(pbcatalog.ServiceType, "api").
+		resourcetest.Resource(pbcatalog.ServiceType, "api").
 			WithTenancy(tenancy).
 			WithData(suite.T(), &pbcatalog.Service{
 				Ports: []*pbcatalog.ServicePort{
@@ -851,7 +848,7 @@ func (suite *controllerSuite) TestController() {
 			Write(suite.T(), suite.client)
 
 		res = suite.client.WaitForReconciliation(suite.T(), service.Id, ControllerID)
-		rtest.RequireStatusCondition(suite.T(), res, ControllerID, ConditionUnmanaged)
+		resourcetest.RequireStatusCondition(suite.T(), res, ControllerID, ConditionUnmanaged)
 
 		// Verify that the endpoints were deleted
 		suite.client.RequireResourceNotFound(suite.T(), endpointsID)

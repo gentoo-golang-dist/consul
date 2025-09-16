@@ -18,12 +18,13 @@ import (
 	envoy_config_core_v3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	envoy_listener_v3 "github.com/envoyproxy/go-control-plane/envoy/config/listener/v3"
 	envoy_discovery_v3 "github.com/envoyproxy/go-control-plane/envoy/service/discovery/v3"
-	"github.com/hashicorp/go-hclog"
-	goversion "github.com/hashicorp/go-version"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
+
+	"github.com/hashicorp/go-hclog"
+	goversion "github.com/hashicorp/go-version"
 
 	"github.com/hashicorp/consul/agent/envoyextensions"
 	external "github.com/hashicorp/consul/agent/grpc-external"
@@ -42,8 +43,10 @@ import (
 	"github.com/hashicorp/consul/version"
 )
 
-var errOverwhelmed = status.Error(codes.ResourceExhausted, "this server has too many xDS streams open, please try another")
-var errConfigSyncError = status.Errorf(codes.Internal, "config-source sync loop terminated due to error")
+var (
+	errOverwhelmed     = status.Error(codes.ResourceExhausted, "this server has too many xDS streams open, please try another")
+	errConfigSyncError = status.Errorf(codes.Internal, "config-source sync loop terminated due to error")
+)
 
 // xdsProtocolLegacyChildResend enables the legacy behavior for the `ensureChildResend` function.
 // This environment variable exists as an escape hatch so that users can disable the behavior, if needed.
@@ -103,7 +106,7 @@ func (s *Server) DeltaAggregatedResources(stream ADSDeltaStream) error {
 // ProxyState implementation of the ProxySnapshot interface and returns the
 // generated Envoy configuration.
 func getEnvoyConfiguration(proxySnapshot proxysnapshot.ProxySnapshot, logger hclog.Logger, cfgFetcher configfetcher.ConfigFetcher) (map[string][]proto.Message, error) {
-	switch proxySnapshot.(type) {
+	switch snapshot := proxySnapshot.(type) {
 	case *proxycfg.ConfigSnapshot:
 		logger.Trace("ProxySnapshot update channel received a ProxySnapshot of type ConfigSnapshot")
 		generator := NewResourceGenerator(
@@ -112,15 +115,13 @@ func getEnvoyConfiguration(proxySnapshot proxysnapshot.ProxySnapshot, logger hcl
 			true,
 		)
 
-		c := proxySnapshot.(*proxycfg.ConfigSnapshot)
-		return generator.AllResourcesFromSnapshot(c)
+		return generator.AllResourcesFromSnapshot(snapshot)
 	case *proxytracker.ProxyState:
 		logger.Trace("ProxySnapshot update channel received a ProxySnapshot of type ProxyState")
 		generator := xdsv2.NewResourceGenerator(
 			logger,
 		)
-		c := proxySnapshot.(*proxytracker.ProxyState)
-		resources, err := generator.AllResourcesFromIR(c)
+		resources, err := generator.AllResourcesFromIR(snapshot)
 		if err != nil {
 			logger.Error("error generating resources from proxy state template", "err", err)
 			return nil, err
@@ -173,7 +174,7 @@ func (s *Server) processDelta(stream ADSDeltaStream, reqCh <-chan *envoy_discove
 	logger := s.Logger.Named(logging.XDS).With("xdsVersion", "v3")
 
 	// need to run a small state machine to get through initial authentication.
-	var state = stateDeltaInit
+	state := stateDeltaInit
 
 	// Configure handlers for each type of request we currently care about.
 	handlers := map[string]*xDSDeltaType{
@@ -454,12 +455,12 @@ func (s *Server) applyEnvoyExtensions(resources *xdscommon.IndexedResources, pro
 	// This is a workaround for now as envoy extensions are not yet supported with ProxyState.
 	// For now, we cast to proxycfg.ConfigSnapshot and no-op if it's the pbmesh.ProxyState type.
 	var snapshot *proxycfg.ConfigSnapshot
-	switch proxySnapshot.(type) {
-	//TODO(proxystate): implement envoy extensions for ProxyState
+	switch snap := proxySnapshot.(type) {
+	// TODO(proxystate): implement envoy extensions for ProxyState
 	case *proxytracker.ProxyState:
 		return resources, nil
 	case *proxycfg.ConfigSnapshot:
-		snapshot = proxySnapshot.(*proxycfg.ConfigSnapshot)
+		snapshot = snap
 	default:
 		return nil, status.Errorf(codes.InvalidArgument,
 			"unsupported config snapshot type to apply envoy extensions to %T", proxySnapshot)
@@ -467,7 +468,6 @@ func (s *Server) applyEnvoyExtensions(resources *xdscommon.IndexedResources, pro
 	var err error
 	envoyVersion := xdscommon.DetermineEnvoyVersionFromNode(node)
 	consulVersion, err := goversion.NewVersion(version.Version)
-
 	if err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "failed to parse Consul version")
 	}
@@ -476,7 +476,6 @@ func (s *Server) applyEnvoyExtensions(resources *xdscommon.IndexedResources, pro
 	for _, cfgs := range serviceConfigs {
 		for _, cfg := range cfgs {
 			resources, err = validateAndApplyEnvoyExtension(s.Logger, snapshot, resources, cfg, envoyVersion, consulVersion)
-
 			if err != nil {
 				return nil, err
 			}

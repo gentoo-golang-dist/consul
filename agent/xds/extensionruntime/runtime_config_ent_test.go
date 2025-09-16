@@ -168,8 +168,8 @@ func TestGetRuntimeConfigurations_ConnectProxy(t *testing.T) {
 
 	// Setup a snapshot where the db upstream is on a connect proxy.
 	snapConnect := proxycfg.TestConfigSnapshot_Partitions(t, false, func(ns *structs.NodeService) {
-		ns.EnterpriseMeta.Namespace = "ns1"
-		ns.EnterpriseMeta.Partition = "part1"
+		ns.Namespace = "ns1"
+		ns.Partition = "part1"
 	}, []proxycfg.UpdateEvent{
 		{
 			CorrelationID: "discovery-chain:" + dbUID.String(),
@@ -185,8 +185,8 @@ func TestGetRuntimeConfigurations_ConnectProxy(t *testing.T) {
 		node.Service.Kind = structs.ServiceKindTerminatingGateway
 	}
 	snapTermGw := proxycfg.TestConfigSnapshot_Partitions(t, false, func(ns *structs.NodeService) {
-		ns.EnterpriseMeta.Namespace = "ns1"
-		ns.EnterpriseMeta.Partition = "part1"
+		ns.Namespace = "ns1"
+		ns.Partition = "part1"
 	}, []proxycfg.UpdateEvent{
 		{
 			CorrelationID: "discovery-chain:" + dbUID.String(),
@@ -205,8 +205,8 @@ func TestGetRuntimeConfigurations_ConnectProxy(t *testing.T) {
 
 	// Setup a snapshot where the local service web has an extension.
 	snapWebConnect := proxycfg.TestConfigSnapshot_Partitions(t, false, func(ns *structs.NodeService) {
-		ns.EnterpriseMeta.Namespace = "ns1"
-		ns.EnterpriseMeta.Partition = "part1"
+		ns.Namespace = "ns1"
+		ns.Partition = "part1"
 		ns.Proxy.EnvoyExtensions = envoyExtensions
 	}, nil)
 

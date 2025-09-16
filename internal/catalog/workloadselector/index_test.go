@@ -6,15 +6,15 @@ package workloadselector
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/internal/controller/cache"
 	"github.com/hashicorp/consul/internal/controller/cache/index"
 	"github.com/hashicorp/consul/internal/resource"
-	"github.com/hashicorp/consul/internal/resource/resourcetest"
 	rtest "github.com/hashicorp/consul/internal/resource/resourcetest"
 	pbcatalog "github.com/hashicorp/consul/proto-public/pbcatalog/v2beta1"
 	"github.com/hashicorp/consul/proto-public/pbresource"
 	"github.com/hashicorp/consul/proto/private/prototest"
-	"github.com/stretchr/testify/require"
 )
 
 func TestServiceWorkloadIndexer(t *testing.T) {
@@ -100,9 +100,9 @@ func TestServiceWorkloadIndexer(t *testing.T) {
 
 func TestServiceWorkloadIndexer_FromResource_Errors(t *testing.T) {
 	t.Run("nil-selector", func(t *testing.T) {
-		res := resourcetest.MustDecode[*pbcatalog.Service](
+		res := rtest.MustDecode[*pbcatalog.Service](
 			t,
-			resourcetest.Resource(pbcatalog.ServiceType, "foo").
+			rtest.Resource(pbcatalog.ServiceType, "foo").
 				WithData(t, &pbcatalog.Service{}).
 				WithTenancy(resource.DefaultNamespacedTenancy()).
 				Build())
@@ -114,9 +114,9 @@ func TestServiceWorkloadIndexer_FromResource_Errors(t *testing.T) {
 	})
 
 	t.Run("no-selections", func(t *testing.T) {
-		res := resourcetest.MustDecode[*pbcatalog.Service](
+		res := rtest.MustDecode[*pbcatalog.Service](
 			t,
-			resourcetest.Resource(pbcatalog.ServiceType, "foo").
+			rtest.Resource(pbcatalog.ServiceType, "foo").
 				WithData(t, &pbcatalog.Service{
 					Workloads: &pbcatalog.WorkloadSelector{},
 				}).

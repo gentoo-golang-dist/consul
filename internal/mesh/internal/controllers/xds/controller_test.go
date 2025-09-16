@@ -108,8 +108,7 @@ func (suite *xdsControllerTestSuite) SetupTest() {
 }
 
 func mockFetcher() (*pbproxystate.TrustBundle, error) {
-	var bundle pbproxystate.TrustBundle
-	bundle = pbproxystate.TrustBundle{
+	bundle := pbproxystate.TrustBundle{
 		TrustDomain: "some-trust-domain",
 		Roots:       []string{"some-root", "some-other-root"},
 	}
@@ -553,7 +552,6 @@ func (suite *xdsControllerTestSuite) TestController_ComputeAddUpdateEndpointRefe
 			// Assert that the endpoints computed in the controller matches the expected endpoints.
 			prototest.AssertDeepEqual(r, suite.expectedFooProxyStateEndpoints, actualEndpoints)
 		})
-
 	})
 }
 
@@ -1162,7 +1160,7 @@ func (suite *xdsControllerTestSuite) TestReconcile_SidecarProxyGoldenFileInputs(
 			"destination/multiport-l4-and-l7-single-implicit-destination-tproxy",
 			"destination/multiport-l4-and-l7-single-implicit-destination-with-multiple-workloads-tproxy",
 
-			//sources - please add in alphabetical order
+			// sources - please add in alphabetical order
 			"source/l7-expose-paths",
 			"source/local-and-inbound-connections",
 			"source/multiple-workload-addresses-with-specific-ports",
@@ -1233,7 +1231,7 @@ func (suite *xdsControllerTestSuite) TestReconcile_SidecarProxyGoldenFileInputs(
 }
 
 func (suite *xdsControllerTestSuite) addRequiredEndpointsAndRefs(pst *pbmesh.ProxyStateTemplate, tenancy *pbresource.Tenancy) {
-	//get service data
+	// get service data
 	serviceData := &pbcatalog.Service{}
 	var vp uint32 = 7000
 	requiredEps := make(map[string]*pbproxystate.EndpointRef)
@@ -1244,7 +1242,7 @@ func (suite *xdsControllerTestSuite) addRequiredEndpointsAndRefs(pst *pbmesh.Pro
 			continue
 		}
 
-		//increment the random port number.
+		// increment the random port number.
 		vp++
 		clusterNameSplit := strings.Split(clusterName, ".")
 		port := clusterNameSplit[0]

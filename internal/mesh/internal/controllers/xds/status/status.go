@@ -37,9 +37,10 @@ func ConditionAccepted() *pbresource.Condition {
 		Type:    StatusConditionProxyStateAccepted,
 		State:   pbresource.Condition_STATE_TRUE,
 		Reason:  StatusReasonProxyStateReferencesComputed,
-		Message: fmt.Sprintf("proxy state was computed and pushed."),
+		Message: "proxy state was computed and pushed.",
 	}
 }
+
 func ConditionRejectedNilProxyState(pstRef string) *pbresource.Condition {
 	return &pbresource.Condition{
 		Type:    StatusConditionProxyStateAccepted,
@@ -48,6 +49,7 @@ func ConditionRejectedNilProxyState(pstRef string) *pbresource.Condition {
 		Message: fmt.Sprintf("nil proxy state is not valid %q.", pstRef),
 	}
 }
+
 func ConditionRejectedErrorCreatingLeafWatch(leafRef string, err string) *pbresource.Condition {
 	return &pbresource.Condition{
 		Type:    StatusConditionProxyStateAccepted,
@@ -56,6 +58,7 @@ func ConditionRejectedErrorCreatingLeafWatch(leafRef string, err string) *pbreso
 		Message: fmt.Sprintf("error creating leaf watch %q: %s", leafRef, err),
 	}
 }
+
 func ConditionRejectedErrorGettingLeaf(leafRef string, err string) *pbresource.Condition {
 	return &pbresource.Condition{
 		Type:    StatusConditionProxyStateAccepted,
@@ -64,6 +67,7 @@ func ConditionRejectedErrorGettingLeaf(leafRef string, err string) *pbresource.C
 		Message: fmt.Sprintf("error getting leaf from leaf certificate manager %q: %s", leafRef, err),
 	}
 }
+
 func ConditionRejectedErrorCreatingProxyStateLeaf(leafRef string, err string) *pbresource.Condition {
 	return &pbresource.Condition{
 		Type:    StatusConditionProxyStateAccepted,
@@ -72,6 +76,7 @@ func ConditionRejectedErrorCreatingProxyStateLeaf(leafRef string, err string) *p
 		Message: fmt.Sprintf("error getting leaf certificate contents %q: %s", leafRef, err),
 	}
 }
+
 func ConditionRejectedErrorReadingEndpoints(endpointRef string, err string) *pbresource.Condition {
 	return &pbresource.Condition{
 		Type:    StatusConditionProxyStateAccepted,
@@ -80,6 +85,7 @@ func ConditionRejectedErrorReadingEndpoints(endpointRef string, err string) *pbr
 		Message: fmt.Sprintf("error reading referenced service endpoints %q: %s", endpointRef, err),
 	}
 }
+
 func ConditionRejectedCreatingProxyStateEndpoints(endpointRef string, err string) *pbresource.Condition {
 	return &pbresource.Condition{
 		Type:    StatusConditionProxyStateAccepted,
@@ -88,6 +94,7 @@ func ConditionRejectedCreatingProxyStateEndpoints(endpointRef string, err string
 		Message: fmt.Sprintf("could not create proxy state endpoints from service endpoints %q: %s", endpointRef, err),
 	}
 }
+
 func ConditionRejectedPushChangeFailed(pstRef string) *pbresource.Condition {
 	return &pbresource.Condition{
 		Type:    StatusConditionProxyStateAccepted,
@@ -96,6 +103,7 @@ func ConditionRejectedPushChangeFailed(pstRef string) *pbresource.Condition {
 		Message: fmt.Sprintf("failed to push change for proxy state template %q", pstRef),
 	}
 }
+
 func ConditionRejectedTrustBundleFetchFailed(pstRef string) *pbresource.Condition {
 	return &pbresource.Condition{
 		Type:    StatusConditionProxyStateAccepted,
@@ -123,7 +131,6 @@ func WriteStatusIfChanged(ctx context.Context, rt controller.Runtime, res *pbres
 			Key:    controllerName,
 			Status: newStatus,
 		})
-
 		if err != nil {
 			rt.Logger.Error("error updating the proxy state template status", "error", err, "proxyStateTeamplate", res.Id)
 		}

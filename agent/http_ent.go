@@ -12,9 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hashicorp/go-uuid"
-
 	"github.com/hashicorp/consul-licensing/license"
+	"github.com/hashicorp/go-uuid"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/event"
@@ -94,7 +93,7 @@ type EnterpriseResponseWriter struct {
 
 // Flush is a no-op for this writer
 func (e *EnterpriseResponseWriter) Flush() {
-	//no-op
+	// no-op
 }
 
 // WriteHeader writes the header to the writer
@@ -102,7 +101,6 @@ func (e *EnterpriseResponseWriter) WriteHeader(statusCode int) {
 	if e.httpCode == 0 {
 		e.httpCode = statusCode
 	}
-	return
 }
 
 // Write writes the payload to the writer
@@ -223,7 +221,6 @@ func (s *HTTPHandlers) parseEntMetaNoWildcard(req *http.Request, entMeta *acl.En
 func (s *HTTPHandlers) parseEntMeta(req *http.Request, entMeta *acl.EnterpriseMeta) error {
 	entMeta.Namespace = s.getEntMetaNS(req)
 	return s.parseEntMetaPartition(req, entMeta)
-
 }
 
 func (s *HTTPHandlers) validateEnterpriseIntentionPartition(logName, partition string) error {

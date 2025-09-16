@@ -7,6 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/proto"
+
 	pbauth "github.com/hashicorp/consul/proto-public/pbauth/v2beta1"
 	pbcatalog "github.com/hashicorp/consul/proto-public/pbcatalog/v2beta1"
 	pbmulticluster "github.com/hashicorp/consul/proto-public/pbmulticluster/v2"
@@ -18,8 +21,6 @@ import (
 	"github.com/hashicorp/consul/test/integration/consul-container/libs/utils"
 	"github.com/hashicorp/consul/testing/deployer/sprawl/sprawltest"
 	"github.com/hashicorp/consul/testing/deployer/topology"
-	"github.com/stretchr/testify/require"
-	"google.golang.org/protobuf/proto"
 )
 
 // TestSamenessGroup sets up the following:
@@ -122,7 +123,7 @@ func (c testSamenessGroupCreator) NewConfig(t *testing.T) *topology.Config {
 	}
 
 	for i := range c.tenancies {
-		c.topologyConfigAddNodes(t, cluster, nodeName, c.tenancies[i])
+		c.topologyConfigAddNodes(cluster, nodeName, c.tenancies[i])
 		c.topologyConfigAddInitialResources(t, cluster, c.tenancies[i])
 	}
 
@@ -134,7 +135,6 @@ func (c testSamenessGroupCreator) NewConfig(t *testing.T) *topology.Config {
 }
 
 func (c testSamenessGroupCreator) topologyConfigAddNodes(
-	t *testing.T,
 	cluster *topology.Cluster,
 	nodeName func() string,
 	tenancy *pbresource.Tenancy,
@@ -282,7 +282,6 @@ func (c testSamenessGroupCreator) topologyConfigAddInitialResources(
 // assertComputedExportedServicesResource asserts whether the computedExportedServices has the
 // sameness group expanded to consumers
 func assertComputedExportedServicesResource(t *testing.T, client *tenancy.Client, tenancy *pbresource.Tenancy, tenancies []*pbresource.Tenancy) {
-
 	expectedConsumers := []*pbmulticluster.ComputedExportedServiceConsumer{}
 	for _, ten := range tenancies {
 		if ten.Partition != tenancy.Partition {

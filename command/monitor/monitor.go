@@ -82,10 +82,9 @@ func (c *cmd) Run(args []string) int {
 
 	go func() {
 		defer close(eventDoneCh)
-	OUTER:
 		for log := range logCh {
 			if log == "" {
-				break OUTER
+				break
 			}
 			c.UI.Info(log)
 		}
@@ -119,8 +118,9 @@ func (c *cmd) Help() string {
 	return c.help
 }
 
-const synopsis = "Stream logs from a Consul agent"
-const help = `
+const (
+	synopsis = "Stream logs from a Consul agent"
+	help     = `
 Usage: consul monitor [options]
 
   Shows recent log messages of a Consul agent, and attaches to the agent,
@@ -129,3 +129,4 @@ Usage: consul monitor [options]
   example your agent may only be logging at INFO level, but with the monitor
   you can see the DEBUG level logs.
 `
+)

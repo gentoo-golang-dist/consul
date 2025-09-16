@@ -191,7 +191,7 @@ func (pr *PolicyRules) Validate(conf *Config) error {
 		if id.Intentions != "" && !isPolicyValid(id.Intentions, false) {
 			return fmt.Errorf("Invalid identity intentions policy: %#v", id)
 		}
-		if err := id.EnterpriseRule.Validate(id.Policy, conf); err != nil {
+		if err := id.Validate(id.Policy, conf); err != nil {
 			return fmt.Errorf("Invalid identity enterprise policy: %#v, got error: %v", id, err)
 		}
 	}
@@ -202,7 +202,7 @@ func (pr *PolicyRules) Validate(conf *Config) error {
 		if id.Intentions != "" && !isPolicyValid(id.Intentions, false) {
 			return fmt.Errorf("Invalid identity_prefix intentions policy: %#v", id)
 		}
-		if err := id.EnterpriseRule.Validate(id.Policy, conf); err != nil {
+		if err := id.Validate(id.Policy, conf); err != nil {
 			return fmt.Errorf("Invalid identity_prefix enterprise policy: %#v, got error: %v", id, err)
 		}
 	}

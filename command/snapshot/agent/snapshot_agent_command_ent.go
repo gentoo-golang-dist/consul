@@ -181,7 +181,7 @@ func (c *cmd) Run(args []string) int {
 	c.UI.Output("Consul snapshot agent running!")
 	c.UI.Info(fmt.Sprintf("         Version: %s", c.humanVersion))
 	if config.Datacenter == "" {
-		c.UI.Info(fmt.Sprintf("      Datacenter: (default)"))
+		c.UI.Info("      Datacenter: (default)")
 	} else {
 		c.UI.Info(fmt.Sprintf("      Datacenter: %q", config.Datacenter))
 	}
@@ -194,13 +194,13 @@ func (c *cmd) Run(args []string) int {
 		c.UI.Info(fmt.Sprintf("   Local Scratch: %s", os.TempDir()))
 	}
 	if config.Agent.Interval > 0 {
-		c.UI.Info(fmt.Sprintf("            Mode: daemon"))
+		c.UI.Info("            Mode: daemon")
 		c.UI.Info(fmt.Sprintf("         Service: %q", config.Agent.Service))
 		c.UI.Info(fmt.Sprintf("Deregister After: %q", config.Agent.DeregisterAfter))
 		c.UI.Info(fmt.Sprintf("        Lock Key: %q", config.Agent.LockKey))
 		c.UI.Info(fmt.Sprintf("    Max Failures: %d", config.Agent.MaxFailures))
 	} else {
-		c.UI.Info(fmt.Sprintf("            Mode: one-shot"))
+		c.UI.Info("            Mode: one-shot")
 	}
 
 	c.UI.Info(fmt.Sprintf("Snapshot Storage: %s", librarians[0].String()))
@@ -352,8 +352,9 @@ func (c *cmd) Help() string {
 	return flags.Usage(help, nil)
 }
 
-const synopsis = "Periodically saves snapshots of Consul server state"
-const help = `
+const (
+	synopsis = "Periodically saves snapshots of Consul server state"
+	help     = `
 Usage: consul snapshot agent [options]
 
   The snapshot agent takes snapshots of the state of the Consul servers and
@@ -623,3 +624,4 @@ Google Storage Options:
 
   -gcs-bucket       The name of the bucket.
 `
+)

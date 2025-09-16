@@ -1192,5 +1192,4 @@ func TestIntroToken(t *testing.T) {
 			}
 		})
 	}
-
 }

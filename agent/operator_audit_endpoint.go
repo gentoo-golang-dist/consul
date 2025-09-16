@@ -15,7 +15,7 @@ func (s *HTTPHandlers) operatorAuditHash(resp http.ResponseWriter, req *http.Req
 
 	if err := decodeBody(req.Body, &args); err != nil {
 		resp.WriteHeader(http.StatusBadRequest)
-		resp.Write([]byte(fmt.Sprintf("Request decode failed: %v", err)))
+		fmt.Fprintf(resp, "Request decode failed: %v", err)
 		return nil, nil
 	}
 
@@ -36,21 +36,21 @@ func (s *HTTPHandlers) operatorAuditHash(resp http.ResponseWriter, req *http.Req
 	authz, err := s.agent.delegate.ResolveTokenAndDefaultMeta(token, nil, nil)
 	if err != nil {
 		resp.WriteHeader(http.StatusInternalServerError)
-		resp.Write([]byte(fmt.Sprintf("Could not obtain audit hash: %v", err)))
+		fmt.Fprintf(resp, "Could not obtain audit hash: %v", err)
 		return err, nil
 	}
 
 	// limit endpoint to operator read
 	if err := authz.ToAllowAuthorizer().OperatorReadAllowed(nil); err != nil {
 		resp.WriteHeader(http.StatusForbidden)
-		resp.Write([]byte(fmt.Sprintf("Not authorized to obtain audit hash: %v", err)))
+		fmt.Fprintf(resp, "Not authorized to obtain audit hash: %v", err)
 		return err, nil
 	}
 
 	res, err := s.agent.getAuditHash(args.Input)
 	if err != nil {
 		resp.WriteHeader(http.StatusInternalServerError)
-		resp.Write([]byte(fmt.Sprintf("Could not obtain audit hash: %v", err)))
+		fmt.Fprintf(resp, "Could not obtain audit hash: %v", err)
 		return err, nil
 	}
 

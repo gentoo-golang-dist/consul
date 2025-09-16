@@ -14,7 +14,6 @@ import (
 	"github.com/hashicorp/consul/internal/mesh/internal/types"
 	"github.com/hashicorp/consul/internal/resource"
 	"github.com/hashicorp/consul/internal/resource/resourcetest"
-	rtest "github.com/hashicorp/consul/internal/resource/resourcetest"
 	pbauth "github.com/hashicorp/consul/proto-public/pbauth/v2beta1"
 	"github.com/hashicorp/consul/proto-public/pbresource"
 )
@@ -23,7 +22,7 @@ import (
 // This is a crude approximation suitable for this test.
 func ReconcileComputedTrafficPermissions(
 	t *testing.T,
-	client *rtest.Client,
+	client *resourcetest.Client,
 	id *pbresource.ID,
 	tpList ...*pbauth.TrafficPermissions,
 ) *types.DecodedComputedTrafficPermissions {
@@ -48,13 +47,13 @@ func ReconcileComputedTrafficPermissions(
 		}
 		require.Equal(t, id.Name, tp.Destination.IdentityName)
 
-		res := rtest.Resource(pbauth.TrafficPermissionsType, name).
+		res := resourcetest.Resource(pbauth.TrafficPermissionsType, name).
 			WithTenancy(id.Tenancy).
 			WithData(t, tp).
 			Build()
 		resourcetest.ValidateAndNormalize(t, registry, res)
 
-		dec := rtest.MustDecode[*pbauth.TrafficPermissions](t, res)
+		dec := resourcetest.MustDecode[*pbauth.TrafficPermissions](t, res)
 
 		added = true
 
@@ -74,15 +73,15 @@ func ReconcileComputedTrafficPermissions(
 
 	var res *pbresource.Resource
 	if client != nil {
-		res = rtest.ResourceID(id).
+		res = resourcetest.ResourceID(id).
 			WithData(t, merged).
 			Write(t, client)
 	} else {
-		res = rtest.ResourceID(id).
+		res = resourcetest.ResourceID(id).
 			WithData(t, merged).
 			Build()
 		resourcetest.ValidateAndNormalize(t, registry, res)
 	}
 
-	return rtest.MustDecode[*pbauth.ComputedTrafficPermissions](t, res)
+	return resourcetest.MustDecode[*pbauth.ComputedTrafficPermissions](t, res)
 }

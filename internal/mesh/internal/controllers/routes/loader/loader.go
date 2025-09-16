@@ -239,7 +239,7 @@ func (l *loader) loadUpstreamService(
 				if failService != nil {
 					l.out.AddService(failService)
 
-					if err := l.loadDestConfig(ctx, logger, failService.Resource.Id); err != nil {
+					if err := l.loadDestConfig(ctx, logger, failService.Id); err != nil {
 						return err
 					}
 				}

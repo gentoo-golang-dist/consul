@@ -5,13 +5,12 @@ package event
 import (
 	"context"
 	"fmt"
-	"time"
-
-	"github.com/hashicorp/go-multierror"
 
 	"github.com/armon/go-metrics"
+
 	"github.com/hashicorp/eventlogger"
 	"github.com/hashicorp/go-hclog"
+	"github.com/hashicorp/go-multierror"
 	"github.com/hashicorp/go-uuid"
 )
 
@@ -28,7 +27,6 @@ var _ eventlogger.Node = &AuditValidator{}
 // error in place and pass the event through as normal.
 func (n *AuditValidator) Process(ctx context.Context, e *eventlogger.Event) (*eventlogger.Event, error) {
 	p := e.Payload.(AuditPayload)
-	emptyTime := time.Time{}
 
 	var result error
 	var reject bool
@@ -52,7 +50,7 @@ func (n *AuditValidator) Process(ctx context.Context, e *eventlogger.Event) (*ev
 		n.recordFailure(true, e, err)
 		reject = true
 	}
-	if p.Timestamp == emptyTime {
+	if p.Timestamp.IsZero() {
 		err := fmt.Errorf("payload.timestamp must not be the zero value, timestamp=%v", p.Timestamp)
 		result = multierror.Append(result, err)
 		n.recordFailure(true, e, err)
@@ -143,6 +141,7 @@ func (n *AuditValidator) Process(ctx context.Context, e *eventlogger.Event) (*ev
 func (n *AuditValidator) Reopen() error {
 	return nil
 }
+
 func (n *AuditValidator) Type() eventlogger.NodeType {
 	return eventlogger.NodeTypeFilter
 }

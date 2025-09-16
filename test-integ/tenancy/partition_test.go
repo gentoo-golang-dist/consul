@@ -26,7 +26,7 @@ import (
 func TestPartitionLifecycle(t *testing.T) {
 	t.Parallel()
 
-	cfg := newConfig(t)
+	cfg := newConfig()
 	sp := sprawltest.Launch(t, cfg)
 	cluster := sp.Topology().Clusters["cluster1"]
 	client := NewClient(sp.ResourceServiceClientForCluster(cluster.Name))

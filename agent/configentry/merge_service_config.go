@@ -28,8 +28,8 @@ func MergeNodeServiceWithCentralConfig(
 	ws memdb.WatchSet,
 	state StateStore,
 	unmergedNS *structs.NodeService,
-	logger hclog.Logger) (uint64, *structs.NodeService, error) {
-
+	logger hclog.Logger,
+) (uint64, *structs.NodeService, error) {
 	ns := unmergedNS.WithNormalizedUpstreams()
 	serviceName := ns.Service
 	if ns.IsSidecarProxy() {

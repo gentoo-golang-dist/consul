@@ -105,7 +105,7 @@ func (f *V2DataFetcher) FetchEndpoints(reqContext Context, req *QueryPayload, lo
 
 		// First we check the endpoint first to make sure that the requested port is matched from the service.
 		// We error here because we expect all endpoints to have the same ports as the service.
-		ports := getResultPorts(req, endpoint.Ports) //assuming the logic changed in getResultPorts
+		ports := getResultPorts(req, endpoint.Ports) // assuming the logic changed in getResultPorts
 		if len(ports) == 0 {
 			f.logger.Debug("could not find matching port in endpoint", "name", req.Name, "port", req.PortName)
 			return nil, ErrNotFound
@@ -166,8 +166,8 @@ func (f *V2DataFetcher) FetchWorkload(reqContext Context, req *QueryPayload) (*R
 
 	// First we check the endpoint first to make sure that the requested port is matched from the service.
 	// We error here because we expect all endpoints to have the same ports as the service.
-	ports := getResultPorts(req, workload.Ports) //assuming the logic changed in getResultPorts
-	if ports == nil || len(ports) == 0 {
+	ports := getResultPorts(req, workload.Ports) // assuming the logic changed in getResultPorts
+	if len(ports) == 0 {
 		f.logger.Debug("could not find matching port in endpoint", "name", req.Name, "port", req.PortName)
 		return nil, ErrNotFound
 	}

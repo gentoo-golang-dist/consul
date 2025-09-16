@@ -54,7 +54,6 @@ func (dnsRecordMaker) makeNS(domain, fqdn string, ttl uint32) dns.RR {
 // Note: we might want to pass in the Query Name here, which is used in addr. and virtual. queries
 // since there is only ever one result. Right now choosing to leave it off for simplification.
 func (dnsRecordMaker) makeIPBasedRecord(name string, addr *dnsAddress, ttl uint32) dns.RR {
-
 	if addr.IsIPV4() {
 		// check if the query type is  A for IPv4 or ANY
 		return &dns.A{
@@ -133,8 +132,8 @@ func (dnsRecordMaker) makeTXT(name string, metadata map[string]string, ttl uint3
 // encodeKVasRFC1464 encodes a key-value pair according to RFC1464
 func encodeKVasRFC1464(key, value string) (txt string) {
 	// For details on these replacements c.f. https://www.ietf.org/rfc/rfc1464.txt
-	key = strings.Replace(key, "`", "``", -1)
-	key = strings.Replace(key, "=", "`=", -1)
+	key = strings.ReplaceAll(key, "`", "``")
+	key = strings.ReplaceAll(key, "=", "`=")
 
 	// Backquote the leading spaces
 	leadingSpacesRE := regexp.MustCompile("^ +")
@@ -145,7 +144,7 @@ func encodeKVasRFC1464(key, value string) (txt string) {
 	numTrailingSpaces := len(trailingSpacesRE.FindString(key))
 	key = trailingSpacesRE.ReplaceAllString(key, strings.Repeat("` ", numTrailingSpaces))
 
-	value = strings.Replace(value, "`", "``", -1)
+	value = strings.ReplaceAll(value, "`", "``")
 
 	return key + "=" + value
 }

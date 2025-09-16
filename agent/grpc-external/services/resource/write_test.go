@@ -22,7 +22,6 @@ import (
 	"github.com/hashicorp/consul/internal/resource/demo"
 	rtest "github.com/hashicorp/consul/internal/resource/resourcetest"
 	"github.com/hashicorp/consul/proto-public/pbresource"
-	pbdemo "github.com/hashicorp/consul/proto/private/pbdemo/v1"
 	pbdemov1 "github.com/hashicorp/consul/proto/private/pbdemo/v1"
 	pbdemov2 "github.com/hashicorp/consul/proto/private/pbdemo/v2"
 	"github.com/hashicorp/consul/proto/private/prototest"
@@ -733,7 +732,7 @@ func TestWrite_ResourceFrozenAfterMarkedForDeletion(t *testing.T) {
 		"modify data fails": {
 			modFn: func(res *pbresource.Resource) {
 				var err error
-				res.Data, err = anypb.New(&pbdemo.Artist{Name: "New Order"})
+				res.Data, err = anypb.New(&pbdemov1.Artist{Name: "New Order"})
 				require.NoError(t, err)
 			},
 			errContains: "cannot modify data",
@@ -750,7 +749,7 @@ func TestWrite_ResourceFrozenAfterMarkedForDeletion(t *testing.T) {
 			// Create a resource with finalizers
 			res := rtest.Resource(demo.TypeV1Artist, "joydivision").
 				WithTenancy(resource.DefaultNamespacedTenancy()).
-				WithData(t, &pbdemo.Artist{Name: "Joy Division"}).
+				WithData(t, &pbdemov1.Artist{Name: "Joy Division"}).
 				WithMeta(resource.FinalizerKey, "finalizer1 finalizer2").
 				Write(t, client)
 
@@ -818,7 +817,7 @@ func TestWrite_NonCASWritePreservesFinalizers(t *testing.T) {
 			// Create the resource based on tc.existingMetadata
 			builder := rtest.Resource(demo.TypeV1Artist, "joydivision").
 				WithTenancy(resource.DefaultNamespacedTenancy()).
-				WithData(t, &pbdemo.Artist{Name: "Joy"})
+				WithData(t, &pbdemov1.Artist{Name: "Joy"})
 
 			if tc.existingMeta != nil {
 				for k, v := range tc.existingMeta {
@@ -830,7 +829,7 @@ func TestWrite_NonCASWritePreservesFinalizers(t *testing.T) {
 			// Build resource for user write based on tc.inputMetadata
 			builder = rtest.Resource(demo.TypeV1Artist, res.Id.Name).
 				WithTenancy(resource.DefaultNamespacedTenancy()).
-				WithData(t, &pbdemo.Artist{Name: "Joy Division"})
+				WithData(t, &pbdemov1.Artist{Name: "Joy Division"})
 
 			if tc.inputMeta != nil {
 				for k, v := range tc.inputMeta {
@@ -884,7 +883,7 @@ func TestWrite_NonCASWritePreservesDeletionTimestamp(t *testing.T) {
 			// Create the resource based on tc.existingMetadata
 			builder := rtest.Resource(demo.TypeV1Artist, "joydivision").
 				WithTenancy(resource.DefaultNamespacedTenancy()).
-				WithData(t, &pbdemo.Artist{Name: "Joy Division"})
+				WithData(t, &pbdemov1.Artist{Name: "Joy Division"})
 
 			if tc.existingMeta != nil {
 				for k, v := range tc.existingMeta {
@@ -904,7 +903,7 @@ func TestWrite_NonCASWritePreservesDeletionTimestamp(t *testing.T) {
 			// Build resource for user write based on tc.inputMetadata
 			builder = rtest.Resource(demo.TypeV1Artist, res.Id.Name).
 				WithTenancy(resource.DefaultNamespacedTenancy()).
-				WithData(t, &pbdemo.Artist{Name: "Joy Division"})
+				WithData(t, &pbdemov1.Artist{Name: "Joy Division"})
 
 			if tc.inputMeta != nil {
 				for k, v := range tc.inputMeta {

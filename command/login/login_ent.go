@@ -46,7 +46,7 @@ func (c *cmd) login() int {
 
 func (c *cmd) oidcLogin() int {
 	if c.bearerTokenFile != "" {
-		c.UI.Error(fmt.Sprintf("'-bearer-token-file' flag should not be set for the oidc type"))
+		c.UI.Error("'-bearer-token-file' flag should not be set for the oidc type")
 		return 1
 	}
 	c.bearerToken = ""
@@ -242,11 +242,11 @@ func openURL(url string) error {
 	var args []string
 
 	switch {
-	case "windows" == runtime.GOOS || isWSL():
+	case runtime.GOOS == "windows" || isWSL():
 		cmd = "cmd.exe"
 		args = []string{"/c", "start"}
-		url = strings.Replace(url, "&", "^&", -1)
-	case "darwin" == runtime.GOOS:
+		url = strings.ReplaceAll(url, "&", "^&")
+	case runtime.GOOS == "darwin":
 		cmd = "open"
 	default: // "linux", "freebsd", "openbsd", "netbsd"
 		cmd = "xdg-open"

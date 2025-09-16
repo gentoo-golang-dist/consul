@@ -29,11 +29,7 @@ func RegisterHTTPRoute(r resource.Registry) {
 var MutateHTTPRoute = resource.DecodeAndMutate(mutateHTTPRoute)
 
 func mutateHTTPRoute(res *DecodedHTTPRoute) (bool, error) {
-	changed := false
-
-	if mutateParentRefs(res.Id.Tenancy, res.Data.ParentRefs) {
-		changed = true
-	}
+	changed := mutateParentRefs(res.Id.Tenancy, res.Data.ParentRefs)
 
 	for _, rule := range res.Data.Rules {
 		for _, match := range rule.Matches {

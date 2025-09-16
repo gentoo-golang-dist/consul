@@ -107,7 +107,7 @@ func fetchComputedImplicitDestinationsData(
 	destsSeen := make(map[PortReferenceKey]struct{})
 	for _, d := range addToDestinations {
 		prk := PortReferenceKey{
-			ReferenceKey: resource.NewReferenceKey(d.Service.Resource.Id),
+			ReferenceKey: resource.NewReferenceKey(d.Service.Id),
 			Port:         d.ComputedPortRoutes.ParentRef.Port,
 		}
 		destsSeen[prk] = struct{}{}
@@ -315,7 +315,7 @@ func fetchSingleDestinationData(
 }
 
 func isPartOfService(workloadID *pbresource.ID, svc *types.DecodedService) bool {
-	if !resource.EqualTenancy(workloadID.GetTenancy(), svc.Resource.Id.GetTenancy()) {
+	if !resource.EqualTenancy(workloadID.GetTenancy(), svc.Id.GetTenancy()) {
 		return false
 	}
 	sel := svc.Data.Workloads

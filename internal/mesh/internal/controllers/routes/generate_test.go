@@ -12,14 +12,13 @@ import (
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/durationpb"
 
-	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v2beta1"
-
 	"github.com/hashicorp/consul/internal/catalog"
 	"github.com/hashicorp/consul/internal/mesh/internal/controllers/routes/loader"
 	"github.com/hashicorp/consul/internal/mesh/internal/types"
 	"github.com/hashicorp/consul/internal/resource"
 	rtest "github.com/hashicorp/consul/internal/resource/resourcetest"
 	pbcatalog "github.com/hashicorp/consul/proto-public/pbcatalog/v2beta1"
+	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v2beta1"
 	"github.com/hashicorp/consul/proto-public/pbresource"
 	"github.com/hashicorp/consul/proto/private/prototest"
 )
@@ -876,7 +875,7 @@ func TestGenerateComputedRoutes(t *testing.T) {
 			// lexicographic sort on the names as tiebreaker.
 			//
 			// api-http-route < api-tcp-route
-			tcpRoute.Resource.Generation = httpRoute.Resource.Generation
+			tcpRoute.Generation = httpRoute.Generation
 
 			related := loader.NewRelatedResources().
 				AddComputedRoutesIDs(apiComputedRoutesID).
@@ -894,8 +893,8 @@ func TestGenerateComputedRoutes(t *testing.T) {
 					BoundReferences: []*pbresource.Reference{
 						apiServiceRef,
 						fooServiceRef,
-						resource.Reference(httpRoute.Resource.Id, ""),
-						resource.Reference(tcpRoute.Resource.Id, ""),
+						resource.Reference(httpRoute.Id, ""),
+						resource.Reference(tcpRoute.Id, ""),
 					},
 					PortedConfigs: map[string]*pbmesh.ComputedPortRoutes{
 						"http": {
@@ -933,9 +932,9 @@ func TestGenerateComputedRoutes(t *testing.T) {
 			}}
 
 			expectPending := make(PendingStatuses)
-			expectPending[resource.NewReferenceKey(tcpRoute.Resource.Id)] = &PendingResourceStatusUpdate{
-				ID:         tcpRoute.Resource.Id,
-				Generation: tcpRoute.Resource.Generation,
+			expectPending[resource.NewReferenceKey(tcpRoute.Id)] = &PendingResourceStatusUpdate{
+				ID:         tcpRoute.Id,
+				Generation: tcpRoute.Generation,
 				NewConditions: []*pbresource.Condition{
 					ConditionConflictNotBoundToParentRef(
 						apiServiceRef,

@@ -18,7 +18,6 @@ import (
 	"github.com/hashicorp/consul/internal/controller/controllertest"
 	"github.com/hashicorp/consul/internal/multicluster"
 	"github.com/hashicorp/consul/internal/resource"
-	"github.com/hashicorp/consul/internal/resource/resourcetest"
 	rtest "github.com/hashicorp/consul/internal/resource/resourcetest"
 	pbauth "github.com/hashicorp/consul/proto-public/pbauth/v2beta1"
 	"github.com/hashicorp/consul/proto-public/pbresource"
@@ -50,7 +49,7 @@ func (suite *controllerSuite) SetupTest() {
 	// we don't want it to be used as a testcase.
 	suite.bazTenancy = &pbresource.Tenancy{Partition: "baz", Namespace: "baz"}
 	suite.isEnterprise = versiontest.IsEnterprise()
-	suite.tenancies = resourcetest.TestTenancies()
+	suite.tenancies = rtest.TestTenancies()
 	suite.ctx = testutil.TestContext(suite.T())
 
 	// TODO: a lot of the fields below should be consolidated to controller only
@@ -67,7 +66,7 @@ func (suite *controllerSuite) SetupTest() {
 		client,
 	).WithLogger(testutil.Logger(suite.T()))
 	suite.reconciler = suite.ctl.Reconciler()
-	suite.client = resourcetest.NewClient(suite.ctl.Runtime().Client)
+	suite.client = rtest.NewClient(suite.ctl.Runtime().Client)
 	suite.rt = suite.ctl.Runtime()
 }
 
@@ -93,7 +92,7 @@ func (suite *controllerSuite) requireCTP(resource *pbresource.Resource, allowExp
 }
 
 func (suite *controllerSuite) TestReconcile_CTPCreate_NoReferencingTrafficPermissionsExist() {
-	suite.tenancies = resourcetest.TestTenancies()
+	suite.tenancies = rtest.TestTenancies()
 	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
 		// Write an NTP in another tenancy
 		_ = rtest.Resource(pbauth.NamespaceTrafficPermissionsType, "ntp1").
@@ -162,7 +161,8 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 						Namespace:    "default",
 						Partition:    "default",
 						Peer:         resource.DefaultPeerName,
-					}},
+					},
+				},
 			}
 			tp1 := rtest.Resource(pbauth.TrafficPermissionsType, "tp1").WithData(suite.T(), &pbauth.TrafficPermissions{
 				Destination: &pbauth.Destination{
@@ -182,7 +182,8 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 						Namespace:    "default",
 						Partition:    "default",
 						Peer:         resource.DefaultPeerName,
-					}},
+					},
+				},
 			}
 			_ = rtest.Resource(pbauth.NamespaceTrafficPermissionsType, "ntp1").
 				WithData(t, &pbauth.NamespaceTrafficPermissions{
@@ -216,7 +217,8 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 						Namespace:    "default",
 						Partition:    "default",
 						Peer:         resource.DefaultPeerName,
-					}},
+					},
+				},
 			}
 			_ = rtest.Resource(pbauth.NamespaceTrafficPermissionsType, "ntp1").
 				WithData(t, &pbauth.NamespaceTrafficPermissions{
@@ -249,7 +251,8 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 						Namespace:    "default",
 						Partition:    "default",
 						Peer:         resource.DefaultPeerName,
-					}},
+					},
+				},
 			}
 			_ = rtest.Resource(pbauth.PartitionTrafficPermissionsType, "ptp1").
 				WithData(t, &pbauth.PartitionTrafficPermissions{
@@ -282,7 +285,8 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 						Namespace:    "default",
 						Partition:    "default",
 						Peer:         resource.DefaultPeerName,
-					}},
+					},
+				},
 			}
 			tp1 := rtest.Resource(pbauth.TrafficPermissionsType, "tp1").WithData(suite.T(), &pbauth.TrafficPermissions{
 				Destination: &pbauth.Destination{
@@ -302,7 +306,8 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 						Namespace:    "default",
 						Partition:    "default",
 						Peer:         resource.DefaultPeerName,
-					}},
+					},
+				},
 			}
 			_ = rtest.Resource(pbauth.PartitionTrafficPermissionsType, "ptp1").
 				WithData(t, &pbauth.PartitionTrafficPermissions{
@@ -336,7 +341,8 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 						Namespace:    "default",
 						Partition:    "default",
 						Peer:         resource.DefaultPeerName,
-					}},
+					},
+				},
 			}
 			tp1 := rtest.Resource(pbauth.TrafficPermissionsType, "tp1").WithData(suite.T(), &pbauth.TrafficPermissions{
 				Destination: &pbauth.Destination{
@@ -356,7 +362,8 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 						Namespace:    "default",
 						Partition:    "default",
 						Peer:         resource.DefaultPeerName,
-					}},
+					},
+				},
 			}
 			_ = rtest.Resource(pbauth.NamespaceTrafficPermissionsType, "ntp1").
 				WithData(t, &pbauth.NamespaceTrafficPermissions{
@@ -373,7 +380,8 @@ func (suite *controllerSuite) TestReconcile_CTPCreate_ReferencingTrafficPermissi
 						Namespace:    "default",
 						Partition:    "default",
 						Peer:         resource.DefaultPeerName,
-					}},
+					},
+				},
 			}
 			_ = rtest.Resource(pbauth.PartitionTrafficPermissionsType, "ptp1").
 				WithData(t, &pbauth.PartitionTrafficPermissions{
@@ -403,7 +411,8 @@ func (suite *controllerSuite) TestReconcile_WorkloadIdentityDelete_ReferencingTr
 					Namespace:    "default",
 					Partition:    "default",
 					Peer:         resource.DefaultPeerName,
-				}},
+				},
+			},
 		}
 		tp1 := rtest.Resource(pbauth.TrafficPermissionsType, "tp1").WithData(suite.T(), &pbauth.TrafficPermissions{
 			Destination: &pbauth.Destination{
@@ -428,7 +437,8 @@ func (suite *controllerSuite) TestReconcile_WorkloadIdentityDelete_ReferencingTr
 					Namespace:    "default",
 					Partition:    "default",
 					Peer:         resource.DefaultPeerName,
-				}},
+				},
+			},
 		}
 		tp2 := rtest.Resource(pbauth.TrafficPermissionsType, "tp2").WithData(suite.T(), &pbauth.TrafficPermissions{
 			Destination: &pbauth.Destination{
@@ -499,7 +509,8 @@ func (suite *controllerSuite) TestReconcile_TrafficPermissionsCreate_Destination
 					Namespace:    "default",
 					Partition:    "default",
 					Peer:         resource.DefaultPeerName,
-				}},
+				},
+			},
 		}
 		tp1 := rtest.Resource(pbauth.TrafficPermissionsType, "tp1").WithTenancy(tenancy).WithData(suite.T(), &pbauth.TrafficPermissions{
 			Destination: &pbauth.Destination{
@@ -517,7 +528,8 @@ func (suite *controllerSuite) TestReconcile_TrafficPermissionsCreate_Destination
 					Namespace:    "default",
 					Partition:    "default",
 					Peer:         resource.DefaultPeerName,
-				}},
+				},
+			},
 		}
 		tp2 := rtest.Resource(pbauth.TrafficPermissionsType, "tp2").WithTenancy(tenancy).WithData(suite.T(), &pbauth.TrafficPermissions{
 			Destination: &pbauth.Destination{
@@ -545,7 +557,8 @@ func (suite *controllerSuite) TestReconcile_TrafficPermissionsCreate_Destination
 					Namespace:    "default",
 					Partition:    "default",
 					Peer:         resource.DefaultPeerName,
-				}},
+				},
+			},
 		}
 		tp3 := rtest.Resource(pbauth.TrafficPermissionsType, "tp3").WithTenancy(tenancy).WithData(suite.T(), &pbauth.TrafficPermissions{
 			Destination: &pbauth.Destination{
@@ -597,7 +610,8 @@ func (suite *controllerSuite) TestReconcile_TrafficPermissionsDelete_Destination
 					Namespace:    "default",
 					Partition:    "default",
 					Peer:         resource.DefaultPeerName,
-				}},
+				},
+			},
 		}
 		tp1 := rtest.Resource(pbauth.TrafficPermissionsType, "tp1").WithData(suite.T(), &pbauth.TrafficPermissions{
 			Destination: &pbauth.Destination{
@@ -616,7 +630,8 @@ func (suite *controllerSuite) TestReconcile_TrafficPermissionsDelete_Destination
 					Namespace:    "default",
 					Partition:    "default",
 					Peer:         resource.DefaultPeerName,
-				}},
+				},
+			},
 		}
 		tp2 := rtest.Resource(pbauth.TrafficPermissionsType, "tp2").WithData(suite.T(), &pbauth.TrafficPermissions{
 			Destination: &pbauth.Destination{
@@ -663,7 +678,8 @@ func (suite *controllerSuite) TestReconcile_TrafficPermissionsDelete_Destination
 					Namespace:    "default",
 					Partition:    "default",
 					Peer:         resource.DefaultPeerName,
-				}},
+				},
+			},
 		}
 		tp1 := rtest.Resource(pbauth.TrafficPermissionsType, "tp1").WithData(suite.T(), &pbauth.TrafficPermissions{
 			Destination: &pbauth.Destination{
@@ -687,7 +703,8 @@ func (suite *controllerSuite) TestReconcile_TrafficPermissionsDelete_Destination
 					Namespace:    "default",
 					Partition:    "default",
 					Peer:         resource.DefaultPeerName,
-				}},
+				},
+			},
 		}
 		tp2 := rtest.Resource(pbauth.TrafficPermissionsType, "tp2").WithData(suite.T(), &pbauth.TrafficPermissions{
 			Destination: &pbauth.Destination{
@@ -721,7 +738,7 @@ func (suite *controllerSuite) TestReconcile_TrafficPermissionsDelete_Destination
 func TestController_OrphanedTrafficPermissions(t *testing.T) {
 	client := rtest.NewClient(
 		controllertest.NewControllerTestBuilder().
-			WithTenancies(resourcetest.TestTenancies()...).
+			WithTenancies(rtest.TestTenancies()...).
 			WithResourceRegisterFns(types.Register, multicluster.RegisterTypes).
 			WithControllerRegisterFns(func(mgr *controller.Manager) {
 				mgr.Register(Controller(trafficpermissionsmapper.New(), expander.GetSamenessGroupExpander()))
@@ -729,7 +746,7 @@ func TestController_OrphanedTrafficPermissions(t *testing.T) {
 			Run(t),
 	)
 
-	for _, tenancy := range resourcetest.TestTenancies() {
+	for _, tenancy := range rtest.TestTenancies() {
 		t.Run(fmt.Sprintf("%s_Namespace_%s_Partition", tenancy.Namespace, tenancy.Partition), func(t *testing.T) {
 			// Create the workload identities
 			foo := rtest.Resource(pbauth.WorkloadIdentityType, "foo").WithTenancy(tenancy).Write(t, client)
@@ -769,12 +786,12 @@ func TestController_OrphanedTrafficPermissions(t *testing.T) {
 
 			// CTP for bar should list source foo and therefore is not default
 			barCTP := client.WaitForResourceExists(t, barCTPID)
-			decodedBarCTP := resourcetest.MustDecode[*pbauth.ComputedTrafficPermissions](t, barCTP)
+			decodedBarCTP := rtest.MustDecode[*pbauth.ComputedTrafficPermissions](t, barCTP)
 			require.False(t, decodedBarCTP.Data.IsDefault)
 
 			// CTP for baz should be default
 			bazCTP := client.WaitForResourceExists(t, bazCTPID)
-			decodedBazCTP := resourcetest.MustDecode[*pbauth.ComputedTrafficPermissions](t, bazCTP)
+			decodedBazCTP := rtest.MustDecode[*pbauth.ComputedTrafficPermissions](t, bazCTP)
 			require.True(t, decodedBazCTP.Data.IsDefault)
 
 			// Mutate fooToBar to change destination from bar to baz.
@@ -787,12 +804,12 @@ func TestController_OrphanedTrafficPermissions(t *testing.T) {
 
 			// Ensure that the CTP for bar is reverted to default
 			barCTP = client.WaitForNewVersion(t, barCTPID, barCTP.Version)
-			decodedBarCTP = resourcetest.MustDecode[*pbauth.ComputedTrafficPermissions](t, barCTP)
+			decodedBarCTP = rtest.MustDecode[*pbauth.ComputedTrafficPermissions](t, barCTP)
 			require.True(t, decodedBarCTP.Data.IsDefault)
 
 			// Ensure that the CTP for baz is no longer default
 			bazCTP = client.WaitForNewVersion(t, bazCTPID, bazCTP.Version)
-			decodedBazCTP = resourcetest.MustDecode[*pbauth.ComputedTrafficPermissions](t, bazCTP)
+			decodedBazCTP = rtest.MustDecode[*pbauth.ComputedTrafficPermissions](t, bazCTP)
 			require.False(t, decodedBazCTP.Data.IsDefault)
 		})
 	}

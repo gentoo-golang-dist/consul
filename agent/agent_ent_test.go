@@ -23,11 +23,12 @@ import (
 	"time"
 
 	"github.com/go-jose/go-jose/v3/jwt"
+	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/encoding/protojson"
+
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-licensing/v3"
 	"github.com/hashicorp/serf/serf"
-	"github.com/stretchr/testify/require"
-	"google.golang.org/protobuf/encoding/protojson"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/config"
@@ -1241,7 +1242,7 @@ func TestAutoConfig_Integration_Partitioned(t *testing.T) {
 		defer client.Shutdown()
 
 		retry.Run(t, func(r *retry.R) {
-			require.NotNil(r, client.Agent.tlsConfigurator.Cert())
+			require.NotNil(r, client.tlsConfigurator.Cert())
 		})
 
 		// when this is successful we managed to get the gossip key and serf addresses to bind to
@@ -1253,7 +1254,7 @@ func TestAutoConfig_Integration_Partitioned(t *testing.T) {
 		require.NotEmpty(t, client.tokens.AgentToken())
 
 		// grab the existing cert
-		cert1 := client.Agent.tlsConfigurator.Cert()
+		cert1 := client.tlsConfigurator.Cert()
 		require.NotNil(t, cert1)
 
 		// force a roots rotation by updating the CA config
@@ -1277,7 +1278,7 @@ func TestAutoConfig_Integration_Partitioned(t *testing.T) {
 
 		// ensure that a new cert gets generated and pushed into the TLS configurator
 		retry.Run(t, func(r *retry.R) {
-			require.NotEqual(r, cert1, client.Agent.tlsConfigurator.Cert())
+			require.NotEqual(r, cert1, client.tlsConfigurator.Cert())
 
 			// check that the on disk certs match expectations
 			data, err := os.ReadFile(filepath.Join(client.DataDir, "auto-config.json"))
@@ -1291,7 +1292,7 @@ func TestAutoConfig_Integration_Partitioned(t *testing.T) {
 
 			actual, err := tls.X509KeyPair([]byte(resp.Certificate.CertPEM), []byte(resp.Certificate.PrivateKeyPEM))
 			require.NoError(r, err)
-			require.Equal(r, client.Agent.tlsConfigurator.Cert(), &actual)
+			require.Equal(r, client.tlsConfigurator.Cert(), &actual)
 		})
 	})
 }
@@ -1496,7 +1497,7 @@ func TestAutoConfig_Integration_Segments(t *testing.T) {
 		defer client.Shutdown()
 
 		retry.Run(t, func(r *retry.R) {
-			require.NotNil(r, client.Agent.tlsConfigurator.Cert())
+			require.NotNil(r, client.tlsConfigurator.Cert())
 		})
 
 		// when this is successful we managed to get the gossip key and serf addresses to bind to
@@ -1508,7 +1509,7 @@ func TestAutoConfig_Integration_Segments(t *testing.T) {
 		require.NotEmpty(t, client.tokens.AgentToken())
 
 		// grab the existing cert
-		cert1 := client.Agent.tlsConfigurator.Cert()
+		cert1 := client.tlsConfigurator.Cert()
 		require.NotNil(t, cert1)
 
 		// force a roots rotation by updating the CA config
@@ -1532,7 +1533,7 @@ func TestAutoConfig_Integration_Segments(t *testing.T) {
 
 		// ensure that a new cert gets generated and pushed into the TLS configurator
 		retry.Run(t, func(r *retry.R) {
-			require.NotEqual(r, cert1, client.Agent.tlsConfigurator.Cert())
+			require.NotEqual(r, cert1, client.tlsConfigurator.Cert())
 
 			// check that the on disk certs match expectations
 			data, err := os.ReadFile(filepath.Join(client.DataDir, "auto-config.json"))
@@ -1546,7 +1547,7 @@ func TestAutoConfig_Integration_Segments(t *testing.T) {
 
 			actual, err := tls.X509KeyPair([]byte(resp.Certificate.CertPEM), []byte(resp.Certificate.PrivateKeyPEM))
 			require.NoError(r, err)
-			require.Equal(r, client.Agent.tlsConfigurator.Cert(), &actual)
+			require.Equal(r, client.tlsConfigurator.Cert(), &actual)
 		})
 	})
 }

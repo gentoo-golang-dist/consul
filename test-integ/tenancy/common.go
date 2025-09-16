@@ -25,7 +25,7 @@ const (
 	DefaultPeerName      = "local"
 )
 
-func newConfig(t *testing.T) *topology.Config {
+func newConfig() *topology.Config {
 	const clusterName = "cluster1"
 	servers := topoutil.NewTopologyServerSet(clusterName+"-server", 3, []string{clusterName}, nil)
 

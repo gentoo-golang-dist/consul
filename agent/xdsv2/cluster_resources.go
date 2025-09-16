@@ -63,7 +63,8 @@ func (pr *ProxyResources) makeClustersAndEndpoints(name string) (map[string]prot
 }
 
 func (pr *ProxyResources) makeEnvoyClusterAndEndpoint(name string, protocol pbproxystate.Protocol,
-	eg *pbproxystate.EndpointGroup) (*envoy_cluster_v3.Cluster, map[string]*envoy_endpoint_v3.ClusterLoadAssignment, error) {
+	eg *pbproxystate.EndpointGroup,
+) (*envoy_cluster_v3.Cluster, map[string]*envoy_endpoint_v3.ClusterLoadAssignment, error) {
 	if eg != nil {
 		switch t := eg.Group.(type) {
 		case *pbproxystate.EndpointGroup_Dynamic:
@@ -86,7 +87,8 @@ func (pr *ProxyResources) makeEnvoyClusterAndEndpoint(name string, protocol pbpr
 }
 
 func (pr *ProxyResources) makeEnvoyDynamicClusterAndEndpoint(name string, protocol pbproxystate.Protocol,
-	dynamic *pbproxystate.DynamicEndpointGroup) (*envoy_cluster_v3.Cluster, map[string]*envoy_endpoint_v3.ClusterLoadAssignment, error) {
+	dynamic *pbproxystate.DynamicEndpointGroup,
+) (*envoy_cluster_v3.Cluster, map[string]*envoy_endpoint_v3.ClusterLoadAssignment, error) {
 	cluster := &envoy_cluster_v3.Cluster{
 		Name:                 name,
 		ClusterDiscoveryType: &envoy_cluster_v3.Cluster_Type{Type: envoy_cluster_v3.Cluster_EDS},
@@ -140,11 +142,11 @@ func (pr *ProxyResources) makeEnvoyDynamicClusterAndEndpoint(name string, protoc
 	}
 
 	return cluster, endpointResources, nil
-
 }
 
 func (pr *ProxyResources) makeEnvoyStaticClusterAndEndpoint(name string, protocol pbproxystate.Protocol,
-	static *pbproxystate.StaticEndpointGroup) (*envoy_cluster_v3.Cluster, map[string]*envoy_endpoint_v3.ClusterLoadAssignment, error) {
+	static *pbproxystate.StaticEndpointGroup,
+) (*envoy_cluster_v3.Cluster, map[string]*envoy_endpoint_v3.ClusterLoadAssignment, error) {
 	cluster := &envoy_cluster_v3.Cluster{
 		Name:                 name,
 		ClusterDiscoveryType: &envoy_cluster_v3.Cluster_Type{Type: envoy_cluster_v3.Cluster_STATIC},
@@ -174,12 +176,14 @@ func (pr *ProxyResources) makeEnvoyStaticClusterAndEndpoint(name string, protoco
 }
 
 func (pr *ProxyResources) makeEnvoyDnsCluster(name string, protocol pbproxystate.Protocol,
-	dns *pbproxystate.DNSEndpointGroup) (*envoy_cluster_v3.Cluster, map[string]*envoy_endpoint_v3.ClusterLoadAssignment, error) {
+	dns *pbproxystate.DNSEndpointGroup,
+) (*envoy_cluster_v3.Cluster, map[string]*envoy_endpoint_v3.ClusterLoadAssignment, error) {
 	return nil, nil, nil
 }
 
 func (pr *ProxyResources) makeEnvoyPassthroughCluster(name string, protocol pbproxystate.Protocol,
-	passthrough *pbproxystate.PassthroughEndpointGroup) (*envoy_cluster_v3.Cluster, map[string]*envoy_endpoint_v3.ClusterLoadAssignment, error) {
+	passthrough *pbproxystate.PassthroughEndpointGroup,
+) (*envoy_cluster_v3.Cluster, map[string]*envoy_endpoint_v3.ClusterLoadAssignment, error) {
 	cluster := &envoy_cluster_v3.Cluster{
 		Name:                 name,
 		ConnectTimeout:       passthrough.Config.ConnectTimeout,
@@ -201,7 +205,8 @@ func (pr *ProxyResources) makeEnvoyPassthroughCluster(name string, protocol pbpr
 }
 
 func (pr *ProxyResources) makeEnvoyAggregateClusterAndEndpoint(name string, protocol pbproxystate.Protocol,
-	fg *pbproxystate.FailoverGroup) (map[string]*envoy_cluster_v3.Cluster, map[string]*envoy_endpoint_v3.ClusterLoadAssignment, error) {
+	fg *pbproxystate.FailoverGroup,
+) (map[string]*envoy_cluster_v3.Cluster, map[string]*envoy_endpoint_v3.ClusterLoadAssignment, error) {
 	clusters := make(map[string]*envoy_cluster_v3.Cluster)
 	endpointResources := make(map[string]*envoy_endpoint_v3.ClusterLoadAssignment)
 	if fg != nil {
@@ -224,7 +229,6 @@ func (pr *ProxyResources) makeEnvoyAggregateClusterAndEndpoint(name string, prot
 		aggregateClusterConfig, err := anypb.New(&envoy_aggregate_cluster_v3.ClusterConfig{
 			Clusters: egNames,
 		})
-
 		if err != nil {
 			return nil, nil, err
 		}
@@ -262,7 +266,7 @@ func (pr *ProxyResources) makeEnvoyAggregateClusterAndEndpoint(name string, prot
 }
 
 func addLocalAppHttpProtocolOptions(protocol pbproxystate.Protocol, c *envoy_cluster_v3.Cluster) error {
-	if !(protocol == pbproxystate.Protocol_PROTOCOL_HTTP2 || protocol == pbproxystate.Protocol_PROTOCOL_GRPC) {
+	if protocol != pbproxystate.Protocol_PROTOCOL_HTTP2 && protocol != pbproxystate.Protocol_PROTOCOL_GRPC {
 		// do not error.  returning nil means it won't get set.
 		return nil
 	}
@@ -286,7 +290,7 @@ func addLocalAppHttpProtocolOptions(protocol pbproxystate.Protocol, c *envoy_clu
 }
 
 func addHttpProtocolOptions(protocol pbproxystate.Protocol, c *envoy_cluster_v3.Cluster) error {
-	if !(protocol == pbproxystate.Protocol_PROTOCOL_HTTP2 || protocol == pbproxystate.Protocol_PROTOCOL_GRPC) {
+	if protocol != pbproxystate.Protocol_PROTOCOL_HTTP2 && protocol != pbproxystate.Protocol_PROTOCOL_GRPC {
 		// do not error.  returning nil means it won't get set.
 		return nil
 	}
@@ -323,7 +327,6 @@ func addEnvoyOutlierDetection(outlierDetection *pbproxystate.OutlierDetection, c
 		MaxEjectionPercent:       outlierDetection.GetMaxEjectionPercent(),
 	}
 	c.OutlierDetection = od
-
 }
 
 func addEnvoyCircuitBreakers(circuitBreakers *pbproxystate.CircuitBreakers, c *envoy_cluster_v3.Cluster) {

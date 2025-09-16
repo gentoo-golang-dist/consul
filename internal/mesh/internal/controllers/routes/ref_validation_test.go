@@ -8,13 +8,12 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v2beta1"
-
 	"github.com/hashicorp/consul/internal/catalog"
 	"github.com/hashicorp/consul/internal/mesh/internal/types"
 	"github.com/hashicorp/consul/internal/resource"
 	rtest "github.com/hashicorp/consul/internal/resource/resourcetest"
 	pbcatalog "github.com/hashicorp/consul/proto-public/pbcatalog/v2beta1"
+	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v2beta1"
 	"github.com/hashicorp/consul/proto-public/pbresource"
 	"github.com/hashicorp/consul/proto/private/prototest"
 )
@@ -262,7 +261,7 @@ func newTestServiceGetter(svcs ...*types.DecodedService) serviceGetter {
 		services: make(map[resource.ReferenceKey]*types.DecodedService),
 	}
 	for _, svc := range svcs {
-		g.services[resource.NewReferenceKey(svc.Resource.Id)] = svc
+		g.services[resource.NewReferenceKey(svc.Id)] = svc
 	}
 	return g
 }

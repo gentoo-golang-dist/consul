@@ -21,7 +21,6 @@ import (
 	"github.com/hashicorp/consul/internal/mesh/internal/types"
 	"github.com/hashicorp/consul/internal/resource"
 	"github.com/hashicorp/consul/internal/resource/resourcetest"
-	rtest "github.com/hashicorp/consul/internal/resource/resourcetest"
 	pbauth "github.com/hashicorp/consul/proto-public/pbauth/v2beta1"
 	pbcatalog "github.com/hashicorp/consul/proto-public/pbcatalog/v2beta1"
 	pbmesh "github.com/hashicorp/consul/proto-public/pbmesh/v2beta1"
@@ -36,7 +35,7 @@ type controllerSuite struct {
 	suite.Suite
 
 	ctx    context.Context
-	client *rtest.Client
+	client *resourcetest.Client
 	rt     controller.Runtime
 
 	ctl          *controller.TestController
@@ -55,9 +54,9 @@ func (suite *controllerSuite) SetupTest() {
 	registerTenancies := resourcetest.TestTenancies()
 	if suite.isEnterprise {
 		registerTenancies = append(registerTenancies,
-			rtest.Tenancy("wild.aaa"),
-			rtest.Tenancy("wild.bbb"),
-			rtest.Tenancy("default.fixed"),
+			resourcetest.Tenancy("wild.aaa"),
+			resourcetest.Tenancy("wild.bbb"),
+			resourcetest.Tenancy("default.fixed"),
 		)
 	}
 
@@ -71,7 +70,7 @@ func (suite *controllerSuite) SetupTest() {
 	suite.ctl = controller.NewTestController(Controller(false), client).
 		WithLogger(testutil.Logger(suite.T()))
 	suite.rt = suite.ctl.Runtime()
-	suite.client = rtest.NewClient(suite.rt.Client)
+	suite.client = resourcetest.NewClient(suite.rt.Client)
 
 	// Also create one for default-allow. (we pass the derived caching client
 	// from the first TestController in here so we can get both sets of caches
@@ -80,12 +79,12 @@ func (suite *controllerSuite) SetupTest() {
 		WithLogger(testutil.Logger(suite.T()))
 	suite.rtDefaultAllow = suite.ctlDefaultAllow.Runtime()
 	// One true client.
-	suite.client = rtest.NewClient(suite.rtDefaultAllow.Client)
+	suite.client = resourcetest.NewClient(suite.rtDefaultAllow.Client)
 }
 
 func (suite *controllerSuite) requireCID(resource *pbresource.Resource, expected *pbmesh.ComputedImplicitDestinations) {
 	suite.T().Helper()
-	dec := rtest.MustDecode[*pbmesh.ComputedImplicitDestinations](suite.T(), resource)
+	dec := resourcetest.MustDecode[*pbmesh.ComputedImplicitDestinations](suite.T(), resource)
 	prototest.AssertDeepEqual(suite.T(), expected, dec.Data)
 }
 
@@ -95,13 +94,13 @@ func (suite *controllerSuite) createWorkloadIdentities(names []string, tenancy *
 
 func createWorkloadIdentities(
 	t *testing.T,
-	client *rtest.Client,
+	client *resourcetest.Client,
 	names []string,
 	tenancy *pbresource.Tenancy,
 ) []*pbresource.Resource {
 	var rs []*pbresource.Resource
 	for _, n := range names {
-		r := rtest.Resource(pbauth.WorkloadIdentityType, n).
+		r := resourcetest.Resource(pbauth.WorkloadIdentityType, n).
 			WithTenancy(tenancy).
 			Write(t, client)
 		rs = append(rs, r)
@@ -161,7 +160,7 @@ func (suite *controllerSuite) createTrafficPermissions(
 		}
 
 		// Write it just so we get the mutate+validate part
-		tp0 := rtest.Resource(pbauth.TrafficPermissionsType, "ignore").
+		tp0 := resourcetest.Resource(pbauth.TrafficPermissionsType, "ignore").
 			WithData(suite.T(), &pbauth.TrafficPermissions{
 				Destination: &pbauth.Destination{
 					IdentityName: destinationName,
@@ -174,7 +173,7 @@ func (suite *controllerSuite) createTrafficPermissions(
 			WithTenancy(tenancy).
 			Build()
 
-		decTP0 := rtest.MustDecode[*pbauth.TrafficPermissions](suite.T(), tp0)
+		decTP0 := resourcetest.MustDecode[*pbauth.TrafficPermissions](suite.T(), tp0)
 
 		tpByDest[destinationName] = append(tpByDest[destinationName], decTP0.Data)
 	}
@@ -187,7 +186,7 @@ func (suite *controllerSuite) createTrafficPermissions(
 	}
 
 	for destinationName, tpList := range tpByDest {
-		id := rtest.Resource(pbauth.ComputedTrafficPermissionsType, destinationName).
+		id := resourcetest.Resource(pbauth.ComputedTrafficPermissionsType, destinationName).
 			WithTenancy(tenancy).
 			ID()
 
@@ -211,7 +210,7 @@ func (suite *controllerSuite) createServices(names []string, tenancy *pbresource
 
 func createServices(
 	t *testing.T,
-	client *rtest.Client,
+	client *resourcetest.Client,
 	names []string,
 	tenancy *pbresource.Tenancy,
 	withWIDs bool,
@@ -265,7 +264,7 @@ func createServices(
 				}},
 			}
 		}
-		r := rtest.Resource(pbcatalog.ServiceType, n).
+		r := resourcetest.Resource(pbcatalog.ServiceType, n).
 			WithData(t, &pbcatalog.Service{
 				Workloads: &pbcatalog.WorkloadSelector{
 					Names: workloads,
@@ -279,7 +278,7 @@ func createServices(
 			WithStatus(catalog.EndpointsStatusKey, status).
 			Write(t, client)
 
-		var statusUpdate = func() *pbresource.Resource { return r }
+		statusUpdate := func() *pbresource.Resource { return r }
 		if !withWIDs {
 			statusUpdate = func() *pbresource.Resource {
 				ctx := client.Context(t)
@@ -316,7 +315,7 @@ func (suite *controllerSuite) createComputedRoutes(svc *pbresource.Resource, dec
 	return createComputedRoutes(suite.T(), suite.client, svc, decResList...)
 }
 
-func createComputedRoutes(t *testing.T, client *rtest.Client, svc *pbresource.Resource, decResList ...any) *types.DecodedComputedRoutes {
+func createComputedRoutes(t *testing.T, client *resourcetest.Client, svc *pbresource.Resource, decResList ...any) *types.DecodedComputedRoutes {
 	resList := make([]any, 0, len(decResList)+1)
 	resList = append(resList,
 		resourcetest.MustDecode[*pbcatalog.Service](t, svc),
@@ -330,11 +329,11 @@ func createComputedRoutes(t *testing.T, client *rtest.Client, svc *pbresource.Re
 
 func (suite *controllerSuite) TestReconcile_CIDCreate_NoReferencingTrafficPermissionsExist() {
 	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
-		wi := rtest.Resource(pbauth.WorkloadIdentityType, "wi1").
+		wi := resourcetest.Resource(pbauth.WorkloadIdentityType, "wi1").
 			WithTenancy(tenancy).
 			Write(suite.T(), suite.client)
 
-		id := rtest.Resource(pbmesh.ComputedImplicitDestinationsType, wi.Id.Name).
+		id := resourcetest.Resource(pbmesh.ComputedImplicitDestinationsType, wi.Id.Name).
 			WithTenancy(tenancy).
 			ID()
 
@@ -381,7 +380,7 @@ func (suite *controllerSuite) TestReconcile_CIDCreate_ReferencingResourcesExist(
 				refFromID(cr.Id),
 			},
 		})
-		rtest.RequireOwner(suite.T(), cid, wi[1].Id, true)
+		resourcetest.RequireOwner(suite.T(), cid, wi[1].Id, true)
 	})
 }
 
@@ -472,17 +471,17 @@ func (suite *controllerSuite) testReconcile_CIDCreate_IncrementalConstruction(om
 			// no bound resources at all
 			cid := suite.client.RequireResourceExists(suite.T(), resID)
 			suite.requireCID(cid, &pbmesh.ComputedImplicitDestinations{})
-			rtest.RequireOwner(suite.T(), cid, wi[1].Id, true)
+			resourcetest.RequireOwner(suite.T(), cid, wi[1].Id, true)
 		case omitService, omitWIOnService:
 			// no linking workloads, no implicit destinations
 			cid := suite.client.RequireResourceExists(suite.T(), resID)
 			suite.requireCID(cid, &pbmesh.ComputedImplicitDestinations{})
-			rtest.RequireOwner(suite.T(), cid, wi[1].Id, true)
+			resourcetest.RequireOwner(suite.T(), cid, wi[1].Id, true)
 		case omitComputedRoutes:
 			// no linking workloads, no implicit destinations
 			cid := suite.client.RequireResourceExists(suite.T(), resID)
 			suite.requireCID(cid, &pbmesh.ComputedImplicitDestinations{})
-			rtest.RequireOwner(suite.T(), cid, wi[1].Id, true)
+			resourcetest.RequireOwner(suite.T(), cid, wi[1].Id, true)
 		default:
 			suite.T().Fatalf("omit=%s case not handled yet", omit)
 		}
@@ -523,7 +522,7 @@ func (suite *controllerSuite) testReconcile_CIDCreate_IncrementalConstruction(om
 				refFromID(cr.Id),
 			},
 		})
-		rtest.RequireOwner(suite.T(), cid, wi[1].Id, true)
+		resourcetest.RequireOwner(suite.T(), cid, wi[1].Id, true)
 	})
 }
 
@@ -568,7 +567,7 @@ func (suite *controllerSuite) TestReconcile_CIDUpdate_Multiple_Workloads_Service
 			cr1 = suite.createComputedRoutes(svc1.Resource)
 			cr2 = suite.createComputedRoutes(svc2.Resource)
 			cr3 = suite.createComputedRoutes(svc3.Resource,
-				resourcetest.MustDecode[*pbmesh.GRPCRoute](suite.T(), rtest.Resource(pbmesh.GRPCRouteType, "grpc-route").
+				resourcetest.MustDecode[*pbmesh.GRPCRoute](suite.T(), resourcetest.Resource(pbmesh.GRPCRouteType, "grpc-route").
 					WithTenancy(tenancy).
 					WithData(suite.T(), &pbmesh.GRPCRoute{
 						ParentRefs: []*pbmesh.ParentReference{{
@@ -668,7 +667,7 @@ func (suite *controllerSuite) TestReconcile_CIDUpdate_Multiple_Workloads_Service
 		suite.Run("cid for wi1", func() {
 			cid := suite.client.RequireResourceExists(suite.T(), cidWI1)
 			suite.requireCID(cid, &pbmesh.ComputedImplicitDestinations{})
-			rtest.RequireOwner(suite.T(), cid, wi1.Id, true)
+			resourcetest.RequireOwner(suite.T(), cid, wi1.Id, true)
 		})
 
 		suite.Run("cid for wi2", func() {
@@ -692,7 +691,7 @@ func (suite *controllerSuite) TestReconcile_CIDUpdate_Multiple_Workloads_Service
 					refFromID(cr11_2.Id),
 				},
 			})
-			rtest.RequireOwner(suite.T(), cid, wi2.Id, true)
+			resourcetest.RequireOwner(suite.T(), cid, wi2.Id, true)
 		})
 
 		suite.Run("cid for wi3", func() {
@@ -720,13 +719,13 @@ func (suite *controllerSuite) TestReconcile_CIDUpdate_Multiple_Workloads_Service
 					refFromID(cr2.Id),
 				},
 			})
-			rtest.RequireOwner(suite.T(), cid, wi3.Id, true)
+			resourcetest.RequireOwner(suite.T(), cid, wi3.Id, true)
 		})
 
 		suite.Run("cid for wi4", func() {
 			cid := suite.client.RequireResourceExists(suite.T(), cidWI4)
 			suite.requireCID(cid, &pbmesh.ComputedImplicitDestinations{})
-			rtest.RequireOwner(suite.T(), cid, wi4.Id, true)
+			resourcetest.RequireOwner(suite.T(), cid, wi4.Id, true)
 		})
 
 		suite.Run("cid for wi5", func() {
@@ -747,7 +746,7 @@ func (suite *controllerSuite) TestReconcile_CIDUpdate_Multiple_Workloads_Service
 					refFromID(cr4.Id),
 				},
 			})
-			rtest.RequireOwner(suite.T(), cid, wi5.Id, true)
+			resourcetest.RequireOwner(suite.T(), cid, wi5.Id, true)
 		})
 	})
 }
@@ -764,7 +763,7 @@ func (suite *controllerSuite) TestReconcile_CIDUpdate_TrafficPermissions_Wildcar
 	if !suite.isEnterprise {
 		suite.T().Skip("test only applies in enterprise as written")
 	}
-	fixedTenancy := rtest.Tenancy("default.fixed")
+	fixedTenancy := resourcetest.Tenancy("default.fixed")
 
 	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
 		wi := suite.createWorkloadIdentities([]string{
@@ -826,7 +825,7 @@ func (suite *controllerSuite) TestReconcile_CIDUpdate_TrafficPermissions_Wildcar
 			suite.Run("empty cid for "+resource.IDToString(wiID), func() {
 				cid := suite.client.RequireResourceExists(suite.T(), cidWI)
 				suite.requireCID(cid, &pbmesh.ComputedImplicitDestinations{})
-				rtest.RequireOwner(suite.T(), cid, wiID, true)
+				resourcetest.RequireOwner(suite.T(), cid, wiID, true)
 			})
 		}
 
@@ -849,7 +848,7 @@ func (suite *controllerSuite) TestReconcile_CIDUpdate_TrafficPermissions_Wildcar
 						refFromID(cr3.Id),
 					},
 				})
-				rtest.RequireOwner(suite.T(), cid, wiID, true)
+				resourcetest.RequireOwner(suite.T(), cid, wiID, true)
 			})
 		}
 	})
@@ -860,8 +859,8 @@ func (suite *controllerSuite) TestReconcile_CIDUpdate_TrafficPermissions_Wildcar
 		suite.T().Skip("test only applies in enterprise as written")
 	}
 
-	wildTenancy1 := rtest.Tenancy("wild.aaa")
-	wildTenancy2 := rtest.Tenancy("wild.bbb")
+	wildTenancy1 := resourcetest.Tenancy("wild.aaa")
+	wildTenancy2 := resourcetest.Tenancy("wild.bbb")
 
 	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
 		wi := suite.createWorkloadIdentities([]string{
@@ -925,7 +924,7 @@ func (suite *controllerSuite) TestReconcile_CIDUpdate_TrafficPermissions_Wildcar
 			suite.Run("empty cid for "+resource.IDToString(wiID), func() {
 				cid := suite.client.RequireResourceExists(suite.T(), cidWI)
 				suite.requireCID(cid, &pbmesh.ComputedImplicitDestinations{})
-				rtest.RequireOwner(suite.T(), cid, wiID, true)
+				resourcetest.RequireOwner(suite.T(), cid, wiID, true)
 			})
 		}
 
@@ -948,7 +947,7 @@ func (suite *controllerSuite) TestReconcile_CIDUpdate_TrafficPermissions_Wildcar
 						refFromID(cr3.Id),
 					},
 				})
-				rtest.RequireOwner(suite.T(), cid, wiID, true)
+				resourcetest.RequireOwner(suite.T(), cid, wiID, true)
 			})
 		}
 	})
@@ -1073,7 +1072,7 @@ func (suite *controllerSuite) TestMapping() {
 		cr1 := suite.createComputedRoutes(svc1.Resource)
 		cr2 := suite.createComputedRoutes(svc2.Resource)
 		cr3 := suite.createComputedRoutes(svc3.Resource,
-			resourcetest.MustDecode[*pbmesh.GRPCRoute](suite.T(), rtest.Resource(pbmesh.GRPCRouteType, "grpc-route").
+			resourcetest.MustDecode[*pbmesh.GRPCRoute](suite.T(), resourcetest.Resource(pbmesh.GRPCRouteType, "grpc-route").
 				WithTenancy(tenancy).
 				WithData(suite.T(), &pbmesh.GRPCRoute{
 					ParentRefs: []*pbmesh.ParentReference{{
@@ -1119,9 +1118,9 @@ func (suite *controllerSuite) TestMapping_WildcardNamesAndNamespaces() {
 		suite.T().Skip("test only applies in enterprise as written")
 	}
 
-	fixedTenancy := rtest.Tenancy("default.fixed") // for wildcard name
-	wildTenancy1 := rtest.Tenancy("wild.aaa")      // for wildcard ns
-	wildTenancy2 := rtest.Tenancy("wild.bbb")      // for wildcard ns
+	fixedTenancy := resourcetest.Tenancy("default.fixed") // for wildcard name
+	wildTenancy1 := resourcetest.Tenancy("wild.aaa")      // for wildcard ns
+	wildTenancy2 := resourcetest.Tenancy("wild.bbb")      // for wildcard ns
 
 	suite.runTestCaseWithTenancies(func(tenancy *pbresource.Tenancy) {
 		// Creating a WI triggers aligned reconcile.
@@ -1177,9 +1176,7 @@ func (suite *controllerSuite) TestMapping_WildcardNamesAndNamespaces() {
 		suite.createTrafficPermissions([]string{}, []string{"wi4"}, wildTenancy1)
 		suite.createTrafficPermissions([]string{}, []string{"wi5"}, wildTenancy2)
 
-		var (
-			ctpID1 = resource.ReplaceType(pbauth.ComputedTrafficPermissionsType, wi1.Id)
-		)
+		ctpID1 := resource.ReplaceType(pbauth.ComputedTrafficPermissionsType, wi1.Id)
 
 		// Create a wildcard "all names in a namespace" TP.
 		ctpID2 := ReconcileComputedTrafficPermissions(
@@ -1274,7 +1271,7 @@ func TestController_DefaultDeny(t *testing.T) {
 		}).
 		Run(t)
 
-	client := rtest.NewClient(clientRaw)
+	client := resourcetest.NewClient(clientRaw)
 
 	for _, tenancy := range resourcetest.TestTenancies() {
 		t.Run(tenancySubTestName(tenancy), func(t *testing.T) {
@@ -1438,7 +1435,7 @@ func TestController_DefaultDeny(t *testing.T) {
 			// Edit the route on top of svc3 to also split to svc2, which will
 			// cause it to re-manifest as an implicit destination due to half of
 			// the traffic possibly going to wi3.
-			grpcRoute := rtest.Resource(pbmesh.GRPCRouteType, "grpc-route-3").
+			grpcRoute := resourcetest.Resource(pbmesh.GRPCRouteType, "grpc-route-3").
 				WithTenancy(tenancy).
 				WithData(t, &pbmesh.GRPCRoute{
 					ParentRefs: []*pbmesh.ParentReference{{
@@ -1464,8 +1461,8 @@ func TestController_DefaultDeny(t *testing.T) {
 				}).
 				Write(t, client)
 			createComputedRoutes(t, client, svc3.Resource,
-				rtest.MustDecode[*pbmesh.GRPCRoute](t, grpcRoute),
-				rtest.MustDecode[*pbcatalog.Service](t, svc2.Resource),
+				resourcetest.MustDecode[*pbmesh.GRPCRoute](t, grpcRoute),
+				resourcetest.MustDecode[*pbcatalog.Service](t, svc2.Resource),
 			)
 
 			testutil.RunStep(t, "a workload reachable by one branch of a computed routes still is implicit", func(t *testing.T) {
@@ -1501,7 +1498,7 @@ func (suite *controllerSuite) runStep(name string, fn func()) {
 
 func requireNewCIDVersion(
 	t *testing.T,
-	client *rtest.Client,
+	client *resourcetest.Client,
 	id *pbresource.ID,
 	version string,
 	expected *pbmesh.ComputedImplicitDestinations,
@@ -1512,7 +1509,7 @@ func requireNewCIDVersion(
 	retry.Run(t, func(r *retry.R) {
 		res := client.WaitForNewVersion(r, id, version)
 
-		cid := rtest.MustDecode[*pbmesh.ComputedImplicitDestinations](r, res)
+		cid := resourcetest.MustDecode[*pbmesh.ComputedImplicitDestinations](r, res)
 
 		prototest.AssertDeepEqual(r, expected, cid.Data)
 

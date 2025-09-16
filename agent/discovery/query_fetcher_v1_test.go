@@ -66,7 +66,8 @@ func Test_FetchVirtualIP(t *testing.T) {
 				Tenancy: QueryTenancy{
 					Peer:      "test-peer",
 					Namespace: defaultTestNamespace,
-					Partition: defaultTestPartition},
+					Partition: defaultTestPartition,
+				},
 			},
 			context: Context{
 				Token: "test-token",
@@ -93,9 +94,9 @@ func Test_FetchVirtualIP(t *testing.T) {
 
 					// validate RPC options are set correctly from the queryPayload and context
 					require.Equal(t, tc.queryPayload.Tenancy.Peer, req.PeerName)
-					require.Equal(t, tc.queryPayload.Tenancy.Namespace, req.EnterpriseMeta.NamespaceOrEmpty())
-					require.Equal(t, tc.queryPayload.Tenancy.Partition, req.EnterpriseMeta.PartitionOrEmpty())
-					require.Equal(t, tc.context.Token, req.QueryOptions.Token)
+					require.Equal(t, tc.queryPayload.Tenancy.Namespace, req.NamespaceOrEmpty())
+					require.Equal(t, tc.queryPayload.Tenancy.Partition, req.PartitionOrEmpty())
+					require.Equal(t, tc.context.Token, req.Token)
 
 					if tc.expectedErr == nil {
 						// set the out parameter to ensure that it is used to formulate the result.Address

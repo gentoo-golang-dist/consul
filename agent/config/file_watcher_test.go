@@ -28,7 +28,6 @@ func TestNewWatcher(t *testing.T) {
 }
 
 func TestWatcherRenameEvent(t *testing.T) {
-
 	fileTmp := createTempConfigFile(t, "temp_config3")
 	filepaths := []string{createTempConfigFile(t, "temp_config1"), createTempConfigFile(t, "temp_config2")}
 	wi, err := NewFileWatcher(filepaths, hclog.New(&hclog.LoggerOptions{}))
@@ -65,7 +64,6 @@ func TestWatcherAddRemove(t *testing.T) {
 	require.True(t, ok)
 	_, ok = w.configFiles[file2]
 	require.False(t, ok)
-
 }
 
 func TestWatcherReplace(t *testing.T) {
@@ -122,7 +120,6 @@ func TestWatcherRemoveNotFound(t *testing.T) {
 }
 
 func TestWatcherAddNotExist(t *testing.T) {
-
 	file := testutil.TempFile(t, "temp_config")
 	filename := file.Name() + randomStr(16)
 	w, err := NewFileWatcher([]string{filename}, hclog.New(&hclog.LoggerOptions{}))
@@ -131,7 +128,6 @@ func TestWatcherAddNotExist(t *testing.T) {
 }
 
 func TestEventWatcherWrite(t *testing.T) {
-
 	file := testutil.TempFile(t, "temp_config")
 	_, err := file.WriteString("test config")
 	require.NoError(t, err)
@@ -152,7 +148,6 @@ func TestEventWatcherWrite(t *testing.T) {
 }
 
 func TestEventWatcherRead(t *testing.T) {
-
 	filepath := createTempConfigFile(t, "temp_config1")
 	w, err := NewFileWatcher([]string{filepath}, hclog.New(&hclog.LoggerOptions{}))
 	require.NoError(t, err)
@@ -184,13 +179,12 @@ func TestEventWatcherChmod(t *testing.T) {
 		_ = w.Stop()
 	}()
 
-	err = file.Chmod(0777)
+	err = file.Chmod(0o777)
 	require.NoError(t, err)
 	require.Error(t, assertEvent(file.Name(), w.EventsCh(), defaultTimeout), "timedout waiting for event")
 }
 
 func TestEventWatcherRemoveCreate(t *testing.T) {
-
 	filepath := createTempConfigFile(t, "temp_config1")
 	w, err := NewFileWatcher([]string{filepath}, hclog.New(&hclog.LoggerOptions{}))
 	require.NoError(t, err)
@@ -213,7 +207,6 @@ func TestEventWatcherRemoveCreate(t *testing.T) {
 }
 
 func TestEventWatcherMove(t *testing.T) {
-
 	filepath := createTempConfigFile(t, "temp_config1")
 
 	w, err := NewFileWatcher([]string{filepath}, hclog.New(&hclog.LoggerOptions{}))
@@ -326,7 +319,7 @@ func TestEventWatcherDirMoveTrim(t *testing.T) {
 // Consul do not support configuration in sub-directories
 func TestEventWatcherSubDirMove(t *testing.T) {
 	filepath := testutil.TempDir(t, "temp_config1")
-	err := os.Mkdir(filepath+"/temp", 0777)
+	err := os.Mkdir(filepath+"/temp", 0o777)
 	require.NoError(t, err)
 	name := filepath + "/temp/" + randomStr(20)
 	file, err := os.Create(name)
@@ -369,7 +362,6 @@ func TestEventWatcherDirRead(t *testing.T) {
 }
 
 func TestEventWatcherMoveSoftLink(t *testing.T) {
-
 	filepath := createTempConfigFile(t, "temp_config1")
 	tempDir := testutil.TempDir(t, "temp_dir")
 	name := tempDir + "/" + randomStr(20)
@@ -379,7 +371,6 @@ func TestEventWatcherMoveSoftLink(t *testing.T) {
 	w, err := NewFileWatcher([]string{name}, hclog.New(&hclog.LoggerOptions{}))
 	require.NoError(t, err)
 	require.NotNil(t, w)
-
 }
 
 func assertEvent(name string, watcherCh chan *FileWatcherEvent, timeout time.Duration) error {
@@ -409,7 +400,7 @@ func createTempConfigFile(t *testing.T, filename string) string {
 func randomStr(length int) string {
 	const charset = "abcdefghijklmnopqrstuvwxyz" +
 		"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-	var seededRand = rand.New(
+	seededRand := rand.New(
 		rand.NewSource(time.Now().UnixNano()))
 	b := make([]byte, length)
 	for i := range b {

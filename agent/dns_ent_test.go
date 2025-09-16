@@ -11,12 +11,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul"
+	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
-
-	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/testrpc"
 )
 
@@ -673,11 +672,11 @@ func TestDNS_Enterprise_LookupNodeInSameNonDefaultPartition(t *testing.T) {
 	`)
 			defer clientInNonDefaultPartition.Shutdown()
 			addr := fmt.Sprintf("127.0.0.1:%d", server.Config.SerfPortLAN)
-			_, err = clientInNonDefaultPartition.Agent.JoinLAN([]string{addr}, &entMeta)
+			_, err = clientInNonDefaultPartition.JoinLAN([]string{addr}, &entMeta)
 			require.NoError(t, err)
 			testrpc.WaitForTestAgent(t, clientInNonDefaultPartition.RPC, "dc1")
 
-			//Register a node1, also in the 'alpha' partition.
+			// Register a node1, also in the 'alpha' partition.
 			{
 				args := &structs.RegisterRequest{
 					Datacenter: "dc1",
@@ -755,7 +754,7 @@ func TestDNS_Enterprise_SamenessLocalPartitionDefaulting(t *testing.T) {
 	`)
 			defer clientInNonDefaultPartition.Shutdown()
 			addr := fmt.Sprintf("127.0.0.1:%d", server.Config.SerfPortLAN)
-			_, err = clientInNonDefaultPartition.Agent.JoinLAN([]string{addr}, &entMeta)
+			_, err = clientInNonDefaultPartition.JoinLAN([]string{addr}, &entMeta)
 			require.NoError(t, err)
 			testrpc.WaitForTestAgent(t, clientInNonDefaultPartition.RPC, "dc1")
 
@@ -886,7 +885,6 @@ func TestDNS_Enterprise_NamespacedServices_PreferNamespace(t *testing.T) {
 	require.True(t, ok, "Extra is not an A record: %T", in.Extra[0])
 	require.Equal(t, "c6120103.addr.dc1.consul.", aRec.Hdr.Name)
 	require.Equal(t, "198.18.1.3", aRec.A.String())
-
 }
 
 func TestDNS_Enterprise_PeeredServices(t *testing.T) {
@@ -1246,13 +1244,12 @@ func TestDNS_SamenessFailover(t *testing.T) {
 				m.SetQuestion(dnsPathSg, dns.TypeSRV)
 				c := new(dns.Client)
 				reply, _, _ := c.Exchange(m, a.DNSAddr())
-				require.Equal(t, dns.RcodeNameError, reply.MsgHdr.Rcode)
+				require.Equal(t, dns.RcodeNameError, reply.Rcode)
 				require.Len(t, reply.Answer, 0)
 
 				// now that it has failed enable DefaultForFailover for other steps
 				sg.DefaultForFailover = true
 				require.NoError(t, a.RPC(context.Background(), "ConfigEntry.Apply", &sgReq, &out))
-
 			})
 			t.Run("default-service", func(t *testing.T) {
 				assertDNSQuery(t, "c7000001.addr.dc1.consul.", defaultServiceIP, defaultPort)

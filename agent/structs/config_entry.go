@@ -552,7 +552,6 @@ func (e *ProxyConfigEntry) Normalize() error {
 	}
 	e.Hash = h
 	return nil
-
 }
 
 func (e *ProxyConfigEntry) Validate() error {
@@ -1069,9 +1068,11 @@ func (cfg UpstreamConfig) MergeInto(dst map[string]interface{}) {
 func (cfg *UpstreamConfig) NormalizeWithoutName() error {
 	return cfg.normalize(false, nil)
 }
+
 func (cfg *UpstreamConfig) NormalizeWithName(entMeta *acl.EnterpriseMeta) error {
 	return cfg.normalize(true, entMeta)
 }
+
 func (cfg *UpstreamConfig) normalize(named bool, entMeta *acl.EnterpriseMeta) error {
 	if named {
 		// If the upstream namespace is omitted it inherits that of the enclosing
@@ -1091,9 +1092,11 @@ func (cfg *UpstreamConfig) normalize(named bool, entMeta *acl.EnterpriseMeta) er
 func (cfg UpstreamConfig) ValidateWithoutName() error {
 	return cfg.validate(false)
 }
+
 func (cfg UpstreamConfig) ValidateWithName() error {
 	return cfg.validate(true)
 }
+
 func (cfg UpstreamConfig) validate(named bool) error {
 	if named {
 		if cfg.Name == "" {

@@ -16,7 +16,7 @@ func TestUpstreamIDFromTargetID_Enterprise(t *testing.T) {
 		expect UpstreamID
 	}
 	run := func(t *testing.T, tc testcase) {
-		tc.expect.EnterpriseMeta.Normalize()
+		tc.expect.Normalize()
 
 		got := NewUpstreamIDFromTargetID(tc.tid)
 		require.Equal(t, tc.expect, got)

@@ -23,9 +23,9 @@ func validateUnusedKeys(unused []string) error {
 	var err error
 
 	for _, k := range unused {
-		switch {
-		case k == "CreateIndex" || k == "ModifyIndex":
-		case k == "kind" || k == "Kind":
+		switch k {
+		case "CreateIndex", "ModifyIndex":
+		case "kind", "Kind":
 			// The kind field is used to determine the target, but doesn't need
 			// to exist on the target.
 		default:
@@ -118,10 +118,10 @@ func (s *ServiceConfigRequest) GetLocalUpstreamIDs() []ServiceID {
 		}
 		// Normalize upstreams to inherit the service's tenancy.
 		if u.ServiceName.Partition == "" {
-			u.ServiceName.Partition = s.EnterpriseMeta.PartitionOrDefault()
+			u.ServiceName.Partition = s.PartitionOrDefault()
 		}
 		if u.ServiceName.Namespace == "" {
-			u.ServiceName.Namespace = s.EnterpriseMeta.NamespaceOrDefault()
+			u.ServiceName.Namespace = s.NamespaceOrDefault()
 		}
 		upstreams = append(upstreams, NewServiceID(u.ServiceName.Name, &u.ServiceName.EnterpriseMeta))
 	}

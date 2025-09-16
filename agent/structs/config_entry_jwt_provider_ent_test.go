@@ -9,7 +9,6 @@ import (
 )
 
 func TestJWTProviderConfigEntry_ValidateAndNormalize_Ent(t *testing.T) {
-
 	cases := map[string]configEntryTestcase{
 		"invalid jwt-provider - with non default namespace": {
 			entry: &JWTProviderConfigEntry{
@@ -27,8 +26,8 @@ func TestJWTProviderConfigEntry_ValidateAndNormalize_Ent(t *testing.T) {
 						URI:                 "https://example.com/.well-known/jwks.json",
 						RetryPolicy: &JWKSRetryPolicy{
 							RetryPolicyBackOff: &RetryPolicyBackOff{
-								BaseInterval: tenSeconds,
-								MaxInterval:  hundredSeconds,
+								BaseInterval: shortInterval,
+								MaxInterval:  longInterval,
 							},
 						},
 						JWKSCluster: &JWKSCluster{

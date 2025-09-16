@@ -295,7 +295,6 @@ func (s *Server) handleUpsertExportedServiceList(
 	for _, sn := range serviceList {
 		if _, ok := exportedServices[sn]; !ok {
 			err := s.handleUpdateService(peerName, partition, sn, nil)
-
 			if err != nil {
 				return fmt.Errorf("failed to delete unexported service: %w", err)
 			}

@@ -26,7 +26,7 @@ func (m *LeafMapper) EventMapLink(_ context.Context, _ controller.Runtime, event
 
 	// The LeafMapper has mappings from leaf certificate resource references to PSTs. So we need to translate the
 	// contents of the certificate from the event to a leaf resource reference.
-	leafRef := leafResourceRef(cert.WorkloadIdentity, cert.EnterpriseMeta.NamespaceOrDefault(), cert.EnterpriseMeta.PartitionOrDefault())
+	leafRef := leafResourceRef(cert.WorkloadIdentity, cert.NamespaceOrDefault(), cert.PartitionOrDefault())
 
 	// Get all the ProxyStateTemplates that reference this leaf.
 	itemIDs := m.ItemIDsForLink(leafRef)

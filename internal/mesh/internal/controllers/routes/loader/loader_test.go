@@ -328,8 +328,8 @@ func TestLoadResourcesForComputedRoutes(t *testing.T) {
 
 	// We untrack the first, but we let the third one be a dangling reference
 	// so that the loader has to fix it up.
-	deleteRes(route1.Resource.Id, true)
-	deleteRes(route3.Resource.Id, false)
+	deleteRes(route1.Id, true)
+	deleteRes(route3.Id, false)
 
 	testutil.RunStep(t, "delete first and third route", func(t *testing.T) {
 		out, err := LoadResourcesForComputedRoutes(ctx, loggerFor, rt.Client, mapper, apiRoutesID)

@@ -5,9 +5,10 @@ package autoconf
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul/agent/config"
 	"github.com/hashicorp/consul/sdk/testutil"
-	"github.com/stretchr/testify/require"
 )
 
 func newEnterpriseConfig(t *testing.T) EnterpriseConfig {
@@ -27,13 +28,13 @@ func TestNew_Enterprise(t *testing.T) {
 	cases := map[string]testCase{
 		"no-license-manager": {
 			modify: func(c *Config) {
-				c.EnterpriseConfig.LicenseManager = nil
+				c.LicenseManager = nil
 			},
 			err: "a license manager must be provided in the AutoConfig config",
 		},
 		"no-license-update-ch": {
 			modify: func(c *Config) {
-				c.EnterpriseConfig.LicenseUpdateCh = nil
+				c.LicenseUpdateCh = nil
 			},
 			// no error is needed here. If a license update chan is not provided
 			// then nil will be used which will never be selectable which is fine

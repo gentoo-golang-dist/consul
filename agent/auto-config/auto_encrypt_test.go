@@ -368,7 +368,6 @@ func TestAutoEncrypt_InitialConfiguration(t *testing.T) {
 	cfg, err := ac.InitialConfiguration(context.Background())
 	require.NoError(t, err)
 	require.NotNil(t, cfg)
-
 }
 
 func TestAutoEncrypt_TokenUpdate(t *testing.T) {

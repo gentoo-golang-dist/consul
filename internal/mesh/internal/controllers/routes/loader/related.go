@@ -94,29 +94,29 @@ func (r *RelatedResources) AddResource(res any) {
 
 func (r *RelatedResources) AddHTTPRoute(dec *types.DecodedHTTPRoute) {
 	r.addRouteSetEntries(dec.Resource, dec.Data)
-	addResource(dec.Resource.Id, dec, r.HTTPRoutes)
+	addResource(dec.Id, dec, r.HTTPRoutes)
 }
 
 func (r *RelatedResources) AddGRPCRoute(dec *types.DecodedGRPCRoute) {
 	r.addRouteSetEntries(dec.Resource, dec.Data)
-	addResource(dec.Resource.Id, dec, r.GRPCRoutes)
+	addResource(dec.Id, dec, r.GRPCRoutes)
 }
 
 func (r *RelatedResources) AddTCPRoute(dec *types.DecodedTCPRoute) {
 	r.addRouteSetEntries(dec.Resource, dec.Data)
-	addResource(dec.Resource.Id, dec, r.TCPRoutes)
+	addResource(dec.Id, dec, r.TCPRoutes)
 }
 
 func (r *RelatedResources) AddDestinationPolicy(dec *types.DecodedDestinationPolicy) {
-	addResource(dec.Resource.Id, dec, r.DestinationPolicies)
+	addResource(dec.Id, dec, r.DestinationPolicies)
 }
 
 func (r *RelatedResources) AddService(dec *types.DecodedService) {
-	addResource(dec.Resource.Id, dec, r.Services)
+	addResource(dec.Id, dec, r.Services)
 }
 
 func (r *RelatedResources) AddFailoverPolicy(dec *types.DecodedFailoverPolicy) {
-	addResource(dec.Resource.Id, dec, r.FailoverPolicies)
+	addResource(dec.Id, dec, r.FailoverPolicies)
 }
 
 func (r *RelatedResources) addRouteSetEntries(

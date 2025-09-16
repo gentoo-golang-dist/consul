@@ -51,8 +51,8 @@ func (m *Mapper[T]) MapToComputedType(ctx context.Context, rt controller.Runtime
 	// Then generate requests for any previously selected workloads.
 	prevSelector := m.workloadSelectionTracker.GetSelector(res.GetId())
 
-	if !(stringslice.Equal(prevSelector.GetNames(), dec.GetData().GetWorkloads().GetNames()) &&
-		stringslice.Equal(prevSelector.GetPrefixes(), dec.GetData().GetWorkloads().GetPrefixes())) {
+	if !stringslice.Equal(prevSelector.GetNames(), dec.GetData().GetWorkloads().GetNames()) ||
+		!stringslice.Equal(prevSelector.GetPrefixes(), dec.GetData().GetWorkloads().GetPrefixes()) {
 		// the selector is different, so we need to map those selectors as well.
 		requestsForPrevSelector, err := common.MapSelector(ctx, rt.Client, m.computedType,
 			prevSelector, res.Id.Tenancy)

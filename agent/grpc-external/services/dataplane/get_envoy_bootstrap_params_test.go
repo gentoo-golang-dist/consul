@@ -162,7 +162,8 @@ func TestGetEnvoyBootstrapParams_Success(t *testing.T) {
 
 		req := &pbdataplane.GetEnvoyBootstrapParamsRequest{
 			ServiceId: tc.registerReq.Service.ID,
-			NodeSpec:  &pbdataplane.GetEnvoyBootstrapParamsRequest_NodeName{NodeName: tc.registerReq.Node}}
+			NodeSpec:  &pbdataplane.GetEnvoyBootstrapParamsRequest_NodeName{NodeName: tc.registerReq.Node},
+		}
 		if tc.nodeID {
 			req.NodeSpec = &pbdataplane.GetEnvoyBootstrapParamsRequest_NodeId{NodeId: string(tc.registerReq.ID)}
 		}
@@ -201,7 +202,6 @@ func TestGetEnvoyBootstrapParams_Success(t *testing.T) {
 				require.JSONEq(t, "{\"name\":\"Consul Listener Filter Log\",\"typedConfig\":{\"@type\":\"type.googleapis.com/envoy.extensions.access_loggers.stream.v3.StdoutAccessLog\",\"logFormat\":{\"jsonFormat\":{\"custom_field\":\"%START_TIME%\"}}}}", resp.AccessLogs[0])
 			}
 		}
-
 	}
 
 	testCases := []testCase{
@@ -446,7 +446,8 @@ func TestGetEnvoyBootstrapParams_Error(t *testing.T) {
 			name: "lookup-service-by-unregistered-node-name",
 			req: &pbdataplane.GetEnvoyBootstrapParamsRequest{
 				ServiceId: proxyServiceID,
-				NodeSpec:  &pbdataplane.GetEnvoyBootstrapParamsRequest_NodeName{NodeName: "blah"}},
+				NodeSpec:  &pbdataplane.GetEnvoyBootstrapParamsRequest_NodeName{NodeName: "blah"},
+			},
 			expectedErrCode: codes.NotFound,
 			expecteErrMsg:   "node not found",
 		},
@@ -454,7 +455,8 @@ func TestGetEnvoyBootstrapParams_Error(t *testing.T) {
 			name: "lookup-service-by-unregistered-node-id",
 			req: &pbdataplane.GetEnvoyBootstrapParamsRequest{
 				ServiceId: proxyServiceID,
-				NodeSpec:  &pbdataplane.GetEnvoyBootstrapParamsRequest_NodeId{NodeId: "5980b72b-bd9d-9d7b-d4f9-951bf7508d98"}},
+				NodeSpec:  &pbdataplane.GetEnvoyBootstrapParamsRequest_NodeId{NodeId: "5980b72b-bd9d-9d7b-d4f9-951bf7508d98"},
+			},
 			expectedErrCode: codes.NotFound,
 			expecteErrMsg:   "node not found",
 		},
@@ -462,14 +464,16 @@ func TestGetEnvoyBootstrapParams_Error(t *testing.T) {
 			name: "lookup-service-by-unregistered-service",
 			req: &pbdataplane.GetEnvoyBootstrapParamsRequest{
 				ServiceId: "blah-service",
-				NodeSpec:  &pbdataplane.GetEnvoyBootstrapParamsRequest_NodeName{NodeName: nodeName}},
+				NodeSpec:  &pbdataplane.GetEnvoyBootstrapParamsRequest_NodeName{NodeName: nodeName},
+			},
 			expectedErrCode: codes.NotFound,
 			expecteErrMsg:   "Service not found",
 		},
 		{
 			name: "lookup-service-without-node-details",
 			req: &pbdataplane.GetEnvoyBootstrapParamsRequest{
-				ServiceId: proxyServiceID},
+				ServiceId: proxyServiceID,
+			},
 			expectedErrCode: codes.InvalidArgument,
 			expecteErrMsg:   "Node ID or name required to lookup the service",
 		},
@@ -480,7 +484,6 @@ func TestGetEnvoyBootstrapParams_Error(t *testing.T) {
 			run(t, tc)
 		})
 	}
-
 }
 
 func TestGetEnvoyBootstrapParams_Error_EnableV2(t *testing.T) {
@@ -574,7 +577,6 @@ func TestGetEnvoyBootstrapParams_Error_EnableV2(t *testing.T) {
 			run(t, tc)
 		})
 	}
-
 }
 
 func TestGetEnvoyBootstrapParams_Unauthenticated(t *testing.T) {
@@ -625,7 +627,8 @@ func TestGetEnvoyBootstrapParams_PermissionDenied(t *testing.T) {
 	client := testClient(t, server)
 	req := &pbdataplane.GetEnvoyBootstrapParamsRequest{
 		ServiceId: proxyServiceID,
-		NodeSpec:  &pbdataplane.GetEnvoyBootstrapParamsRequest_NodeName{NodeName: registerReq.Node}}
+		NodeSpec:  &pbdataplane.GetEnvoyBootstrapParamsRequest_NodeName{NodeName: registerReq.Node},
+	}
 
 	resp, err := client.GetEnvoyBootstrapParams(ctx, req)
 	require.Error(t, err)

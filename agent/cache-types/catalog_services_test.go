@@ -64,5 +64,4 @@ func TestCatalogServices_badReqType(t *testing.T) {
 		t, cache.RequestInfo{Key: "foo", MinIndex: 64}))
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "wrong type")
-
 }

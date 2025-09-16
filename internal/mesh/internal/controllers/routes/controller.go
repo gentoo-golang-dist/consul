@@ -6,9 +6,10 @@ package routes
 import (
 	"context"
 
-	"github.com/hashicorp/go-hclog"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
+
+	"github.com/hashicorp/go-hclog"
 
 	"github.com/hashicorp/consul/internal/controller"
 	"github.com/hashicorp/consul/internal/controller/cache/indexers"
@@ -133,7 +134,7 @@ func ensureComputedRoutesIsSynced(
 		if proto.Equal(prev.Data, result.Data) {
 			return nil // no change
 		}
-		result.ID = prev.Resource.Id
+		result.ID = prev.Id
 	}
 
 	return upsertComputedRoutes(ctx, logger, client, result.ID, result.OwnerID, result.Data)
@@ -191,8 +192,8 @@ func deleteComputedRoutes(
 
 	// This performs a CAS deletion.
 	_, err := client.Delete(ctx, &pbresource.DeleteRequest{
-		Id:      prev.Resource.Id,
-		Version: prev.Resource.Version,
+		Id:      prev.Id,
+		Version: prev.Version,
 	})
 	// Potentially we could look for CAS failures by checking if the gRPC
 	// status code is Aborted. However its an edge case and there could

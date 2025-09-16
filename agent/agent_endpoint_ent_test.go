@@ -2756,7 +2756,7 @@ func TestAgentConnectCALeafCert_Namespaced(t *testing.T) {
 	// Verify that the cert is signed by the CA
 	requireLeafValidUnderCA(t, issued, ca1)
 
-	require.Equal(t, "foo", issued.EnterpriseMeta.Namespace)
+	require.Equal(t, "foo", issued.Namespace)
 
 	uri, err := connect.ParseCertURIFromString(issued.ServiceURI)
 	require.NoError(t, err)

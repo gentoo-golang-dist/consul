@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/armon/go-metrics"
+
 	"github.com/hashicorp/eventlogger"
 	"github.com/hashicorp/go-hclog"
 )
@@ -31,10 +32,8 @@ type Eventer struct {
 
 // NewEventer takes configuration and creates an Eventer.
 func NewEventer(cfg Config) (*Eventer, error) {
-	var e Eventer
-
 	// Allocate our Eventer
-	e = Eventer{
+	e := Eventer{
 		AuditConfig: cfg.AuditConfig,
 		ctx:         context.Background(),
 		Log:         cfg.Log,
@@ -44,7 +43,6 @@ func NewEventer(cfg Config) (*Eventer, error) {
 
 	// Create event broker
 	broker, err := eventlogger.NewBroker()
-
 	if err != nil {
 		e.Log.Error("unable to create new broker", err)
 		return nil, err
@@ -109,7 +107,7 @@ func (e *Eventer) Write(et eventlogger.EventType, payload interface{}) error {
 			}
 
 			if p.Type == RPCEvent && !e.AuditConfig.RPCEnabled {
-				//skipping rpc logs when not enabled
+				// skipping rpc logs when not enabled
 				return nil
 			}
 

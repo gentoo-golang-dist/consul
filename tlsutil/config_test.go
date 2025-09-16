@@ -290,6 +290,7 @@ func TestConfigurator_IncomingGRPCConfig_Peering(t *testing.T) {
 		require.NoError(t, <-errc)
 	})
 }
+
 func TestConfigurator_IncomingInsecureRPCConfig(t *testing.T) {
 	// if this test is failing because of expired certificates
 	// use the procedure in test/CA-GENERATION.md
@@ -931,8 +932,10 @@ func TestLoadKeyPair(t *testing.T) {
 		{"../test/key/ourdomain.cer", "", false, true},
 		{"", "../test/key/ourdomain.key", false, true},
 		{"bogus", "bogus", true, true},
-		{"../test/key/ourdomain.cer", "../test/key/ourdomain.key",
-			false, false},
+		{
+			"../test/key/ourdomain.cer", "../test/key/ourdomain.key",
+			false, false,
+		},
 	}
 	for i, v := range variants {
 		t.Run(fmt.Sprintf("case %d", i), func(t *testing.T) {
@@ -1156,12 +1159,18 @@ func TestConfigurator_CommonTLSConfigServerNameNodeName(t *testing.T) {
 		result string
 	}
 	variants := []variant{
-		{config: Config{NodeName: "node", ServerName: "server"},
-			result: "server"},
-		{config: Config{ServerName: "server"},
-			result: "server"},
-		{config: Config{NodeName: "node"},
-			result: "node"},
+		{
+			config: Config{NodeName: "node", ServerName: "server"},
+			result: "server",
+		},
+		{
+			config: Config{ServerName: "server"},
+			result: "server",
+		},
+		{
+			config: Config{NodeName: "node"},
+			result: "node",
+		},
 	}
 	for _, v := range variants {
 		c, err := NewConfigurator(v.config, nil)
@@ -1494,7 +1503,7 @@ func TestConfigurator_AuthorizeInternalRPCServerConn(t *testing.T) {
 
 	dir := testutil.TempDir(t, "ca")
 	caPath := filepath.Join(dir, "ca.pem")
-	err = os.WriteFile(caPath, []byte(caPEM), 0600)
+	err = os.WriteFile(caPath, []byte(caPEM), 0o600)
 	require.NoError(t, err)
 
 	// Cert and key are not used, but required to get past validation.
@@ -1506,10 +1515,10 @@ func TestConfigurator_AuthorizeInternalRPCServerConn(t *testing.T) {
 	})
 	require.NoError(t, err)
 	certFile := filepath.Join("cert.pem")
-	err = os.WriteFile(certFile, []byte(pub), 0600)
+	err = os.WriteFile(certFile, []byte(pub), 0o600)
 	require.NoError(t, err)
 	keyFile := filepath.Join("cert.key")
-	err = os.WriteFile(keyFile, []byte(pk), 0600)
+	err = os.WriteFile(keyFile, []byte(pk), 0o600)
 	require.NoError(t, err)
 
 	cfg := Config{
@@ -1554,7 +1563,7 @@ func TestConfigurator_AuthorizeInternalRPCServerConn(t *testing.T) {
 
 		dir := testutil.TempDir(t, "other")
 		caPath := filepath.Join(dir, "ca.pem")
-		err = os.WriteFile(caPath, []byte(caPEM), 0600)
+		err = os.WriteFile(caPath, []byte(caPEM), 0o600)
 		require.NoError(t, err)
 
 		signer, err := ParseSigner(caPK)

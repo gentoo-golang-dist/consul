@@ -14,10 +14,11 @@ import (
 	"time"
 
 	envoy_http_v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/http_connection_manager/v3"
-	"github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/go-uuid"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/wrapperspb"
+
+	"github.com/hashicorp/go-hclog"
+	"github.com/hashicorp/go-uuid"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/connect"
@@ -47,7 +48,7 @@ func (s *Converter) listenersFromSnapshot(cfgSnap *proxycfg.ConfigSnapshot) erro
 		structs.ServiceKindIngressGateway,
 		structs.ServiceKindAPIGateway:
 		// TODO(proxystate): gateway support will be added in the future
-		//return s.listenersFromSnapshotGateway(cfgSnap)
+		// return s.listenersFromSnapshotGateway(cfgSnap)
 	default:
 		return fmt.Errorf("Invalid service kind: %v", cfgSnap.Kind)
 	}
@@ -80,7 +81,7 @@ func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 
 		opts := makeListenerOpts{
 			name: xdscommon.OutboundListenerName,
-			//accessLogs: cfgSnap.Proxy.AccessLogs,
+			// accessLogs: cfgSnap.Proxy.AccessLogs,
 			addr:      "127.0.0.1",
 			port:      port,
 			direction: pbproxystate.Direction_DIRECTION_OUTBOUND,
@@ -154,13 +155,13 @@ func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 		if upstreamCfg != nil && upstreamCfg.HasLocalPortOrSocket() {
 			router, err := s.makeUpstreamRouter(routerOpts{
 				// TODO(proxystate): access logs and tracing will be added in the future.
-				//accessLogs:  &cfgSnap.Proxy.AccessLogs,
+				// accessLogs:  &cfgSnap.Proxy.AccessLogs,
 				routeName:   uid.EnvoyID(),
 				clusterName: clusterName,
 				filterName:  filterName,
 				protocol:    cfg.Protocol,
 				useRDS:      useRDS,
-				//tracing:     tracing,
+				// tracing:     tracing,
 			})
 			if err != nil {
 				return err
@@ -168,7 +169,7 @@ func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 
 			opts := makeListenerOpts{
 				name: uid.EnvoyID(),
-				//accessLogs: cfgSnap.Proxy.AccessLogs,
+				// accessLogs: cfgSnap.Proxy.AccessLogs,
 				direction: pbproxystate.Direction_DIRECTION_OUTBOUND,
 				logger:    s.Logger,
 				upstream:  upstreamCfg,
@@ -188,13 +189,13 @@ func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 		// as we do for explicit upstreams above.
 
 		upstreamRouter, err := s.makeUpstreamRouter(routerOpts{
-			//accessLogs:  &cfgSnap.Proxy.AccessLogs,
+			// accessLogs:  &cfgSnap.Proxy.AccessLogs,
 			routeName:   uid.EnvoyID(),
 			clusterName: clusterName,
 			filterName:  filterName,
 			protocol:    cfg.Protocol,
 			useRDS:      useRDS,
-			//tracing:     tracing,
+			// tracing:     tracing,
 		})
 		if err != nil {
 			return err
@@ -271,12 +272,12 @@ func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 			const name = "~http" // name used for the shared route name
 			routeName := clusterNameForDestination(cfgSnap, name, fmt.Sprintf("%d", svcConfig.Destination.Port), svcConfig.NamespaceOrDefault(), svcConfig.PartitionOrDefault())
 			upstreamRouter, err := s.makeUpstreamRouter(routerOpts{
-				//accessLogs: &cfgSnap.Proxy.AccessLogs,
+				// accessLogs: &cfgSnap.Proxy.AccessLogs,
 				routeName:  routeName,
 				filterName: routeName,
 				protocol:   svcConfig.Protocol,
 				useRDS:     true,
-				//tracing:    tracing,
+				// tracing:    tracing,
 			})
 			if err != nil {
 				return err
@@ -289,12 +290,12 @@ func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 				clusterName := clusterNameForDestination(cfgSnap, uid.Name, address, uid.NamespaceOrDefault(), uid.PartitionOrDefault())
 
 				upstreamRouter, err := s.makeUpstreamRouter(routerOpts{
-					//accessLogs:  &cfgSnap.Proxy.AccessLogs,
+					// accessLogs:  &cfgSnap.Proxy.AccessLogs,
 					routeName:   uid.EnvoyID(),
 					clusterName: clusterName,
 					filterName:  clusterName,
 					protocol:    svcConfig.Protocol,
-					//tracing:     tracing,
+					// tracing:     tracing,
 				})
 				if err != nil {
 					return err
@@ -356,7 +357,7 @@ func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 		// Generate the upstream listeners for when they are explicitly set with a local bind port or socket path
 		if upstreamCfg != nil && upstreamCfg.HasLocalPortOrSocket() {
 			upstreamRouter, err := s.makeUpstreamRouter(routerOpts{
-				//accessLogs:  &cfgSnap.Proxy.AccessLogs,
+				// accessLogs:  &cfgSnap.Proxy.AccessLogs,
 				clusterName: clusterName,
 				filterName: fmt.Sprintf("%s.%s.%s",
 					upstreamCfg.DestinationName,
@@ -373,7 +374,7 @@ func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 
 			opts := makeListenerOpts{
 				name: uid.EnvoyID(),
-				//accessLogs: cfgSnap.Proxy.AccessLogs,
+				// accessLogs: cfgSnap.Proxy.AccessLogs,
 				direction: pbproxystate.Direction_DIRECTION_OUTBOUND,
 				logger:    s.Logger,
 				upstream:  upstreamCfg,
@@ -395,7 +396,7 @@ func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 		// as we do for explicit upstreams above.
 
 		upstreamRouter, err := s.makeUpstreamRouter(routerOpts{
-			//accessLogs:  &cfgSnap.Proxy.AccessLogs,
+			// accessLogs:  &cfgSnap.Proxy.AccessLogs,
 			routeName:   uid.EnvoyID(),
 			clusterName: clusterName,
 			filterName: fmt.Sprintf("%s.%s.%s",
@@ -405,7 +406,7 @@ func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 			protocol:   cfg.Protocol,
 			useRDS:     false,
 			statPrefix: "upstream_peered.",
-			//tracing:    tracing,
+			// tracing:    tracing,
 		})
 		if err != nil {
 			return err
@@ -462,7 +463,7 @@ func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 				routerName := fmt.Sprintf("%s.%s.%s.%s", uid.Name, uid.NamespaceOrDefault(), uid.PartitionOrDefault(), cfgSnap.Datacenter)
 
 				upstreamRouter, err := s.makeUpstreamRouter(routerOpts{
-					//accessLogs:  &cfgSnap.Proxy.AccessLogs,
+					// accessLogs:  &cfgSnap.Proxy.AccessLogs,
 					clusterName: "passthrough~" + sni,
 					filterName:  routerName,
 					protocol:    "tcp",
@@ -483,7 +484,7 @@ func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 			!meshConf.TransparentProxy.MeshDestinationsOnly {
 
 			upstreamRouter, err := s.makeUpstreamRouter(routerOpts{
-				//accessLogs:  &cfgSnap.Proxy.AccessLogs,
+				// accessLogs:  &cfgSnap.Proxy.AccessLogs,
 				clusterName: naming.OriginalDestinationClusterName,
 				filterName:  naming.OriginalDestinationClusterName,
 				protocol:    "tcp",
@@ -497,7 +498,6 @@ func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 		// Only add the outbound listener if configured.
 		if len(outboundListener.Routers) > 0 || outboundListener.DefaultRouter != nil {
 			listeners = append(listeners, outboundListener)
-
 		}
 	}
 
@@ -525,7 +525,7 @@ func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 
 		opts := makeListenerOpts{
 			name: uid.EnvoyID(),
-			//accessLogs: cfgSnap.Proxy.AccessLogs,
+			// accessLogs: cfgSnap.Proxy.AccessLogs,
 			direction: pbproxystate.Direction_DIRECTION_OUTBOUND,
 			logger:    s.Logger,
 			upstream:  u,
@@ -535,12 +535,12 @@ func (s *Converter) listenersFromSnapshotConnectProxy(cfgSnap *proxycfg.ConfigSn
 
 		upstreamRouter, err := s.makeUpstreamRouter(routerOpts{
 			// TODO (SNI partition) add partition for upstream SNI
-			//accessLogs:  &cfgSnap.Proxy.AccessLogs,
+			// accessLogs:  &cfgSnap.Proxy.AccessLogs,
 			clusterName: connect.UpstreamSNI(u, "", cfgSnap.Datacenter, cfgSnap.Roots.TrustDomain),
 			filterName:  uid.EnvoyID(),
 			routeName:   uid.EnvoyID(),
 			protocol:    cfg.Protocol,
-			//tracing:     tracing,
+			// tracing:     tracing,
 		})
 		if err != nil {
 			return err
@@ -729,7 +729,7 @@ func parseCheckPath(check structs.CheckType) (structs.ExposePath, error) {
 // longer in the config.
 type makeListenerOpts struct {
 	addr string
-	//accessLogs structs.AccessLogsConfig
+	// accessLogs structs.AccessLogsConfig
 	logger    hclog.Logger
 	mode      string
 	name      string
@@ -767,7 +767,7 @@ func makeListenerWithDefault(opts makeListenerOpts) *pbproxystate.Listener {
 	if opts.port >= 0 && opts.port <= 65535 {
 		return &pbproxystate.Listener{
 			Name: fmt.Sprintf("%s:%s:%d", opts.name, opts.addr, opts.port),
-			//AccessLog:        accessLog,
+			// AccessLog:        accessLog,
 			BindAddress: &pbproxystate.Listener_HostPort{
 				HostPort: &pbproxystate.HostPortAddress{
 					Host: opts.addr,
@@ -789,7 +789,7 @@ func makePipeListener(opts makeListenerOpts) *pbproxystate.Listener {
 	//}
 	return &pbproxystate.Listener{
 		Name: fmt.Sprintf("%s:%s", opts.name, opts.path),
-		//AccessLog:        accessLog,
+		// AccessLog:        accessLog,
 		BindAddress: &pbproxystate.Listener_UnixSocket{
 			UnixSocket: &pbproxystate.UnixSocketAddress{Path: opts.path, Mode: opts.mode},
 		},
@@ -949,7 +949,7 @@ func (s *Converter) makeInboundListener(cfgSnap *proxycfg.ConfigSnapshot, name s
 
 	opts := makeListenerOpts{
 		name: name,
-		//accessLogs: cfgSnap.Proxy.AccessLogs,
+		// accessLogs: cfgSnap.Proxy.AccessLogs,
 		addr:      addr,
 		port:      port,
 		direction: pbproxystate.Direction_DIRECTION_INBOUND,
@@ -976,8 +976,8 @@ func (s *Converter) makeInboundListener(cfgSnap *proxycfg.ConfigSnapshot, name s
 		cluster:          xdscommon.LocalAppClusterName,
 		requestTimeoutMs: cfg.LocalRequestTimeoutMs,
 		idleTimeoutMs:    cfg.LocalIdleTimeoutMs,
-		//tracing:          tracing,
-		//accessLogs:       &cfgSnap.Proxy.AccessLogs,
+		// tracing:          tracing,
+		// accessLogs:       &cfgSnap.Proxy.AccessLogs,
 		logger: s.Logger,
 	}
 
@@ -1139,7 +1139,7 @@ func (s *Converter) makeExposedCheckListener(cfgSnap *proxycfg.ConfigSnapshot, c
 
 	listenerOpts := makeListenerOpts{
 		name: listenerName,
-		//accessLogs: cfgSnap.Proxy.AccessLogs,
+		// accessLogs: cfgSnap.Proxy.AccessLogs,
 		addr:      addr,
 		port:      path.ListenerPort,
 		direction: pbproxystate.Direction_DIRECTION_INBOUND,
@@ -1158,7 +1158,7 @@ func (s *Converter) makeExposedCheckListener(cfgSnap *proxycfg.ConfigSnapshot, c
 		statPrefix:       "",
 		routePath:        path.Path,
 		httpAuthzFilters: nil,
-		//accessLogs:       &cfgSnap.Proxy.AccessLogs,
+		// accessLogs:       &cfgSnap.Proxy.AccessLogs,
 		logger: s.Logger,
 		// in the exposed check listener we don't set the tracing configuration
 	}
@@ -1215,7 +1215,7 @@ func (s *Converter) makeExposedCheckListener(cfgSnap *proxycfg.ConfigSnapshot, c
 // func makeMeshGatewayPeerFilterChain
 
 type routerOpts struct {
-	//accessLogs           *structs.AccessLogsConfig
+	// accessLogs           *structs.AccessLogsConfig
 	routeName            string
 	clusterName          string
 	filterName           string
@@ -1224,7 +1224,7 @@ type routerOpts struct {
 	statPrefix           string
 	forwardClientDetails bool
 	forwardClientPolicy  pbproxystate.XFCCPolicy
-	//tracing              *envoy_http_v3.HttpConnectionManager_Tracing
+	// tracing              *envoy_http_v3.HttpConnectionManager_Tracing
 }
 
 func (g *Converter) makeUpstreamRouter(opts routerOpts) (*pbproxystate.Router, error) {
@@ -1243,8 +1243,8 @@ func (g *Converter) makeUpstreamRouter(opts routerOpts) (*pbproxystate.Router, e
 		statPrefix:           opts.statPrefix,
 		forwardClientDetails: opts.forwardClientDetails,
 		forwardClientPolicy:  opts.forwardClientPolicy,
-		//tracing:              opts.tracing,
-		//accessLogs:           opts.accessLogs,
+		// tracing:              opts.tracing,
+		// accessLogs:           opts.accessLogs,
 		logger: g.Logger,
 	}, router)
 	if err != nil {
@@ -1372,7 +1372,7 @@ func (s *Converter) getAndModifyUpstreamConfigForPeeredListener(
 type destinationOpts struct {
 	// All listener filters
 	// TODO(proxystate): access logs support will be added later
-	//accessLogs *structs.AccessLogsConfig
+	// accessLogs *structs.AccessLogsConfig
 	cluster    string
 	filterName string
 	logger     hclog.Logger
@@ -1388,7 +1388,7 @@ type destinationOpts struct {
 	routeName            string
 	routePath            string
 	// TODO(proxystate): tracing support will be added later
-	//tracing              *envoy_http_v3.HttpConnectionManager_Tracing
+	// tracing              *envoy_http_v3.HttpConnectionManager_Tracing
 	useRDS bool
 }
 
@@ -1430,7 +1430,7 @@ func makeL4Destination(opts destinationOpts) (*pbproxystate.L4Destination, error
 	//}
 
 	l4Dest := &pbproxystate.L4Destination{
-		//AccessLog:        accessLogs,
+		// AccessLog:        accessLogs,
 		Destination: &pbproxystate.L4Destination_Cluster{
 			Cluster: &pbproxystate.DestinationCluster{
 				Name: opts.cluster,
@@ -1445,7 +1445,7 @@ func makeStatPrefix(prefix, filterName string) string {
 	// Replace colons here because Envoy does that in the metrics for the actual
 	// clusters but doesn't in the stat prefix here while dashboards assume they
 	// will match.
-	return fmt.Sprintf("%s%s", prefix, strings.Replace(filterName, ":", "_", -1))
+	return fmt.Sprintf("%s%s", prefix, strings.ReplaceAll(filterName, ":", "_"))
 }
 
 func (g *Converter) makeL7Destination(opts destinationOpts) (*pbproxystate.L7Destination, error) {
@@ -1561,7 +1561,7 @@ func (g *Converter) makeL7Destination(opts destinationOpts) (*pbproxystate.L7Des
 	if len(opts.httpAuthzFilters) > 0 {
 		// TODO(proxystate) support intentions in the future
 		dest.TrafficPermissions = &pbproxystate.TrafficPermissions{}
-		//cfg.HttpFilters = append(opts.httpAuthzFilters, cfg.HttpFilters...)
+		// cfg.HttpFilters = append(opts.httpAuthzFilters, cfg.HttpFilters...)
 	}
 
 	// TODO(proxystate) add grpc http filters in xds in future L7 task

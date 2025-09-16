@@ -12,7 +12,6 @@ import (
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
-	//"github.com/stretchr/testify/require"
 )
 
 func entServiceID(service string) structs.ServiceID {
@@ -519,7 +518,7 @@ func TestCheckAlias_localInitialStatus_Enterprise(t *testing.T) {
 
 	notify := newMockAliasNotify()
 	// We fake a local service web to ensure check if passing works
-	notify.Notify.AddServiceID(entServiceID("web"))
+	notify.AddServiceID(entServiceID("web"))
 	chkID := entCheckID("foo")
 	rpc := &mockRPC{}
 	chk := &CheckAlias{
