@@ -9,7 +9,6 @@ import (
 // NotifyLicenseUpdate is needed to satisfy being an Agent.delegate. For clients
 // though we can ignore the license updates.
 func (c *Client) NotifyLicenseUpdate() {
-	return
 }
 
 // LicenseCheck is needed to satisfy being an Agent.delegate. For clients

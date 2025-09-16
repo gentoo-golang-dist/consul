@@ -7,9 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hashicorp/go-memdb"
+
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/types"
-	"github.com/hashicorp/go-memdb"
 )
 
 func TestStateStore_AreaSetUpdateGet(t *testing.T) {
@@ -98,7 +99,7 @@ func TestStateStore_AreaSetUpdateGet(t *testing.T) {
 	}
 
 	// Check that the area has been updated.
-	expect.RaftIndex.ModifyIndex = 2
+	expect.ModifyIndex = 2
 	expect.UseTLS = true
 	if !reflect.DeepEqual(result, expect) {
 		t.Fatalf("bad: %#v", result)

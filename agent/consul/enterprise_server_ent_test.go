@@ -11,14 +11,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/go-hclog"
-	licensing "github.com/hashicorp/go-licensing/v3"
-	"github.com/hashicorp/serf/coordinate"
-	"github.com/hashicorp/serf/serf"
 	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul-licensing/license"
 	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
+	"github.com/hashicorp/go-hclog"
+	licensing "github.com/hashicorp/go-licensing/v3"
+	"github.com/hashicorp/serf/coordinate"
+	"github.com/hashicorp/serf/serf"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/agent/router"
@@ -78,7 +79,7 @@ func (c *MockCluster) GetCachedCoordinate(name string) (*coordinate.Coordinate, 
 
 type MockPinger struct{}
 
-func (_ *MockPinger) Ping(_ string, _ string, _ net.Addr) (bool, error) {
+func (*MockPinger) Ping(_ string, _ string, _ net.Addr) (bool, error) {
 	return true, nil
 }
 

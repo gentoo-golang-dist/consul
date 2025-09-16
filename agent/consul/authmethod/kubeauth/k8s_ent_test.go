@@ -9,11 +9,13 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/consul-net-rpc/go-msgpack/codec"
+
 	"github.com/hashicorp/consul/agent/consul/authmethod"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/lib"
-	"github.com/stretchr/testify/require"
 )
 
 func TestStructs_ACLAuthMethod_Kubernetes_MsgpackEncodeDecode_Enterprise(t *testing.T) {
@@ -193,8 +195,8 @@ func TestK8SAuthConfig_JSONParse(t *testing.T) {
 	var out Config
 
 	require.NoError(t, lib.UnmarshalJSON([]byte(input), &out))
-	require.True(t, out.enterpriseConfig.MapNamespaces)
-	require.Equal(t, map[string]string{"foo": "bar"}, out.enterpriseConfig.ConsulNamespaceOverrides)
+	require.True(t, out.MapNamespaces)
+	require.Equal(t, map[string]string{"foo": "bar"}, out.ConsulNamespaceOverrides)
 
 	reqInput := fmt.Sprintf(`{"Name": "test-k8s", "Type": "kubernetes", "Config": %s}`, input)
 

@@ -8,20 +8,21 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
 	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
 	"github.com/hashicorp/consul-net-rpc/net/rpc"
+
+	"github.com/hashicorp/consul/acl"
+	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/private/pbcommon"
 	"github.com/hashicorp/consul/proto/private/pbnamespace"
 	"github.com/hashicorp/consul/proto/private/pbpartition"
 	"github.com/hashicorp/consul/sdk/testutil/retry"
 	"github.com/hashicorp/consul/testrpc"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
-	"google.golang.org/protobuf/types/known/timestamppb"
-
-	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/structs"
 )
 
 func TestPreparedQuery_Enterprise_Apply(t *testing.T) {
@@ -224,7 +225,7 @@ func TestPreparedQuery_Enterprise_Execute(t *testing.T) {
 		Op:         structs.PreparedQueryCreate,
 		Query: &structs.PreparedQuery{
 			Name: "test-peer",
-			//Token: "root",
+			// Token: "root",
 			Service: structs.ServiceQuery{
 				Service:        "foo",
 				EnterpriseMeta: acl.EnterpriseMeta{Namespace: "foo", Partition: "pt2"},
@@ -292,7 +293,7 @@ func TestPreparedQuery_Enterprise_Execute(t *testing.T) {
 			serviceReq:        firstServiceReq,
 			healthFailCodec:   es.server.codec,
 			expectedService:   firstServiceReq.Service.Service,
-			expectedNamespace: firstServiceReq.Service.EnterpriseMeta.Namespace,
+			expectedNamespace: firstServiceReq.Service.Namespace,
 			expectedAddress:   firstServiceReq.Address,
 			expectedPartition: "pt2",
 		},
@@ -301,7 +302,7 @@ func TestPreparedQuery_Enterprise_Execute(t *testing.T) {
 			serviceReq:        serviceInNamespaceFailoverReq,
 			healthFailCodec:   es.server.codec,
 			expectedService:   serviceInNamespaceFailoverReq.Service.Service,
-			expectedNamespace: serviceInNamespaceFailoverReq.Service.EnterpriseMeta.Namespace,
+			expectedNamespace: serviceInNamespaceFailoverReq.Service.Namespace,
 			expectedAddress:   serviceInNamespaceFailoverReq.Address,
 			expectedPartition: "default",
 		},
@@ -319,7 +320,7 @@ func TestPreparedQuery_Enterprise_Execute(t *testing.T) {
 			serviceReq:        serviceInPartitionAndNamespaceReq,
 			healthFailCodec:   es.server.codec,
 			expectedService:   serviceInPartitionAndNamespaceReq.Service.Service,
-			expectedNamespace: serviceInPartitionAndNamespaceReq.Service.EnterpriseMeta.Namespace,
+			expectedNamespace: serviceInPartitionAndNamespaceReq.Service.Namespace,
 			expectedAddress:   serviceInPartitionAndNamespaceReq.Address,
 			expectedPartition: serviceInPartitionAndNamespaceReq.Service.Partition,
 		},
@@ -328,7 +329,7 @@ func TestPreparedQuery_Enterprise_Execute(t *testing.T) {
 			serviceReq:        serviceInPeerWithNamespaceReq,
 			healthFailCodec:   es.peeringServer.codec,
 			expectedService:   serviceInPeerWithNamespaceReq.Service.Service,
-			expectedNamespace: serviceInPeerWithNamespaceReq.Service.EnterpriseMeta.Namespace,
+			expectedNamespace: serviceInPeerWithNamespaceReq.Service.Namespace,
 			expectedAddress:   serviceInPeerWithNamespaceReq.Address,
 			expectedPartition: "pt2",
 			expectedPeerName:  es.peeringServer.acceptingPeerName,
@@ -354,8 +355,8 @@ func TestPreparedQuery_Enterprise_Execute(t *testing.T) {
 			assert.Equal(t, tt.expectedService, reply.Service)
 
 			assert.Equal(t, tt.expectedService, reply.Nodes[0].Service.Service)
-			assert.Equal(t, tt.expectedNamespace, reply.Nodes[0].Service.EnterpriseMeta.Namespace)
-			assert.Equal(t, tt.expectedPartition, reply.Nodes[0].Service.EnterpriseMeta.Partition)
+			assert.Equal(t, tt.expectedNamespace, reply.Nodes[0].Service.Namespace)
+			assert.Equal(t, tt.expectedPartition, reply.Nodes[0].Service.Partition)
 			assert.Equal(t, tt.expectedAddress, reply.Nodes[0].Node.Address)
 
 			assert.Equal(t, tt.expectedPeerName, reply.PeerName)
@@ -431,7 +432,7 @@ func TestPreparedQuery_Enterprise_Execute(t *testing.T) {
 			serviceReq:        serviceInPartitionAndNamespaceReq,
 			healthFailCodec:   es.server.codec,
 			expectedService:   serviceInPartitionAndNamespaceReq.Service.Service,
-			expectedNamespace: serviceInPartitionAndNamespaceReq.Service.EnterpriseMeta.Namespace,
+			expectedNamespace: serviceInPartitionAndNamespaceReq.Service.Namespace,
 			expectedAddress:   serviceInPartitionAndNamespaceReq.Address,
 			expectedPartition: serviceInPartitionAndNamespaceReq.Service.Partition,
 		},
@@ -440,7 +441,7 @@ func TestPreparedQuery_Enterprise_Execute(t *testing.T) {
 			serviceReq:        serviceInNamespaceFailoverReq,
 			healthFailCodec:   es.server.codec,
 			expectedService:   serviceInNamespaceFailoverReq.Service.Service,
-			expectedNamespace: serviceInNamespaceFailoverReq.Service.EnterpriseMeta.Namespace,
+			expectedNamespace: serviceInNamespaceFailoverReq.Service.Namespace,
 			expectedAddress:   serviceInNamespaceFailoverReq.Address,
 			expectedPartition: "default",
 		},
@@ -449,7 +450,7 @@ func TestPreparedQuery_Enterprise_Execute(t *testing.T) {
 			serviceReq:        serviceInPeerWithNamespaceReq,
 			healthFailCodec:   es.peeringServer.codec,
 			expectedService:   serviceInPeerWithNamespaceReq.Service.Service,
-			expectedNamespace: serviceInPeerWithNamespaceReq.Service.EnterpriseMeta.Namespace,
+			expectedNamespace: serviceInPeerWithNamespaceReq.Service.Namespace,
 			expectedAddress:   serviceInPeerWithNamespaceReq.Address,
 			expectedPartition: "pt2",
 			expectedPeerName:  es.peeringServer.acceptingPeerName,
@@ -465,8 +466,8 @@ func TestPreparedQuery_Enterprise_Execute(t *testing.T) {
 			assert.Equal(t, tt.expectedService, reply.Service)
 
 			assert.Equal(t, tt.expectedService, reply.Nodes[0].Service.Service)
-			assert.Equal(t, tt.expectedNamespace, reply.Nodes[0].Service.EnterpriseMeta.Namespace)
-			assert.Equal(t, tt.expectedPartition, reply.Nodes[0].Service.EnterpriseMeta.Partition)
+			assert.Equal(t, tt.expectedNamespace, reply.Nodes[0].Service.Namespace)
+			assert.Equal(t, tt.expectedPartition, reply.Nodes[0].Service.Partition)
 			assert.Equal(t, tt.expectedAddress, reply.Nodes[0].Node.Address)
 
 			assert.Equal(t, tt.expectedPeerName, reply.PeerName)
@@ -583,7 +584,7 @@ func TestPreparedQuery_Enterprise_Execute(t *testing.T) {
 			serviceReq:         firstWanServiceReq,
 			healthFailCodec:    es.server.codec,
 			expectedService:    firstWanServiceReq.Service.Service,
-			expectedNamespace:  firstWanServiceReq.Service.EnterpriseMeta.Namespace,
+			expectedNamespace:  firstWanServiceReq.Service.Namespace,
 			expectedAddress:    firstWanServiceReq.Address,
 			expectedDatacenter: firstWanServiceReq.Datacenter,
 		},
@@ -592,7 +593,7 @@ func TestPreparedQuery_Enterprise_Execute(t *testing.T) {
 			serviceReq:         wanServiceReqInNamespace,
 			healthFailCodec:    es.wanServer.codec,
 			expectedService:    wanServiceReqInNamespace.Service.Service,
-			expectedNamespace:  wanServiceReqInNamespace.Service.EnterpriseMeta.Namespace,
+			expectedNamespace:  wanServiceReqInNamespace.Service.Namespace,
 			expectedAddress:    wanServiceReqInNamespace.Address,
 			expectedDatacenter: wanServiceReqInNamespace.Datacenter,
 		},
@@ -616,7 +617,7 @@ func TestPreparedQuery_Enterprise_Execute(t *testing.T) {
 			assert.Equal(t, tt.expectedService, reply.Service)
 
 			assert.Equal(t, tt.expectedService, reply.Nodes[0].Service.Service)
-			assert.Equal(t, tt.expectedNamespace, reply.Nodes[0].Service.EnterpriseMeta.Namespace)
+			assert.Equal(t, tt.expectedNamespace, reply.Nodes[0].Service.Namespace)
 			assert.Equal(t, tt.expectedAddress, reply.Nodes[0].Node.Address)
 			assert.Equal(t, tt.expectedDatacenter, reply.Nodes[0].Node.Datacenter)
 
@@ -1280,7 +1281,6 @@ func upsertTestPartition(srv *Server, secret, partitionName string, modify func(
 	}
 
 	err := srv.GetPartitionBackend().Apply().Write(arg)
-
 	if err != nil {
 		return err
 	}

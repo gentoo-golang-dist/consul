@@ -129,7 +129,7 @@ func TestRPC_Enterprise_LocalTokenStrippedOnForward(t *testing.T) {
 	var out bool
 	err = msgpackrpc.CallWithCodec(codec2, "KVS.Apply", &arg, &out)
 	require.NoError(t, err)
-	require.Equal(t, localToken2.SecretID, arg.WriteRequest.Token, "token should not be stripped")
+	require.Equal(t, localToken2.SecretID, arg.Token, "token should not be stripped")
 
 	// Try to use it remotely
 	arg = structs.KVSRequest{
@@ -180,5 +180,5 @@ func TestRPC_Enterprise_LocalTokenStrippedOnForward(t *testing.T) {
 	}
 	err = msgpackrpc.CallWithCodec(codec2, "KVS.Apply", &arg, &out)
 	require.NoError(t, err)
-	require.Equal(t, localToken2.SecretID, arg.WriteRequest.Token, "token should not be stripped")
+	require.Equal(t, localToken2.SecretID, arg.Token, "token should not be stripped")
 }

@@ -8,9 +8,9 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/hashicorp/consul-licensing/license"
 	memdb "github.com/hashicorp/go-memdb"
 
-	"github.com/hashicorp/consul-licensing/license"
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/authmethod"
 	"github.com/hashicorp/consul/agent/consul/authmethod/ssoauth"
@@ -30,7 +30,7 @@ func (m *Internal) ExportingPartitions(args *structs.ServiceSpecificRequest, rep
 	if args.ServiceName == "" {
 		return fmt.Errorf("Must provide a service name")
 	}
-	if args.EnterpriseMeta.Partition == "" {
+	if args.Partition == "" {
 		return fmt.Errorf("Must provide a partition name")
 	}
 
@@ -60,7 +60,8 @@ func (m *Internal) ExportingPartitions(args *structs.ServiceSpecificRequest, rep
 
 // OIDCAuthMethods is an unauthenticated request to list available auth methods.
 func (m *Internal) OIDCAuthMethods(args *structs.DCSpecificRequest,
-	reply *structs.InternalOIDCAuthMethodListResponse) error {
+	reply *structs.InternalOIDCAuthMethodListResponse,
+) error {
 	if err := m.aclPreCheck(); err != nil {
 		return err
 	}

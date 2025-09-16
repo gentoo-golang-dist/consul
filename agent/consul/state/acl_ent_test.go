@@ -37,7 +37,8 @@ func testIndexerTableACLPolicies() map[string]indexerTestCase {
 			read: indexValue{
 				source: Query{
 					Value:          "PolicyName",
-					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"}},
+					EnterpriseMeta: acl.EnterpriseMeta{Partition: "Ap1", Namespace: "Ns1"},
+				},
 				expected: []byte("ap1\x00ns1\x00policyname\x00"),
 			},
 			write: indexValue{
@@ -53,7 +54,7 @@ func testIndexerTableACLTokens() map[string]indexerTestCase {
 	policyID2 := "123e4567-e89a-12d7-a456-426614174002"
 	roleID1 := "123e4567-e89a-12d7-a457-426614174001"
 	roleID2 := "123e4567-e89a-12d7-a457-426614174002"
-	date := time.Date(2008, 01, 02, 02, 23, 22, 04, time.UTC)
+	date := time.Date(2008, 0o1, 0o2, 0o2, 23, 22, 0o4, time.UTC)
 	obj := &structs.ACLToken{
 		AccessorID:     "123e4567-e89a-12d7-a456-426614174abc",
 		SecretID:       "123e4567-e89a-12d7-a456-426614174abd",
@@ -168,6 +169,7 @@ func testIndexerTableACLTokens() map[string]indexerTestCase {
 		},
 	}
 }
+
 func testIndexerTableACLRoles() map[string]indexerTestCase {
 	policyID1 := "123e4567-e89a-12d7-a456-426614174001"
 	policyID2 := "123e4567-e89a-12d7-a456-426614174002"
@@ -450,7 +452,7 @@ func TestACLPolicy_Enterprise(t *testing.T) {
 		require.NotNil(t, rpolicy)
 		require.Equal(t, uint64(200), idx)
 		require.Equal(t, "test-policy", rpolicy.Name)
-		require.Equal(t, "foo", rpolicy.EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", rpolicy.Namespace)
 
 		// use default namespace - shouldn't be found
 		_, rpolicy, err = s.ACLPolicyGetByName(nil, "test-policy", nil)
@@ -731,7 +733,7 @@ func TestACLRole_Enterprise(t *testing.T) {
 		require.NotNil(t, rrole)
 		require.Equal(t, uint64(200), idx)
 		require.Equal(t, "test-role", rrole.Name)
-		require.Equal(t, "foo", rrole.EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", rrole.Namespace)
 
 		// use default namespace - shouldn't be found
 		_, rrole, err = s.ACLRoleGetByName(nil, "test-role", nil)
@@ -1376,8 +1378,8 @@ func TestACLBindingRule_Enterprise(t *testing.T) {
 		require.NotNil(t, rrule)
 		require.Equal(t, uint64(200), idx)
 		require.Equal(t, "test", rrule.AuthMethod)
-		require.Equal(t, "foo", rrule.EnterpriseMeta.Namespace)
-		require.Equal(t, "default", rrule.EnterpriseMeta.Partition)
+		require.Equal(t, "foo", rrule.Namespace)
+		require.Equal(t, "default", rrule.Partition)
 
 		// use default namespace - shouldn't be found
 		_, rrule, err = s.ACLBindingRuleGetByID(nil, testBindingRuleID_A, &acl.EnterpriseMeta{Namespace: "default"})
@@ -1699,14 +1701,14 @@ func TestACLToken_Enterprise(t *testing.T) {
 		require.NotNil(t, rtoken)
 		require.Equal(t, uint64(200), idx)
 		require.Equal(t, accessor, rtoken.AccessorID)
-		require.Equal(t, "foo", rtoken.EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", rtoken.Namespace)
 
 		idx, rtoken, err = s.ACLTokenGetByAccessor(nil, accessor, nil)
 		require.NoError(t, err)
 		require.NotNil(t, rtoken)
 		require.Equal(t, uint64(200), idx)
 		require.Equal(t, secret, rtoken.SecretID)
-		require.Equal(t, "foo", rtoken.EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", rtoken.Namespace)
 
 		// use default namespace - shouldn't be found
 		_, rtoken, err = s.ACLTokenGetBySecret(nil, secret, &defaultMeta)
@@ -2188,9 +2190,9 @@ func TestACLToken_Enterprise(t *testing.T) {
 		err := s.ACLTokenSet(200, token)
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "No such auth method with Name")
-
 	})
 }
+
 func testEntACLStateStorePartition(t *testing.T) *Store {
 	s := testStateStore(t)
 	setupGlobalManagement(t, s)
@@ -2297,14 +2299,14 @@ func TestACLToken_Enterprise_partition(t *testing.T) {
 		require.NotNil(t, rtoken)
 		require.Equal(t, uint64(200), idx)
 		require.Equal(t, accessor, rtoken.AccessorID)
-		require.Equal(t, "team-foo", rtoken.EnterpriseMeta.Partition)
+		require.Equal(t, "team-foo", rtoken.Partition)
 
 		idx, rtoken, err = s.ACLTokenGetByAccessor(nil, accessor, nil)
 		require.NoError(t, err)
 		require.NotNil(t, rtoken)
 		require.Equal(t, uint64(200), idx)
 		require.Equal(t, secret, rtoken.SecretID)
-		require.Equal(t, "team-foo", rtoken.EnterpriseMeta.Partition)
+		require.Equal(t, "team-foo", rtoken.Partition)
 
 		// use default partition - shouldn't be found
 		_, rtoken, err = s.ACLTokenGetBySecret(nil, secret, &defaultMeta)

@@ -5,16 +5,16 @@ package controller
 import (
 	"context"
 
-	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/agent/consul/multilimiter"
-	"github.com/hashicorp/consul/agent/consul/rate"
-	"github.com/hashicorp/consul/agent/consul/stream"
 	trate "golang.org/x/time/rate"
 
 	"github.com/hashicorp/go-hclog"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/controller"
+	"github.com/hashicorp/consul/agent/consul/multilimiter"
+	"github.com/hashicorp/consul/agent/consul/rate"
 	"github.com/hashicorp/consul/agent/consul/state"
+	"github.com/hashicorp/consul/agent/consul/stream"
 	"github.com/hashicorp/consul/agent/structs"
 )
 
@@ -65,9 +65,9 @@ func reconcileEntry(readEntry readEntryFunc, logger hclog.Logger, _ context.Cont
 	}
 
 	// Entry is updated, apply the new config
-	switch entry.(type) {
+	switch entry := entry.(type) {
 	case *structs.RateLimitIPConfigEntry:
-		config := configEntryToIPLimitConfig(entry.(*structs.RateLimitIPConfigEntry))
+		config := configEntryToIPLimitConfig(entry)
 		updater.UpdateIPConfig(config)
 	}
 	return nil

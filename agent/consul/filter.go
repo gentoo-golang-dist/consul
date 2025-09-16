@@ -16,12 +16,14 @@ type dirEntFilter struct {
 func (d *dirEntFilter) Len() int {
 	return len(d.ent)
 }
+
 func (d *dirEntFilter) Filter(i int) bool {
 	var entCtx acl.AuthorizerContext
 	d.ent[i].FillAuthzContext(&entCtx)
 
 	return d.authorizer.KeyRead(d.ent[i].Key, &entCtx) != acl.Allow
 }
+
 func (d *dirEntFilter) Move(dst, src, span int) {
 	copy(d.ent[dst:dst+span], d.ent[src:src+span])
 }

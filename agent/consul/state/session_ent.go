@@ -7,16 +7,14 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/hashicorp/consul/acl"
-	"github.com/hashicorp/consul/proto/private/pbpartition"
-
-	"github.com/hashicorp/consul/types"
-
 	"github.com/hashicorp/go-memdb"
 
+	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/private/pbnamespace"
+	"github.com/hashicorp/consul/proto/private/pbpartition"
+	"github.com/hashicorp/consul/types"
 )
 
 func sessionIndexer() indexerSingleWithPrefix[Query, *structs.Session, any] {
@@ -99,7 +97,7 @@ func sessionDeleteWithSession(tx WriteTxn, session *structs.Session, idx uint64)
 }
 
 func insertSessionTxn(tx WriteTxn, session *structs.Session, idx uint64, updateMax bool, restore bool) error {
-	session.EnterpriseMeta.Normalize()
+	session.Normalize()
 
 	if err := validateNamespaceExistenceInPartition(tx, session.EnterpriseMeta, restore); err != nil {
 		return fmt.Errorf("cannot insert session into invalid namespace: %v", err)
@@ -199,7 +197,8 @@ func allNodeSessionsTxn(tx ReadTxn, node string, partition string) (structs.Sess
 }
 
 func nodeSessionsTxn(tx ReadTxn,
-	ws memdb.WatchSet, node string, entMeta *acl.EnterpriseMeta) (structs.Sessions, error) {
+	ws memdb.WatchSet, node string, entMeta *acl.EnterpriseMeta,
+) (structs.Sessions, error) {
 	if entMeta == nil {
 		entMeta = structs.DefaultEnterpriseMetaInDefaultPartition()
 	}
@@ -302,8 +301,7 @@ func validateSessionChecksTxn(tx ReadTxn, session *structs.Session) error {
 	return nil
 }
 
-type CheckNamespaceIndex struct {
-}
+type CheckNamespaceIndex struct{}
 
 func (index *CheckNamespaceIndex) FromObject(obj interface{}) (bool, []byte, error) {
 	v := reflect.ValueOf(obj)
@@ -390,7 +388,6 @@ func (s *Store) SessionList(ws memdb.WatchSet, entMeta *acl.EnterpriseMeta) (uin
 	var err error
 
 	sessions, err = tx.Get(tableSessions, indexID+"_prefix", Query{Value: "", EnterpriseMeta: *entMeta})
-
 	if err != nil {
 		return 0, nil, fmt.Errorf("failed session lookup: %s", err)
 	}
@@ -418,16 +415,13 @@ func (s *Store) SessionListAll(ws memdb.WatchSet) (uint64, structs.Sessions, err
 	// add partition to the watchSet
 	ws.Add(iter.WatchCh())
 
-	var idx uint64
-
-	idx = maxIndexTxn(tx, tableSessions)
+	idx := maxIndexTxn(tx, tableSessions)
 	var result structs.Sessions
 	for entry := iter.Next(); entry != nil; entry = iter.Next() {
 		partition, _ := entry.(*pbpartition.Partition)
 		var sessions memdb.ResultIterator
 
 		sessions, err = tx.Get(tableSessions, indexID+"_prefix", Query{Value: "", EnterpriseMeta: *structs.WildcardEnterpriseMetaInPartition(partition.Name)})
-
 		if err != nil {
 			return 0, nil, fmt.Errorf("failed session lookup: %s", err)
 		}

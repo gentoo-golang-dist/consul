@@ -10,8 +10,9 @@ import (
 	"testing"
 	"time"
 
-	memdb "github.com/hashicorp/go-memdb"
 	"github.com/stretchr/testify/require"
+
+	memdb "github.com/hashicorp/go-memdb"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/configentry"
@@ -1726,7 +1727,7 @@ func TestStore_EnsureConfigEntry_ValidateGatewayNamesCannotBeShared_Enterprise(t
 
 	// Adding the gateway to a different partition should work
 	tgate3 := tgate1
-	tgate3.EnterpriseMeta.Partition = "ap1"
+	tgate3.Partition = "ap1"
 	require.NoError(t, s.EnsureConfigEntry(4, &tgate3))
 
 	// Deleting the terminating gateway from namespace foo should allow the ingress gateway to be registered there
@@ -2469,5 +2470,4 @@ func TestStore_MutualTLSMode_Validation_Ent(t *testing.T) {
 	require.Equal(t, permissiveModeNotAllowedError, err)
 	_, err = writeConfigAndBumpIndexForTest(s, idx, svcNs1Part1)
 	require.NoError(t, err)
-
 }

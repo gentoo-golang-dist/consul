@@ -131,8 +131,7 @@ func indexSessionCheckFromSession(e *sessionCheck) ([]byte, error) {
 	return b.Bytes(), nil
 }
 
-type CheckIDIndex struct {
-}
+type CheckIDIndex struct{}
 
 func (index *CheckIDIndex) FromObject(obj interface{}) (bool, []byte, error) {
 	v := reflect.ValueOf(obj)
@@ -275,8 +274,8 @@ func sessionCreateTxn(tx WriteTxn, idx uint64, sess *structs.Session) error {
 
 // SessionGet is used to retrieve an active session from the state store.
 func (s *Store) SessionGet(ws memdb.WatchSet,
-	sessionID string, entMeta *acl.EnterpriseMeta) (uint64, *structs.Session, error) {
-
+	sessionID string, entMeta *acl.EnterpriseMeta,
+) (uint64, *structs.Session, error) {
 	tx := s.db.Txn(false)
 	defer tx.Abort()
 
@@ -287,7 +286,6 @@ func (s *Store) SessionGet(ws memdb.WatchSet,
 		entMeta = structs.DefaultEnterpriseMetaInDefaultPartition()
 	}
 	watchCh, session, err := tx.FirstWatch(tableSessions, indexID, Query{Value: sessionID, EnterpriseMeta: *entMeta})
-
 	if err != nil {
 		return 0, nil, fmt.Errorf("failed session lookup: %s", err)
 	}

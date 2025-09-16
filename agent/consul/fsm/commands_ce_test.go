@@ -19,6 +19,12 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/hashicorp/go-raftchunking"
+	raftchunkingtypes "github.com/hashicorp/go-raftchunking/types"
+	"github.com/hashicorp/go-uuid"
+	"github.com/hashicorp/raft"
+	"github.com/hashicorp/serf/coordinate"
+
 	"github.com/hashicorp/consul/agent/connect"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
@@ -29,11 +35,6 @@ import (
 	"github.com/hashicorp/consul/proto/private/prototest"
 	"github.com/hashicorp/consul/sdk/testutil"
 	"github.com/hashicorp/consul/types"
-	"github.com/hashicorp/go-raftchunking"
-	raftchunkingtypes "github.com/hashicorp/go-raftchunking/types"
-	"github.com/hashicorp/go-uuid"
-	"github.com/hashicorp/raft"
-	"github.com/hashicorp/serf/coordinate"
 )
 
 func generateUUID() (ret string) {
@@ -1352,8 +1353,8 @@ func TestFSM_ConfigEntry(t *testing.T) {
 	{
 		_, config, err := fsm.state.ConfigEntry(nil, structs.ProxyDefaults, "global", nil)
 		require.NoError(t, err)
-		entry.RaftIndex.CreateIndex = 1
-		entry.RaftIndex.ModifyIndex = 1
+		entry.CreateIndex = 1
+		entry.ModifyIndex = 1
 		require.Equal(t, entry, config)
 	}
 }
@@ -1396,8 +1397,8 @@ func TestFSM_ConfigEntry_StatusCAS(t *testing.T) {
 	{
 		_, config, err := fsm.state.ConfigEntry(nil, structs.APIGateway, "global", nil)
 		require.NoError(t, err)
-		entry.RaftIndex.CreateIndex = 1
-		entry.RaftIndex.ModifyIndex = 1
+		entry.CreateIndex = 1
+		entry.ModifyIndex = 1
 		require.Equal(t, entry.DefaultStatus(), config.(*structs.APIGatewayConfigEntry).GetStatus())
 	}
 
@@ -1425,7 +1426,7 @@ func TestFSM_ConfigEntry_StatusCAS(t *testing.T) {
 	{
 		_, config, err := fsm.state.ConfigEntry(nil, structs.APIGateway, "global", nil)
 		require.NoError(t, err)
-		entry.RaftIndex.ModifyIndex = 2
+		entry.ModifyIndex = 2
 		conditions := config.(*structs.APIGatewayConfigEntry).Status.Conditions
 		require.Len(t, conditions, 1)
 		require.Equal(t, string(api.ConditionStatusTrue), conditions[0].Status)

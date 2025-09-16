@@ -42,7 +42,7 @@ func bindEnterpriseMeta(authMethod *structs.ACLAuthMethod, verifiedIdentity *aut
 
 	// The k8s auth method did 1.7-style namespace mapping - respect it and don't
 	// apply any namespace rules.
-	if !authMethod.EnterpriseMeta.IsSame(&desiredMeta) {
+	if !authMethod.IsSame(&desiredMeta) {
 		return desiredMeta, nil
 	}
 

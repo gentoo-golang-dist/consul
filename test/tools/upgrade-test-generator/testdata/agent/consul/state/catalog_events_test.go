@@ -2535,7 +2535,8 @@ func newPayloadCheckServiceNode(service, namespace string) EventPayloadCheckServ
 }
 
 func newPayloadCheckServiceNodeWithOverride(
-	service, namespace, overrideKey, overrideNamespace string) EventPayloadCheckServiceNode {
+	service, namespace, overrideKey, overrideNamespace string,
+) EventPayloadCheckServiceNode {
 	return EventPayloadCheckServiceNode{
 		Value: &structs.CheckServiceNode{
 			Service: &structs.NodeService{

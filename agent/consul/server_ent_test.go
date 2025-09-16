@@ -13,11 +13,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul-net-rpc/net/rpc"
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/memberlist"
 	"github.com/hashicorp/serf/serf"
-
-	"github.com/hashicorp/consul-net-rpc/net/rpc"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/reporting"
@@ -1318,7 +1317,7 @@ func TestAgent_ReloadConfig_Reporting_SetCAgent(t *testing.T) {
 			// Check config is updated after reload
 			require.Equal(t, tc.rc.Reporting.License.Enabled, s.config.Reporting.License.Enabled)
 
-			require.Equal(t, tc.cAgentIsNil, s.reportingManager.EntDeps.CAgent == nil)
+			require.Equal(t, tc.cAgentIsNil, s.reportingManager.CAgent == nil)
 			mockServer.AssertExpectations(t)
 		})
 	}

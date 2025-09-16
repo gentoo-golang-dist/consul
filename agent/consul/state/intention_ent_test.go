@@ -7,8 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/go-memdb"
 	"github.com/stretchr/testify/require"
+
+	"github.com/hashicorp/go-memdb"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
@@ -28,9 +29,7 @@ func TestStore_Enterprise_IntentionsListLegacy(t *testing.T) {
 	type memorykey struct {
 		src, dst svc
 	}
-	var (
-		idMap = map[memorykey]string{}
-	)
+	idMap := map[memorykey]string{}
 	remember := func(id string, src, dst svc) {
 		idMap[memorykey{src: src, dst: dst}] = id
 	}
@@ -252,9 +251,7 @@ func TestStore_Enterprise_IntentionsList(t *testing.T) {
 			src, dst svc
 		}
 
-		var (
-			idMap = map[memorykey]string{}
-		)
+		idMap := map[memorykey]string{}
 
 		remember := func(id string, src, dst svc) {
 			idMap[memorykey{src: src, dst: dst}] = id
@@ -767,7 +764,8 @@ func TestStore_Enterprise_IntentionMatch_SamenessGroupExpansion(t *testing.T) {
 			{
 				Name:           "api",
 				EnterpriseMeta: acl.NewEnterpriseMetaWithPartition("", "ns1"),
-				SamenessGroup:  "group-1"},
+				SamenessGroup:  "group-1",
+			},
 		},
 	}))
 
@@ -1037,7 +1035,6 @@ func TestStore_Enterprise_IntentionMatchOne_table(t *testing.T) {
 				require.Equal(t, expected, actual)
 			})
 		}
-
 	}
 
 	for _, tc := range cases {
@@ -1418,7 +1415,7 @@ func TestStore_IntentionTopology_Enterprise(t *testing.T) {
 
 		for _, svc := range services {
 			node := "foo"
-			if svc.EnterpriseMeta.Partition == "with-namespaces" {
+			if svc.Partition == "with-namespaces" {
 				node = "bar"
 			}
 			require.NoError(t, s.EnsureService(idx, node, &svc))
@@ -1609,7 +1606,7 @@ func TestStore_IntentionTopology_Enterprise_LegacyIntentions(t *testing.T) {
 
 		for _, svc := range services {
 			node := "foo"
-			if svc.EnterpriseMeta.Partition == "with-namespaces" {
+			if svc.Partition == "with-namespaces" {
 				node = "bar"
 			}
 			require.NoError(t, s.EnsureService(idx, node, &svc))

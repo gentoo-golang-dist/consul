@@ -22,7 +22,6 @@ func kvsIndexer() indexerSingleWithPrefix[singleValueID, singleValueID, any] {
 }
 
 func prefixIndexForIDValue(arg interface{}) ([]byte, error) {
-
 	switch v := arg.(type) {
 	// DeletePrefix always uses a string, pass it along unmodified
 	case string:
@@ -80,7 +79,6 @@ func kvsListEntriesTxn(
 
 		q := Query{Value: prefix, EnterpriseMeta: meta}
 		entries, err = tx.Get(tableKVs, indexID+"_prefix", q)
-
 		if err != nil {
 			return 0, nil, fmt.Errorf("failed kvs lookup: %s", err)
 		}
@@ -100,7 +98,7 @@ func kvsListEntriesTxn(
 }
 
 func insertKVTxn(tx WriteTxn, entry *structs.DirEntry, updateMax bool, restore bool) error {
-	entry.EnterpriseMeta.Normalize()
+	entry.Normalize()
 
 	if err := validateNamespaceExistenceInPartition(tx, entry.EnterpriseMeta, restore); err != nil {
 		return fmt.Errorf("cannot insert KV entry into invalid namespace: %v", err)

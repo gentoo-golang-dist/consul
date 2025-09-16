@@ -18,8 +18,10 @@ import (
 
 // Function variables to support proto generation
 // This allows for using functions in the local package without having to generate imports
-var EnvoyExtensionsToStructs = pbcommon.EnvoyExtensionsToStructs
-var EnvoyExtensionsFromStructs = pbcommon.EnvoyExtensionsFromStructs
+var (
+	EnvoyExtensionsToStructs   = pbcommon.EnvoyExtensionsToStructs
+	EnvoyExtensionsFromStructs = pbcommon.EnvoyExtensionsFromStructs
+)
 
 func ConfigEntryToStructs(s *ConfigEntry) structs.ConfigEntry {
 	switch s.Kind {

@@ -12,11 +12,12 @@ import (
 
 	"github.com/armon/go-metrics"
 	"github.com/armon/go-metrics/prometheus"
+	hashstructure_v2 "github.com/mitchellh/hashstructure/v2"
+
 	"github.com/hashicorp/go-bexpr"
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-memdb"
 	"github.com/hashicorp/go-uuid"
-	hashstructure_v2 "github.com/mitchellh/hashstructure/v2"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/acl/resolver"
@@ -532,7 +533,7 @@ func (c *Catalog) ListNodes(args *structs.DCSpecificRequest, reply *structs.Inde
 				return err
 			}
 			if isUnmodified(args.QueryOptions, reply.Index) {
-				reply.QueryMeta.NotModified = true
+				reply.NotModified = true
 				reply.Nodes = nil
 				return nil
 			}
@@ -612,7 +613,7 @@ func (c *Catalog) ListServices(args *structs.DCSpecificRequest, reply *structs.I
 			}
 			if isUnmodified(args.QueryOptions, reply.Index) {
 				reply.Services = nil
-				reply.QueryMeta.NotModified = true
+				reply.NotModified = true
 				return nil
 			}
 

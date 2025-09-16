@@ -8,9 +8,10 @@ import (
 	"regexp"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/hashicorp/go-version"
 	"github.com/hashicorp/serf/serf"
-	"github.com/stretchr/testify/require"
 
 	"github.com/hashicorp/consul/agent/metadata"
 )
@@ -130,7 +131,7 @@ func TestIsConsulNode(t *testing.T) {
 func TestGenerateUUID(t *testing.T) {
 	t.Parallel()
 	prev := generateUUID()
-	re, err := regexp.Compile("[\\da-f]{8}-[\\da-f]{4}-[\\da-f]{4}-[\\da-f]{4}-[\\da-f]{12}")
+	re, err := regexp.Compile(`[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}`)
 	require.NoError(t, err)
 
 	for i := 0; i < 100; i++ {

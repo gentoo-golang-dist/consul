@@ -11,9 +11,9 @@ import (
 )
 
 func (g *Graveyard) insertTombstoneWithTxn(tx WriteTxn,
-	_ string, stone *Tombstone, updateMax bool) error {
-
-	stone.EnterpriseMeta.Normalize()
+	_ string, stone *Tombstone, updateMax bool,
+) error {
+	stone.Normalize()
 	if err := tx.Insert("tombstones", stone); err != nil {
 		return err
 	}

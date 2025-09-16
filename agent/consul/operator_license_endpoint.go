@@ -4,18 +4,15 @@ package consul
 
 import (
 	"github.com/hashicorp/consul-licensing/license"
+	"github.com/hashicorp/go-version"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/api"
-
-	"github.com/hashicorp/go-version"
 )
 
-var (
-	// minLicenseDeleteVersion is the minimum version to support license removal
-	minLicenseDeleteVersion = version.Must(version.NewVersion("1.8.0"))
-)
+// minLicenseDeleteVersion is the minimum version to support license removal
+var minLicenseDeleteVersion = version.Must(version.NewVersion("1.8.0"))
 
 func convertToAPILicense(l *license.License) *api.License {
 	modules := make([]string, len(l.Modules))
@@ -61,7 +58,7 @@ func (op *Operator) LicenseGet(args *structs.LicenseGetRequest, reply *api.Licen
 		return err
 	}
 
-	authz, err := op.srv.ACLResolver.ResolveToken(args.Token)
+	authz, err := op.srv.ResolveToken(args.Token)
 	if err != nil {
 		return err
 	}

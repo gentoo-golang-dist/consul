@@ -178,11 +178,11 @@ RPC:
 func AgentMembersMapAddrVer(s *HTTPHandlers, req *http.Request) (map[string]string, error) {
 	var members []serf.Member
 
-	//Get WAN Members
+	// Get WAN Members
 	wanMembers := s.agent.WANMembers()
 
-	//Get LAN Members
-	//Get the request partition and default to that of the agent.
+	// Get LAN Members
+	// Get the request partition and default to that of the agent.
 	entMeta := s.agent.AgentEnterpriseMeta()
 	if err := s.parseEntMetaPartition(req, entMeta); err != nil {
 		return nil, err
@@ -200,10 +200,10 @@ func AgentMembersMapAddrVer(s *HTTPHandlers, req *http.Request) (map[string]stri
 		return nil, err
 	}
 
-	//aggregate members
+	// aggregate members
 	members = append(wanMembers, lanMembers...)
 
-	//create a map with key as IPv4 address and value as consul-version
+	// create a map with key as IPv4 address and value as consul-version
 	mapAddrVer := make(map[string]string, len(members))
 	for i := range members {
 		buildVersion, err := metadata.Build(&members[i])

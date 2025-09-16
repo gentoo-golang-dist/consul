@@ -44,7 +44,6 @@ import (
 
 func testPartitions() []string {
 	return []string{"default", "alpha"}
-
 }
 
 func testNamespaces() []string {
@@ -53,7 +52,6 @@ func testNamespaces() []string {
 
 func testPartitionsExt() []string {
 	return []string{"default", "alpha", "beta"}
-
 }
 
 func testNamespacesExt() []string {
@@ -133,6 +131,7 @@ func upsertTestNamespacedTokenWithPolicyRules(codec rpc.ClientCodec, secret, dat
 func newEntACLEndpointServer(t *testing.T) *entTestEndpointServer {
 	return newEntACLEndpointServerInPartition(t, pbpartition.DefaultName)
 }
+
 func newEntACLEndpointServerInPartition(t *testing.T, partition string) *entTestEndpointServer {
 	dir, srv, codec := testACLServerWithConfig(t, nil, false)
 	waitForLeaderEstablishment(t, srv)
@@ -412,7 +411,8 @@ func aclPolicyHelperDenyNotFound(tokenAP, tokenNS, targetAP, targetNS, queryAP, 
 func testACLPermutations(t *testing.T, prefix string,
 	aclPolicyHelper func(tokenAP, tokenNS, targetAP, targetNS, queryAP, queryNS string) (skip bool, errorMsg string),
 	accessTokenMap map[string]map[string]*structs.ACLToken,
-	run func(t *testing.T, tc testcaseAclFailure)) {
+	run func(t *testing.T, tc testcaseAclFailure),
+) {
 	counter := 1
 	APList := testPartitions()
 	NSList := testNamespaces()
@@ -481,7 +481,7 @@ func TestACLEndpoint_Enterprise_Bootstrap(t *testing.T) {
 	}
 	var out structs.ACLToken
 	require.NoError(t, msgpackrpc.CallWithCodec(codec, "ACL.BootstrapTokens", &arg, &out))
-	require.Equal(t, pbnamespace.DefaultName, out.EnterpriseMeta.Namespace)
+	require.Equal(t, pbnamespace.DefaultName, out.Namespace)
 }
 
 func TestACLEndpoint_Bootstrap_MSPDisabled(t *testing.T) {
@@ -535,7 +535,7 @@ func TestACLEndpoint_Bootstrap_MSPDisabled(t *testing.T) {
 	require.NoError(t, msgpackrpc.CallWithCodec(codec, "ACL.TokenSet", &req, &out))
 	require.Len(t, out.Policies, 1)
 	require.Equal(t, structs.ACLPolicyGlobalManagementID, out.Policies[0].ID)
-	require.Equal(t, pbnamespace.DefaultName, out.EnterpriseMeta.Namespace)
+	require.Equal(t, pbnamespace.DefaultName, out.Namespace)
 }
 
 func TestACLEndpoint_BootstrapTokens_MSPNotDisabled(t *testing.T) {
@@ -573,7 +573,7 @@ func TestACLEndpoint_BootstrapTokens_MSPNotDisabled(t *testing.T) {
 	// The configuration to automatically disable the ACL bootstrapping endpoints when
 	// an MSP token is configuration was turned off so this should be allowed.
 	require.NoError(t, msgpackrpc.CallWithCodec(codec, "ACL.BootstrapTokens", &arg, &out))
-	require.Equal(t, pbnamespace.DefaultName, out.EnterpriseMeta.Namespace)
+	require.Equal(t, pbnamespace.DefaultName, out.Namespace)
 }
 
 func TestACLEndpoint_Bootstrap_MSPNotDisabled(t *testing.T) {
@@ -647,7 +647,7 @@ func TestACLEndpoint_Enterprise_TokenRead_ACLCover(t *testing.T) {
 		}
 		resp := structs.ACLTokenResponse{}
 
-		var err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenRead", &req, &resp)
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.TokenRead", &req, &resp)
 
 		if tc.expectErr != "" {
 			require.Error(t, err)
@@ -694,7 +694,7 @@ func TestACLEndpoint_Enterprise_TokenRead_ACL(t *testing.T) {
 			TokenIDType: structs.ACLTokenAccessor,
 		}
 
-		req.QueryOptions.Token = tc.usingToken
+		req.Token = tc.usingToken
 
 		if tc.ns != "" {
 			req.Namespace = tc.ns
@@ -705,7 +705,7 @@ func TestACLEndpoint_Enterprise_TokenRead_ACL(t *testing.T) {
 
 		resp := structs.ACLTokenResponse{}
 
-		var err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenRead", &req, &resp)
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.TokenRead", &req, &resp)
 
 		if tc.expectErr != "" {
 			require.Error(t, err)
@@ -723,7 +723,8 @@ func TestACLEndpoint_Enterprise_TokenRead_ACL(t *testing.T) {
 				name:       "Same NS, AP works",
 				usingToken: TestDefaultInitialManagementToken,
 				ns:         "default",
-				ap:         "default"},
+				ap:         "default",
+			},
 			token:       targetTokenMap["default"]["default"].AccessorID,
 			expectToken: targetTokenMap["default"]["default"],
 		},
@@ -1132,7 +1133,7 @@ func TestACLEndpoint_Enterprise_TokenClone_ACLCover(t *testing.T) {
 
 		resp := structs.ACLToken{}
 
-		var err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenClone", &req, &resp)
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.TokenClone", &req, &resp)
 
 		if tc.expectErr != "" {
 			require.Error(t, err)
@@ -1226,7 +1227,7 @@ func TestACLEndpoint_Enterprise_TokenClone(t *testing.T) {
 		require.NoError(t, err)
 		require.NotEmpty(t, resp.AccessorID)
 		require.NotEmpty(t, resp.SecretID)
-		require.Equal(t, "foo", resp.EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", resp.Namespace)
 	})
 
 	t.Run("infer-namespace", func(t *testing.T) {
@@ -1244,7 +1245,7 @@ func TestACLEndpoint_Enterprise_TokenClone(t *testing.T) {
 		require.NoError(t, err)
 		require.NotEmpty(t, resp.AccessorID)
 		require.NotEmpty(t, resp.SecretID)
-		require.Equal(t, "foo", resp.EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", resp.Namespace)
 	})
 }
 
@@ -1277,7 +1278,7 @@ func TestACLEndpoint_Enterprise_TokenSet_ACLCover(t *testing.T) {
 
 		resp := structs.ACLToken{}
 
-		var err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenSet", &req, &resp)
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.TokenSet", &req, &resp)
 
 		if tc.expectErr != "" {
 			require.Error(t, err)
@@ -1317,7 +1318,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 
 	testRole, err := upsertTestRole(s.codec, TestDefaultInitialManagementToken, "dc1")
 	require.NoError(t, err)
-	require.Equal(t, "default", testRole.EnterpriseMeta.NamespaceOrDefault())
+	require.Equal(t, "default", testRole.NamespaceOrDefault())
 
 	nsACLWrite, err := upsertDelegatedACLManagementToken(s.codec, TestDefaultInitialManagementToken, "dc1")
 	require.NoError(t, err)
@@ -1480,15 +1481,16 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 			TokenIDType: structs.ACLTokenAccessor,
 			EnterpriseMeta: acl.EnterpriseMeta{
 				Namespace: "default",
-				Partition: "alpha"},
+				Partition: "alpha",
+			},
 		}
-		reqRead.QueryOptions.Token = rogue1
+		reqRead.Token = rogue1
 		respRead := structs.ACLTokenResponse{}
 		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenRead", &reqRead, &respRead)
 
 		// TODO Should return error
-		//require.NoError(t, err)
-		//require.Equal(t, respRead.Token, noSeeMe)
+		// require.NoError(t, err)
+		// require.Equal(t, respRead.Token, noSeeMe)
 		require.Error(t, err)
 	})
 
@@ -1546,9 +1548,10 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 			TokenIDType: structs.ACLTokenAccessor,
 			EnterpriseMeta: acl.EnterpriseMeta{
 				Namespace: "default",
-				Partition: "alpha"},
+				Partition: "alpha",
+			},
 		}
-		reqRead.QueryOptions.Token = rogue1
+		reqRead.Token = rogue1
 		respRead := structs.ACLTokenResponse{}
 		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenRead", &reqRead, &respRead)
 
@@ -1618,9 +1621,10 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 			TokenIDType: structs.ACLTokenAccessor,
 			EnterpriseMeta: acl.EnterpriseMeta{
 				Namespace: "default",
-				Partition: "alpha"},
+				Partition: "alpha",
+			},
 		}
-		reqRead.QueryOptions.Token = rogue1
+		reqRead.Token = rogue1
 		respRead := structs.ACLTokenResponse{}
 		err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenRead", &reqRead, &respRead)
 
@@ -1702,7 +1706,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 		require.NoError(t, err)
 		require.NotEmpty(t, resp.AccessorID)
 		require.NotEmpty(t, resp.SecretID)
-		require.Equal(t, "foo", resp.EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", resp.Namespace)
 	})
 
 	// TODO Unsure what the admin partition version of this looks like.
@@ -1725,7 +1729,7 @@ func TestACLEndpoint_Enterprise_TokenSet(t *testing.T) {
 		require.NoError(t, err)
 		require.NotEmpty(t, resp.AccessorID)
 		require.NotEmpty(t, resp.SecretID)
-		require.Equal(t, "foo", resp.EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", resp.Namespace)
 	})
 
 	t.Run("enforce Datacenter on service identity", func(t *testing.T) {
@@ -1795,7 +1799,7 @@ func TestACLEndpoint_Enterprise_TokenDelete_ACLCover(t *testing.T) {
 		}
 		var resp string
 
-		var err = msgpackrpc.CallWithCodec(s.codec, "ACL.TokenDelete", &req, &resp)
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.TokenDelete", &req, &resp)
 
 		if tc.expectErr != "" {
 			require.Error(t, err)
@@ -2070,7 +2074,7 @@ func TestACLEndpoint_Enterprise_PolicyRead_ACLCover(t *testing.T) {
 
 		resp := structs.ACLPolicyResponse{}
 
-		var err = msgpackrpc.CallWithCodec(s.codec, "ACL.PolicyRead", &req, &resp)
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.PolicyRead", &req, &resp)
 
 		if tc.expectErr != "" {
 			require.Error(t, err)
@@ -2115,7 +2119,7 @@ func TestACLEndpoint_Enterprise_PolicyRead_ACL(t *testing.T) {
 			PolicyID:   tc.policyId,
 		}
 
-		req.QueryOptions.Token = tc.usingToken
+		req.Token = tc.usingToken
 
 		if tc.ns != "" {
 			req.Namespace = tc.ns
@@ -2126,7 +2130,7 @@ func TestACLEndpoint_Enterprise_PolicyRead_ACL(t *testing.T) {
 
 		resp := structs.ACLPolicyResponse{}
 
-		var err = msgpackrpc.CallWithCodec(s.codec, "ACL.PolicyRead", &req, &resp)
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.PolicyRead", &req, &resp)
 
 		if tc.expectErr != "" {
 			require.Error(t, err)
@@ -2365,7 +2369,7 @@ func TestACLEndpoint_Enterprise_PolicySet_ACLCover(t *testing.T) {
 
 		resp := structs.ACLPolicy{}
 
-		var err = msgpackrpc.CallWithCodec(s.codec, "ACL.PolicySet", &req, &resp)
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.PolicySet", &req, &resp)
 
 		if tc.expectErr != "" {
 			require.Error(t, err)
@@ -2584,7 +2588,7 @@ func TestACLEndpoint_Enterprise_PolicySet(t *testing.T) {
 		_, got, err := s.srv.fsm.State().ACLTokenGetBySecret(nil, localManagementSecret, nil)
 		require.NoError(t, err)
 		require.NotNil(t, got)
-		require.Empty(t, got.EnterpriseMeta.Partition, "this test requires that the partition not be normalized to be valid")
+		require.Empty(t, got.Partition, "this test requires that the partition not be normalized to be valid")
 
 		// Use that token to create a policy that also lacks a partition.
 		req := structs.ACLPolicySetRequest{
@@ -2633,7 +2637,7 @@ func TestACLEndpoint_Enterprise_PolicyDelete_ACLCover(t *testing.T) {
 		}
 		var resp string
 
-		var err = msgpackrpc.CallWithCodec(s.codec, "ACL.PolicyDelete", &req, &resp)
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.PolicyDelete", &req, &resp)
 
 		if tc.expectErr != "" {
 			require.Error(t, err)
@@ -2724,7 +2728,6 @@ func TestACLEndpoint_Enterprise_PolicyDelete(t *testing.T) {
 	})
 
 	t.Run("policy-not-in-partition", func(t *testing.T) {
-
 		test := func(partition string, namespace string, policy *structs.ACLPolicy) {
 			req := structs.ACLPolicyDeleteRequest{
 				Datacenter:     "dc1",
@@ -2997,7 +3000,7 @@ func TestACLEndpoint_Enterprise_RoleRead_ACLCover(t *testing.T) {
 
 		resp := structs.ACLRoleResponse{}
 
-		var err = msgpackrpc.CallWithCodec(s.codec, "ACL.RoleRead", &req, &resp)
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.RoleRead", &req, &resp)
 
 		if tc.expectErr != "" {
 			require.Error(t, err)
@@ -3040,7 +3043,7 @@ func TestACLEndpoint_Enterprise_RoleRead_ACL(t *testing.T) {
 			RoleID:     tc.roleId,
 		}
 
-		req.QueryOptions.Token = tc.usingToken
+		req.Token = tc.usingToken
 
 		if tc.ns != "" {
 			req.Namespace = tc.ns
@@ -3051,7 +3054,7 @@ func TestACLEndpoint_Enterprise_RoleRead_ACL(t *testing.T) {
 
 		resp := structs.ACLRoleResponse{}
 
-		var err = msgpackrpc.CallWithCodec(s.codec, "ACL.RoleRead", &req, &resp)
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.RoleRead", &req, &resp)
 
 		if tc.expectErr != "" {
 			require.Error(t, err)
@@ -3314,7 +3317,7 @@ func TestACLEndpoint_Enterprise_RoleSet_ACLCover(t *testing.T) {
 
 		resp := structs.ACLRole{}
 
-		var err = msgpackrpc.CallWithCodec(s.codec, "ACL.RoleSet", &req, &resp)
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.RoleSet", &req, &resp)
 
 		if tc.expectErr != "" {
 			require.Error(t, err)
@@ -3580,7 +3583,7 @@ func TestACLEndpoint_Enterprise_RoleDelete_ACLCover(t *testing.T) {
 		}
 		var resp string
 
-		var err = msgpackrpc.CallWithCodec(s.codec, "ACL.RoleDelete", &req, &resp)
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.RoleDelete", &req, &resp)
 
 		if tc.expectErr != "" {
 			require.Error(t, err)
@@ -3671,7 +3674,6 @@ func TestACLEndpoint_Enterprise_RoleDelete(t *testing.T) {
 	})
 
 	t.Run("role-not-in-partition", func(t *testing.T) {
-
 		test := func(partition string, namespace string, role *structs.ACLRole) {
 			req := structs.ACLRoleDeleteRequest{
 				Datacenter:     "dc1",
@@ -3930,7 +3932,7 @@ func TestACLEndpoint_Enterprise_AuthMethodRead_ACLCover(t *testing.T) {
 
 		resp := structs.ACLAuthMethodResponse{}
 
-		var err = msgpackrpc.CallWithCodec(s.codec, "ACL.AuthMethodRead", &req, &resp)
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.AuthMethodRead", &req, &resp)
 
 		if tc.expectErr != "" {
 			require.Error(t, err)
@@ -3974,7 +3976,7 @@ func TestACLEndpoint_Enterprise_AuthMethodRead_ACL(t *testing.T) {
 			AuthMethodName: tc.authMethodName,
 		}
 
-		req.QueryOptions.Token = tc.usingToken
+		req.Token = tc.usingToken
 
 		if tc.ns != "" {
 			req.Namespace = tc.ns
@@ -3985,7 +3987,7 @@ func TestACLEndpoint_Enterprise_AuthMethodRead_ACL(t *testing.T) {
 
 		resp := structs.ACLAuthMethodResponse{}
 
-		var err = msgpackrpc.CallWithCodec(s.codec, "ACL.AuthMethodRead", &req, &resp)
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.AuthMethodRead", &req, &resp)
 
 		if tc.expectErr != "" {
 			require.Error(t, err)
@@ -4037,7 +4039,7 @@ func TestACLEndpoint_Enterprise_AuthMethodRead_ACL(t *testing.T) {
 									testcaseAclBase: base,
 									authMethodName:  targetAuthMethodMap[target_ap][target_ns].Name,
 								}
-								test.testcaseAclBase.expectErr = "Permission denied"
+								test.expectErr = "Permission denied"
 							}
 
 							t.Run(name, func(t *testing.T) {
@@ -4224,7 +4226,7 @@ func TestACLEndpoint_Enterprise_AuthMethodSet_ACLCover(t *testing.T) {
 
 		resp := structs.ACLAuthMethod{}
 
-		var err = msgpackrpc.CallWithCodec(s.codec, "ACL.AuthMethodSet", &req, &resp)
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.AuthMethodSet", &req, &resp)
 
 		if tc.expectErr != "" {
 			require.Error(t, err)
@@ -4311,7 +4313,7 @@ func TestACLEndpoint_Enterprise_AuthMethodSet(t *testing.T) {
 		require.Equal(t, "foo", fooMethod.Namespace)
 
 		req.AuthMethod.Namespace = "bar"
-		req.WriteRequest.Token = writeTokenMap["default"]["bar"].SecretID
+		req.Token = writeTokenMap["default"]["bar"].SecretID
 
 		barMethod := structs.ACLAuthMethod{}
 
@@ -4467,9 +4469,9 @@ func TestACLEndpoint_Enterprise_AuthMethodDelete_ACLCover(t *testing.T) {
 			EnterpriseMeta: acl.EnterpriseMeta{Namespace: tc.queryNS, Partition: tc.queryAP},
 			WriteRequest:   structs.WriteRequest{Token: tc.usingToken},
 		}
-		var resp = false
+		resp := false
 
-		var err = msgpackrpc.CallWithCodec(s.codec, "ACL.AuthMethodDelete", &req, &resp)
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.AuthMethodDelete", &req, &resp)
 
 		if tc.expectErr != "" {
 			require.Error(t, err)
@@ -4559,7 +4561,6 @@ func TestACLEndpoint_Enterprise_AuthMethodDelete(t *testing.T) {
 	})
 
 	t.Run("method-not-in-partition", func(t *testing.T) {
-
 		test := func(partition string, namespace string, method *structs.ACLAuthMethod) {
 			req := structs.ACLAuthMethodDeleteRequest{
 				Datacenter:     "dc1",
@@ -4595,7 +4596,6 @@ func TestACLEndpoint_Enterprise_AuthMethodDelete(t *testing.T) {
 	})
 
 	t.Run("success", func(t *testing.T) {
-
 		testDelete := func(method *structs.ACLAuthMethod) {
 			ap := method.Partition
 			ns := method.Namespace
@@ -4819,7 +4819,7 @@ func TestACLEndpoint_Enterprise_BindingRuleRead_ACLCover(t *testing.T) {
 
 		resp := structs.ACLBindingRuleResponse{}
 
-		var err = msgpackrpc.CallWithCodec(s.codec, "ACL.BindingRuleRead", &req, &resp)
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.BindingRuleRead", &req, &resp)
 
 		if tc.expectErr != "" {
 			require.Error(t, err)
@@ -4862,7 +4862,7 @@ func TestACLEndpoint_Enterprise_BindingRuleRead_ACL(t *testing.T) {
 			BindingRuleID: tc.bindingRuleId,
 		}
 
-		req.QueryOptions.Token = tc.usingToken
+		req.Token = tc.usingToken
 
 		if tc.ns != "" {
 			req.Namespace = tc.ns
@@ -4873,7 +4873,7 @@ func TestACLEndpoint_Enterprise_BindingRuleRead_ACL(t *testing.T) {
 
 		resp := structs.ACLBindingRuleResponse{}
 
-		var err = msgpackrpc.CallWithCodec(s.codec, "ACL.BindingRuleRead", &req, &resp)
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.BindingRuleRead", &req, &resp)
 
 		if tc.expectErr != "" {
 			require.Error(t, err)
@@ -5030,7 +5030,6 @@ func TestACLEndpoint_Enterprise_BindingRuleRead(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, fooRule, resp.BindingRule)
 	})
-
 }
 
 // TODO Make sure we get create as well as overwrite here...
@@ -5064,7 +5063,7 @@ func TestACLEndpoint_Enterprise_BindingRuleSet_ACLCover(t *testing.T) {
 
 		resp := structs.ACLBindingRule{}
 
-		var err = msgpackrpc.CallWithCodec(s.codec, "ACL.BindingRuleSet", &req, &resp)
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.BindingRuleSet", &req, &resp)
 
 		if tc.expectErr != "" {
 			require.Error(t, err)
@@ -5265,9 +5264,9 @@ func TestACLEndpoint_Enterprise_BindingRuleDelete_ACLCover(t *testing.T) {
 			EnterpriseMeta: acl.EnterpriseMeta{Namespace: tc.queryNS, Partition: tc.queryAP},
 			WriteRequest:   structs.WriteRequest{Token: tc.usingToken},
 		}
-		var resp = false
+		resp := false
 
-		var err = msgpackrpc.CallWithCodec(s.codec, "ACL.BindingRuleDelete", &req, &resp)
+		err := msgpackrpc.CallWithCodec(s.codec, "ACL.BindingRuleDelete", &req, &resp)
 
 		if tc.expectErr != "" {
 			require.Error(t, err)
@@ -5376,7 +5375,6 @@ func TestACLEndpoint_Enterprise_BindingRuleDelete(t *testing.T) {
 	})
 
 	t.Run("rule-not-in-partition", func(t *testing.T) {
-
 		test := func(partition string, namespace string, rule *structs.ACLBindingRule) {
 			req := structs.ACLBindingRuleDeleteRequest{
 				Datacenter:     "dc1",
@@ -5471,6 +5469,7 @@ func TestACLEndpoint_Enterprise_BindingRuleDelete(t *testing.T) {
 		require.Nil(t, getResp.BindingRule)
 	})
 }
+
 func TestACLEndpoint_Enterprise_BindingRuleList(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
@@ -5717,9 +5716,11 @@ func TestACLEndpoint_Enterprise_LoginLogout(t *testing.T) {
 func TestACLEndpoint_Enterprise_Login_AlternateNamespace_DefaultPartition(t *testing.T) {
 	testACLEndpoint_Enterprise_Login_AlternateNamespace(t, "default")
 }
+
 func TestACLEndpoint_Enterprise_Login_AlternateNamespace_NonDefaultPartition(t *testing.T) {
 	testACLEndpoint_Enterprise_Login_AlternateNamespace(t, "blah")
 }
+
 func testACLEndpoint_Enterprise_Login_AlternateNamespace(t *testing.T, partition string) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
@@ -5827,9 +5828,11 @@ func testACLEndpoint_Enterprise_Login_AlternateNamespace(t *testing.T, partition
 func TestACLEndpoint_Enterprise_Login_AlternateNamespace_OneDotEight_DefaultPartition(t *testing.T) {
 	testACLEndpoint_Enterprise_Login_AlternateNamespace_OneDotEight(t, pbpartition.DefaultName)
 }
+
 func TestACLEndpoint_Enterprise_Login_AlternateNamespace_OneDotEight_NonDefaultPartition(t *testing.T) {
 	testACLEndpoint_Enterprise_Login_AlternateNamespace_OneDotEight(t, "blah")
 }
+
 func testACLEndpoint_Enterprise_Login_AlternateNamespace_OneDotEight(t *testing.T, partition string) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
@@ -6063,24 +6066,30 @@ func TestACLEndpoint_Enterprise_OIDC_Functions_Fail_jwt(t *testing.T) {
 		issuer    string
 		expectErr string
 	}{
-		"success - jwt static keys": {func(config mConfig) {
-			config["BoundIssuer"] = "https://legit.issuer.internal/"
-			config["JWTValidationPubKeys"] = []string{pubKey}
-		},
+		"success - jwt static keys": {
+			func(config mConfig) {
+				config["BoundIssuer"] = "https://legit.issuer.internal/"
+				config["JWTValidationPubKeys"] = []string{pubKey}
+			},
 			"https://legit.issuer.internal/",
-			""},
-		"success - jwt jwks": {func(config mConfig) {
-			config["JWKSURL"] = oidcServer.Addr() + "/certs"
-			config["JWKSCACert"] = oidcServer.CACert()
+			"",
 		},
+		"success - jwt jwks": {
+			func(config mConfig) {
+				config["JWKSURL"] = oidcServer.Addr() + "/certs"
+				config["JWKSCACert"] = oidcServer.CACert()
+			},
 			"https://legit.issuer.internal/",
-			""},
-		"success - jwt oidc discovery": {func(config mConfig) {
-			config["OIDCDiscoveryURL"] = oidcServer.Addr()
-			config["OIDCDiscoveryCACert"] = oidcServer.CACert()
+			"",
 		},
+		"success - jwt oidc discovery": {
+			func(config mConfig) {
+				config["OIDCDiscoveryURL"] = oidcServer.Addr()
+				config["OIDCDiscoveryCACert"] = oidcServer.CACert()
+			},
 			oidcServer.Addr(),
-			""},
+			"",
+		},
 	}
 
 	for name, tc := range cases {
@@ -6315,6 +6324,7 @@ func TestACLEndpoint_Enterprise_OIDCAuthURL(t *testing.T) {
 		testutil.RequireErrorContains(t, err, "missing redirect_uri")
 	})
 }
+
 func TestACLEndpoint_Enterprise_OIDCAuthURL_partitioned(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")

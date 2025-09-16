@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"github.com/hashicorp/consul-licensing/license"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/structs"
@@ -40,12 +41,11 @@ func (s *Server) ResolveEnterpriseNamespace(entMeta *acl.EnterpriseMeta) (bool, 
 	// Until then we may need to allow remote resolution.
 	err = NamespaceNotFoundError{Name: name, Partition: entMeta.PartitionOrDefault()}
 	return s.InPrimaryDatacenter() || index > 0, nil, err
-
 }
 
 // validateEnterpriseToken ensures that if an MSP token is configured, it must be utilized in this endpoint
 func (s *Server) validateEnterpriseToken(identity structs.ACLIdentity) error {
-	if !s.ACLResolver.ACLsEnabled() {
+	if !s.ACLsEnabled() {
 		return nil
 	}
 

@@ -8,8 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/consul/proto/private/pbpartition"
-
 	"github.com/stretchr/testify/require"
 
 	msgpackrpc "github.com/hashicorp/consul-net-rpc/net-rpc-msgpackrpc"
@@ -17,6 +15,7 @@ import (
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/private/pbpartition"
 	"github.com/hashicorp/consul/sdk/testutil"
 )
 
@@ -637,14 +636,14 @@ func TestIntention_Enterprise_Check_ACLEnforcement(t *testing.T) {
 			SourceType:      structs.IntentionSourceConsul,
 		},
 	}
-	req.QueryOptions.Token = barToken.SecretID
+	req.Token = barToken.SecretID
 	var resp structs.IntentionQueryCheckResponse
 
 	err = msgpackrpc.CallWithCodec(codec, "Intention.Check", req, &resp)
 	require.Error(t, err)
 	require.True(t, acl.IsErrPermissionDenied(err))
 
-	req.QueryOptions.Token = fooToken.SecretID
+	req.Token = fooToken.SecretID
 	err = msgpackrpc.CallWithCodec(codec, "Intention.Check", req, &resp)
 	require.NoError(t, err)
 	// denied because there are no intentions and the default ACL policy is deny
@@ -1304,7 +1303,6 @@ func TestIntentionApply_Enterprise_ACL(t *testing.T) {
 			}
 			run(t, tc)
 		})
-
 	})
 	t.Run("partition_prefix deny and namespace allow", func(t *testing.T) {
 		// This token has no intentions privilege for partition_prefix "" BUT namespace foo has intention:write.
@@ -1442,7 +1440,7 @@ func TestIntentionGet_Enterprise_ACL(t *testing.T) {
 		ixn.Intention.DestinationPartition = "west"
 		ixn.Intention.DestinationNS = "bar"
 		ixn.Intention.DestinationName = "foobar"
-		ixn.WriteRequest.Token = "root"
+		ixn.Token = "root"
 
 		// Create
 		var reply string
@@ -1666,7 +1664,7 @@ func TestIntentionMatch_Enterprise_ACL(t *testing.T) {
 			ixn.Intention.DestinationPartition = v[0]
 			ixn.Intention.DestinationNS = v[1]
 			ixn.Intention.DestinationName = v[2]
-			ixn.WriteRequest.Token = "root"
+			ixn.Token = "root"
 
 			// Create
 			var reply string

@@ -71,7 +71,7 @@ func addEnterpriseServiceInstanceUsage(usageDeltas map[string]int, change memdb.
 }
 
 func addEnterpriseConnectServiceInstanceUsage(usageDeltas map[string]int, svc *structs.ServiceNode, delta int) {
-	if svc.ServiceConnect.Native == true {
+	if svc.ServiceConnect.Native {
 		tableName := connectUsageTableName(connectNativeInstancesTable)
 		usageDeltas[partitionedAndNamespacedIndexEntryName(tableName, &svc.EnterpriseMeta)] += delta
 	} else if svc.ServiceKind != structs.ServiceKindTypical {
@@ -85,14 +85,13 @@ func addEnterpriseConnectServiceInstanceUsage(usageDeltas map[string]int, svc *s
 // per namespace.
 func addEnterpriseServiceUsage(usageDeltas map[string]int, serviceStates map[structs.ServiceName]uniqueServiceState) {
 	for svc, serviceState := range serviceStates {
-		if serviceState == Deleted {
+		switch serviceState {
+		case Deleted:
 			usageDeltas[partitionedAndNamespacedIndexEntryName(serviceNamesUsageTable, &svc.EnterpriseMeta)] += -1
-		} else if serviceState == Created {
+		case Created:
 			usageDeltas[partitionedAndNamespacedIndexEntryName(serviceNamesUsageTable, &svc.EnterpriseMeta)] += 1
 		}
 	}
-
-	return
 }
 
 func addEnterpriseBillableServiceInstanceUsage(usageDeltas map[string]int, svc *structs.ServiceNode, delta int) {
@@ -289,9 +288,7 @@ func compileEnterpriseConfigEntryUsage(tx ReadTxn, usage ConfigEntryUsage) (Conf
 		return ConfigEntryUsage{}, err
 	}
 
-	var (
-		partitionConfigByKind = make(map[string]map[string]map[string]int)
-	)
+	partitionConfigByKind := make(map[string]map[string]map[string]int)
 
 	for _, partition := range partitionNames {
 

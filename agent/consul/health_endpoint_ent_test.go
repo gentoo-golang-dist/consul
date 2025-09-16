@@ -185,7 +185,7 @@ func TestHealth_Enterprise_InferNamespace(t *testing.T) {
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Health.ChecksInState", &request, &out))
 		require.Len(t, out.HealthChecks, 1, "HealthChecks: %+v", out.HealthChecks)
 		require.Equal(t, "db:ttl", out.HealthChecks[0].Name)
-		require.Equal(t, "foo", out.HealthChecks[0].EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", out.HealthChecks[0].Namespace)
 	})
 
 	t.Run("NodeChecks", func(t *testing.T) {
@@ -199,7 +199,7 @@ func TestHealth_Enterprise_InferNamespace(t *testing.T) {
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Health.NodeChecks", &request, &out))
 		require.Len(t, out.HealthChecks, 1, "HealthChecks: %+v", out.HealthChecks)
 		require.Equal(t, "db:ttl", out.HealthChecks[0].Name)
-		require.Equal(t, "foo", out.HealthChecks[0].EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", out.HealthChecks[0].Namespace)
 	})
 
 	t.Run("ServiceChecks", func(t *testing.T) {
@@ -213,7 +213,7 @@ func TestHealth_Enterprise_InferNamespace(t *testing.T) {
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Health.ServiceChecks", &request, &out))
 		require.Len(t, out.HealthChecks, 1, "HealthChecks: %+v", out.HealthChecks)
 		require.Equal(t, "db:ttl", out.HealthChecks[0].Name)
-		require.Equal(t, "foo", out.HealthChecks[0].EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", out.HealthChecks[0].Namespace)
 	})
 
 	t.Run("ServiceNodes", func(t *testing.T) {
@@ -283,7 +283,7 @@ func TestHealth_Enterprise_ACLs(t *testing.T) {
 
 	t.Run("checks-in-state-denied", func(t *testing.T) {
 		checks, err := healthChecksInState(codec, fooToken.SecretID, "dc1", "any", func(req *structs.ChecksInStateRequest) {
-			req.EnterpriseMeta.Namespace = "bar"
+			req.Namespace = "bar"
 		})
 		// this rpc endpoint filters instead of throwing a permission denied error
 		require.NoError(t, err)
@@ -295,19 +295,19 @@ func TestHealth_Enterprise_ACLs(t *testing.T) {
 
 	t.Run("checks-in-state-allowed", func(t *testing.T) {
 		checks, err := healthChecksInState(codec, barToken.SecretID, "dc1", "any", func(req *structs.ChecksInStateRequest) {
-			req.EnterpriseMeta.Namespace = "bar"
+			req.Namespace = "bar"
 		})
 		require.NoError(t, err)
 		require.NotNil(t, checks)
 		// There should just be the bar/web-chk check found
 		require.Len(t, checks.HealthChecks, 1)
 		require.Equal(t, types.CheckID("web-chk"), checks.HealthChecks[0].CheckID)
-		require.Equal(t, "bar", checks.HealthChecks[0].EnterpriseMeta.Namespace)
+		require.Equal(t, "bar", checks.HealthChecks[0].Namespace)
 	})
 
 	t.Run("checks-in-state-wildcard-allowed", func(t *testing.T) {
 		checks, err := healthChecksInState(codec, TestDefaultInitialManagementToken, "dc1", "any", func(req *structs.ChecksInStateRequest) {
-			req.EnterpriseMeta.Namespace = "*"
+			req.Namespace = "*"
 		})
 		require.NoError(t, err)
 		require.NotNil(t, checks)
@@ -319,7 +319,7 @@ func TestHealth_Enterprise_ACLs(t *testing.T) {
 
 	t.Run("checks-in-state-wildcard-filtered", func(t *testing.T) {
 		checks, err := healthChecksInState(codec, fooToken.SecretID, "dc1", "any", func(req *structs.ChecksInStateRequest) {
-			req.EnterpriseMeta.Namespace = "*"
+			req.Namespace = "*"
 		})
 		require.NoError(t, err)
 		require.NotNil(t, checks)
@@ -333,7 +333,7 @@ func TestHealth_Enterprise_ACLs(t *testing.T) {
 
 	t.Run("node-checks-denied", func(t *testing.T) {
 		checks, err := healthNodeChecks(codec, fooToken.SecretID, "dc1", "test-node", func(req *structs.NodeSpecificRequest) {
-			req.EnterpriseMeta.Namespace = "bar"
+			req.Namespace = "bar"
 		})
 		// this rpc endpoint filters instead of throwing a permission denied error
 		require.NoError(t, err)
@@ -345,19 +345,19 @@ func TestHealth_Enterprise_ACLs(t *testing.T) {
 
 	t.Run("node-checks-allowed", func(t *testing.T) {
 		checks, err := healthNodeChecks(codec, barToken.SecretID, "dc1", "test-node", func(req *structs.NodeSpecificRequest) {
-			req.EnterpriseMeta.Namespace = "bar"
+			req.Namespace = "bar"
 		})
 		require.NoError(t, err)
 		require.NotNil(t, checks)
 		// There should just be the bar/web-chk check found
 		require.Len(t, checks.HealthChecks, 1)
 		require.Equal(t, types.CheckID("web-chk"), checks.HealthChecks[0].CheckID)
-		require.Equal(t, "bar", checks.HealthChecks[0].EnterpriseMeta.Namespace)
+		require.Equal(t, "bar", checks.HealthChecks[0].Namespace)
 	})
 
 	t.Run("node-checks-wildcard-allowed", func(t *testing.T) {
 		checks, err := healthNodeChecks(codec, TestDefaultInitialManagementToken, "dc1", "test-node", func(req *structs.NodeSpecificRequest) {
-			req.EnterpriseMeta.Namespace = "*"
+			req.Namespace = "*"
 		})
 		require.NoError(t, err)
 		require.NotNil(t, checks)
@@ -368,7 +368,7 @@ func TestHealth_Enterprise_ACLs(t *testing.T) {
 
 	t.Run("node-checks-wildcard-filtered", func(t *testing.T) {
 		checks, err := healthNodeChecks(codec, fooToken.SecretID, "dc1", "test-node", func(req *structs.NodeSpecificRequest) {
-			req.EnterpriseMeta.Namespace = "*"
+			req.Namespace = "*"
 		})
 		require.NoError(t, err)
 		require.NotNil(t, checks)
@@ -382,7 +382,7 @@ func TestHealth_Enterprise_ACLs(t *testing.T) {
 
 	t.Run("service-checks-denied", func(t *testing.T) {
 		checks, err := healthServiceChecks(codec, fooToken.SecretID, "dc1", "web", func(req *structs.ServiceSpecificRequest) {
-			req.EnterpriseMeta.Namespace = "bar"
+			req.Namespace = "bar"
 		})
 		// this rpc endpoint filters instead of throwing a permission denied error
 		require.NoError(t, err)
@@ -394,14 +394,14 @@ func TestHealth_Enterprise_ACLs(t *testing.T) {
 
 	t.Run("service-checks-allowed", func(t *testing.T) {
 		checks, err := healthServiceChecks(codec, barToken.SecretID, "dc1", "web", func(req *structs.ServiceSpecificRequest) {
-			req.EnterpriseMeta.Namespace = "bar"
+			req.Namespace = "bar"
 		})
 		require.NoError(t, err)
 		require.NotNil(t, checks)
 		// There should just be the bar/web-chk check found
 		require.Len(t, checks.HealthChecks, 1)
 		require.Equal(t, types.CheckID("web-chk"), checks.HealthChecks[0].CheckID)
-		require.Equal(t, "bar", checks.HealthChecks[0].EnterpriseMeta.Namespace)
+		require.Equal(t, "bar", checks.HealthChecks[0].Namespace)
 	})
 
 	// -------------------------------------------------------------------------------
@@ -410,7 +410,7 @@ func TestHealth_Enterprise_ACLs(t *testing.T) {
 
 	t.Run("service-nodes-denied", func(t *testing.T) {
 		serviceNodes, err := healthServiceNodes(codec, barToken.SecretID, "dc1", "web", func(req *structs.ServiceSpecificRequest) {
-			req.EnterpriseMeta.Namespace = "foo"
+			req.Namespace = "foo"
 		})
 		// this RPC endpoint doesn't pre-check ACLs (in general) but instead filters the result set
 		require.NoError(t, err)
@@ -422,7 +422,7 @@ func TestHealth_Enterprise_ACLs(t *testing.T) {
 
 	t.Run("service-nodes-allowed", func(t *testing.T) {
 		serviceNodes, err := healthServiceNodes(codec, barToken.SecretID, "dc1", "web", func(req *structs.ServiceSpecificRequest) {
-			req.EnterpriseMeta.Namespace = "bar"
+			req.Namespace = "bar"
 		})
 		require.NoError(t, err)
 		require.NotNil(t, serviceNodes)
@@ -437,7 +437,7 @@ func TestHealth_Enterprise_ACLs(t *testing.T) {
 		// the final service node list. This test ensures that even when we would have permissions on the proxy service, if we don't
 		// have permissions on the main service, then we still get an empty response.
 		serviceNodes, err := healthServiceNodes(codec, limitedToken.SecretID, "dc1", "api", func(req *structs.ServiceSpecificRequest) {
-			req.EnterpriseMeta.Namespace = "foo"
+			req.Namespace = "foo"
 			req.Connect = true
 		})
 		// this RPC endpoint doesn't pre-check ACLs (in general) but instead filters the result set
@@ -448,7 +448,7 @@ func TestHealth_Enterprise_ACLs(t *testing.T) {
 
 	t.Run("connect-service-nodes-allowed", func(t *testing.T) {
 		serviceNodes, err := healthServiceNodes(codec, fooToken.SecretID, "dc1", "api", func(req *structs.ServiceSpecificRequest) {
-			req.EnterpriseMeta.Namespace = "foo"
+			req.Namespace = "foo"
 			req.Connect = true
 		})
 		require.NoError(t, err)
@@ -458,5 +458,4 @@ func TestHealth_Enterprise_ACLs(t *testing.T) {
 		expected := structs.NewServiceID("api-sidecar-proxy", &acl.EnterpriseMeta{Namespace: "foo"})
 		require.Equal(t, expected, serviceNodes.Nodes[0].Service.CompoundServiceID())
 	})
-
 }

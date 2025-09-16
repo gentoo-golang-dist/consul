@@ -35,7 +35,7 @@ func TestMSPTokenResolution(t *testing.T) {
 	}
 	s1.tokens.UpdateServiceProviderTokens(tokens)
 
-	authz, err := s1.ACLResolver.ResolveToken(tokens[0].SecretID)
+	authz, err := s1.ResolveToken(tokens[0].SecretID)
 	require.NoError(t, err)
 	identity := authz.ACLIdentity
 	require.NotNil(t, identity)
@@ -203,7 +203,7 @@ func TestValidateEnterpriseToken_ACLsDisabled(t *testing.T) {
 	}
 	s1.tokens.UpdateServiceProviderTokens(tokens)
 
-	authz, err := s1.ACLResolver.ResolveToken("fake-token")
+	authz, err := s1.ResolveToken("fake-token")
 	require.NoError(t, err)
 
 	if err := s1.validateEnterpriseToken(authz.ACLIdentity); err != nil {
@@ -229,19 +229,19 @@ func TestValidateEnterpriseToken_ACLsEnabled(t *testing.T) {
 	}
 	s1.tokens.UpdateServiceProviderTokens(tokens)
 
-	identity, err := s1.ACLResolver.ResolveToken(tokens[0].SecretID)
+	identity, err := s1.ResolveToken(tokens[0].SecretID)
 	require.NoError(t, err)
 	if err := s1.validateEnterpriseToken(identity.ACLIdentity); err != nil {
 		t.Fatalf("validation should pass, since MSP tokens are configured and one was provided")
 	}
 
-	identity, err = s1.ACLResolver.ResolveToken("bad token")
+	identity, err = s1.ResolveToken("bad token")
 	require.Error(t, err)
 	if err := s1.validateEnterpriseToken(identity.ACLIdentity); !acl.IsErrPermissionDenied(err) {
 		t.Fatalf("MSP token must be provided if they are configured in token store")
 	}
 
-	identity, err = s1.ACLResolver.ResolveToken(TestDefaultInitialManagementToken)
+	identity, err = s1.ResolveToken(TestDefaultInitialManagementToken)
 	require.NoError(t, err)
 	if err := s1.validateEnterpriseToken(identity.ACLIdentity); !acl.IsErrPermissionDenied(err) {
 		t.Fatalf("MSP token must be provided if they are configured in token store")
@@ -249,7 +249,7 @@ func TestValidateEnterpriseToken_ACLsEnabled(t *testing.T) {
 
 	// Delete MSP tokens
 	s1.tokens.UpdateServiceProviderTokens(nil)
-	identity, err = s1.ACLResolver.ResolveToken(TestDefaultInitialManagementToken)
+	identity, err = s1.ResolveToken(TestDefaultInitialManagementToken)
 	require.NoError(t, err)
 	if err := s1.validateEnterpriseToken(identity.ACLIdentity); err != nil {
 		t.Fatalf("initial management token identity should be allowed if no MSP tokens are configured")

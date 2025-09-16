@@ -134,7 +134,6 @@ func maxIndexWithPartition(tx ReadTxn, tableName string, entMeta *acl.Enterprise
 //
 // Use maxIndexWatchTxn and maxIndexTxn to retrieve the value from this table.
 func updateTableIndexEntries(tx WriteTxn, table string, modifyIndex uint64, entMeta *acl.EnterpriseMeta) error {
-
 	// update the overall table index
 	if err := indexUpdateMaxTxn(tx, modifyIndex, table); err != nil {
 		return fmt.Errorf("failed updating %s index: %v", table, err)
@@ -199,7 +198,7 @@ func aclPolicyMaxIndex(tx ReadTxn, policy *structs.ACLPolicy, entMeta *acl.Enter
 func aclPolicyUpsertValidateEnterprise(tx ReadTxn, policy *structs.ACLPolicy, existing *structs.ACLPolicy) error {
 	if existing != nil {
 		// We don't allow changing namespaces
-		if policy.EnterpriseMeta.NamespaceOrDefault() != existing.EnterpriseMeta.NamespaceOrDefault() {
+		if policy.NamespaceOrDefault() != existing.NamespaceOrDefault() {
 			return fmt.Errorf("Changing an ACL policies' namespace is not permitted")
 		}
 	}
@@ -209,7 +208,7 @@ func aclPolicyUpsertValidateEnterprise(tx ReadTxn, policy *structs.ACLPolicy, ex
 
 func (s *Store) ACLPolicyUpsertValidateEnterprise(policy *structs.ACLPolicy, existing *structs.ACLPolicy) error {
 	// normalize the enterprise meta
-	policy.EnterpriseMeta.Normalize()
+	policy.Normalize()
 
 	tx := s.db.Txn(false)
 	defer tx.Abort()
@@ -343,10 +342,10 @@ func aclTokenMaxIndex(tx ReadTxn, token *structs.ACLToken, entMeta *acl.Enterpri
 func aclTokenUpsertValidateEnterprise(tx WriteTxn, token *structs.ACLToken, existing *structs.ACLToken) error {
 	if existing != nil {
 		// We don't allow changing namespaces
-		if token.EnterpriseMeta.NamespaceOrDefault() != existing.EnterpriseMeta.NamespaceOrDefault() {
+		if token.NamespaceOrDefault() != existing.NamespaceOrDefault() {
 			return fmt.Errorf("Changing an ACL token's namespace is not permitted")
 		}
-		if token.EnterpriseMeta.PartitionOrDefault() != existing.EnterpriseMeta.PartitionOrDefault() {
+		if token.PartitionOrDefault() != existing.PartitionOrDefault() {
 			return fmt.Errorf("Changing an ACL token's partition is not permitted")
 		}
 	}
@@ -356,7 +355,7 @@ func aclTokenUpsertValidateEnterprise(tx WriteTxn, token *structs.ACLToken, exis
 
 func (s *Store) ACLTokenUpsertValidateEnterprise(token *structs.ACLToken, existing *structs.ACLToken) error {
 	// default the namespace
-	token.EnterpriseMeta.Normalize()
+	token.Normalize()
 
 	tx := s.db.Txn(false)
 	defer tx.Abort()
@@ -414,7 +413,7 @@ func aclRoleMaxIndex(tx ReadTxn, role *structs.ACLRole, entMeta *acl.EnterpriseM
 func aclRoleUpsertValidateEnterprise(tx ReadTxn, role *structs.ACLRole, existing *structs.ACLRole) error {
 	if existing != nil {
 		// We don't allow changing namespaces
-		if role.EnterpriseMeta.NamespaceOrDefault() != existing.EnterpriseMeta.NamespaceOrDefault() {
+		if role.NamespaceOrDefault() != existing.NamespaceOrDefault() {
 			return fmt.Errorf("Changing an ACL role's namespace is not permitted")
 		}
 	}
@@ -423,7 +422,7 @@ func aclRoleUpsertValidateEnterprise(tx ReadTxn, role *structs.ACLRole, existing
 }
 
 func (s *Store) ACLRoleUpsertValidateEnterprise(role *structs.ACLRole, existing *structs.ACLRole) error {
-	role.EnterpriseMeta.Normalize()
+	role.Normalize()
 
 	tx := s.db.Txn(false)
 	defer tx.Abort()
@@ -506,11 +505,11 @@ func aclBindingRuleMaxIndex(tx ReadTxn, rule *structs.ACLBindingRule, entMeta *a
 }
 
 func aclBindingRuleUpsertValidateEnterprise(tx ReadTxn, rule *structs.ACLBindingRule, existing *structs.ACLBindingRule) error {
-	ns := rule.EnterpriseMeta.NamespaceOrDefault()
+	ns := rule.NamespaceOrDefault()
 
 	if existing != nil {
 		// We don't allow changing namespaces
-		if ns != existing.EnterpriseMeta.NamespaceOrDefault() {
+		if ns != existing.NamespaceOrDefault() {
 			return fmt.Errorf("Changing an ACL binding rule's namespace is not permitted")
 		}
 	}
@@ -523,7 +522,7 @@ func aclBindingRuleUpsertValidateEnterprise(tx ReadTxn, rule *structs.ACLBinding
 }
 
 func (s *Store) ACLBindingRuleUpsertValidateEnterprise(rule *structs.ACLBindingRule, existing *structs.ACLBindingRule) error {
-	rule.EnterpriseMeta.Normalize()
+	rule.Normalize()
 
 	tx := s.db.Txn(false)
 	defer tx.Abort()
@@ -575,7 +574,7 @@ func aclAuthMethodUpsertValidateEnterprise(tx ReadTxn, method *structs.ACLAuthMe
 }
 
 func (s *Store) ACLAuthMethodUpsertValidateEnterprise(method *structs.ACLAuthMethod, existing *structs.ACLAuthMethod) error {
-	method.EnterpriseMeta.Normalize()
+	method.Normalize()
 
 	tx := s.db.Txn(false)
 	defer tx.Abort()

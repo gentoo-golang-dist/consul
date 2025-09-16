@@ -129,7 +129,7 @@ func TestKVS_Apply_ACLDeny_Namespaced(t *testing.T) {
 	testrpc.WaitForTestAgent(t, s1.RPC, "dc1", testrpc.WithToken("root"))
 	insertTestNamespaces(t, s1, "")
 
-	var testNSRule = `
+	testNSRule := `
 namespace "default" {
 	key "test" {
 		policy = "write"
@@ -571,7 +571,7 @@ func TestKVSEndpoint_List_ACLDeny_Namespaced(t *testing.T) {
 	testrpc.WaitForTestAgent(t, s1.RPC, "dc1", testrpc.WithToken("root"))
 	insertTestNamespaces(t, s1, "")
 
-	var testNSRule = `
+	testNSRule := `
 namespace "default" {
 	key "abe" {
 		policy = "read"
@@ -722,7 +722,7 @@ func TestKVSEndpoint_ListKeys_ACLDeny_Namespaced(t *testing.T) {
 	testrpc.WaitForTestAgent(t, s1.RPC, "dc1", testrpc.WithToken("root"))
 	insertTestNamespaces(t, s1, "")
 
-	var testNSRule = `
+	testNSRule := `
 namespace "default" {
 	key "abe" {
 		policy = "read"
@@ -1029,7 +1029,7 @@ func TestKVS_Enterprise_InferNamespace(t *testing.T) {
 		require.Len(t, out.Entries, 1, "KV Entries: %+v", out.Entries)
 		require.Equal(t, "infer", out.Entries[0].Key)
 		require.Equal(t, []byte("bar"), out.Entries[0].Value)
-		require.Equal(t, "foo", out.Entries[0].EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", out.Entries[0].Namespace)
 	})
 
 	t.Run("List", func(t *testing.T) {
@@ -1043,7 +1043,7 @@ func TestKVS_Enterprise_InferNamespace(t *testing.T) {
 		require.Len(t, out.Entries, 1, "KV Entries: %+v", out.Entries)
 		require.Equal(t, "infer", out.Entries[0].Key)
 		require.Equal(t, []byte("bar"), out.Entries[0].Value)
-		require.Equal(t, "foo", out.Entries[0].EnterpriseMeta.Namespace)
+		require.Equal(t, "foo", out.Entries[0].Namespace)
 	})
 
 	t.Run("ListKeys", func(t *testing.T) {
@@ -1057,7 +1057,6 @@ func TestKVS_Enterprise_InferNamespace(t *testing.T) {
 		require.Len(t, out.Keys, 1)
 		require.Equal(t, "infer", out.Keys[0])
 	})
-
 }
 
 func TestKVS_Apply_Partitioned(t *testing.T) {
@@ -1170,7 +1169,7 @@ func TestKVS_Apply_ACLDeny_Partitioned(t *testing.T) {
 	testrpc.WaitForTestAgent(t, s1.RPC, "dc1", testrpc.WithToken("root"))
 	insertTestPartitions(t, s1)
 
-	var testAPRule = `
+	testAPRule := `
 partition "default" {
 	namespace "default" {
 		key "test" {
@@ -1612,7 +1611,7 @@ func TestKVSEndpoint_List_ACLDeny_Partitioned(t *testing.T) {
 	testrpc.WaitForTestAgent(t, s1.RPC, "dc1", testrpc.WithToken("root"))
 	insertTestPartitions(t, s1)
 
-	var testAPRule = `
+	testAPRule := `
 partition "east" {
 	namespace "default" {
 		key "abe" {
@@ -1825,7 +1824,7 @@ func TestKVS_Enterprise_InferPartition(t *testing.T) {
 	waitForLeaderEstablishment(t, srv)
 
 	insertTestPartitions(t, srv)
-	var testAPRule = `
+	testAPRule := `
 partition "east" {
 	namespace "default" {
 		key "infer" {
@@ -1873,8 +1872,8 @@ partition "east" {
 		require.Len(t, out.Entries, 1, "KV Entries: %+v", out.Entries)
 		require.Equal(t, "infer", out.Entries[0].Key)
 		require.Equal(t, []byte("bar"), out.Entries[0].Value)
-		require.Equal(t, "east", out.Entries[0].EnterpriseMeta.Partition)
-		require.Equal(t, "default", out.Entries[0].EnterpriseMeta.Namespace)
+		require.Equal(t, "east", out.Entries[0].Partition)
+		require.Equal(t, "default", out.Entries[0].Namespace)
 	})
 
 	t.Run("List", func(t *testing.T) {
@@ -1888,8 +1887,8 @@ partition "east" {
 		require.Len(t, out.Entries, 1, "KV Entries: %+v", out.Entries)
 		require.Equal(t, "infer", out.Entries[0].Key)
 		require.Equal(t, []byte("bar"), out.Entries[0].Value)
-		require.Equal(t, "east", out.Entries[0].EnterpriseMeta.Partition)
-		require.Equal(t, "default", out.Entries[0].EnterpriseMeta.Namespace)
+		require.Equal(t, "east", out.Entries[0].Partition)
+		require.Equal(t, "default", out.Entries[0].Namespace)
 	})
 
 	t.Run("ListKeys", func(t *testing.T) {
@@ -1903,5 +1902,4 @@ partition "east" {
 		require.Len(t, out.Keys, 1)
 		require.Equal(t, "infer", out.Keys[0])
 	})
-
 }

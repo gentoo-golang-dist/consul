@@ -12,13 +12,12 @@ func (s *Server) LicenseCheck() {
 	}
 
 	_, areas, _ := s.fsm.State().AreaList(nil)
-	if areas != nil && len(areas) > 0 {
+	if len(areas) > 0 {
 		s.licenseManager.FeatureCheck(license.FeatureAdvancedFederation, true, true)
 	}
 }
 
 func (s *Server) NotifyLicenseUpdate() {
-
 	// Here we are attempting to determine the license ID. This SHOULD always
 	// work without error but just in case we can ignore it. Sending the license
 	// id in the notification is an optimization to reduce having all clients

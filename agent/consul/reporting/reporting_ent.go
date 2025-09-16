@@ -10,12 +10,13 @@ import (
 	"time"
 
 	"github.com/hashicorp/consul-licensing/license"
-	"github.com/hashicorp/consul/agent/licensemanager"
-	consulversion "github.com/hashicorp/consul/version"
 	c "github.com/hashicorp/go-census"
 	cexporter "github.com/hashicorp/go-census/exporter"
 	"github.com/hashicorp/go-hclog"
 	clex "github.com/hashicorp/licensingexporter"
+
+	"github.com/hashicorp/consul/agent/licensemanager"
+	consulversion "github.com/hashicorp/consul/version"
 )
 
 const (
@@ -62,11 +63,11 @@ func (rm *ReportingManager) StartReportingAgent() error {
 	rm.RLock()
 	defer rm.RUnlock()
 
-	if !rm.server.IsLeader() || rm.EntDeps.CAgent != nil {
+	if !rm.server.IsLeader() || rm.CAgent != nil {
 		return nil
 	}
 
-	lic, _ := rm.EntDeps.LicenseManager.License()
+	lic, _ := rm.LicenseManager.License()
 
 	exporter, err := setUpLicenseExporter(lic, rm.logger)
 	if err != nil {
@@ -80,7 +81,7 @@ func (rm *ReportingManager) StartReportingAgent() error {
 		return err
 	}
 
-	rm.EntDeps.CAgent, err = setUpReportingAgent(exporter, processID, rm.logger)
+	rm.CAgent, err = setUpReportingAgent(exporter, processID, rm.logger)
 	if err != nil {
 		rm.logger.Error("could not instantiate reporting agent", "error", err)
 		return err
@@ -135,16 +136,16 @@ func (rm *ReportingManager) StopReportingAgent() error {
 	rm.RLock()
 	defer rm.RUnlock()
 
-	if rm.EntDeps.CAgent == nil {
+	if rm.CAgent == nil {
 		return nil
 	}
 
-	err := rm.EntDeps.CAgent.Shutdown()
+	err := rm.CAgent.Shutdown()
 	if err != nil {
 		rm.logger.Error("failed to shutdown reporting agent", "error", err)
 		return err
 	}
-	rm.EntDeps.CAgent = nil
+	rm.CAgent = nil
 	rm.logger.Info("reporting agent was shut down")
 
 	return nil
@@ -156,7 +157,6 @@ func ParseReportingConfigEnvVar() *bool {
 	}
 
 	envVar, err := strconv.ParseBool(os.Getenv(OptOutLicenseReportingEnvVar))
-
 	if err != nil {
 		return nil
 	}

@@ -8,9 +8,10 @@ import (
 	"testing"
 	"time"
 
-	memdb "github.com/hashicorp/go-memdb"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	memdb "github.com/hashicorp/go-memdb"
 
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/configentry"
@@ -3527,7 +3528,7 @@ func TestStore_MutualTLSMode_Validation_InitialWrite(t *testing.T) {
 		c := c
 		var name string
 		if c.mesh == nil {
-			name = fmt.Sprintf("when mesh config entry not found")
+			name = "when mesh config entry not found"
 		} else {
 			name = fmt.Sprintf("when AllowEnablingPermissiveMutualTLS=%v", c.mesh.AllowEnablingPermissiveMutualTLS)
 		}

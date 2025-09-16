@@ -109,7 +109,7 @@ func (d *EnterpriseACLResolverTestDelegate) ResolveEnterpriseNamespace(entMeta *
 	return true, nil, acl.ErrNotFound
 }
 
-func (_ *EnterpriseACLResolverTestDelegate) DatacenterSupportsNamespaces() bool {
+func (*EnterpriseACLResolverTestDelegate) DatacenterSupportsNamespaces() bool {
 	return true
 }
 
@@ -202,7 +202,7 @@ func TestACLResolver_Enterprise_RemoteNamespaces(t *testing.T) {
 			localNamespaces: false,
 		},
 	}
-	delegate.EnterpriseACLResolverTestDelegate.namespaceResolveFn = delegate.EnterpriseACLResolverTestDelegate.plainNamespaceReadFn
+	delegate.namespaceResolveFn = delegate.plainNamespaceReadFn
 
 	testACLResolver_enterprise_variousTokens(t, delegate)
 }
@@ -740,7 +740,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 			localRoles:    true,
 		}
 
-		delegate.EnterpriseACLResolverTestDelegate.namespaceResolveFn = delegate.defaultNamespaceReadFn(errRPC)
+		delegate.namespaceResolveFn = delegate.defaultNamespaceReadFn(errRPC)
 
 		insertTestData(delegate)
 
@@ -774,7 +774,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 			localRoles:    true,
 		}
 
-		delegate.EnterpriseACLResolverTestDelegate.namespaceResolveFn = delegate.defaultNamespaceReadFn(errRPC)
+		delegate.namespaceResolveFn = delegate.defaultNamespaceReadFn(errRPC)
 
 		insertTestData(delegate)
 
@@ -808,7 +808,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 			localRoles:    true,
 		}
 
-		delegate.EnterpriseACLResolverTestDelegate.namespaceResolveFn = delegate.defaultNamespaceReadFn(errRPC)
+		delegate.namespaceResolveFn = delegate.defaultNamespaceReadFn(errRPC)
 
 		insertTestData(delegate)
 
@@ -842,7 +842,7 @@ func TestACLResolver_Enterprise_DownPolicy(t *testing.T) {
 			localRoles:    true,
 		}
 
-		delegate.EnterpriseACLResolverTestDelegate.namespaceResolveFn = delegate.defaultNamespaceReadFn(nil)
+		delegate.namespaceResolveFn = delegate.defaultNamespaceReadFn(nil)
 
 		insertTestData(delegate)
 
@@ -1277,7 +1277,7 @@ func TestACL_Enterprise_vetDeregisterWithACL(t *testing.T) {
 		if typ == deregServiceCheck {
 			hc.ServiceID = testServiceID
 			hc.ServiceName = testServiceName
-			hc.EnterpriseMeta.Namespace = testGoodNS
+			hc.Namespace = testGoodNS
 		}
 
 		return &reg, &ns, &hc
@@ -1573,7 +1573,7 @@ func TestResolver_resolveEnterpriseIdentityAndPolicies_Partitioned(t *testing.T)
 	}
 
 	for _, tc := range testCases {
-		identity, policies, err := s1.ACLResolver.resolveEnterpriseIdentityAndPolicies(&tc.token)
+		identity, policies, err := s1.resolveEnterpriseIdentityAndPolicies(&tc.token)
 		require.NoError(t, err)
 		require.Equal(t, identity.ID(), namespaceIdentityID(tc.token.Namespace, tc.token.Partition))
 
@@ -2021,7 +2021,7 @@ func TestACLResolver_Enterprise_ResolveTokenAndDefaultMeta(t *testing.T) {
 		authzContext := acl.AuthorizerContext{
 			Peer: tc.peerName,
 		}
-		_, err := srv.ACLResolver.ResolveTokenAndDefaultMeta(
+		_, err := srv.ResolveTokenAndDefaultMeta(
 			tc.token,
 			&got,
 			&authzContext,

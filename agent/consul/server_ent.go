@@ -10,10 +10,11 @@ import (
 	"time"
 
 	"github.com/armon/go-metrics"
+	"google.golang.org/grpc"
+
 	"github.com/hashicorp/go-multierror"
 	"github.com/hashicorp/serf/coordinate"
 	"github.com/hashicorp/serf/serf"
-	"google.golang.org/grpc"
 
 	"github.com/hashicorp/consul/acl"
 	ratectrl "github.com/hashicorp/consul/agent/consul/rate/controller"
@@ -537,5 +538,5 @@ func (s *Server) updateReportingConfig(config ReloadableConfig) {
 }
 
 func getEnterpriseReportingDeps(deps Deps) reporting.EntDeps {
-	return reporting.EntDeps{LicenseManager: deps.EnterpriseDeps.LicenseManager}
+	return reporting.EntDeps{LicenseManager: deps.LicenseManager}
 }
