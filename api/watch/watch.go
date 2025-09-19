@@ -11,9 +11,11 @@ import (
 	"sync"
 	"time"
 
-	consulapi "github.com/hashicorp/consul/api"
+	"github.com/go-viper/mapstructure/v2"
+
 	"github.com/hashicorp/go-hclog"
-	"github.com/mitchellh/mapstructure"
+
+	consulapi "github.com/hashicorp/consul/api"
 )
 
 const DefaultTimeout = 10 * time.Second
