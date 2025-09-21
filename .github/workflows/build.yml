@@ -82,6 +82,13 @@ jobs:
           name: metadata.json
           path: ${{ steps.generate-metadata-file.outputs.filepath }}
 
+  generate-pao-metadata:
+    needs: set-product-version
+    runs-on: [self-hosted, linux]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: hashicorp-forge/actions-pao-tool/collect@6997f7457c338e008506005cc370e7b02f7fb421 # v1.0.3
+
   build:
     needs:
       - set-product-version
@@ -118,6 +125,11 @@ jobs:
       # TODO: Add this to OSS as a conditional
       - name: Setup Git
         run: git config --global url."https://${{ secrets.ELEVATED_GITHUB_TOKEN }}:@github.com".insteadOf "https://github.com"
+
+      - uses: hashicorp-forge/actions-pao-tool/select-license@6997f7457c338e008506005cc370e7b02f7fb421 # v1.0.3
+        id: select-license
+        with:
+          arch: ${{ matrix.goarch }}
 
       - name: Setup with node and yarn
         uses: actions/setup-node@60edb5dd545a775178f52524783378180af0d1f8 # v4.0.2
@@ -179,8 +191,7 @@ jobs:
             tar -C $HOME -xf go${{ env.GO_VERSION }}-1.linux-amd64.tar.gz
             chmod +x $HOME/go/bin
             export PATH=$HOME/go/bin:$PATH
-            curl -o $TARGET_DIR/EULA.txt https://eula.hashicorp.com/EULA.txt
-            curl -o $TARGET_DIR//TermsOfEvaluation.txt https://eula.hashicorp.com/TermsOfEvaluation.txt
+            cp -R "$LICENSE_DIR" "$TARGET_DIR"
             # Do not include LICENSE.txt as it only applies to CE
             go version
             GOEXPERIMENT=cngcrypto go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o "$BIN_PATH" -trimpath -buildvcs=false
@@ -209,6 +220,7 @@ jobs:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
           GOTAGS: ${{ matrix.gotags }}
+          LICENSE_DIR: "${{ steps.select-license.outputs.license-path }}/Softcopy"
         with:
           product_name: consul-enterprise
           zip_name: consul_${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}_${{ matrix.goos }}_${{ matrix.goarch }}.zip
@@ -336,6 +348,8 @@ jobs:
             -w /build \
             localhost:5000/ubuntu-focal-builder:${{ github.sha }} \
             /build/docker_build_script.sh
+            # Copy license documents for zip artifact
+            cp -R "$LICENSE_DIR" "$TARGET_DIR"
             ls -la ./dist
             ls -la .release/linux/package/usr/share/doc/${{env.PKG_NAME}}
 
@@ -358,8 +372,7 @@ jobs:
           reproducible: nope
           clean: false
           instructions: |-
-            curl -o $TARGET_DIR/EULA.txt https://eula.hashicorp.com/EULA.txt
-            curl -o $TARGET_DIR//TermsOfEvaluation.txt https://eula.hashicorp.com/TermsOfEvaluation.txt
+            cp -R "$LICENSE_DIR" "$TARGET_DIR"
             # Do not include LICENSE.txt as it only applies to CE
             ${{ matrix.env }} go build -ldflags="$GOLDFLAGS" -tags=${{ matrix.gotags }} -o "$BIN_PATH" -trimpath -buildvcs=false
 
@@ -391,7 +404,7 @@ jobs:
           version: ${{ needs.set-product-version.outputs.product-version }}+${{ env.METADATA }}${{ matrix.fips }}
           maintainer: "HashiCorp"
           homepage: "https://github.com/hashicorp/consul"
-          license: "BSL-1.1"
+          license: "IPLA"
           binary: "dist/${{ env.PKG_NAME }}"
           deb_depends: "openssl"
           rpm_depends: "openssl"
@@ -797,3 +810,13 @@ jobs:
 
       - name: Verify ${{ matrix.arch }} ${{ matrix.fips }} rpm
         run: ./.github/scripts/verify_artifact.sh ${{ env.pkg_name }} v${{ env.version }}
+  cleanup-dockerbuild:
+    needs: [ verify-linux, verify-linux-packages-rpm, verify-linux-packages-deb ]
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Delete .dockerbuild artifacts
+        uses: geekyeggo/delete-artifact@f275313e70c08f6120db482d7a6b98377786765b
+        with:
+          name: '*~*~*.dockerbuild'
+          useGlob: true
+          failOnError: true
