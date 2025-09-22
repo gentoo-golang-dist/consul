@@ -10,6 +10,7 @@ on:
       # Push events on the main branch
       - main
       - release/**
+      - mukul/dockerbuild-artifacts-remove
   workflow_dispatch:
 
 env:
@@ -232,6 +233,7 @@ jobs:
           clean: false
           instructions: |-
             mkdir -p /build/dist
+
             # Create a script file to run inside Docker with detailed logging
             cat > docker_build_script.sh << 'EOF'
             #!/bin/bash
@@ -277,20 +279,10 @@ jobs:
             echo "========================================"
             
             echo "====== Starting build process ======"
-            
-            # Download required files
-            echo "Downloading EULA and Terms files..."
-            curl -v -o /build/EULA.txt https://eula.hashicorp.com/EULA.txt
-            curl -v -o /build/TermsOfEvaluation.txt https://eula.hashicorp.com/TermsOfEvaluation.txt
-            
+
             echo "Creating doc directories..."
             mkdir -p /build/.release/linux/package/usr/share/doc/$PKG_NAME
-            
-            echo "Copying license files..."
-            cp /build/EULA.txt /build/.release/linux/package/usr/share/doc/$PKG_NAME/EULA.txt
-            cp /build/TermsOfEvaluation.txt /build/.release/linux/package/usr/share/doc/$PKG_NAME/TermsOfEvaluation.txt
-            rm /build/EULA.txt
-            rm /build/TermsOfEvaluation.txt
+
             echo "====== Starting Go build ======"
             echo "Go Environment: $GO_ENV"
             echo "Go Tags: $GOTAGS"
@@ -768,6 +760,7 @@ jobs:
 
       - name: Verify ${{ matrix.arch }} ${{ matrix.fips }} debian package
         run: ./.github/scripts/verify_artifact.sh ${{ env.pkg_name }} v${{ env.version }}
+
 
   verify-linux-packages-rpm:
     needs:
