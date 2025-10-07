@@ -10,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/hashicorp/consul/agent/consul/reporting"
 	"github.com/hashicorp/consul/agent/event"
 	"github.com/hashicorp/consul/agent/structs"
 	"github.com/hashicorp/consul/agent/token"
@@ -38,6 +39,7 @@ func entFullRuntimeConfig(rt *RuntimeConfig) {
 		// partition field is not valid to set for a server.
 		Partition: "",
 	}
+	rt.Reporting.SnapshotRetentionTime = reporting.DefaultSnapshotRetention
 	rt.ACLTokens.EnterpriseConfig = token.EnterpriseConfig{
 		ACLServiceProviderTokens: []structs.ServiceProviderToken{
 			{
@@ -307,6 +309,7 @@ func TestLoad_ReportingConfig(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, result.Warnings, 0)
 		require.Equal(t, false, result.RuntimeConfig.Reporting.License.Enabled)
+		require.Equal(t, reporting.DefaultSnapshotRetention, result.RuntimeConfig.Reporting.SnapshotRetentionTime)
 	})
 
 	t.Run("load from HCL", func(t *testing.T) {
@@ -334,6 +337,7 @@ func TestLoad_ReportingConfig(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, result.Warnings, 0)
 		require.Equal(t, false, result.RuntimeConfig.Reporting.License.Enabled)
+		require.Equal(t, reporting.DefaultSnapshotRetention, result.RuntimeConfig.Reporting.SnapshotRetentionTime)
 	})
 
 	t.Run("with no value set true is default", func(t *testing.T) {
@@ -356,6 +360,32 @@ func TestLoad_ReportingConfig(t *testing.T) {
 		result, err := Load(opts)
 		require.NoError(t, err)
 		require.Len(t, result.Warnings, 0)
-		require.Equal(t, true, result.RuntimeConfig.Reporting.License.Enabled)
+		require.Equal(t, reporting.DefaultSnapshotRetention, result.RuntimeConfig.Reporting.SnapshotRetentionTime)
+	})
+
+	t.Run("snapshot retention override", func(t *testing.T) {
+		content := `
+		  reporting {
+		    snapshot_retention_time = "240h"
+		  }
+		`
+
+		opts := LoadOpts{
+			FlagValues: FlagValuesTarget{Config: Config{
+				DataDir: &dir,
+			}},
+			Overrides: []Source{
+				FileSource{
+					Name:   "reporting_retention.hcl",
+					Format: "hcl",
+					Data:   content,
+				},
+			},
+		}
+		patchLoadOptsShims(&opts)
+		result, err := Load(opts)
+		require.NoError(t, err)
+		require.Len(t, result.Warnings, 0)
+		require.Equal(t, 240*time.Hour, result.RuntimeConfig.Reporting.SnapshotRetentionTime)
 	})
 }

@@ -33,18 +33,26 @@ import (
 func newDefaultDepsEnterprise(t testutil.TestingTB, logger hclog.Logger, c *Config) EnterpriseDeps {
 	t.Helper()
 
+	licenseStr, err := licensemanager.LoadLicense("")
+	require.NoError(t, err)
+
+	var (
+		additionalKey ed25519.PublicKey
+	)
+
+	if licenseStr == "" {
+		additionalKey, licenseStr = generateEphemeralTestLicense(t)
+	}
+
 	mgr, err := licensemanager.New(logger, &licensemanager.LicensingConfig{
 		ExpirationCheckInterval: time.Second * 30,
 		BuildDate:               time.Date(2000, 1, 1, 0, 0, 1, 0, time.UTC),
+		AdditionalPublicKey:     additionalKey,
 	})
 
 	require.NoError(t, err)
 
-	// with an empty string for the path this will only load the license from the env
-	lic, err := licensemanager.LoadLicense("")
-	require.NoError(t, err)
-
-	_, err = mgr.Configure(lic, nil, nil)
+	_, err = mgr.Configure(licenseStr, nil, nil)
 	require.NoError(t, err)
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -54,6 +62,31 @@ func newDefaultDepsEnterprise(t testutil.TestingTB, logger hclog.Logger, c *Conf
 	return EnterpriseDeps{
 		LicenseManager: mgr,
 	}
+}
+
+func generateEphemeralTestLicense(t testutil.TestingTB) (ed25519.PublicKey, string) {
+	t.Helper()
+	publicKey, privateKey, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+
+	now := time.Now()
+	lic := &licensing.License{
+		LicenseID:      "test-license-id",
+		CustomerID:     "test-customer-id",
+		IssueTime:      now,
+		StartTime:      now,
+		ExpirationTime: now.Add(24 * time.Hour),
+		Product:        "consul",
+		InstallationID: "*",
+		Flags: map[string]interface{}{
+			"modules": []string{"enterprise-standard"},
+		},
+	}
+
+	signed, err := lic.SignedString(privateKey)
+	require.NoError(t, err)
+
+	return publicKey, signed
 }
 
 type MockCluster struct {

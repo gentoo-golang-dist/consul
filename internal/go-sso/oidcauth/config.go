@@ -5,13 +5,14 @@ package oidcauth
 
 import (
 	"context"
-	"errors"
+	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/url"
-	"strings"
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
+	"github.com/go-jose/go-jose/v3"
 )
 
 const (
@@ -251,19 +252,27 @@ func (c *Config) Validate() error {
 				return fmt.Errorf("error checking JWKSCACert: %v", err)
 			}
 
-			ctx := contextWithHttpClient(validateCtx, httpClient)
-			keyset := oidc.NewRemoteKeySet(ctx, c.JWKSURL)
-
-			// Try to verify a correctly formatted JWT. The signature will fail
-			// to match, but other errors with fetching the remote keyset
-			// should be reported.
-			_, err = keyset.VerifySignature(ctx, testJWT)
-			if err == nil {
-				err = errors.New("unexpected verification of JWT")
+			req, err := http.NewRequestWithContext(validateCtx, http.MethodGet, c.JWKSURL, nil)
+			if err != nil {
+				return fmt.Errorf("error checking JWKSURL: %v", err)
 			}
 
-			if !strings.Contains(err.Error(), "failed to verify id token signature") {
+			resp, err := httpClient.Do(req)
+			if err != nil {
 				return fmt.Errorf("error checking JWKSURL: %v", err)
+			}
+			defer resp.Body.Close()
+
+			if resp.StatusCode != http.StatusOK {
+				return fmt.Errorf("error checking JWKSURL: get keys failed: unexpected HTTP status %d", resp.StatusCode)
+			}
+
+			var jwks jose.JSONWebKeySet
+			if err := json.NewDecoder(resp.Body).Decode(&jwks); err != nil {
+				return fmt.Errorf("error checking JWKSURL: failed to decode keys: %v", err)
+			}
+			if len(jwks.Keys) == 0 {
+				return fmt.Errorf("error checking JWKSURL: no keys found in JWKS response")
 			}
 		} else if c.JWKSCACert != "" {
 			return fmt.Errorf("'JWKSCACert' should not be set unless 'JWKSURL' is set")

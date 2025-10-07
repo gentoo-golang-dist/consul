@@ -21,6 +21,7 @@ func TestBuilder_validateEnterpriseConfigKeys(t *testing.T) {
 
 	boolVal := true
 	stringVal := "string"
+	snapshotRetention := "72"
 
 	cases := map[string]testCase{
 		"non_voting_server": {
@@ -149,9 +150,10 @@ func TestBuilder_validateEnterpriseConfigKeys(t *testing.T) {
 		"reporting.license.enabled": {
 			config: Config{
 				Reporting: Reporting{
-					License{
+					License: License{
 						Enabled: &boolVal,
 					},
+					SnapshotRetentionTime: &snapshotRetention,
 				},
 			},
 			keys: []string{"reporting.license.enabled"},

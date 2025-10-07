@@ -224,6 +224,11 @@ func testLeafWithID(t testing.T, spiffeId CertURI, dnsSAN string, root *structs.
 	}
 
 	// Cert template for generation
+	var dnsNames []string
+	if dnsSAN != "" {
+		dnsNames = []string{dnsSAN}
+	}
+
 	template := x509.Certificate{
 		SerialNumber:          sn,
 		URIs:                  []*url.URL{spiffeId.URI()},
@@ -241,7 +246,7 @@ func testLeafWithID(t testing.T, spiffeId CertURI, dnsSAN string, root *structs.
 		NotBefore:      time.Now(),
 		AuthorityKeyId: testKeyID(t, caSigner.Public()),
 		SubjectKeyId:   testKeyID(t, pkSigner.Public()),
-		DNSNames:       []string{dnsSAN},
+		DNSNames:       dnsNames,
 	}
 
 	// Create the certificate, PEM encode it and return that value.

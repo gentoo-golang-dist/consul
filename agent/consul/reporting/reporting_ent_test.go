@@ -5,24 +5,36 @@ package reporting
 import (
 	"crypto/ed25519"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
+	"io"
+	"net/http"
 	"os"
 	"testing"
 	"time"
+
+	"strings"
 
 	"github.com/hashicorp/consul/agent/consul/reporting/reportingmock"
 	"github.com/hashicorp/consul/agent/consul/state"
 	"github.com/hashicorp/consul/agent/licensemanager"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/api"
+	"github.com/hashicorp/consul/sdk/testutil/retry"
+	csnap "github.com/hashicorp/go-census/v2/snapshot"
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-licensing/v3"
 	memdb "github.com/hashicorp/go-memdb"
+	"github.com/hashicorp/go-retryablehttp"
 	mock "github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )
 
 const (
-	TestProcessID = "01GY641JC86Z5AS62CRRYXE8NB"
+	TestProcessID         = "01GY641JC86Z5AS62CRRYXE8NB"
+	AutoReportingEnabled  = true
+	AutoReportingDisabled = false
+	TestClusterID         = "test-consul-cluster"
 )
 
 func mockLicenseManager(t *testing.T) *licensemanager.LicenseManager {
@@ -63,17 +75,19 @@ func mockLicenseManager(t *testing.T) *licensemanager.LicenseManager {
 }
 
 func Test_LicenseManager_NotSet(t *testing.T) {
-	rm := NewReportingManager(hclog.NewNullLogger(), EntDeps{}, reportingmock.NewServerDelegate(t), reportingmock.NewStateDelegate(t))
+	rm := NewReportingManager(hclog.NewNullLogger(), TestClusterID, AutoReportingEnabled, EntDeps{}, reportingmock.NewServerDelegate(t), reportingmock.NewStateDelegate(t), DefaultSnapshotRetention)
 
 	require.Nil(t, rm)
 }
 
 func Test_StartReportingAgent_NonLeader(t *testing.T) {
 	mockServer := reportingmock.NewServerDelegate(t)
-	mockServer.EXPECT().IsLeader().Return(false).Once()
+	mockServer.On("IsLeader").Return(false).Once()
 	mockState := reportingmock.NewStateDelegate(t)
 
-	rm := NewReportingManager(hclog.NewNullLogger(), EntDeps{LicenseManager: mockLicenseManager(t)}, mockServer, mockState)
+	rm := NewReportingManager(hclog.NewNullLogger(), TestClusterID, AutoReportingEnabled, EntDeps{LicenseManager: mockLicenseManager(t)}, mockServer, mockState, DefaultSnapshotRetention)
+	require.NotNil(t, rm)
+	rm.ConfigureInitialMetricsBootstrap(0, 0)
 
 	err := rm.StartReportingAgent()
 	require.NoError(t, err)
@@ -82,30 +96,35 @@ func Test_StartReportingAgent_NonLeader(t *testing.T) {
 
 func Test_StartReportingAgent_Leader(t *testing.T) {
 	mockServer := reportingmock.NewServerDelegate(t)
-	mockServer.EXPECT().IsLeader().Return(true).Twice()
-	mockServer.EXPECT().GetSystemMetadata(SystemMetadataReportingProcessID).Return(TestProcessID, nil).Once()
+	mockServer.On("IsLeader").Return(true).Once()
+	mockServer.On("GetSystemMetadata", SystemMetadataReportingProcessID).Return(TestProcessID, nil).Once()
 	mockState := reportingmock.NewStateDelegate(t)
 
-	rm := NewReportingManager(hclog.NewNullLogger(), EntDeps{LicenseManager: mockLicenseManager(t)}, mockServer, mockState)
-	mockState.EXPECT().NodeUsage().Return(uint64(1), state.NodeUsage{Nodes: 5}, nil).Once()
-	mockState.EXPECT().ServiceUsage(mock.Anything, false).Return(uint64(1), structs.ServiceUsage{BillableServiceInstances: 10}, nil).Once()
+	rm := NewReportingManager(hclog.NewNullLogger(), TestClusterID, AutoReportingEnabled, EntDeps{LicenseManager: mockLicenseManager(t)}, mockServer, mockState, DefaultSnapshotRetention)
+	require.NotNil(t, rm)
+	rm.ConfigureInitialMetricsBootstrap(0, 0)
+	mockState.On("NodeUsage").Return(uint64(1), state.NodeUsage{Nodes: 5}, nil).Maybe()
+	mockState.On("ServiceUsage", mock.Anything, false).Return(uint64(1), structs.ServiceUsage{BillableServiceInstances: 10}, nil).Maybe()
 
 	err := rm.StartReportingAgent()
 	require.NoError(t, err)
 	require.NotNil(t, rm.CAgent)
+	require.NotEmpty(t, rm.customerID)
 	rm.StopReportingAgent()
 }
 
 func Test_StartReportingAgent_GetSystemMetadata_Failed(t *testing.T) {
 	mockServer := reportingmock.NewServerDelegate(t)
-	mockServer.EXPECT().IsLeader().Return(true).Once()
-	mockServer.EXPECT().GetSystemMetadata(SystemMetadataReportingProcessID).Return(TestProcessID, errors.New("failed to fetch process id")).Once()
+	mockServer.On("IsLeader").Return(true).Once()
+	mockServer.On("GetSystemMetadata", SystemMetadataReportingProcessID).Return(TestProcessID, errors.New("failed to fetch process id")).Once()
 	mockState := reportingmock.NewStateDelegate(t)
 
 	logger := hclog.NewNullLogger()
 	mockLM := mockLicenseManager(t)
 
-	rm := NewReportingManager(logger, EntDeps{LicenseManager: mockLM}, mockServer, mockState)
+	rm := NewReportingManager(logger, TestClusterID, AutoReportingEnabled, EntDeps{LicenseManager: mockLM}, mockServer, mockState, DefaultSnapshotRetention)
+	require.NotNil(t, rm)
+	rm.ConfigureInitialMetricsBootstrap(0, 0)
 
 	err := rm.StartReportingAgent()
 	require.Error(t, err)
@@ -115,9 +134,9 @@ func Test_StartReportingAgent_GetSystemMetadata_Failed(t *testing.T) {
 
 func Test_StartReportingAgent_SetSystemMetadataKey_Failed(t *testing.T) {
 	mockServer := reportingmock.NewServerDelegate(t)
-	mockServer.EXPECT().IsLeader().Return(true).Once()
-	mockServer.EXPECT().GetSystemMetadata(SystemMetadataReportingProcessID).Return("", nil).Once()
-	mockServer.EXPECT().SetSystemMetadataKey(SystemMetadataReportingProcessID, mock.Anything).
+	mockServer.On("IsLeader").Return(true).Once()
+	mockServer.On("GetSystemMetadata", SystemMetadataReportingProcessID).Return("", nil).Once()
+	mockServer.On("SetSystemMetadataKey", SystemMetadataReportingProcessID, mock.Anything).
 		Return(errors.New("failed to set process id")).
 		Once()
 	mockState := reportingmock.NewStateDelegate(t)
@@ -125,7 +144,9 @@ func Test_StartReportingAgent_SetSystemMetadataKey_Failed(t *testing.T) {
 	logger := hclog.NewNullLogger()
 	mockLM := mockLicenseManager(t)
 
-	rm := NewReportingManager(logger, EntDeps{LicenseManager: mockLM}, mockServer, mockState)
+	rm := NewReportingManager(logger, TestClusterID, AutoReportingEnabled, EntDeps{LicenseManager: mockLM}, mockServer, mockState, DefaultSnapshotRetention)
+	require.NotNil(t, rm)
+	rm.ConfigureInitialMetricsBootstrap(0, 0)
 
 	err := rm.StartReportingAgent()
 	require.Error(t, err)
@@ -135,9 +156,9 @@ func Test_StartReportingAgent_SetSystemMetadataKey_Failed(t *testing.T) {
 
 func Test_StartReportingAgent_New_ProcessID(t *testing.T) {
 	mockServer := reportingmock.NewServerDelegate(t)
-	mockServer.EXPECT().IsLeader().Return(true).Twice()
-	mockServer.EXPECT().GetSystemMetadata(SystemMetadataReportingProcessID).Return("", nil).Once()
-	mockServer.EXPECT().SetSystemMetadataKey(SystemMetadataReportingProcessID, mock.AnythingOfType("string")).
+	mockServer.On("IsLeader").Return(true).Once()
+	mockServer.On("GetSystemMetadata", SystemMetadataReportingProcessID).Return("", nil).Once()
+	mockServer.On("SetSystemMetadataKey", SystemMetadataReportingProcessID, mock.AnythingOfType("string")).
 		Return(nil).
 		Once()
 	mockState := reportingmock.NewStateDelegate(t)
@@ -145,9 +166,11 @@ func Test_StartReportingAgent_New_ProcessID(t *testing.T) {
 	logger := hclog.NewNullLogger()
 	mockLM := mockLicenseManager(t)
 
-	rm := NewReportingManager(logger, EntDeps{LicenseManager: mockLM}, mockServer, mockState)
-	mockState.EXPECT().NodeUsage().Return(uint64(1), state.NodeUsage{Nodes: 5}, nil).Once()
-	mockState.EXPECT().ServiceUsage(mock.Anything, false).Return(uint64(1), structs.ServiceUsage{BillableServiceInstances: 10}, nil).Once()
+	rm := NewReportingManager(logger, TestClusterID, AutoReportingEnabled, EntDeps{LicenseManager: mockLM}, mockServer, mockState, DefaultSnapshotRetention)
+	require.NotNil(t, rm)
+	rm.ConfigureInitialMetricsBootstrap(0, 0)
+	mockState.On("NodeUsage").Return(uint64(1), state.NodeUsage{Nodes: 5}, nil).Maybe()
+	mockState.On("ServiceUsage", mock.Anything, false).Return(uint64(1), structs.ServiceUsage{BillableServiceInstances: 10}, nil).Maybe()
 
 	err := rm.StartReportingAgent()
 	require.NoError(t, err)
@@ -158,22 +181,53 @@ func Test_StartReportingAgent_New_ProcessID(t *testing.T) {
 
 func Test_StartReportingAgent_Use_Existing_ProcessID(t *testing.T) {
 	mockServer := reportingmock.NewServerDelegate(t)
-	mockServer.EXPECT().IsLeader().Return(true).Twice()
-	mockServer.EXPECT().GetSystemMetadata(SystemMetadataReportingProcessID).Return(TestProcessID, nil).Once()
+	mockServer.On("IsLeader").Return(true).Once()
+	mockServer.On("GetSystemMetadata", SystemMetadataReportingProcessID).Return(TestProcessID, nil).Once()
 
 	mockState := reportingmock.NewStateDelegate(t)
 
 	logger := hclog.NewNullLogger()
 	mockLM := mockLicenseManager(t)
 
-	rm := NewReportingManager(logger, EntDeps{LicenseManager: mockLM}, mockServer, mockState)
-	mockState.EXPECT().NodeUsage().Return(uint64(1), state.NodeUsage{Nodes: 5}, nil).Once()
-	mockState.EXPECT().ServiceUsage(mock.Anything, false).Return(uint64(1), structs.ServiceUsage{BillableServiceInstances: 10}, nil).Once()
+	rm := NewReportingManager(logger, TestClusterID, AutoReportingEnabled, EntDeps{LicenseManager: mockLM}, mockServer, mockState, DefaultSnapshotRetention)
+	require.NotNil(t, rm)
+	rm.ConfigureInitialMetricsBootstrap(0, 0)
+	mockState.On("NodeUsage").Return(uint64(1), state.NodeUsage{Nodes: 5}, nil).Maybe()
+	mockState.On("ServiceUsage", mock.Anything, false).Return(uint64(1), structs.ServiceUsage{BillableServiceInstances: 10}, nil).Maybe()
 	err := rm.StartReportingAgent()
 	require.NoError(t, err)
 
 	require.NotNil(t, rm.CAgent)
 	require.NotEmpty(t, rm.CAgent.ProcessID)
+}
+
+func Test_StartReportingAgent_InitialMetricsRetriesUntilSuccess(t *testing.T) {
+	mockServer := reportingmock.NewServerDelegate(t)
+	mockServer.On("IsLeader").Return(true).Maybe()
+	mockServer.On("GetSystemMetadata", SystemMetadataReportingProcessID).Return(TestProcessID, nil).Once()
+
+	mockState := reportingmock.NewStateDelegate(t)
+	mockState.On("NodeUsage").Return(uint64(0), state.NodeUsage{}, errors.New("state not ready")).Once()
+	mockState.On("NodeUsage").Return(uint64(1), state.NodeUsage{Nodes: 3}, nil).Maybe()
+	mockState.On("ServiceUsage", mock.Anything, false).Return(uint64(1), structs.ServiceUsage{BillableServiceInstances: 7}, nil).Once()
+
+	rm := NewReportingManager(hclog.NewNullLogger(), TestClusterID, AutoReportingEnabled, EntDeps{LicenseManager: mockLicenseManager(t)}, mockServer, mockState, DefaultSnapshotRetention)
+	require.NotNil(t, rm)
+	rm.ConfigureInitialMetricsBootstrap(200*time.Millisecond, 10*time.Millisecond)
+
+	err := rm.StartReportingAgent()
+	require.NoError(t, err)
+	require.NotNil(t, rm.CAgent)
+
+	retry.Run(t, func(r *retry.R) {
+		nodes, err := rm.CAgent.Read(BillableNodes)
+		require.NoError(r, err)
+		require.Equal(r, float64(3), nodes)
+
+		services, err := rm.CAgent.Read(BillableServiceInstances)
+		require.NoError(r, err)
+		require.Equal(r, float64(7), services)
+	})
 }
 
 func Test_ParseReportingConfigEnvVar(t *testing.T) {
@@ -251,23 +305,25 @@ func Test_writeMetrics(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			mockServer := reportingmock.NewServerDelegate(t)
-			mockServer.EXPECT().IsLeader().Return(true).Times(3)
-			mockServer.EXPECT().GetSystemMetadata(SystemMetadataReportingProcessID).Return(TestProcessID, nil).Once()
+			mockServer.On("IsLeader").Return(true).Times(2)
+			mockServer.On("GetSystemMetadata", SystemMetadataReportingProcessID).Return(TestProcessID, nil).Once()
 
 			mockState := reportingmock.NewStateDelegate(t)
 
-			mockState.EXPECT().NodeUsage().
+			mockState.On("NodeUsage").
 				Return(uint64(1), state.NodeUsage{
 					Nodes: tc.numberOfNodes,
 				}, nil).
-				Twice()
-			mockState.EXPECT().ServiceUsage(memdb.WatchSet(nil), false).
+				Once()
+			mockState.On("ServiceUsage", memdb.WatchSet(nil), false).
 				Return(uint64(1), structs.ServiceUsage{
 					BillableServiceInstances: tc.numberOfServices,
 				}, nil).
-				Twice()
+				Once()
 
-			rm := NewReportingManager(hclog.NewNullLogger(), EntDeps{LicenseManager: mockLicenseManager(t)}, mockServer, mockState)
+			rm := NewReportingManager(hclog.NewNullLogger(), TestClusterID, AutoReportingEnabled, EntDeps{LicenseManager: mockLicenseManager(t)}, mockServer, mockState, DefaultSnapshotRetention)
+			require.NotNil(t, rm)
+			rm.ConfigureInitialMetricsBootstrap(0, 0)
 
 			require.NotNil(t, rm.tickerInterval)
 
@@ -310,33 +366,35 @@ func Test_writeMetrics_state_store_exception(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			mockServer := reportingmock.NewServerDelegate(t)
-			mockServer.EXPECT().IsLeader().Return(true).Times(3)
-			mockServer.EXPECT().GetSystemMetadata(SystemMetadataReportingProcessID).
+			mockServer.On("IsLeader").Return(true).Times(2)
+			mockServer.On("GetSystemMetadata", SystemMetadataReportingProcessID).
 				Return(TestProcessID, nil).Once()
 
 			mockState := reportingmock.NewStateDelegate(t)
 			if tc.nodeUsageError != nil {
-				mockState.EXPECT().NodeUsage().
+				mockState.On("NodeUsage").
 					Return(uint64(1), state.NodeUsage{
 						Nodes: 0,
 					}, tc.nodeUsageError).
-					Twice()
+					Once()
 			} else {
-				mockState.EXPECT().NodeUsage().
+				mockState.On("NodeUsage").
 					Return(uint64(1), state.NodeUsage{
 						Nodes: 1,
 					}, nil).
-					Twice()
+					Once()
 			}
 			if tc.serviceInstancesError != nil {
-				mockState.EXPECT().ServiceUsage(mock.Anything, false).
+				mockState.On("ServiceUsage", mock.Anything, false).
 					Return(uint64(1), structs.ServiceUsage{
 						BillableServiceInstances: 0,
 					}, tc.serviceInstancesError).
-					Twice()
+					Once()
 			}
 
-			rm := NewReportingManager(hclog.NewNullLogger(), EntDeps{LicenseManager: mockLicenseManager(t)}, mockServer, mockState)
+			rm := NewReportingManager(hclog.NewNullLogger(), TestClusterID, AutoReportingEnabled, EntDeps{LicenseManager: mockLicenseManager(t)}, mockServer, mockState, DefaultSnapshotRetention)
+			require.NotNil(t, rm)
+			rm.ConfigureInitialMetricsBootstrap(0, 0)
 
 			require.NotNil(t, rm.tickerInterval)
 
@@ -352,4 +410,140 @@ func Test_writeMetrics_state_store_exception(t *testing.T) {
 			mockState.AssertExpectations(t)
 		})
 	}
+}
+
+func Test_RunManualCensusSnapshot(t *testing.T) {
+	mockServer := reportingmock.NewServerDelegate(t)
+	mockServer.On("IsLeader").Return(true).Maybe()
+	mockServer.On("GetSystemMetadata", SystemMetadataReportingProcessID).Return(TestProcessID, nil).Once()
+	mockState := reportingmock.NewStateDelegate(t)
+	mockState.On("NodeUsage").Return(uint64(1), state.NodeUsage{Nodes: 5}, nil).Maybe()
+	mockState.On("ServiceUsage", mock.Anything, false).Return(uint64(1), structs.ServiceUsage{BillableServiceInstances: 10}, nil).Maybe()
+
+	rm := NewReportingManager(hclog.NewNullLogger(), TestClusterID, AutoReportingEnabled, EntDeps{LicenseManager: mockLicenseManager(t)}, mockServer, mockState, DefaultSnapshotRetention)
+	require.NotNil(t, rm)
+	rm.ConfigureInitialMetricsBootstrap(0, 0)
+
+	err := rm.StartReportingAgent()
+	require.NoError(t, err)
+	require.NotNil(t, rm.CAgent)
+
+	var actions []api.CensusOp
+	mockServer.On("ApplyCensusRequest", mock.AnythingOfType("*structs.CensusRequest")).Run(func(args mock.Arguments) {
+		req := args.Get(0).(*structs.CensusRequest)
+		actions = append(actions, req.Action)
+		switch len(actions) {
+		case 1:
+			require.Equal(t, api.CensusPut, req.Action)
+			require.NotEmpty(t, req.ID)
+			require.NotZero(t, req.TS)
+			require.NotEmpty(t, req.Data)
+		case 2:
+			require.Equal(t, api.CensusPrune, req.Action)
+			require.False(t, req.Cutoff.IsZero())
+		default:
+			require.Failf(t, "unexpected census action", "action=%v", req.Action)
+		}
+	}).Return(nil).Twice()
+
+	err = rm.RunManualCensusSnapshot()
+	require.NoError(t, err)
+	require.Equal(t, []api.CensusOp{api.CensusPut, api.CensusPrune}, actions)
+
+	require.NoError(t, rm.StopReportingAgent())
+}
+
+func TestReportingManager_ListAllSnapshots(t *testing.T) {
+	logger := hclog.NewNullLogger()
+	stateMock := new(reportingmock.StateDelegate)
+	serverMock := new(reportingmock.ServerDelegate)
+
+	sampleSnapshot := csnap.Snapshot{
+		ID:        "snapshot-1",
+		Timestamp: time.Now().UTC(),
+		Version:   2,
+	}
+	data, err := json.Marshal(sampleSnapshot)
+	require.NoError(t, err)
+
+	stateMock.On("CensusListAll").Return(uint64(42), []*state.CensusSnapshot{
+		{
+			ID:     sampleSnapshot.ID,
+			TS:     sampleSnapshot.Timestamp,
+			TSUnix: sampleSnapshot.Timestamp.Unix(),
+			Data:   data,
+		},
+	}, nil)
+
+	rm := &ReportingManager{
+		logger:            logger,
+		server:            serverMock,
+		stateProvider:     stateMock,
+		snapshotRetention: DefaultSnapshotRetention,
+	}
+	rm.LicenseManager = mockLicenseManager(t)
+
+	index, snapshots, err := rm.ListAllSnapshots()
+	require.NoError(t, err)
+	require.Equal(t, uint64(42), index)
+	require.Len(t, snapshots, 1)
+	require.Equal(t, sampleSnapshot.ID, snapshots[0].ID)
+
+	stateMock.AssertExpectations(t)
+}
+
+func TestReportingManager_ResolveCustomerID(t *testing.T) {
+	rm := &ReportingManager{logger: hclog.NewNullLogger()}
+	rm.LicenseManager = mockLicenseManager(t)
+
+	customerID, err := rm.ResolveCustomerID()
+	require.NoError(t, err)
+	require.NotEmpty(t, customerID)
+
+	rm.LicenseManager = nil
+	cached, err := rm.ResolveCustomerID()
+	require.NoError(t, err)
+	require.Equal(t, customerID, cached)
+
+	rm.customerID = ""
+	_, err = rm.ResolveCustomerID()
+	require.Error(t, err)
+}
+
+type roundTripper func(*http.Request) (*http.Response, error)
+
+func (rt roundTripper) RoundTrip(r *http.Request) (*http.Response, error) {
+	return rt(r)
+}
+
+func TestReportingManager_SendManualBundle(t *testing.T) {
+	rm := &ReportingManager{logger: hclog.NewNullLogger()}
+
+	var receivedBody []byte
+	client := retryablehttp.NewClient()
+	client.HTTPClient = &http.Client{
+		Transport: roundTripper(func(r *http.Request) (*http.Response, error) {
+			body, err := io.ReadAll(r.Body)
+			if err != nil {
+				return nil, err
+			}
+			receivedBody = body
+			require.Equal(t, "application/json", r.Header.Get("Content-Type"))
+			resp := &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     make(http.Header),
+				Body:       io.NopCloser(strings.NewReader("ok")),
+			}
+			return resp, nil
+		}),
+	}
+	rm.manualHTTPClient = client
+	rm.manualServiceAddress = "http://example.com"
+
+	payload := []byte(`{"version":"2"}`)
+	require.NoError(t, rm.SendManualBundle(payload))
+	require.Equal(t, payload, receivedBody)
+
+	err := rm.SendManualBundle(nil)
+	require.Error(t, err)
 }

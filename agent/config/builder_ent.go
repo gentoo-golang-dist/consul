@@ -41,6 +41,8 @@ func (b *builder) BuildEnterpriseRuntimeConfig(rt *RuntimeConfig, c *Config) err
 		rt.Reporting.License.Enabled = boolVal(reportingEnvVar)
 	}
 
+	rt.Reporting.SnapshotRetentionTime = b.durationValWithDefault("reporting.snapshot_retention_time", c.Reporting.SnapshotRetentionTime, reporting.DefaultSnapshotRetention)
+
 	rt.ACLResolverSettings.EnterpriseMeta = *structs.NodeEnterpriseMetaInPartition(acl.PartitionOrDefault(partition))
 
 	for k, v := range c.Audit.Sinks {

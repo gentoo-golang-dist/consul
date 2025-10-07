@@ -9,6 +9,7 @@ import (
 	"github.com/armon/go-metrics"
 
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/consul/proto/private/pbnamespace"
 	"github.com/hashicorp/consul/proto/private/pbpartition"
 )
@@ -25,6 +26,7 @@ func init() {
 	// Consul 1.10+ nodes from dealing with licenses in Raft
 	registerCommand(structs.LicenseRequestType, (*FSM).Noop)
 	registerCommand(structs.LicenseDeleteRequestType, (*FSM).Noop)
+	registerCommand(structs.CensusRequestType, (*FSM).applyCensus)
 }
 
 func (c *FSM) Noop(_ []byte, _ uint64) interface{} {
@@ -115,4 +117,22 @@ func (c *FSM) applyPartitionDelete(buf []byte, index uint64) interface{} {
 		[]metrics.Label{{Name: "op", Value: "delete"}})
 
 	return c.state.PartitionDelete(index, req.Name)
+}
+
+func (f *FSM) applyCensus(buf []byte, index uint64) interface{} {
+	var req structs.CensusRequest
+	if err := decodeCensusUtilizationRequest(buf, &req); err != nil {
+		panic(fmt.Errorf("failed to decode census utilization request: %v", err))
+	}
+	switch req.Action {
+	case api.CensusPut:
+		return f.state.CensusPut(index, &req)
+
+	case api.CensusPrune:
+		_, err := f.state.CensusPrune(index, req.Cutoff.UTC())
+		return err
+
+	default:
+		return fmt.Errorf("unknown census action: %s", req.Action)
+	}
 }

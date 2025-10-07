@@ -41,6 +41,14 @@ import (
 	"github.com/hashicorp/consul/testrpc"
 )
 
+func newUnixSocketPath(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "consul-sock")
+	require.NoError(t, err)
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	return filepath.Join(dir, "test.sock")
+}
+
 func TestHTTPServer_UnixSocket(t *testing.T) {
 	if testing.Short() {
 		t.Skip("too slow for testing.Short")
@@ -51,8 +59,7 @@ func TestHTTPServer_UnixSocket(t *testing.T) {
 		t.SkipNow()
 	}
 
-	tempDir := testutil.TempDir(t, "consul")
-	socket := filepath.Join(tempDir, "test.sock")
+	socket := newUnixSocketPath(t)
 
 	// Only testing mode, since uid/gid might not be settable
 	// from test environment.
@@ -113,8 +120,7 @@ func TestHTTPServer_UnixSocket_FileExists(t *testing.T) {
 		t.SkipNow()
 	}
 
-	tempDir := testutil.TempDir(t, "consul")
-	socket := filepath.Join(tempDir, "test.sock")
+	socket := newUnixSocketPath(t)
 
 	// Create a regular file at the socket path
 	if err := os.WriteFile(socket, []byte("hello world"), 0644); err != nil {

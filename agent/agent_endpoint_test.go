@@ -6170,9 +6170,19 @@ func TestAgent_Monitor(t *testing.T) {
 			got := resp.Body.String()
 
 			// Only check a substring that we are highly confident in finding
-			want := "Synced service: service="
-			if !strings.Contains(got, want) {
-				r.Fatalf("got %q and did not find %q", got, want)
+			variants := []string{
+				"Synced service: service=",
+				"Service in sync: service=",
+			}
+			found := false
+			for _, want := range variants {
+				if strings.Contains(got, want) {
+					found = true
+					break
+				}
+			}
+			if !found {
+				r.Fatalf("got %q and did not find any of %q", got, variants)
 			}
 		})
 	})

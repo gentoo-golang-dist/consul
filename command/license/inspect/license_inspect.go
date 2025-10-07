@@ -5,9 +5,9 @@ package inspect
 import (
 	"fmt"
 
+	"github.com/hashicorp/cli"
 	consullicense "github.com/hashicorp/consul-licensing/license"
 	sharedlicensing "github.com/hashicorp/go-licensing/v3"
-	"github.com/mitchellh/cli"
 
 	"github.com/hashicorp/consul/agent/licensemanager"
 )

@@ -134,3 +134,10 @@ func decodeConfigEntryOperationRequest(buf []byte, req *structs.ConfigEntryReque
 	}
 	return nil
 }
+
+func decodeCensusUtilizationRequest(buf []byte, req *structs.CensusRequest) error {
+	if err := structs.Decode(buf, req); err != nil {
+		return err
+	}
+	return nil
+}

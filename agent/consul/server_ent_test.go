@@ -1297,20 +1297,21 @@ func TestAgent_ReloadConfig_Reporting_SetCAgent(t *testing.T) {
 			require.NoError(t, os.Setenv(reporting.OptOutLicenseReportingEnvVar, ""))
 			mockServer := reportingmock.NewServerDelegate(t)
 			if tc.rc.Reporting.License.Enabled {
-				mockServer.EXPECT().IsLeader().
+				mockServer.On("IsLeader").
 					Return(tc.isLeader).
 					Once()
 				if tc.isLeader {
-					mockServer.EXPECT().GetSystemMetadata(reporting.SystemMetadataReportingProcessID).
+					mockServer.On("GetSystemMetadata", reporting.SystemMetadataReportingProcessID).
 						Return("01GY641JC86Z5AS62CRRYXE8NB", nil).
-						Once()
-					mockServer.EXPECT().IsLeader().
-						Return(tc.isLeader).
 						Once()
 				}
 			}
-
-			s.reportingManager = reporting.NewReportingManager(hclog.NewNullLogger(), reporting.EntDeps{LicenseManager: s.licenseManager}, mockServer, s.fsm.State())
+			const AutoReportingEnabled = true
+			const TestClusterID = "test-consul-cluster"
+			// Initialize reporting manager with mock server
+			s.reportingManager = reporting.NewReportingManager(hclog.NewNullLogger(), TestClusterID, AutoReportingEnabled, reporting.EntDeps{LicenseManager: s.licenseManager}, mockServer, s.fsm.State(), reporting.DefaultSnapshotRetention)
+			require.NotNil(t, s.reportingManager)
+			s.reportingManager.ConfigureInitialMetricsBootstrap(0, 0)
 			s.config = &Config{Reporting: Reporting{License: License{Enabled: tc.reportingBeforeReload}}}
 
 			s.updateReportingConfig(tc.rc)
