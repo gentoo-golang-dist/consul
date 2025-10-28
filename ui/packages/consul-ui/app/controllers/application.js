@@ -15,6 +15,10 @@ export default class ApplicationController extends Controller {
   @service('feedback') feedback;
   @service('hcp-link-modal') hcpLinkModal;
 
+  get isDebugRoute() {
+    return this.router.currentRouteName?.startsWith('docs');
+  }
+
   // TODO: We currently do this in the controller instead of the router
   // as the nspace and dc variables aren't available directly on the Route
   // look to see if we can move this up there so we can empty the Controller
