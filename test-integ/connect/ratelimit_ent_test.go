@@ -4,9 +4,8 @@ package connect
 
 import (
 	"fmt"
-	"net"
 	"net/http"
-	"strconv"
+	"net/url"
 	"testing"
 	"time"
 
@@ -26,8 +25,8 @@ import (
 // static-client dials static-server until RequestsMaxBurst threshold
 // is met and we get 429 Too Many Requests.
 //
-// static-client then waits for the ratelimit bucket to refill
-// and dials again to assert for a 200 OK.
+// static-client then sleeps for 1 second for the ratelimit bucket
+// to refill then dials again to assert for a 200 OK.
 //
 // At the end, we check envoy stats to ensure that the number of
 // requests that were allowed and denied match what we tracked.
@@ -38,9 +37,6 @@ func Test_Ratelimit(t *testing.T) {
 	staticClientSID := topology.NewID("static-client", "default", "default")
 
 	clu := &topology.Config{
-		Images: topology.Images{
-			ConsulEnterprise: "hashicorp/consul-enterprise:local",
-		},
 		Networks: []*topology.Network{
 			{Name: "dc1"},
 		},
@@ -151,17 +147,7 @@ func Test_Ratelimit(t *testing.T) {
 		topology.NewNodeID("dc1-client2", "default"),
 		staticClientSID,
 	)
-	staticClientAddress := net.JoinHostPort(staticClient.Node.LocalAddress(), strconv.Itoa(staticClient.Port))
-
-	// Reset Envoy counters like fault injection test does
-	staticServer := sp.Topology().Clusters["dc1"].WorkloadByID(
-		topology.NewNodeID("dc1-client1", "default"),
-		staticServerSID,
-	)
-	envoyAdminAddr := net.JoinHostPort(staticServer.Node.LocalAddress(), strconv.Itoa(staticServer.EnvoyAdminPort))
-
-	_, err = libassert.ResetEnvoyCounters(client, envoyAdminAddr)
-	require.NoError(t, err, "failed to reset envoy counters")
+	staticClientAddress := fmt.Sprintf("%s:%d", staticClient.Node.LocalAddress(), staticClient.Port)
 
 	var (
 		// Used to assert envoy stats at the end
@@ -170,15 +156,21 @@ func Test_Ratelimit(t *testing.T) {
 	)
 
 	t.Run("top-level ratelimiting", func(t *testing.T) {
-		url := fmt.Sprintf("http://%s/fortio/fetch2?url=http://127.0.0.1:5000&header=Host:static-server", staticClientAddress)
-		t.Logf("Testing top-level rate limiting with URL: %s", url)
+		// The following url causes the static-client's fortio server to
+		// fetch the ?url= param (the upstream static-server in our case).
+		url := fmt.Sprintf("http://%s/fortio/fetch2?url=%s", staticClientAddress,
+			url.QueryEscape("http://localhost:5000"),
+		)
 
-		// Two OK requests
+		t.Log("static-client sending two requests to static-server...")
+		// We retry the first request until we get 200 OK since it may take a while
+		// for the server to be available.
+		// Use a custom retry.Timer since the default one usually times out too early.
 		retry.RunWith(&retry.Timer{Timeout: 60 * time.Second, Wait: time.Millisecond * 500}, t, func(r *retry.R) {
 			resp, err := client.Post(url, "text/plain", nil)
 			require.NoError(r, err)
 			defer resp.Body.Close()
-			r.Logf("First request: status=%d", resp.StatusCode)
+
 			require.Equal(r, http.StatusOK, resp.StatusCode)
 			ok++
 		})
@@ -186,47 +178,50 @@ func Test_Ratelimit(t *testing.T) {
 			resp, err := client.Post(url, "text/plain", nil)
 			require.NoError(t, err)
 			defer resp.Body.Close()
-			t.Logf("Second request: status=%d", resp.StatusCode)
+
 			require.Equal(t, http.StatusOK, resp.StatusCode)
 			ok++
 		}
-
-		// Third request should be limited
+		t.Log("...ok, got two 200 responses")
+		t.Log("static-client sending third request expecting ratelimiting...")
 		{
 			resp, err := client.Post(url, "text/plain", nil)
 			require.NoError(t, err)
 			defer resp.Body.Close()
-			t.Logf("Third request (should be limited): status=%d", resp.StatusCode)
+
 			require.Equal(t, http.StatusTooManyRequests, resp.StatusCode)
 			enforced++
 		}
-
-		// Wait for bucket refill with retry, counting all rate-limited responses
-		retry.RunWith(&retry.Timer{Timeout: 5 * time.Second, Wait: 200 * time.Millisecond}, t, func(r *retry.R) {
+		t.Log("...ok, got 429 response")
+		t.Log("static-client sleeping for 1s then sending request...")
+		time.Sleep(1 * time.Second)
+		{
 			resp, err := client.Post(url, "text/plain", nil)
-			require.NoError(r, err)
+			require.NoError(t, err)
 			defer resp.Body.Close()
-			r.Logf("After bucket refill attempt: status=%d", resp.StatusCode)
-			if resp.StatusCode == http.StatusTooManyRequests {
-				enforced++ // Count retry-induced rate limiting
-				r.Fatal("Still rate limited, retrying...")
-			}
-			require.Equal(r, http.StatusOK, resp.StatusCode)
+
+			require.Equal(t, http.StatusOK, resp.StatusCode)
 			ok++
-		})
+		}
+		t.Log("...ok, got 200 response")
 	})
 
 	t.Run("route-level ratelimiting", func(t *testing.T) {
-		// Route-level ratelimiting
-		url := fmt.Sprintf("http://%s/fortio/fetch2?url=http://127.0.0.1:5000/admin&header=Host:static-server", staticClientAddress)
-		t.Logf("Testing route-level rate limiting with URL: %s", url)
+		// The following url causes the static-client's fortio server to
+		// fetch the ?url= param (the upstream static-server in our case).
+		url := fmt.Sprintf("http://%s/fortio/fetch2?url=%s", staticClientAddress,
+			url.QueryEscape("http://localhost:5000/admin"),
+		)
 
-		// Five OK requests
+		t.Log("static-client sending five requests to static-server...")
+		// We retry the first request until we get 200 OK since it may take a while
+		// for the server to be available.
+		// Use a custom retry.Timer since the default one usually times out too early.
 		retry.RunWith(&retry.Timer{Timeout: 60 * time.Second, Wait: time.Millisecond * 500}, t, func(r *retry.R) {
 			resp, err := client.Post(url, "text/plain", nil)
 			require.NoError(r, err)
 			defer resp.Body.Close()
-			r.Logf("First admin request: status=%d", resp.StatusCode)
+
 			require.Equal(r, http.StatusOK, resp.StatusCode)
 			ok++
 		})
@@ -234,80 +229,47 @@ func Test_Ratelimit(t *testing.T) {
 			resp, err := client.Post(url, "text/plain", nil)
 			require.NoError(t, err)
 			defer resp.Body.Close()
-			t.Logf("Admin request %d: status=%d", i+2, resp.StatusCode)
+
 			require.Equal(t, http.StatusOK, resp.StatusCode)
 			ok++
 		}
-
-		// Sixth should be limited
+		t.Log("...ok, got five 200 responses")
+		t.Log("static-client sending sixth request expecting ratelimiting...")
 		{
 			resp, err := client.Post(url, "text/plain", nil)
 			require.NoError(t, err)
 			defer resp.Body.Close()
-			t.Logf("Sixth admin request (should be limited): status=%d", resp.StatusCode)
+
 			require.Equal(t, http.StatusTooManyRequests, resp.StatusCode)
 			enforced++
 		}
-
-		// Wait for bucket refill with retry, counting all rate-limited responses
-		retry.RunWith(&retry.Timer{Timeout: 5 * time.Second, Wait: 200 * time.Millisecond}, t, func(r *retry.R) {
+		t.Log("...ok, got 429 response")
+		t.Log("static-client sleeping for 1s then sending request...")
+		time.Sleep(1 * time.Second)
+		{
 			resp, err := client.Post(url, "text/plain", nil)
-			require.NoError(r, err)
+			require.NoError(t, err)
 			defer resp.Body.Close()
-			r.Logf("After admin bucket refill attempt: status=%d", resp.StatusCode)
-			if resp.StatusCode == http.StatusTooManyRequests {
-				enforced++ // Count retry-induced rate limiting
-				r.Fatal("Still rate limited, retrying...")
-			}
-			require.Equal(r, http.StatusOK, resp.StatusCode)
+
+			require.Equal(t, http.StatusOK, resp.StatusCode)
 			ok++
-		})
+		}
+		t.Log("...ok, got 200 response")
 	})
 
-	// Envoy stats validation - try multiple possible stat patterns
+	staticServer := sp.Topology().Clusters["dc1"].WorkloadByID(
+		topology.NewNodeID("dc1-client1", "default"),
+		staticServerSID,
+	)
+	envoyAdminAddr := fmt.Sprintf("%s:%d", staticServer.Node.LocalAddress(), staticServer.EnvoyAdminPort)
+
 	retry.Run(t, func(r *retry.R) {
-		// Try different possible stat patterns for rate limiting
-		okFilters := []string{
-			"public_listener.http_local_rate_limit.ok",
-			"http.public_listener.http_local_rate_limit.ok",
-			"inbound.http_local_rate_limit.ok",
-			"http.local_rate_limit.ok",
-			"http.inbound.http_local_rate_limit.ok",
-		}
-		enforcedFilters := []string{
-			"public_listener.http_local_rate_limit.enforced",
-			"http.public_listener.http_local_rate_limit.enforced",
-			"inbound.http_local_rate_limit.enforced",
-			"http.local_rate_limit.enforced",
-			"http.inbound.http_local_rate_limit.enforced",
-		}
+		okStats, _, err := libassert.GetEnvoyOutputWithClient(client, envoyAdminAddr, "stats?filter=public_listener.http_local_rate_limit.ok", nil)
+		require.NoError(r, err)
+		assert.Equal(r, okStats, fmt.Sprintf("public_listener.http_local_rate_limit.ok: %d\n", ok))
 
-		var okStats string
-		var enforcedStats string
-		var err error
-
-		// Try to find working stat pattern for OK requests
-		for _, f := range okFilters {
-			okStats, _, err = libassert.GetEnvoyOutputWithClient(client, envoyAdminAddr, "stats?filter="+f, nil)
-			if err == nil && okStats != "" && okStats != fmt.Sprintf("%s: 0\n", f) {
-				r.Logf("Found OK stats with filter: %s = %s", f, okStats)
-				break
-			}
-		}
-		require.NoError(r, err, "failed to get OK stats")
-		require.NotEmpty(r, okStats, "OK stats should not be empty")
-		assert.Contains(r, okStats, fmt.Sprintf("%d", ok))
-
-		// Try to find working stat pattern for enforced requests
-		for _, f := range enforcedFilters {
-			enforcedStats, _, err = libassert.GetEnvoyOutputWithClient(client, envoyAdminAddr, "stats?filter="+f, nil)
-			if err == nil && enforcedStats != "" && enforcedStats != fmt.Sprintf("%s: 0\n", f) {
-				r.Logf("Found enforced stats with filter: %s = %s", f, enforcedStats)
-				break
-			}
-		}
-		require.NoError(r, err, "failed to get enforced stats")
-		require.NotEmpty(r, enforcedStats, "enforced stats should not be empty")
-		assert.Contains(r, enforcedStats, fmt.Sprintf("%d", enforced))
+		enforcedStats, _, err := libassert.GetEnvoyOutputWithClient(client, envoyAdminAddr, "stats?filter=public_listener.http_local_rate_limit.enforced", nil)
+		require.NoError(r, err)
+		assert.Equal(r, enforcedStats, fmt.Sprintf("public_listener.http_local_rate_limit.enforced: %d\n", enforced))
 	})
 }

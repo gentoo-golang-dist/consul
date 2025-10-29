@@ -636,12 +636,6 @@ func (c *cmd) templateArgs() (*BootstrapTplArgs, error) {
 	}
 	caPEM = strings.ReplaceAll(strings.Join(pems, ""), "\n", "\\n")
 
-	// Check for invalid configuration: AgentTLS enabled but no CA material
-	if xdsAddr.AgentTLS && caPEM == "" {
-		return nil, fmt.Errorf("TLS is enabled for xDS connections but no CA certificates are available. " +
-			"Please configure CA certificates via -ca-file, -ca-path, or the corresponding config options")
-	}
-
 	return &BootstrapTplArgs{
 		GRPC:                  xdsAddr,
 		ProxyCluster:          cluster,
