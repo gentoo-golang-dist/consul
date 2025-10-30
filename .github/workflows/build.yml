@@ -132,7 +132,6 @@ jobs:
         with:
           arch: ${{ matrix.goarch }}
 
-      - name: Setup with node and yarn
       - name: Install PNPM
         uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda # v4.1.0
         with:
