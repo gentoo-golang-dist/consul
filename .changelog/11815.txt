@@ -1,0 +1,3 @@
+```release-note:security
+Update `registry.access.redhat.com/ubi9-minimal` image to 9.6 to address CVEs
+```
