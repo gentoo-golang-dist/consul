@@ -28,9 +28,9 @@ module('Integration | Helper | hcp-authentication-link', function (hooks) {
   test('it makes a URL out of a real resourceId', async function (assert) {
     this.dcName = clusterName;
 
-    await render(hbs`{{hcp-authentication-link dcName}}`);
+    await render(hbs`{{hcp-authentication-link this.dcName}}`);
 
-    assert.equal(
+    assert.strictEqual(
       this.element.textContent.trim(),
       `${HCP_PREFIX}?cluster_name=${clusterName}&cluster_version=${clusterVersion}`
     );
@@ -39,8 +39,8 @@ module('Integration | Helper | hcp-authentication-link', function (hooks) {
   test('it returns correct link without dc name', async function (assert) {
     this.dcName = null;
 
-    await render(hbs`{{hcp-authentication-link dcName}}`);
-    assert.equal(
+    await render(hbs`{{hcp-authentication-link this.dcName}}`);
+    assert.strictEqual(
       this.element.textContent.trim(),
       `${HCP_PREFIX}?cluster_version=${clusterVersion}`
     );
@@ -50,9 +50,9 @@ module('Integration | Helper | hcp-authentication-link', function (hooks) {
     this.dcName = clusterName;
     this.accessMode = accessMode;
 
-    await render(hbs`{{hcp-authentication-link dcName accessMode}}`);
+    await render(hbs`{{hcp-authentication-link this.dcName this.accessMode}}`);
 
-    assert.equal(
+    assert.strictEqual(
       this.element.textContent.trim(),
       `${HCP_PREFIX}?cluster_name=${clusterName}&cluster_version=${clusterVersion}&cluster_access_mode=${accessMode}`
     );

@@ -18,9 +18,9 @@ module('Integration | Helper | hcp-resource-id-to-link', function (hooks) {
   test('it makes a URL out of a real resourceId', async function (assert) {
     this.resourceId = realResourceId;
 
-    await render(hbs`{{hcp-resource-id-to-link resourceId}}`);
+    await render(hbs`{{hcp-resource-id-to-link this.resourceId}}`);
 
-    assert.equal(
+    assert.strictEqual(
       this.element.textContent.trim(),
       `${HCP_PREFIX}/${clusterName}?project_id=${projectId}`
     );
@@ -29,13 +29,13 @@ module('Integration | Helper | hcp-resource-id-to-link', function (hooks) {
   test('it returns empty string with invalid resourceId', async function (assert) {
     this.resourceId = 'invalid';
 
-    await render(hbs`{{hcp-resource-id-to-link resourceId}}`);
-    assert.equal(this.element.textContent.trim(), '');
+    await render(hbs`{{hcp-resource-id-to-link this.resourceId}}`);
+    assert.strictEqual(this.element.textContent.trim(), '');
 
     // not enough items in id
     this.resourceId =
       '`organization/b4432207-bb9c-438e-a160-b98923efa979/project/${projectId}/hashicorp.consul.global-network-manager.cluster`';
-    await render(hbs`{{hcp-resource-id-to-link resourceId}}`);
-    assert.equal(this.element.textContent.trim(), '');
+    await render(hbs`{{hcp-resource-id-to-link this.resourceId}}`);
+    assert.strictEqual(this.element.textContent.trim(), '');
   });
 });
