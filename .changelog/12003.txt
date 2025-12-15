@@ -1,0 +1,3 @@
+```release-note:improvement
+Envoy Upgrade as of Dec 2025
+```
