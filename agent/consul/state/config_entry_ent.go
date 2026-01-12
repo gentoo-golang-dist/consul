@@ -6,12 +6,14 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/hashicorp/go-memdb"
+
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/configentry"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/private/pbconfigentry"
 	"github.com/hashicorp/consul/proto/private/pbnamespace"
 	"github.com/hashicorp/consul/proto/private/pbpartition"
-	"github.com/hashicorp/go-memdb"
 )
 
 func indexFromConfigEntryKindOnly(raw interface{}) ([]byte, error) {
@@ -296,4 +298,73 @@ func exportingPartitionsTxn(tx ReadTxn, ws memdb.WatchSet, partition string) (ui
 		}
 	}
 	return maxIdx, resp, nil
+}
+
+// importedServicesForPartitionTxn returns a list of services that are imported into the
+// specified partition from other partitions in the same datacenter. It does this by
+// analyzing all exported-services config entries and filtering for those that list
+// the target partition as a consumer.
+func importedServicesForPartitionTxn(tx ReadTxn, ws memdb.WatchSet, partition string) (uint64, []*pbconfigentry.ImportedService, error) {
+	partIdx, allPartitions, err := partitionListTxn(tx, ws)
+	if err != nil {
+		return 0, nil, fmt.Errorf("failed to list partitions: %v", err)
+	}
+
+	maxIdx := partIdx // Start with partition list index
+	var resp []*pbconfigentry.ImportedService
+
+	// Track unique services to avoid duplicates (same service can be exported multiple times)
+	seen := make(map[string]struct{})
+
+	// Iterate through all partitions to find services they export to our target partition
+	for _, part := range allPartitions {
+		if part.Name == partition {
+			// Skip the target partition itself - we're looking for imports FROM other partitions
+			continue
+		}
+
+		entMeta := acl.EnterpriseMeta{Partition: part.Name}
+		idx, exports, err := getSimplifiedExportedServices(tx, ws, nil, entMeta)
+		if err != nil {
+			return 0, nil, err
+		}
+		if exports == nil {
+			continue
+		}
+
+		// Track the max index across all exported-services config entries
+		if idx > maxIdx {
+			maxIdx = idx
+		}
+
+		// Check each exported service to see if it's exported to our target partition
+		for _, svc := range exports.Services {
+			for _, consumer := range svc.Consumers {
+				// Only include services exported to this specific partition
+				if consumer.Partition == partition && consumer.Peer == "" {
+					// Create unique key for deduplication
+					key := fmt.Sprintf("%s:%s:%s", svc.Name, svc.Namespace, part.Name)
+					if _, exists := seen[key]; !exists {
+						seen[key] = struct{}{}
+						resp = append(resp, &pbconfigentry.ImportedService{
+							Service:         svc.Name,
+							Namespace:       svc.Namespace,
+							SourcePartition: part.Name,
+						})
+					}
+					break // Found a match, no need to check other consumers for this service
+				}
+			}
+		}
+	}
+
+	return maxIdx, resp, nil
+}
+
+// ImportedServicesForPartition returns a list of services that are imported into the
+// specified partition from other partitions in the same datacenter.
+func (s *Store) ImportedServicesForPartition(ws memdb.WatchSet, partition string) (uint64, []*pbconfigentry.ImportedService, error) {
+	tx := s.db.ReadTxn()
+	defer tx.Abort()
+	return importedServicesForPartitionTxn(tx, ws, partition)
 }
