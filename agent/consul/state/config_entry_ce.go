@@ -14,6 +14,7 @@ import (
 	"github.com/hashicorp/consul/acl"
 	"github.com/hashicorp/consul/agent/configentry"
 	"github.com/hashicorp/consul/agent/structs"
+	"github.com/hashicorp/consul/proto/private/pbconfigentry"
 )
 
 func indexFromConfigEntryKindName(arg interface{}) ([]byte, error) {
@@ -85,4 +86,14 @@ func readSourceSamenessIntentionsFromConfigEntriesForServiceTxn(
 	targetType structs.IntentionTargetType,
 ) (structs.Intentions, error) {
 	return results, nil
+}
+
+func importedServicesForPartitionTxn(tx ReadTxn, ws memdb.WatchSet, partition string) (uint64, []*pbconfigentry.ImportedService, error) {
+	return 0, nil, nil
+}
+
+// ImportedServicesForPartition is an enterprise-only feature.
+// In CE, partitions don't exist, so this always returns an empty result.
+func (s *Store) ImportedServicesForPartition(ws memdb.WatchSet, partition string) (uint64, []*pbconfigentry.ImportedService, error) {
+	return 0, nil, nil
 }

@@ -2471,3 +2471,267 @@ func TestStore_MutualTLSMode_Validation_Ent(t *testing.T) {
 	_, err = writeConfigAndBumpIndexForTest(s, idx, svcNs1Part1)
 	require.NoError(t, err)
 }
+
+func TestStore_ImportedServicesForPartition(t *testing.T) {
+	s := NewStateStore(nil)
+
+	// Setup partitions
+	require.NoError(t, s.PartitionWrite(1, &pbpartition.Partition{Name: "upstream"}))
+	require.NoError(t, s.PartitionWrite(2, &pbpartition.Partition{Name: "backend"}))
+	require.NoError(t, s.PartitionWrite(3, &pbpartition.Partition{Name: "downstream"}))
+	require.NoError(t, s.PartitionWrite(4, &pbpartition.Partition{Name: "other"}))
+
+	// Setup namespaces
+	require.NoError(t, s.NamespaceWrite(5, &pbnamespace.Namespace{Name: "apps", Partition: "upstream"}, false))
+	require.NoError(t, s.NamespaceWrite(6, &pbnamespace.Namespace{Name: "data", Partition: "backend"}, false))
+
+	// Setup exported-services config entries
+	// 1. upstream partition exports to downstream
+	upstreamExports := &structs.ExportedServicesConfigEntry{
+		Name: "upstream",
+		Services: []structs.ExportedService{
+			{
+				Name:      "payments",
+				Namespace: "default",
+				Consumers: []structs.ServiceConsumer{
+					{Partition: "downstream"},
+				},
+			},
+			{
+				Name:      "api-gateway",
+				Namespace: "apps",
+				Consumers: []structs.ServiceConsumer{
+					{Partition: "downstream"},
+					{Peer: "east"}, // Should be filtered out
+				},
+			},
+			{
+				Name:      "internal-service",
+				Namespace: "default",
+				Consumers: []structs.ServiceConsumer{
+					{Partition: "other"}, // Different target, should not appear
+				},
+			},
+		},
+		EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition("upstream"),
+	}
+	require.NoError(t, s.EnsureConfigEntry(7, upstreamExports))
+
+	// 2. backend partition exports to downstream
+	backendExports := &structs.ExportedServicesConfigEntry{
+		Name: "backend",
+		Services: []structs.ExportedService{
+			{
+				Name:      "database",
+				Namespace: "data",
+				Consumers: []structs.ServiceConsumer{
+					{Partition: "downstream"},
+				},
+			},
+			{
+				Name:      "cache",
+				Namespace: "default",
+				Consumers: []structs.ServiceConsumer{
+					{Partition: "downstream"},
+				},
+			},
+		},
+		EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition("backend"),
+	}
+	require.NoError(t, s.EnsureConfigEntry(8, backendExports))
+
+	// 3. other partition exports to different partition (should NOT appear in downstream results)
+	otherExports := &structs.ExportedServicesConfigEntry{
+		Name: "other",
+		Services: []structs.ExportedService{
+			{
+				Name:      "monitoring",
+				Namespace: "default",
+				Consumers: []structs.ServiceConsumer{
+					{Partition: "upstream"}, // Different target
+				},
+			},
+		},
+		EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition("other"),
+	}
+	require.NoError(t, s.EnsureConfigEntry(9, otherExports))
+
+	t.Run("downstream partition imports from multiple sources", func(t *testing.T) {
+		ws := memdb.NewWatchSet()
+		idx, imported, err := s.ImportedServicesForPartition(ws, "downstream")
+		require.NoError(t, err)
+		require.Equal(t, uint64(9), idx)
+		require.Len(t, imported, 4)
+
+		// Convert to map for easier assertions
+		importMap := make(map[string]*struct {
+			Namespace       string
+			SourcePartition string
+		})
+		for _, svc := range imported {
+			key := svc.Service
+			importMap[key] = &struct {
+				Namespace       string
+				SourcePartition string
+			}{
+				Namespace:       svc.Namespace,
+				SourcePartition: svc.SourcePartition,
+			}
+		}
+
+		// Verify each service
+		require.Contains(t, importMap, "payments")
+		require.Equal(t, "default", importMap["payments"].Namespace)
+		require.Equal(t, "upstream", importMap["payments"].SourcePartition)
+
+		require.Contains(t, importMap, "api-gateway")
+		require.Equal(t, "apps", importMap["api-gateway"].Namespace)
+		require.Equal(t, "upstream", importMap["api-gateway"].SourcePartition)
+
+		require.Contains(t, importMap, "database")
+		require.Equal(t, "data", importMap["database"].Namespace)
+		require.Equal(t, "backend", importMap["database"].SourcePartition)
+
+		require.Contains(t, importMap, "cache")
+		require.Equal(t, "default", importMap["cache"].Namespace)
+		require.Equal(t, "backend", importMap["cache"].SourcePartition)
+
+		// Should NOT contain services exported to other partitions
+		require.NotContains(t, importMap, "internal-service")
+		require.NotContains(t, importMap, "monitoring")
+	})
+
+	t.Run("upstream partition imports from other", func(t *testing.T) {
+		ws := memdb.NewWatchSet()
+		idx, imported, err := s.ImportedServicesForPartition(ws, "upstream")
+		require.NoError(t, err)
+		require.Equal(t, uint64(9), idx)
+		require.Len(t, imported, 1)
+
+		require.Equal(t, "monitoring", imported[0].Service)
+		require.Equal(t, "default", imported[0].Namespace)
+		require.Equal(t, "other", imported[0].SourcePartition)
+	})
+
+	t.Run("partition with no imports", func(t *testing.T) {
+		ws := memdb.NewWatchSet()
+		idx, imported, err := s.ImportedServicesForPartition(ws, "backend")
+		require.NoError(t, err)
+		require.Equal(t, uint64(9), idx)
+		require.Empty(t, imported)
+	})
+
+	t.Run("non-existent partition", func(t *testing.T) {
+		ws := memdb.NewWatchSet()
+		idx, imported, err := s.ImportedServicesForPartition(ws, "non-existent")
+		require.NoError(t, err)
+		require.Equal(t, uint64(9), idx)
+		require.Empty(t, imported)
+	})
+
+	t.Run("index updates on exported-services change", func(t *testing.T) {
+		idx, imported, err := s.ImportedServicesForPartition(nil, "downstream")
+		require.NoError(t, err)
+		require.Equal(t, uint64(9), idx)
+		require.Len(t, imported, 4)
+
+		// Update upstream exports to add a new service (keeping existing ones)
+		updatedExports := &structs.ExportedServicesConfigEntry{
+			Name: "upstream",
+			Services: []structs.ExportedService{
+				{
+					Name:      "payments",
+					Namespace: "default",
+					Consumers: []structs.ServiceConsumer{
+						{Partition: "downstream"},
+					},
+				},
+				{
+					Name:      "api-gateway",
+					Namespace: "apps",
+					Consumers: []structs.ServiceConsumer{
+						{Partition: "downstream"},
+						{Peer: "east"},
+					},
+				},
+				{
+					Name:      "new-service",
+					Namespace: "default",
+					Consumers: []structs.ServiceConsumer{
+						{Partition: "downstream"},
+					},
+				},
+			},
+			EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition("upstream"),
+		}
+		require.NoError(t, s.EnsureConfigEntry(10, updatedExports))
+
+		// Query again and verify new service appears and index is updated
+		idx, imported, err = s.ImportedServicesForPartition(nil, "downstream")
+		require.NoError(t, err)
+		require.Equal(t, uint64(10), idx)
+		require.Len(t, imported, 5) // 3 from upstream + 2 from backend
+
+		found := false
+		for _, svc := range imported {
+			if svc.Service == "new-service" {
+				found = true
+				require.Equal(t, "default", svc.Namespace)
+				require.Equal(t, "upstream", svc.SourcePartition)
+			}
+		}
+		require.True(t, found, "new-service should be in imported list")
+	})
+
+	t.Run("duplicate service from same partition is deduplicated", func(t *testing.T) {
+		// Update upstream to export the same service twice (shouldn't happen in practice, but test it)
+		duplicateExports := &structs.ExportedServicesConfigEntry{
+			Name: "upstream",
+			Services: []structs.ExportedService{
+				{
+					Name:      "duplicate-test",
+					Namespace: "default",
+					Consumers: []structs.ServiceConsumer{
+						{Partition: "downstream"},
+					},
+				},
+				{
+					Name:      "duplicate-test",
+					Namespace: "default",
+					Consumers: []structs.ServiceConsumer{
+						{Partition: "downstream"},
+					},
+				},
+			},
+			EnterpriseMeta: *structs.DefaultEnterpriseMetaInPartition("upstream"),
+		}
+		require.NoError(t, s.EnsureConfigEntry(11, duplicateExports))
+
+		ws := memdb.NewWatchSet()
+		idx, imported, err := s.ImportedServicesForPartition(ws, "downstream")
+		require.NoError(t, err)
+		require.Equal(t, uint64(11), idx)
+
+		// Count occurrences of duplicate-test
+		count := 0
+		for _, svc := range imported {
+			if svc.Service == "duplicate-test" {
+				count++
+			}
+		}
+		require.Equal(t, 1, count, "duplicate-test should appear only once")
+	})
+
+	t.Run("no exported services configured", func(t *testing.T) {
+		// Create a fresh store with partitions but no exports
+		s2 := NewStateStore(nil)
+		require.NoError(t, s2.PartitionWrite(1, &pbpartition.Partition{Name: "p1"}))
+		require.NoError(t, s2.PartitionWrite(2, &pbpartition.Partition{Name: "p2"}))
+
+		ws := memdb.NewWatchSet()
+		idx, imported, err := s2.ImportedServicesForPartition(ws, "p1")
+		require.NoError(t, err)
+		require.Equal(t, uint64(2), idx) // Index from partition writes
+		require.Empty(t, imported)
+	})
+}

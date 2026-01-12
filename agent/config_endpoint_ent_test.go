@@ -906,3 +906,113 @@ func TestConfig_Exported_Services_Enterprise(t *testing.T) {
 		require.Equal(t, expected, services)
 	})
 }
+
+func TestHTTP_ImportedServices_Enterprise(t *testing.T) {
+	if testing.Short() {
+		t.Skip("too slow for testing.Short")
+	}
+
+	maybeSkipEntTest(t)
+	t.Parallel()
+
+	a := NewTestAgent(t, "")
+	defer a.Shutdown()
+	testrpc.WaitForTestAgent(t, a.RPC, "dc1")
+
+	// Create partitions
+	writeReq := pbpartition.PartitionWriteRequest{
+		Partition: &pbpartition.Partition{
+			Name: "upstream",
+		},
+	}
+	_, err := a.rpcClientPartitions.Write(context.Background(), &writeReq)
+	require.NoError(t, err)
+
+	writeReq = pbpartition.PartitionWriteRequest{
+		Partition: &pbpartition.Partition{
+			Name: "downstream",
+		},
+	}
+	_, err = a.rpcClientPartitions.Write(context.Background(), &writeReq)
+	require.NoError(t, err)
+
+	// Create exported-services config entry in upstream partition
+	entry := &structs.ExportedServicesConfigEntry{
+		Name: "upstream",
+		Services: []structs.ExportedService{
+			{
+				Name:      "web",
+				Namespace: "default",
+				Consumers: []structs.ServiceConsumer{
+					{Partition: "downstream"},
+				},
+			},
+			{
+				Name:      "api",
+				Namespace: "default",
+				Consumers: []structs.ServiceConsumer{
+					{Partition: "downstream"},
+				},
+			},
+		},
+		EnterpriseMeta: acl.EnterpriseMeta{Partition: "upstream"},
+	}
+
+	req := &structs.ConfigEntryRequest{
+		Datacenter: "dc1",
+		Entry:      entry,
+	}
+	var out bool
+	require.NoError(t, a.RPC(context.Background(), "ConfigEntry.Apply", req, &out))
+
+	t.Run("Get imported services for downstream partition", func(t *testing.T) {
+		req, err := http.NewRequest("GET", "/v1/imported-services?partition=downstream", nil)
+		require.NoError(t, err)
+		resp := httptest.NewRecorder()
+		obj, err := a.srv.ImportedServices(resp, req)
+		require.NoError(t, err)
+
+		response := obj.(*api.ImportedServicesResponse)
+		require.Equal(t, "downstream", response.Partition)
+		require.Len(t, response.ImportedServices, 2)
+
+		// Sort for consistent comparison
+		expected := []api.ImportedService{
+			{
+				Service:         "api",
+				Namespace:       "default",
+				SourcePartition: "upstream",
+			},
+			{
+				Service:         "web",
+				Namespace:       "default",
+				SourcePartition: "upstream",
+			},
+		}
+		require.ElementsMatch(t, expected, response.ImportedServices)
+	})
+
+	t.Run("Get imported services for partition with no imports", func(t *testing.T) {
+		req, err := http.NewRequest("GET", "/v1/imported-services?partition=upstream", nil)
+		require.NoError(t, err)
+		resp := httptest.NewRecorder()
+		obj, err := a.srv.ImportedServices(resp, req)
+		require.NoError(t, err)
+
+		response := obj.(*api.ImportedServicesResponse)
+		require.Equal(t, "upstream", response.Partition)
+		require.Empty(t, response.ImportedServices)
+	})
+
+	t.Run("Get imported services for default partition", func(t *testing.T) {
+		req, err := http.NewRequest("GET", "/v1/imported-services", nil)
+		require.NoError(t, err)
+		resp := httptest.NewRecorder()
+		obj, err := a.srv.ImportedServices(resp, req)
+		require.NoError(t, err)
+
+		response := obj.(*api.ImportedServicesResponse)
+		require.Equal(t, "default", response.Partition)
+		require.Empty(t, response.ImportedServices) // default partition has no imports in this test
+	})
+}

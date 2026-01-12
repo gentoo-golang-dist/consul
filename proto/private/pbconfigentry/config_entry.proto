@@ -18,6 +18,12 @@ service ConfigEntryService {
       operation_category: OPERATION_CATEGORY_CONFIGENTRY
     };
   }
+  rpc GetImportedServices(GetImportedServicesRequest) returns (GetImportedServicesResponse) {
+    option (hashicorp.consul.internal.ratelimit.spec) = {
+      operation_type: OPERATION_TYPE_READ
+      operation_category: OPERATION_CATEGORY_CONFIGENTRY
+    };
+  }
 }
 
 message GetResolvedExportedServicesRequest {
@@ -37,6 +43,21 @@ message ResolvedExportedService {
 message Consumers {
   repeated string Peers = 1;
   repeated string Partitions = 2;
+}
+
+message GetImportedServicesRequest {
+  string Partition = 1;
+}
+
+message GetImportedServicesResponse {
+  string Partition = 1;
+  repeated ImportedService ImportedServices = 2;
+}
+
+message ImportedService {
+  string Service = 1;
+  string Namespace = 2;
+  string SourcePartition = 3;
 }
 
 enum Kind {
