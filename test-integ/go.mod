@@ -4,10 +4,10 @@ go 1.25.5
 
 require (
 	github.com/google/go-cmp v0.7.0
-	github.com/hashicorp/consul v1.21.4
-	github.com/hashicorp/consul/api v1.32.4
-	github.com/hashicorp/consul/proto-public v0.6.5
-	github.com/hashicorp/consul/sdk v0.16.3
+	github.com/hashicorp/consul v1.16.1
+	github.com/hashicorp/consul/api v1.33.2
+	github.com/hashicorp/consul/proto-public v0.7.1
+	github.com/hashicorp/consul/sdk v0.17.1
 	github.com/hashicorp/consul/test/integration/consul-container v0.0.0-20230628201853-bdf4fad7c5a5
 	github.com/hashicorp/consul/testing/deployer v0.0.0-20230811171106-4a0afb5d1373
 	github.com/hashicorp/go-cleanhttp v0.5.2
@@ -58,7 +58,7 @@ require (
 	github.com/google/btree v1.1.2 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/hashicorp/consul-server-connection-manager v0.1.12 // indirect
-	github.com/hashicorp/consul/envoyextensions v0.8.4 // indirect
+	github.com/hashicorp/consul/envoyextensions v0.9.2 // indirect
 	github.com/hashicorp/errwrap v1.1.0 // indirect
 	github.com/hashicorp/go-hclog v1.6.3 // indirect
 	github.com/hashicorp/go-immutable-radix v1.3.1 // indirect
