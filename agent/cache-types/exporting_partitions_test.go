@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"context"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
@@ -17,7 +18,7 @@ import (
 func TestExportingPartitions(t *testing.T) {
 	rpc := TestRPC(t)
 	typ := &ExportingPartitions{RPC: rpc}
-
+	ctx := context.Background()
 	// Expect the proper RPC call. This also sets the expected value
 	// since that is return-by-pointer in the arguments.
 	var resp *structs.IndexedPartitionNames
@@ -36,14 +37,16 @@ func TestExportingPartitions(t *testing.T) {
 		})
 
 	// Fetch
-	resultA, err := typ.Fetch(cache.FetchOptions{
-		MinIndex: 24,
-		Timeout:  1 * time.Second,
-	}, &structs.ServiceSpecificRequest{
-		Datacenter:     "dc1",
-		ServiceName:    "foo",
-		EnterpriseMeta: acl.EnterpriseMeta{Partition: "bar"},
-	})
+	resultA, err := typ.Fetch(
+		ctx,
+		cache.FetchOptions{
+			MinIndex: 24,
+			Timeout:  1 * time.Second,
+		}, &structs.ServiceSpecificRequest{
+			Datacenter:     "dc1",
+			ServiceName:    "foo",
+			EnterpriseMeta: acl.EnterpriseMeta{Partition: "bar"},
+		})
 	require.NoError(t, err)
 	require.Equal(t, cache.FetchResult{
 		Value: resp,

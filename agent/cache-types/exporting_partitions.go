@@ -19,7 +19,7 @@ type ExportingPartitions struct {
 	RPC RPC
 }
 
-func (e *ExportingPartitions) Fetch(opts cache.FetchOptions, req cache.Request) (cache.FetchResult, error) {
+func (e *ExportingPartitions) Fetch(ctx context.Context, opts cache.FetchOptions, req cache.Request) (cache.FetchResult, error) {
 	var result cache.FetchResult
 
 	reqReal, ok := req.(*structs.ServiceSpecificRequest)
@@ -44,7 +44,7 @@ func (e *ExportingPartitions) Fetch(opts cache.FetchOptions, req cache.Request) 
 
 	// Fetch
 	var reply structs.IndexedPartitionNames
-	if err := e.RPC.RPC(context.Background(), "Internal.ExportingPartitions", reqReal, &reply); err != nil {
+	if err := e.RPC.RPC(ctx, "Internal.ExportingPartitions", reqReal, &reply); err != nil {
 		return result, err
 	}
 
