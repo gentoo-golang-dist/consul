@@ -1,3 +1,15 @@
+## 1.18.19+ent (January 23, 2026)
+
+Enterprise LTS: Consul Enterprise 1.18 is a Long-Term Support (LTS) release.
+
+SECURITY:
+
+* Update the Consul Build Go base image to `alpine3.23.2` [[GH-23138](https://github.com/hashicorp/consul/issues/23138)]
+
+IMPROVEMENTS:
+
+* api: Add `consul services imported-services` and new api(/v1/exported-services) command to list services imported by partitions within a local datacenter [[GH-12045](https://github.com/hashicorp/consul/issues/12045)]
+
 ## 1.18.17+ent (November 27, 2025)
 
 Enterprise LTS: Consul Enterprise 1.18 is a Long-Term Support (LTS) release.
