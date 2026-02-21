@@ -1,0 +1,19 @@
+
+name: Create golang vendor dist
+on:
+  push:
+    tags:
+      - '**'
+
+jobs:
+  golang-dist:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create golang dist
+        uses: projg2/golang-dist-action@v1
+        with:
+          dist-filename: consul-api-v1.33.3
+          vendor-dir: consul-api-v1.33.3
+
