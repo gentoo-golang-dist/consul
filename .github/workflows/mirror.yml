@@ -2,7 +2,7 @@
   on:
     push:
     schedule:
-      - cron: "13 */8 * * *"
+      - cron: "17 */8 * * *"
     workflow_dispatch:
 
   jobs:
